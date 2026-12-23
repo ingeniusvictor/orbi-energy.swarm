@@ -201,5 +201,13 @@ const ANCHORED_WORLD_BOSSES: ReadonlySet<EnemyType> = new Set([
   EnemyType.BOSS_SOLFERNAX,
 ]);
 
+/**
+ * ES-14B — bosses were tuned for a swarm that never got stronger. With EVO8,
+ * upgrades and reactions working, three phases went by in about 25 seconds.
+ */
+export const BOSS_RESILIENCE = 2.4;
+/** Same reason, for what a boss attack costs the pilot. */
+export const BOSS_FEROCITY = 1.6;
+
 export const isAnchoredWorldBoss = (type: EnemyType): boolean =>
   ANCHORED_WORLD_BOSSES.has(type);

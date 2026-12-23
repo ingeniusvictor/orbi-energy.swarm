@@ -77,7 +77,7 @@ async function run(name,width,height,touch){
      if(sample.bossId==="world:pyra:solfernax:v1"){
        encounter=true;
        intro ||= sample.intro==="true";
-       fullHealth ||= sample.maxHp===2200 && sample.hp===2200;
+       fullHealth ||= sample.maxHp===5280 && sample.hp===5280;
        if(sample.intro!=="true"&&sample.stage!=="NONE")stages.add(sample.stage);
        if(i%5===0||!snapshots.some(x=>x.stage===sample.stage))
          snapshots.push({tick:i,...sample});
@@ -87,7 +87,7 @@ async function run(name,width,height,touch){
    }
    assert.ok(encounter,name+": native Solfernax never spawned");
    assert.ok(intro,name+": native intro not observed");
-   assert.ok(fullHealth,name+": 2200 HP from native chassis not observed");
+   assert.ok(fullHealth,name+": 5280 HP (2200 x resilience) from native chassis not observed");
    for(const stage of ["PREPARE","WARNING","ACTIVE","EXPOSED","RECOVER"])
      assert.ok(stages.has(stage),name+": missing native stage "+stage);
    const screenshot=join(output,name+".png");

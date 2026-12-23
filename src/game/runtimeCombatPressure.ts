@@ -23,19 +23,35 @@ const positiveFiniteOr = (
     ? value
     : fallback;
 
+/**
+ * ES-14B — the campaign used to scale health and nothing else, which the
+ * product vision explicitly rejects. Hostiles now also get bolder with every
+ * sector from the fourth on; the first three keep their original tempo.
+ */
+export const projectCampaignPressure = (waveNumber: number) => {
+  const steps = Math.max(0, Math.min(7,
+    Math.floor(Number.isFinite(waveNumber) ? waveNumber : 1) - 3));
+  return {
+    movement: 1 + steps * 0.05,
+    contact: 1 + steps * 0.1,
+    attackRate: 1 + steps * 0.12,
+  };
+};
+
 export const projectRuntimeCombatPressure = (
   descriptor: RuntimeWaveDescriptor,
 ): RuntimeCombatPressureProjection => {
   if (descriptor.sourceMode === "CAMPAIGN") {
+    const campaignPressure = projectCampaignPressure(descriptor.waveNumber);
     return {
       sourceMode: "CAMPAIGN",
       enemyHealthMultiplier: positiveFiniteOr(
         descriptor.pressure.legacyDifficultyMultiplier,
         1,
       ),
-      enemyMovementSpeedMultiplier: 1,
-      contactDamageMultiplier: 1,
-      enemyAttackRateMultiplier: 1,
+      enemyMovementSpeedMultiplier: campaignPressure.movement,
+      contactDamageMultiplier: campaignPressure.contact,
+      enemyAttackRateMultiplier: campaignPressure.attackRate,
       resourceValueMultiplier: 1,
       projectileBudget: null,
       spawnSafetyRadius: 150,

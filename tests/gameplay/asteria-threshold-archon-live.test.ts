@@ -134,7 +134,7 @@ test("WBE-01F: real boss instance uses the existing core, collision, HUD, reward
     "resolveAsteriaArchonEncounter(isAsteria(worldRouteRunActiveRef.current,worldRouteThemeRef.current)"]){
     assert.ok(game.includes(keyword),keyword);
   }
-  assert.match(game,/archonAttack:archonEncounter\?createThresholdArchonAttack/);
+  assert.match(game,/archonAttack:chassisId==="ASTERIA_ARCHON"\?createThresholdArchonAttack/);
   assert.match(game,/stepThresholdArchon\(/);
   assert.match(game,/thresholdArchonDamageMultiplier\(/);
   assert.match(chassis,/ASTERIA_ARCHON:[\s\S]*enemyType: EnemyType.BOSS_ARCHON/);

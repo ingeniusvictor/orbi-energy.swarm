@@ -9,6 +9,7 @@
  *   npm run sim -- --world=ASTERIA --runs=5
  *   npm run sim -- --mode=mortal                 bot can die (difficulty)
  *   npm run sim -- --until=16                    continue into Infinite
+ *   npm run sim -- --world=INFINITE --until=21   direct Infinite start
  *
  * Needs Chromium through Playwright: `npm install --no-save playwright`.
  * ORBI_CHROME_PATH can point to an installed Chrome.
@@ -22,14 +23,15 @@ const args = Object.fromEntries(process.argv.slice(2).map((raw) => {
   const [key, value = "true"] = raw.replace(/^--/, "").split("=");
   return [key, value];
 }));
-const WORLDS = ["CAMPAIGN", "ASTERIA", "FERRUM", "PYRA"];
+const CAMPAIGNS = ["CAMPAIGN", "ASTERIA", "FERRUM", "PYRA"];
+const WORLDS = [...CAMPAIGNS, "INFINITE"];
 const worlds = !args.world || args.world === "ALL"
-  ? WORLDS : args.world.toUpperCase().split(",");
+  ? CAMPAIGNS : args.world.toUpperCase().split(",");
 const unknown = worlds.filter((world) => !WORLDS.includes(world));
 if (unknown.length) throw new Error(`Unknown world: ${unknown.join(", ")}`);
 const runs = Math.max(1, Number(args.runs ?? 3));
 const mortal = args.mode === "mortal";
-const until = Math.max(10, Number(args.until ?? 10));
+const until = Math.max(worlds.includes("INFINITE") ? 12 : 10, Number(args.until ?? 10));
 const formation = args.formation ?? "LINE";
 const port = Number(args.port ?? 4310);
 const maxMinutes = Number(args.minutes ?? (until > 10 ? 60 : 20));
@@ -71,8 +73,10 @@ const BOT = ({ world, formation, mortal }) => {
     ASTERIA: sim().startWorldRouteGame,
     FERRUM: sim().startFerrumWorldRouteGame,
     PYRA: sim().startPyraWorldRouteGame,
+    INFINITE: sim().startInfiniteGame,
   })[world]();
-  const log = { sectors: [], enemies: {}, seen: new Set(), sector: 0, bossOut: false };
+  const log = { sectors: [], enemies: {}, seen: new Set(), sector: 0, bossOut: false,
+    minShield: {} };
   window.__simLog = log;
   window.__simPlay = (decisions) => {
     const game = sim();
@@ -104,8 +108,16 @@ const BOT = ({ world, formation, mortal }) => {
           push(enemy.x, enemy.y, 170, 3);
           // Bosses enter from above; only leaving AFTER arriving is a defect.
           const inside = enemy.x >= 0 && enemy.x <= 1600 && enemy.y >= 0 && enemy.y <= 960;
-          if (inside) log.bossArrived = enemy.id;
-          else if (log.bossArrived === enemy.id) log.bossOut = true;
+          const settled = enemy.y >= 60 && enemy.y <= 900 && inside;
+          if (settled) log.bossArrived = enemy.id;
+          else if (!inside && log.bossArrived === enemy.id) {
+            const by = Math.max(-enemy.x, enemy.x - 1600, -enemy.y, enemy.y - 960);
+            log.bossOut ||= { type: enemy.type, by: 0, frames: 0, x: 0, y: 0 };
+            log.bossOut.frames += 1;
+            if (by > log.bossOut.by) Object.assign(log.bossOut, {
+              by: Math.round(by), x: Math.round(enemy.x), y: Math.round(enemy.y),
+            });
+          }
         } else push(enemy.x, enemy.y, 120, 3);
       }
       for (const shot of game.projectilesRef.current) {
@@ -126,6 +138,9 @@ const BOT = ({ world, formation, mortal }) => {
       const keys = game.keysPressedRef.current;
       keys.D = ax > 0.25; keys.A = ax < -0.25;
       keys.S = ay > 0.25; keys.W = ay < -0.25;
+      const sectorNow = game.currentWaveRef.current;
+      log.minShield[sectorNow] = Math.round(Math.min(
+        log.minShield[sectorNow] ?? Infinity, game.shieldRef.current));
       if (game.currentWaveRef.current !== log.sector) {
         log.sector = game.currentWaveRef.current;
         const swarm = game.swarmRef.current;
@@ -175,6 +190,10 @@ try {
     const errors = [];
     page.on("pageerror", (error) => errors.push(String(error)));
     await page.addInitScript(CLOCK);
+    if (world === "INFINITE") {
+      await page.addInitScript(() => localStorage.setItem("orbi_energy_swarm_stats_v2",
+        JSON.stringify({ bestInfiniteSector: 11, bestInfiniteWave: 1 })));
+    }
     await page.goto(url, { waitUntil: "load" });
     await page.waitForFunction(() => window.__ORBI_SIM__);
     await page.waitForTimeout(300);
@@ -210,14 +229,14 @@ try {
         swarm: swarm.length,
         maxLevel: Math.max(0, ...swarm.map((member) => member.level)),
         upgrades: { ...game.activeRunUpgradesRef.current },
-        bossLeftArena: log.bossOut, sectors: log.sectors, enemies: log.enemies,
+        bossLeftArena: log.bossOut, minShield: log.minShield, sectors: log.sectors, enemies: log.enemies,
       };
     });
     results.push({ world, run: index + 1, outcome, errors, ...summary });
     console.log(`${world.padEnd(9)} #${index + 1} ${outcome.padEnd(10)} ` +
       `${summary.seconds}s kills=${summary.kills} swarm=${summary.swarm} ` +
       `maxLevel=E${summary.maxLevel}` +
-      `${summary.bossLeftArena ? " BOSS-LEFT-ARENA" : ""}` +
+      `${summary.bossLeftArena ? ` BOSS-LEFT-ARENA ${JSON.stringify(summary.bossLeftArena)}` : ""}` +
       `${errors.length ? ` errors=${errors.length}` : ""}`);
     await context.close();
   }

@@ -200,6 +200,8 @@ import {
   getBossChassisAttackWeight,
   getBossChassisProfile,
   isAnchoredWorldBoss,
+  BOSS_FEROCITY,
+  BOSS_RESILIENCE,
 } from "./bossChassis";
 import {
   createWormSegmentChain,
@@ -238,7 +240,27 @@ import {
   type RunCommitLedger,
 } from "./runPersistence";
 import { beginInfiniteAfterCampaignVictory } from "./campaignInfiniteHandoff";
+import { createInfiniteSession } from "./infiniteSession";
+import { NEUTRAL_INFINITE_RUN_CONTEXT } from "./infinitePlanBuilder";
 import { MID_RUN_UPGRADES, UpgradeDefinition, generateUpgradeChoices } from "./upgrades";
+import { projectCommandUpgradeEffects, projectShotUpgradeEffects } from "./runUpgradeEffects";
+import { HARVEST_PULL_RADIUS, HARVEST_PULL_SPEED, isWildCoreGuaranteed } from "./recruitmentPity";
+import { getEvo8CombatScale, getWildCoreDensity } from "./evo8CombatScale";
+import {
+  FORMATION_VERBS, GUARD_COOLDOWN_MS, REPEL_DAMAGE, REPEL_FORCE, REPEL_INTERVAL_MS,
+  REPEL_RADIUS, PERFECT_SHIFT_GRACE_MS, PERFECT_SHIFT_RESONANCE,
+  isPerfectShift, projectFormationShotEffects,
+} from "./formationEffects";
+import { projectBiomeEffects } from "./biomeEffects";
+import {
+  OVERLOAD_DURATION_MS, OVERLOAD_POWER, REACTION_ENEMY_COOLDOWN_MS,
+  REACTION_FIELD_COOLDOWN_MS, resolveEnergyReaction, type EnergyReactionId,
+} from "./energyReactions";
+import {
+  INFINITE_WORLD_NAMES, getInfiniteNativeWorld, getInfiniteWorld, getNativeTypeCap,
+  grantsInfiniteUpgrade, selectInfiniteWorldBoss,
+} from "./infiniteWorldDirector";
+import { drawOverloadMeter, drawShockwaves, pushShockwave, stepShockwaves, type Shockwave } from "./impactFx";
 
 import { 
   playShootSound, playEnemyShootSound, playDamageSound, playEnemyExplodeSound, 
@@ -249,7 +271,8 @@ import {
   playDisruptorPulseSound, playHeavyImpactSound, playShieldDeflectSound,
   playCriticalHitSound,
   playBossArrivalSound, playBossPhaseTransitionSound, playBossChargeSound,
-  playBossShardsSound, playBossPulseSound, playOverdriveActivationSound, playPropulsionDashSound, playOrbiConvergenceSound
+  playBossShardsSound, playBossPulseSound, playOverdriveActivationSound, playPropulsionDashSound, playOrbiConvergenceSound,
+  playEnergyReactionSound, playEnergyOverloadSound
 } from "./audio";
 
 import { 
@@ -337,6 +360,7 @@ import {
   getEvo8SwarmCapacity as getSwarmDoctrineCapacity,
   promoteEvo8Founder as registerSwarmDoctrineLevel,
   registerEvo8Founder as registerSwarmDoctrineMember,
+  shouldRecruitEnergyCopy,
 } from "./evo8SwarmDoctrine";
 import {
   applyMatchingEnergyCore,
@@ -398,6 +422,11 @@ type InfiniteBossRematchProfile = Extract<
   InfiniteMilestoneEncounterProfile,
   { kind: "BOSS_REMATCH" }
 >;
+
+/** Matching cores granted to each energy in a direct Infinite run (reaches E3). */
+const DIRECT_INFINITE_CORES = 3;
+const DIRECT_INFINITE_UPGRADES = 3;
+const STRAGGLER_GRACE_MS = 6000;
 
 export const EnergySwarmGame: React.FC = () => {
   const { language } = useGameTranslation();
@@ -543,6 +572,7 @@ export const EnergySwarmGame: React.FC = () => {
   // --- HIGH-FREQUENCY GAME ENGINE REF BUFFERS (Avoid re-renders) ---
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const loopActiveRef = useRef(false);
+  const liveGameLoopRef = useRef<(timestamp: number) => void>(() => {});
   const suspendedFrameRenderedRef = useRef(false);
   const lastTimeRef = useRef(0);
   const timeElapsedRef = useRef(0);
@@ -596,6 +626,7 @@ export const EnergySwarmGame: React.FC = () => {
   const collisionTraceRunEpochRef = useRef<number | null>(0);
   const collisionTracePhysicsFrameRef = useRef<number | null>(0);
   const collisionTracePlayerShotRef = useRef<number | null>(0);
+  const dropsWithoutCoreRef = useRef(0);
   const resourcesRef = useRef<Resource[]>([]);
   const particlesRef = useRef<Particle[]>([]);
 
@@ -863,6 +894,10 @@ export const EnergySwarmGame: React.FC = () => {
 
     postDialogue("COMPANION", "La Red ha adoptado una nueva configuración.");
     setUpgradeSelectionOpen(false);
+    if (pendingUpgradePicksRef.current > 0) {
+      pendingUpgradePicksRef.current -= 1;
+      triggerUpgradeSelection();
+    }
   };
 
   const selectUpgradeByIndex = (index: number) => {
@@ -1785,6 +1820,9 @@ export const EnergySwarmGame: React.FC = () => {
       return;
     }
 
+    if (activeFormationRef.current !== nextForm) {
+      lastFormationChangeMsRef.current = timeElapsedRef.current;
+    }
     activeFormationRef.current = nextForm;
     setActiveFormation(nextForm);
     playClickSound();
@@ -1986,11 +2024,19 @@ export const EnergySwarmGame: React.FC = () => {
     enemiesRef.current = [];
     projectilesRef.current = [];
     resourcesRef.current = [];
+    dropsWithoutCoreRef.current = 0;
     particlesRef.current = [];
     recruitBagRef.current = [];
     gaiaEvolutionRef.current = createGaiaEvolutionState();
     gaiaMemberRef.current = null;
     swarmDoctrineRef.current = createSwarmDoctrineState();
+    lastFormationChangeMsRef.current = null;
+    reactionFieldReadyAtMsRef.current = 0;
+    overloadUntilMsRef.current = 0;
+    repelReadyAtMsRef.current = 0;
+    slowMotionMsRef.current = 0;
+    shockwavesRef.current = [];
+    discoveredReactionsRef.current = new Set();
 
     if (requestedScoreAttackActivation) {
       runtimeProgressionRef.current =
@@ -2104,6 +2150,9 @@ export const EnergySwarmGame: React.FC = () => {
     setWaveBreakTimeLeft(Math.ceil(2500 / 1000));
     setWaveName("PREPARATION PROTOCOL");
 
+    pendingUpgradePicksRef.current = 0;
+    if (directInfiniteStartRef.current) beginDirectInfiniteRun();
+
     setActiveBiome(BiomeType.SOLAR_PLAINS);
     activeFormationRef.current = FormationType.LINE;
     setActiveFormation(FormationType.LINE);
@@ -2115,6 +2164,10 @@ export const EnergySwarmGame: React.FC = () => {
     loopActiveRef.current = true;
     lastTimeRef.current = performance.now();
     requestAnimationFrame(gameLoop);
+    if (pendingUpgradePicksRef.current > 0) {
+      pendingUpgradePicksRef.current -= 1;
+      triggerUpgradeSelection();
+    }
   };
 
   const startGameWithMode = (
@@ -2126,6 +2179,9 @@ export const EnergySwarmGame: React.FC = () => {
     // A stable run-owned identity survives upgrade cards, wave transitions,
     // Estado, pause, restart and eventual campaign→Infinite handoff.
     worldRouteRunActiveRef.current = mode === "CAMPAIGN" && worldRoute;
+    if (mode !== "CAMPAIGN") directInfiniteStartRef.current = false;
+    runOriginRef.current = {
+      route: worldRouteRunActiveRef.current, theme: worldRouteThemeRef.current };
     if(isAsteria(worldRouteRunActiveRef.current,worldRouteThemeRef.current)) preloadAsteriaPremiumWorld();
     setWorldRouteSelected(worldRouteRunActiveRef.current);
     scoreAttackActivationRef.current = activation;
@@ -2134,20 +2190,37 @@ export const EnergySwarmGame: React.FC = () => {
     return true;
   };
 
+  /** Same mode and world the player originally chose. */
+  const restartRun = () => {
+    worldRouteRunActiveRef.current = runOriginRef.current.route;
+    worldRouteThemeRef.current = runOriginRef.current.theme;
+    void startGameWithMode(presentationMode);
+  };
+
+  const startInfiniteGame = () => {
+    if ((statsRef.current ?? stats).bestInfiniteSector < 11) return;
+    directInfiniteStartRef.current = true;
+    void startGameWithMode("CAMPAIGN", false);
+  };
+
   const startCampaignGame = () => {
+    directInfiniteStartRef.current = false;
     // Historical QA link continues to open the route even when Campaign
     // was selected explicitly; ordinary / launches only legacy Campaign.
     void startGameWithMode("CAMPAIGN");
   };
   const startWorldRouteGame = () => {
+    directInfiniteStartRef.current = false;
     worldRouteThemeRef.current=ASTERIA_WORLD_CHOICE;
     void startGameWithMode("CAMPAIGN", true);
   };
   const startFerrumWorldRouteGame = () => {
+    directInfiniteStartRef.current = false;
     worldRouteThemeRef.current=FERRUM_WORLD_ID;
     void startGameWithMode("CAMPAIGN", true);
   };
   const startPyraWorldRouteGame = () => {
+    directInfiniteStartRef.current = false;
     worldRouteThemeRef.current=PYRA_WORLD_ID;
     void startGameWithMode("CAMPAIGN", true);
   };
@@ -2155,7 +2228,7 @@ export const EnergySwarmGame: React.FC = () => {
   // --- REBOOT GAME ON LOSS ---
   const rebootGame = () => {
     playClickSound();
-    void startGameWithMode(presentationMode);
+    restartRun();
   };
 
   // --- TOGGLE PAUSE ---
@@ -2283,6 +2356,21 @@ export const EnergySwarmGame: React.FC = () => {
   const gaiaEvolutionRef = useRef(createGaiaEvolutionState());
   const gaiaMemberRef = useRef<OrbiMember | null>(null);
   const swarmDoctrineRef = useRef(createSwarmDoctrineState());
+  // ES-14B combat state. Simulation-time stamps, reset on every run.
+  const lastFormationChangeMsRef = useRef<number | null>(null);
+  const reactionFieldReadyAtMsRef = useRef(0);
+  const overloadUntilMsRef = useRef(0);
+  const repelReadyAtMsRef = useRef(0);
+  const slowMotionMsRef = useRef(0);
+  const shockwavesRef = useRef<Shockwave[]>([]);
+  const discoveredReactionsRef = useRef<Set<EnergyReactionId>>(new Set());
+  // Direct Infinite start, kept across restarts until another mode is chosen.
+  const directInfiniteStartRef = useRef(false);
+  const pendingUpgradePicksRef = useRef(0);
+  const stragglerMsRef = useRef(0);
+  /** World the run was started in; Infinite travel must not leak into restarts. */
+  const runOriginRef = useRef<{ route: boolean; theme: PlayableWorld }>({
+    route: false, theme: ASTERIA_WORLD_CHOICE });
   const personalities = ["Curious", "Bold", "Cynical", "Joyful", "Silent", "Anxious", "Enthusiastic", "Calm", "Fiery", "Stoic"];
 
   const getNextEnergyIdFromBag = (): OrbiEnergyId => {
@@ -2418,6 +2506,7 @@ export const EnergySwarmGame: React.FC = () => {
     predefinedAffinity?: OrbiAffinity,
     predefinedCombatRole?: OrbiCombatRole,
     predefinedEnergyId?: OrbiEnergyId,
+    coreDensity: number = 1,
   ) => {
     const energyDefinition = predefinedEnergyId
       ? getCollectibleEnergyDefinition(predefinedEnergyId)
@@ -2456,15 +2545,27 @@ export const EnergySwarmGame: React.FC = () => {
         b.level - a.level ||
         (b.matchingCoresAtLevel ?? 0) - (a.matchingCoresAtLevel ?? 0)
       );
-    const targetOrbi = matchingFollowers[0];
+    const energyBodies = swarmRef.current.filter((member) =>
+      member.energyId === energyDefinition.id);
+    const recruitCopy = shouldRecruitEnergyCopy({
+      copies: energyBodies.length,
+      topLevel: Math.max(0, ...energyBodies.map((member) => member.level)),
+      freeSlots: capacityLimit - regularSwarmCount,
+    });
+    const targetOrbi = recruitCopy ? undefined : matchingFollowers[0];
     if (targetOrbi) {
       const oldLevel = targetOrbi.level;
       const oldStage = getEvo8VisualStage(oldLevel);
-      const update = applyMatchingEnergyCore({
+      let update = applyMatchingEnergyCore({
         energyId: energyDefinition.id,
         level: Math.max(1, Math.min(8, oldLevel)) as OrbiEvolutionLevel,
         matchingCoresAtLevel: targetOrbi.matchingCoresAtLevel ?? 0,
       }, energyDefinition.id);
+      // Dense cores (later sectors) are several genuine acquisitions at once.
+      for (let extra = 1; extra < coreDensity && !update.capped; extra += 1) {
+        const next = applyMatchingEnergyCore(update.progress, energyDefinition.id);
+        update = { ...next, levelUp: next.levelUp || update.levelUp };
+      }
 
       targetOrbi.level = update.progress.level;
       targetOrbi.matchingCoresAtLevel = update.progress.matchingCoresAtLevel;
@@ -2692,6 +2793,50 @@ export const EnergySwarmGame: React.FC = () => {
     commitStats(won, scoreRef.current);
   };
 
+  /** Scenery and natives of the world this Infinite sector belongs to. */
+  const enterInfiniteWorld = (sector: number) => {
+    if (scoreAttackActivationRef.current) return;
+    const world = getInfiniteWorld(sector);
+    const current = worldRouteRunActiveRef.current ? worldRouteThemeRef.current : "RIFT";
+    if (world !== "RIFT") worldRouteThemeRef.current = world;
+    worldRouteRunActiveRef.current = world !== "RIFT";
+    if (isAsteria(worldRouteRunActiveRef.current, worldRouteThemeRef.current)) {
+      preloadAsteriaPremiumWorld();
+    }
+    if (world === current) return;
+    asteriaLiveCursorRef.current = createRouteCursor(
+      `infinite-${sector}-${world.toLowerCase()}`);
+    const { x, y } = playerPosRef.current;
+    const name = INFINITE_WORLD_NAMES[world][language === "es" ? "es" : "en"];
+    pushShockwave(shockwavesRef.current, x, y, "#c4b5fd", 420, 1100, 12);
+    addFloatingText(name, x, y - 58, "#ddd6fe");
+    postDialogue("COMPANION", language === "es"
+      ? `Cruzando a ${name}. Sus criaturas ya saben que estamos aquí.`
+      : `Crossing into ${name}. Its creatures already know we are here.`);
+  };
+
+  /** Direct Infinite: a veteran swarm and two upgrades, no campaign replay. */
+  const beginDirectInfiniteRun = () => {
+    const runtime = createInfiniteRuntimeState(createInfiniteSession(
+      `orbi-run-${runStartTimeRef.current}`, NEUTRAL_INFINITE_RUN_CONTEXT));
+    runtimeProgressionRef.current = runtime;
+    currentWaveRef.current = getRuntimeSector(runtime);
+    setCurrentWave(currentWaveRef.current);
+    swarmRef.current = [];
+    gaiaEvolutionRef.current = createGaiaEvolutionState();
+    gaiaMemberRef.current = null;
+    swarmDoctrineRef.current = createSwarmDoctrineState();
+    for (const energyId of ORBI_COLLECTIBLE_ENERGY_IDS) {
+      addSwarmMember(undefined, undefined, energyId);
+      addSwarmMember(undefined, undefined, energyId, DIRECT_INFINITE_CORES);
+    }
+    floatingTextsRef.current = [];
+    pendingUpgradePicksRef.current = DIRECT_INFINITE_UPGRADES;
+    worldRouteRunActiveRef.current = false;
+    enterInfiniteWorld(currentWaveRef.current);
+    persistInfiniteReach(currentWaveRef.current, getRuntimeWaveNumber(runtime));
+  };
+
   const enterInfiniteAfterCampaignVictory = () => {
     architectEncounterSlotRef.current = revokeBlackoutArchitectDormantEncounter();
     clearArchitectQaDiagnostic();
@@ -2717,6 +2862,7 @@ export const EnergySwarmGame: React.FC = () => {
 
     currentWaveRef.current = infiniteSector;
     setCurrentWave(infiniteSector);
+    enterInfiniteWorld(infiniteSector);
     persistInfiniteReach(
       infiniteSector,
       infiniteWave,
@@ -2783,7 +2929,12 @@ export const EnergySwarmGame: React.FC = () => {
     if (forceType) {
       type = forceType;
     } else {
-      if (roll < 0.12) {
+      dropsWithoutCoreRef.current += 1;
+      if (
+        roll < 0.12 ||
+        isWildCoreGuaranteed(dropsWithoutCoreRef.current, swarmRef.current.length)
+      ) {
+        dropsWithoutCoreRef.current = 0;
         type = "ORBI"; // Recruits new member
         color = "#ec4899"; // pink fallback
         size = 8;
@@ -2981,9 +3132,10 @@ export const EnergySwarmGame: React.FC = () => {
           rematchRequest.state;
 
         if (rematchRequest.telegraphStarted) {
-          const familyProfile = getInfiniteBossFamilyProfile(
-            bossRematchProfile.bossIdentity,
-          );
+          const inboundWorldBoss = selectInfiniteWorldBoss(bossRematchProfile.sector);
+          const familyProfile = inboundWorldBoss
+            ? getBossChassisProfile(inboundWorldBoss)
+            : getInfiniteBossFamilyProfile(bossRematchProfile.bossIdentity);
           setWaveName(
             `BOSS MILESTONE INBOUND // ${familyProfile.displayName.toUpperCase()}`,
           );
@@ -3016,8 +3168,28 @@ export const EnergySwarmGame: React.FC = () => {
         completionDescriptor,
         completionSnapshot,
       );
+      // ES-14B: clearing the whole sector ends it. Good play used to be paid
+      // with an empty arena until the timer ran out.
+      const sectorCleared =
+        !baseWaveComplete &&
+        descriptor.sourceMode === "CAMPAIGN" &&
+        descriptor.completionPolicy.type === "TIMEBOX" &&
+        !scoreAttackActivationRef.current &&
+        waveBudgetSpawnedRef.current >= effectiveEnemyBudget &&
+        livingEnemyCount === 0;
+      if (sectorCleared) {
+        const secondsSaved = Math.max(0, Math.floor(waveTimeRemainingRef.current / 1000));
+        const bonus = secondsSaved * 25;
+        scoreRef.current += bonus;
+        const { x, y } = playerPosRef.current;
+        pushShockwave(shockwavesRef.current, x, y, "#86efac", 240, 700, 8);
+        addFloatingText(language === "es"
+          ? `SECTOR DESPEJADO +${bonus}` : `SECTOR CLEARED +${bonus}`,
+          x, y - 50, "#86efac");
+        spawnResource(Math.min(WORLD_WIDTH - 60, x + 70), y, "ORBI");
+      }
       const waveComplete =
-        baseWaveComplete &&
+        (baseWaveComplete || sectorCleared) &&
         isRuntimeBossRematchResolved(
           bossRematchGateRef.current,
           milestoneEncounter,
@@ -3115,6 +3287,11 @@ export const EnergySwarmGame: React.FC = () => {
               "#a78bfa",
               20,
             );
+          }
+
+          if (nextSector !== completedSector) {
+            enterInfiniteWorld(nextSector);
+            if (grantsInfiniteUpgrade(nextSector)) triggerUpgradeSelection();
           }
 
           startBgm("HIGH_INTENSITY");
@@ -3357,20 +3534,39 @@ export const EnergySwarmGame: React.FC = () => {
     // Keep the original evolution budget count allocation-free, before extra
     // ASTERIA spawn routing; existing adoption tests inspect this early seam.
     const activeEvolvedEnemies = countActiveEvolvedEnemies(enemiesRef.current);
+    // ES-14C: Infinite borrows the campaign's own native slots, late-sector
+    // roster included. Campaign worlds keep their exact original routing.
+    const infiniteNatives = descriptor.sourceMode === "INFINITE" &&
+      !scoreAttackActivationRef.current;
+    const nativeRoute = infiniteNatives || worldRouteRunActiveRef.current;
+    const nativeTheme = infiniteNatives
+      ? getInfiniteNativeWorld(descriptor.sector, waveBudgetSpawnedRef.current)
+      : worldRouteThemeRef.current;
+    const nativeMode = infiniteNatives ? "CAMPAIGN" : descriptor.sourceMode;
+    // World runs introduce their natives in the very first sector.
+    const nativeWave = infiniteNatives ? 9 : nativeRoute
+      ? Math.max(2, descriptor.waveNumber) : descriptor.waveNumber;
+    const nativeCap = getNativeTypeCap(infiniteNatives, descriptor.waveNumber);
+    const nativeSaturated = (type: EnemyType, cap: number = nativeCap) => {
+      let living = 0;
+      for (const enemy of enemiesRef.current) {
+        if (enemy.type === type && !enemy.isDead) living += 1;
+      }
+      return living >= cap;
+    };
     // WBE-01E: use an existing ordinary wave budget slot, NEVER a parallel encounter.
     const spanWardenSpawn=shouldSpawnSpanWarden(
-      isAsteria(worldRouteRunActiveRef.current,worldRouteThemeRef.current),descriptor.sourceMode,
-      descriptor.waveNumber,waveBudgetSpawnedRef.current,
+      isAsteria(nativeRoute,nativeTheme),nativeMode,
+      nativeWave,waveBudgetSpawnedRef.current,
       Boolean(forcedType),spawningMiniboss,
-      enemiesRef.current.some(e=>e.type===EnemyType.SPAN_WARDEN&&!e.isDead),
+      nativeSaturated(EnemyType.SPAN_WARDEN,1),
     )?selectSpanWardenSpawn(routeCamera,playerPosRef.current,
       WORLD_WIDTH,WORLD_HEIGHT,Math.max(210,combatPressure.spawnSafetyRadius)):null;
     const railcutterSpawn = shouldSpawnAsteriaRailcutter(
-      isAsteria(worldRouteRunActiveRef.current,worldRouteThemeRef.current),descriptor.sourceMode,
-      descriptor.waveNumber,waveBudgetSpawnedRef.current,
+      isAsteria(nativeRoute,nativeTheme),nativeMode,
+      nativeWave,waveBudgetSpawnedRef.current,
       Boolean(forcedType),spawningMiniboss,
-      enemiesRef.current.some(enemy=>
-        enemy.type===EnemyType.RAILCUTTER && !enemy.isDead),
+      nativeSaturated(EnemyType.RAILCUTTER),
     )
       ? selectAsteriaRailcutterSpawn(
           routeCamera,playerPosRef.current,WORLD_WIDTH,WORLD_HEIGHT,
@@ -3378,10 +3574,10 @@ export const EnergySwarmGame: React.FC = () => {
         )
       : null;
     const originalFoe=resolveAsteriaNewFoe(
-      isAsteria(worldRouteRunActiveRef.current,worldRouteThemeRef.current),descriptor.sourceMode,
-      descriptor.waveNumber,waveBudgetSpawnedRef.current,
+      isAsteria(nativeRoute,nativeTheme),nativeMode,
+      nativeWave,waveBudgetSpawnedRef.current,
       Boolean(forcedType),spawningMiniboss,
-      candidate=>enemiesRef.current.some(e=>e.type===EnemyType[candidate] && !e.isDead),
+      candidate=>nativeSaturated(EnemyType[candidate]),
     );
     const originalFoeSpawn=originalFoe
       ?selectAsteriaNewFoeSpawn(
@@ -3391,54 +3587,54 @@ export const EnergySwarmGame: React.FC = () => {
       :null;
     // FERRUM replaces ordinary live campaign slots; global budgets unchanged.
     const foremanSpawn=shouldSpawnForeman(
-      isFerrum(worldRouteRunActiveRef.current,worldRouteThemeRef.current),
-      descriptor.sourceMode,descriptor.waveNumber,waveBudgetSpawnedRef.current,
+      isFerrum(nativeRoute,nativeTheme),
+      nativeMode,nativeWave,waveBudgetSpawnedRef.current,
       Boolean(forcedType),spawningMiniboss,
-      enemiesRef.current.some(e=>e.type===EnemyType.FERRITE_FOREMAN&&!e.isDead))
+      nativeSaturated(EnemyType.FERRITE_FOREMAN,1))
       ?selectForemanSpawn(routeCamera,playerPosRef.current,WORLD_WIDTH,WORLD_HEIGHT,
         combatPressure.spawnSafetyRadius):null;
     const ferrumFoe=resolveFerrumFoe(
-      isFerrum(worldRouteRunActiveRef.current,worldRouteThemeRef.current),
-      descriptor.sourceMode,descriptor.waveNumber,waveBudgetSpawnedRef.current,
+      isFerrum(nativeRoute,nativeTheme),
+      nativeMode,nativeWave,waveBudgetSpawnedRef.current,
       Boolean(forcedType),spawningMiniboss,
-      candidate=>enemiesRef.current.some(e=>e.type===EnemyType[candidate]&&!e.isDead));
+      candidate=>nativeSaturated(EnemyType[candidate]));
     const ferrumSpawn=ferrumFoe?selectFerrumFoeSpawn(routeCamera,
       playerPosRef.current,WORLD_WIDTH,WORLD_HEIGHT,
       Math.max(170,combatPressure.spawnSafetyRadius)):null;
     // PYRA replaces one genuine ordinary Campaign spawn slot, never rematches.
     const emberSpawn=shouldSpawnEmberSkater(
-      isPyra(worldRouteRunActiveRef.current,worldRouteThemeRef.current),
-      descriptor.sourceMode,descriptor.waveNumber,waveBudgetSpawnedRef.current,
+      isPyra(nativeRoute,nativeTheme),
+      nativeMode,nativeWave,waveBudgetSpawnedRef.current,
       Boolean(forcedType),spawningMiniboss,
-      enemiesRef.current.some(e=>e.type===EnemyType.EMBER_SKATER&&!e.isDead))
+      nativeSaturated(EnemyType.EMBER_SKATER))
       ?selectEmberSkaterSpawn(routeCamera,playerPosRef.current,
         WORLD_WIDTH,WORLD_HEIGHT,combatPressure.spawnSafetyRadius):null;
     const slagSpawn=shouldSpawnSlagSpear(
-      isPyra(worldRouteRunActiveRef.current,worldRouteThemeRef.current),
-      descriptor.sourceMode,descriptor.waveNumber,waveBudgetSpawnedRef.current,
+      isPyra(nativeRoute,nativeTheme),
+      nativeMode,nativeWave,waveBudgetSpawnedRef.current,
       Boolean(forcedType),spawningMiniboss,
-      enemiesRef.current.some(e=>e.type===EnemyType.SLAG_SPEAR&&!e.isDead))
+      nativeSaturated(EnemyType.SLAG_SPEAR))
       ?selectSlagSpearSpawn(routeCamera,playerPosRef.current,
         WORLD_WIDTH,WORLD_HEIGHT,combatPressure.spawnSafetyRadius):null;
     const dredgerSpawn=shouldSpawnLavaDredger(
-      isPyra(worldRouteRunActiveRef.current,worldRouteThemeRef.current),
-      descriptor.sourceMode,descriptor.waveNumber,waveBudgetSpawnedRef.current,
+      isPyra(nativeRoute,nativeTheme),
+      nativeMode,nativeWave,waveBudgetSpawnedRef.current,
       Boolean(forcedType),spawningMiniboss,
-      enemiesRef.current.some(e=>e.type===EnemyType.LAVA_DREDGER&&!e.isDead))
+      nativeSaturated(EnemyType.LAVA_DREDGER,Math.min(2,nativeCap)))
       ?selectLavaDredgerSpawn(routeCamera,playerPosRef.current,
         WORLD_WIDTH,WORLD_HEIGHT,combatPressure.spawnSafetyRadius):null;
     const cinderlingSpawn=shouldSpawnCinderling(
-      isPyra(worldRouteRunActiveRef.current,worldRouteThemeRef.current),
-      descriptor.sourceMode,descriptor.waveNumber,waveBudgetSpawnedRef.current,
+      isPyra(nativeRoute,nativeTheme),
+      nativeMode,nativeWave,waveBudgetSpawnedRef.current,
       Boolean(forcedType),spawningMiniboss,
-      enemiesRef.current.some(e=>e.type===EnemyType.CINDERLING&&!e.isDead))
+      nativeSaturated(EnemyType.CINDERLING))
       ?selectCinderlingSpawn(routeCamera,playerPosRef.current,
         WORLD_WIDTH,WORLD_HEIGHT,combatPressure.spawnSafetyRadius):null;
     const seraphSpawn=shouldSpawnCalderaSeraph(
-      isPyra(worldRouteRunActiveRef.current,worldRouteThemeRef.current),
-      descriptor.sourceMode,descriptor.waveNumber,waveBudgetSpawnedRef.current,
+      isPyra(nativeRoute,nativeTheme),
+      nativeMode,nativeWave,waveBudgetSpawnedRef.current,
       Boolean(forcedType),spawningMiniboss,
-      enemiesRef.current.some(e=>e.type===EnemyType.CALDERA_SERAPH&&!e.isDead))
+      nativeSaturated(EnemyType.CALDERA_SERAPH,1))
       ?selectCalderaSeraphSpawn(routeCamera,playerPosRef.current,
         WORLD_WIDTH,WORLD_HEIGHT,combatPressure.spawnSafetyRadius):null;
     const type = seraphSpawn?EnemyType.CALDERA_SERAPH:
@@ -3934,12 +4130,16 @@ export const EnergySwarmGame: React.FC = () => {
     const solfernaxEncounter=!isRematch && stage==="PRIMARY"
       ?resolveSolfernaxEncounter(isPyra(worldRouteRunActiveRef.current,worldRouteThemeRef.current),
         getCurrentRuntimeDescriptor()):null;
+    // ES-14C: Infinite rematches meet the boss of the world being crossed.
+    const infiniteWorldBoss = rematchProfile && stage === "PRIMARY"
+      ? selectInfiniteWorldBoss(rematchProfile.sector) : null;
     const chassisId=solfernaxEncounter?"PYRA_SOLFERNAX":
       omegaEncounter?"FERRUM_OMEGA":
-      archonEncounter?"ASTERIA_ARCHON":(raidProfile?.chassis??"DEVOURER");
+      archonEncounter?"ASTERIA_ARCHON":
+      infiniteWorldBoss ?? (raidProfile?.chassis??"DEVOURER");
     const chassisProfile = getBossChassisProfile(chassisId);
     const familyProfile =
-      rematchProfile && stage === "PRIMARY"
+      rematchProfile && stage === "PRIMARY" && !infiniteWorldBoss
         ? getInfiniteBossFamilyProfile(rematchProfile.bossIdentity)
         : null;
     bossActiveRef.current = true;
@@ -3962,7 +4162,7 @@ export const EnergySwarmGame: React.FC = () => {
       raidProfile?.healthMultiplier ??
       rematchProfile?.healthMultiplier ??
       1;
-    const health = chassisProfile.baseHealth * healthMultiplier;
+    const health = chassisProfile.baseHealth * healthMultiplier * BOSS_RESILIENCE;
     const damageMultiplier =
       raidProfile?.damageMultiplier ?? rematchProfile?.damageMultiplier;
     const attackRateMultiplier =
@@ -3998,11 +4198,12 @@ export const EnergySwarmGame: React.FC = () => {
       milestoneId: rematchProfile?.milestoneId,
       milestoneSector: rematchProfile?.sector,
       infiniteBossIdentity:
-        stage === "PRIMARY" ? rematchProfile?.bossIdentity : undefined,
+        stage === "PRIMARY" && !infiniteWorldBoss
+          ? rematchProfile?.bossIdentity : undefined,
       bossChassis: chassisId,
-      archonAttack:archonEncounter?createThresholdArchonAttack():undefined,
-      omegaAttack:omegaEncounter?createOmegaFoundryAttack():undefined,
-      solfernaxAttack:solfernaxEncounter?createSolfernaxAttack():undefined,
+      archonAttack:chassisId==="ASTERIA_ARCHON"?createThresholdArchonAttack():undefined,
+      omegaAttack:chassisId==="FERRUM_OMEGA"?createOmegaFoundryAttack():undefined,
+      solfernaxAttack:chassisId==="PYRA_SOLFERNAX"?createSolfernaxAttack():undefined,
       bossEncounterStage: stage,
       milestoneContactDamageMultiplier: damageMultiplier,
       milestoneDamageMultiplier: damageMultiplier,
@@ -4061,7 +4262,7 @@ export const EnergySwarmGame: React.FC = () => {
       setWaveName(
         stage === "RAID_ESCALATION"
           ? `${chassisProfile.displayName.toUpperCase()} // RAID SECTOR ${rematchProfile?.sector ?? currentWaveRef.current}`
-          : `${familyProfile?.displayName.toUpperCase() ?? "INFINITE BOSS"} // SECTOR ${rematchProfile?.sector ?? currentWaveRef.current}`,
+          : `${(familyProfile?.displayName ?? chassisProfile.displayName).toUpperCase()} // SECTOR ${rematchProfile?.sector ?? currentWaveRef.current}`,
       );
     }
 
@@ -4072,7 +4273,8 @@ export const EnergySwarmGame: React.FC = () => {
       stage === "RAID_ESCALATION"
         ? `¡RAID ESCALATION! ${chassisProfile.displayName} ha entrado. Destruye ${chassisProfile.weakpoints.count} ${chassisProfile.weakpoints.hudLabel.toLowerCase()} y abre el núcleo.`
         : isRematch
-          ? (familyProfile?.introDialogue ?? "¡RESONANCIA HOSTIL RECURRENTE!")
+          ? (familyProfile?.introDialogue ??
+              `¡${chassisProfile.displayName.toUpperCase()} vuelve más fuerte! Reconoce sus avisos y castiga el núcleo expuesto.`)
           : solfernaxEncounter
             ? "¡SOLFERNAX! Respiraderos, compuertas y colapso controlado. Aprovecha el núcleo enfriado tras cada ataque."
           : archonEncounter
@@ -5054,6 +5256,13 @@ export const EnergySwarmGame: React.FC = () => {
 
   // --- PRIMARY ENGINE GAME LOOP LOGIC ---
   const gameLoop = (timestamp: number) => {
+    // ES-14B: requestAnimationFrame used to re-queue the closure created when
+    // the run started, freezing every React value it reads (biome, relics,
+    // quality) at that moment. A stale frame now hands over to the latest one.
+    if (liveGameLoopRef.current !== gameLoop) {
+      liveGameLoopRef.current(timestamp);
+      return;
+    }
     if (!loopActiveRef.current) return;
 
     if (isPausedRef.current || isUpgradeSelectionOpenRef.current) {
@@ -5321,6 +5530,12 @@ export const EnergySwarmGame: React.FC = () => {
       return;
     }
 
+    // Perfect Shift slow motion scales simulation time, never frame health.
+    if (slowMotionMsRef.current > 0) {
+      slowMotionMsRef.current -= delta;
+      delta *= 0.35;
+    }
+
     timeElapsedRef.current += delta;
     // UX15-C1: no segment may advance while a menu/physics freeze is active.
     // The surrounding loop already aborts on Pause/Upgrade/Hitstop. This
@@ -5337,7 +5552,9 @@ export const EnergySwarmGame: React.FC = () => {
 
     // Decay disruption timer & hitstop cooldown
     if (disruptTimerRef.current > 0) {
-      disruptTimerRef.current -= delta;
+      disruptTimerRef.current -= delta *
+        projectCommandUpgradeEffects(activeRunUpgradesRef.current)
+          .disruptionRecoveryMultiplier;
       disruptRecoveryRef.current = 0.35; // Lock recovery back to 0.35 during active disruption
     } else if (disruptRecoveryRef.current < 1.0) {
       // Smoothly recover from sluggish state back to 1.0 over 1 second (1000ms)
@@ -5485,6 +5702,8 @@ export const EnergySwarmGame: React.FC = () => {
 
     requestAnimationFrame(gameLoop);
   };
+
+  liveGameLoopRef.current = gameLoop;
 
   // --- BOSS DEFEAT CINEMATIC SEQUENCE ENGINE (PART 2/2) ---
   const updateBossDefeatSequence = (delta: number) => {
@@ -5859,8 +6078,12 @@ export const EnergySwarmGame: React.FC = () => {
     }
 
     const pSpeedBase = PLAYER_BASE_SPEED * FORMATIONS[activeFormationRef.current].speedMod * (1.0 + (upgradesLevel.quantum_core || 0) * 0.1);
-    const speedUpgradeMultiplier = 1.0 + (activeRunUpgradesRef.current.quantum_stabilization || 0) * 0.15;
-    const pSpeed = pSpeedBase * speedUpgradeMultiplier * disruptRecoveryRef.current *
+    const commandEffects = projectCommandUpgradeEffects(activeRunUpgradesRef.current);
+    const biomeEffects = projectBiomeEffects(activeBiome);
+    if (commandEffects.shieldRegenPerSecond > 0) {
+      restoreShield(commandEffects.shieldRegenPerSecond * (delta / 1000));
+    }
+    const pSpeed = pSpeedBase * commandEffects.moveSpeedMultiplier * disruptRecoveryRef.current *
       (isConvergenceChanneling(convergenceRef.current) ? .70 : 1);
 
     if (hasKeyboardMovement) {
@@ -6029,6 +6252,9 @@ export const EnergySwarmGame: React.FC = () => {
       const overscaleStacks = activeRunUpgradesRef.current.swarm_overscale || 0;
       if (overscaleStacks > 0) {
         followRate *= (1.0 + overscaleStacks * 0.25);
+      }
+      if (distToLeader > LEASH_DISTANCE_SOFT) {
+        followRate *= commandEffects.leashMultiplier;
       }
 
       if (distToLeader > LEASH_DISTANCE_HARD) {
@@ -6281,7 +6507,7 @@ export const EnergySwarmGame: React.FC = () => {
         }
         // - 4.0s–8.0s (waveElapsed 1500ms to 5500ms): Spawns 3 additional enemies staggered
         else if (waveElapsed >= 2000 && waveBudgetSpawnedRef.current === 1) {
-          spawnEnemy(EnemyType.CRAWLER);
+          spawnEnemy(worldRouteRunActiveRef.current ? undefined : EnemyType.CRAWLER);
         }
         else if (waveElapsed >= 3500 && waveBudgetSpawnedRef.current === 2) {
           spawnEnemy(EnemyType.CRAWLER);
@@ -7177,6 +7403,10 @@ export const EnergySwarmGame: React.FC = () => {
     );
 
     // 9. Resources Magnet and Collection checks
+    // ES-14B harvest: between sectors everything still on the ground flies
+    // home, so earned cores are never abandoned at the far side of the map.
+    const harvesting = !waveActiveRef.current && !bossActiveRef.current &&
+      !bossDefeatedSequenceActiveRef.current;
     resourcesRef.current.forEach((res) => {
       if (res.consumed || res.size <= 0) return;
 
@@ -7216,14 +7446,15 @@ export const EnergySwarmGame: React.FC = () => {
 
       // Apply Nano Catalyst plus bounded unstable-field attraction.
       const basePullRadius =
-        45 + (upgradesLevel.nano_catalyst || 0) * 18;
+        45 + (upgradesLevel.nano_catalyst || 0) * 18 +
+        commandEffects.magnetRadiusBonus + biomeEffects.magnetRadiusBonus;
       const pullRadius =
-        basePullRadius *
+        (harvesting ? HARVEST_PULL_RADIUS : basePullRadius) *
         (environmentalFieldActive
           ? fieldProfile.attractionRadiusMultiplier
           : 1);
       const pullSpeed =
-        2.8 *
+        (harvesting ? HARVEST_PULL_SPEED : 2.8) *
         (environmentalFieldActive
           ? fieldProfile.attractionSpeedMultiplier
           : 1);
@@ -7291,6 +7522,9 @@ export const EnergySwarmGame: React.FC = () => {
         }
       }
     }
+    updateFormationRepel();
+    updateStragglers(delta, frameRuntimeProjection.enemyBudget);
+    stepShockwaves(shockwavesRef.current, delta);
     // 10. SINGLE-IMPACT COLLISION SWEEPS
     detectAndResolveCollisions();
   };
@@ -7329,21 +7563,54 @@ export const EnergySwarmGame: React.FC = () => {
       scoreRef.current += 10;
     } else if (res.type === "ENERGY") {
       // Purify and boost fusion meter
-      const boost = 10 * (1 + (upgradesLevel.fusion_resonator || 0) * 0.4);
+      const boost = 10 * (1 + (upgradesLevel.fusion_resonator || 0) * 0.4) *
+        projectCommandUpgradeEffects(activeRunUpgradesRef.current)
+          .overloadGainMultiplier;
       fusionEnergyRef.current = Math.min(100, fusionEnergyRef.current + boost);
       scoreRef.current += 25;
 
-      // H12: a full meter is only consumed when a canonical 3→1 recipe resolves.
-      tryTriggerAffinityFusion();
+      // H12: a canonical 3→1 recipe keeps priority over the full meter.
+      if (!tryTriggerAffinityFusion() && fusionEnergyRef.current >= 100) {
+        activateEnergyOverload();
+      }
     } else if (res.type === "ORBI") {
       // Recruit Supplementary swarm shooter!
       addSwarmMember(
         res.orbiAffinity,
         res.orbiCombatRole,
         res.orbiEnergyId,
+        getWildCoreDensity(currentWaveRef.current),
       );
       scoreRef.current += 50;
     }
+  };
+
+  const restoreShield = (amount: number) => {
+    const shieldMax =
+      SHIELD_MAX +
+      (upgradesLevel.hydrogen_deflector || 0) * 15 +
+      (activeRunUpgradesRef.current.foton_integrity || 0) * 30;
+    if (shieldRef.current <= 0 || shieldRef.current >= shieldMax) return;
+    shieldRef.current = Math.min(shieldMax, shieldRef.current + amount);
+  };
+
+  // --- ENERGY OVERLOAD: what purified crystals finally charge ---
+  const isOverloaded = () => timeElapsedRef.current < overloadUntilMsRef.current;
+
+  const activateEnergyOverload = () => {
+    fusionEnergyRef.current = 0;
+    overloadUntilMsRef.current = timeElapsedRef.current + OVERLOAD_DURATION_MS;
+    reactionFieldReadyAtMsRef.current = 0;
+    const { x, y } = playerPosRef.current;
+    pushShockwave(shockwavesRef.current, x, y, "#67e8f9", 260, 700, 9);
+    screenShakeRef.current = Math.max(screenShakeRef.current, 12);
+    playEnergyOverloadSound();
+    addFloatingText(
+      language === "es" ? "SOBRECARGA ELEMENTAL" : "ELEMENTAL OVERLOAD",
+      x, y - 46, "#67e8f9");
+    postDialogue("SYSTEM", language === "es"
+      ? "Sobrecarga elemental: durante 8 segundos las reacciones se encadenan sin espera."
+      : "Elemental overload: for 8 seconds reactions chain without waiting.");
   };
 
   // --- SHOOT TRIGGER FROM SWARM FOLLOWER ---
@@ -7353,9 +7620,8 @@ export const EnergySwarmGame: React.FC = () => {
   ) => {
     if (projectilesRef.current.length >= MAX_PROJECTILES) return;
 
-    const maxRange =
-      300 +
-      (activeFormationRef.current === FormationType.SHIELD ? 100 : 0);
+    const formationEffects = projectFormationShotEffects(activeFormationRef.current);
+    const maxRange = 300 + formationEffects.rangeBonus;
     const nearest = findNearestSpatialItem(
       enemyIndex,
       member.x,
@@ -7378,25 +7644,37 @@ export const EnergySwarmGame: React.FC = () => {
       member.energyId === "GAIA"
         ? getGaiaCombatScale(member.level)
         : null;
+    // GAIA keeps its own certified curve; the nine energies use EVO8's.
+    const evo8Scale = getEvo8CombatScale(gaiaScale ? 1 : member.level);
+    const upgradeEffects = projectShotUpgradeEffects(
+      activeRunUpgradesRef.current,
+      member.energyId,
+    );
+    const biomeEffects = projectBiomeEffects(activeBiome);
+    const signatureScale = evo8Scale.signatureMultiplier;
     const supportShieldRestore =
       profile.supportShieldRestore *
-      (gaiaScale?.shieldSupportMultiplier ?? 1);
+      (gaiaScale?.shieldSupportMultiplier ?? 1) *
+      signatureScale * biomeEffects.shieldRecoveryMultiplier;
     const formationSpeed =
       1 + FORMATIONS[activeFormationRef.current].projSpeedMod;
     const baseSpeed =
-      4.5 * formationSpeed * profile.speedMultiplier;
+      4.5 * formationSpeed * profile.speedMultiplier *
+      upgradeEffects.projectileSpeedMultiplier;
     const baseAngle = Math.atan2(dy, dx);
-    const critical =
-      profile.criticalChance > 0 &&
-      Math.random() < profile.criticalChance;
-    const baseDamage =
-      4 +
-      (activeFormationRef.current === FormationType.CIRCLE ? 1.5 : 0);
+    const criticalChance = Math.min(0.65,
+      profile.criticalChance + formationEffects.critChanceBonus +
+      upgradeEffects.critChanceBonus + biomeEffects.critChanceBonus);
+    const critical = criticalChance > 0 && Math.random() < criticalChance;
+    const criticalDamage = Math.max(1.6, profile.criticalDamageMultiplier);
+    const baseDamage = 4 * formationEffects.damageMultiplier *
+      upgradeEffects.damageMultiplier * evo8Scale.damageMultiplier *
+      biomeEffects.damageMultiplier;
     const primaryDamage =
       baseDamage *
       profile.damageMultiplier *
       (gaiaScale?.damageMultiplier ?? 1) *
-      (critical ? profile.criticalDamageMultiplier : 1);
+      (critical ? criticalDamage : 1);
     const overdriveEffects = projectCombatOverdriveEffects({
       active: combatOverdriveRef.current.active,
     });
@@ -7431,12 +7709,16 @@ export const EnergySwarmGame: React.FC = () => {
       attackSignature: signature,
       attackShape: profile.shape,
       rotation: angle,
-      pushMultiplier: profile.pushMultiplier,
-      slowDurationMs: profile.slowDurationMs,
-      splashRadius: profile.splashRadius,
-      splashDamageMultiplier: profile.splashDamageMultiplier,
-      magneticPullRadius: profile.magneticPullRadius,
-      magneticPullStrength: profile.magneticPullStrength,
+      pushMultiplier: profile.pushMultiplier * signatureScale,
+      slowDurationMs: profile.slowDurationMs * signatureScale *
+        upgradeEffects.slowMultiplier,
+      splashRadius: profile.splashRadius * signatureScale *
+        upgradeEffects.splashRadiusMultiplier,
+      splashDamageMultiplier: profile.splashDamageMultiplier *
+        upgradeEffects.splashDamageMultiplier,
+      magneticPullRadius: profile.magneticPullRadius * signatureScale,
+      magneticPullStrength: profile.magneticPullStrength * signatureScale,
+      pierceRemaining: upgradeEffects.pierce,
       supportShieldRestore,
       isCriticalShot: echo ? false : critical,
       };
@@ -7472,22 +7754,24 @@ export const EnergySwarmGame: React.FC = () => {
       }
     }
 
+    // EVO8 bodies E5 and E8 open the volley with one or two side shots.
+    for (let side = 0; side < evo8Scale.sideShots; side += 1) {
+      if (projectilesRef.current.length >= MAX_PROJECTILES) break;
+      projectilesRef.current.push(makeProjectile(
+        baseAngle + (side === 0 ? 0.16 : -0.16),
+        evo8Scale.sideShotDamage, 0.98, 0.8, true));
+    }
+
     // H2NOVA turns a small portion of each firing cycle into shield support.
     if (supportShieldRestore > 0) {
-      const shieldMax =
-        SHIELD_MAX +
-        (upgradesLevel.hydrogen_deflector || 0) * 15 +
-        (activeRunUpgradesRef.current.foton_integrity || 0) * 30;
-      shieldRef.current = Math.min(
-        shieldMax,
-        shieldRef.current + supportShieldRestore,
-      );
+      restoreShield(supportShieldRestore);
     }
 
     member.shootCooldown =
       profile.cooldownFrames *
       (gaiaScale?.cooldownMultiplier ?? 1) *
-      (activeFormationRef.current === FormationType.CIRCLE ? 0.78 : 1);
+      evo8Scale.cooldownMultiplier * upgradeEffects.cooldownMultiplier *
+      biomeEffects.cooldownMultiplier;
     playShootSound();
 
     const recoilForce =
@@ -7658,7 +7942,8 @@ export const EnergySwarmGame: React.FC = () => {
     return Math.round(
       baseReward *
         (enemy.milestoneRewardMultiplier ?? 1) *
-        (enemy.evolvedRewardMultiplier ?? 1),
+        (enemy.evolvedRewardMultiplier ?? 1) *
+        projectBiomeEffects(activeBiome).scoreMultiplier,
     );
   };
 
@@ -7864,14 +8149,21 @@ export const EnergySwarmGame: React.FC = () => {
           proj.y,
           proj.size + 2,
           (enemy) => !enemy.isDead &&
+            !proj.pierceHitIds?.includes(enemy.id) &&
             (!proj.convergenceTargetId || enemy.id === proj.convergenceTargetId),
         );
         const enemy = collision.item;
 
         if (enemy && collision.entry) {
           const collisionOrder = collision.entry.order;
-            // SINGLE IMPACT DETECTED! Kill projectile instantly
-            proj.life = 0;
+            // SINGLE IMPACT DETECTED! Kill projectile instantly, unless a
+            // piercing lance still has enemies left to go through.
+            if ((proj.pierceRemaining ?? 0) > 0 && !enemy.isBoss) {
+              proj.pierceRemaining = (proj.pierceRemaining ?? 0) - 1;
+              (proj.pierceHitIds ??= []).push(enemy.id);
+            } else {
+              proj.life = 0;
+            }
             if (!proj.convergenceTargetId) observeLegacyPlayerHit(proj, "LEGACY_ENEMY");
 
             // Compute damage modifiers and status flags
@@ -7973,11 +8265,49 @@ export const EnergySwarmGame: React.FC = () => {
               }
             }
 
-            // Normal chance of critical visual overlay
-            if (proj.affinity === "quantum" && !isShieldBlock) {
-              // Quantum base projectiles have 22% crit, already factored in shootFromSwarm.
-              // We'll mark as critical for feedback if damageFactor is higher.
-              if (proj.damage > 5.0) isCrit = true;
+
+            // ES-14B energy reaction: amplifies THIS shot before it resolves,
+            // so damage, deaths, loot and boss rules keep a single pipeline.
+            const nowMs = timeElapsedRef.current;
+            const overloaded = isOverloaded();
+            const energyReaction = proj.convergenceTargetId || isShieldBlock
+              ? null
+              : resolveEnergyReaction({
+                  mark: enemy.reactionMark,
+                  energyId: proj.energyId,
+                  nowMs,
+                  enemyReadyAtMs: enemy.reactionReadyAtMs ?? 0,
+                  fieldReadyAtMs: reactionFieldReadyAtMsRef.current,
+                  overload: overloaded,
+                });
+            if (energyReaction) {
+              const power = overloaded ? OVERLOAD_POWER : 1;
+              damageToApply *= energyReaction.damageMultiplier * power;
+              if (energyReaction.radius > (proj.splashRadius ?? 0)) {
+                proj.splashRadius = energyReaction.radius;
+              }
+              proj.splashDamageMultiplier = Math.max(
+                proj.splashDamageMultiplier ?? 0, energyReaction.areaDamage);
+              if (energyReaction.pull > 0) {
+                proj.magneticPullRadius = Math.max(
+                  proj.magneticPullRadius ?? 0, energyReaction.radius);
+                proj.magneticPullStrength = Math.max(
+                  proj.magneticPullStrength ?? 0, energyReaction.pull);
+              }
+              proj.slowDurationMs = Math.max(
+                proj.slowDurationMs ?? 0, energyReaction.slowMs);
+              if (energyReaction.shieldRestore > 0) {
+                restoreShield(energyReaction.shieldRestore *
+                  projectBiomeEffects(activeBiome).shieldRecoveryMultiplier);
+              }
+              enemy.reactionMark = undefined;
+              enemy.reactionReadyAtMs = nowMs +
+                REACTION_ENEMY_COOLDOWN_MS * (overloaded ? 0.5 : 1);
+              reactionFieldReadyAtMsRef.current = nowMs + REACTION_FIELD_COOLDOWN_MS;
+              presentEnergyReaction(energyReaction, enemy.x, enemy.y);
+            } else if (proj.energyId && proj.energyId !== "GAIA" &&
+                !proj.convergenceTargetId) {
+              enemy.reactionMark = { energyId: proj.energyId, atMs: nowMs };
             }
 
             // Apply direct damage
@@ -7993,13 +8323,18 @@ export const EnergySwarmGame: React.FC = () => {
             }
 
             // Hit-Stop time-lag freezing (Section 6)
+            // ES-14B: the freeze is reserved for hits that decide something.
+            // It used to fire on every TERMO/ATON shot, up to a fifth of the
+            // time, which read as dropped frames instead of weight.
             const isHeavyAffinity = proj.affinity === "nuclear" || proj.affinity === "thermal";
-            if ((isHeavyAffinity || isCrit) && hitStopCooldownTimerRef.current <= 0) {
+            const isDecisiveHit = Boolean(energyReaction) ||
+              (enemy.isBoss ? isCrit : enemy.health <= 0 && (isCrit || isHeavyAffinity));
+            if (isDecisiveHit && hitStopCooldownTimerRef.current <= 0) {
               const isBoss = enemy.isBoss;
               hitStopTimerRef.current = isBoss ? 60 : 40; // 60ms for boss, 40ms for standard
-              hitStopCooldownTimerRef.current = 150; // 150ms cooldown
+              hitStopCooldownTimerRef.current = 650;
               playHeavyImpactSound();
-              screenShakeRef.current = Math.max(screenShakeRef.current, isBoss ? 15 : 7.5);
+              screenShakeRef.current = Math.max(screenShakeRef.current, isBoss ? 12 : 6);
             }
 
             // Trigger visual and auditory combat feedback (Section 4)
@@ -8063,6 +8398,7 @@ export const EnergySwarmGame: React.FC = () => {
               (proj.pushMultiplier ?? 1);
             enemy.x += Math.cos(projAngle) * pushFactor;
             enemy.y += Math.sin(projAngle) * pushFactor;
+            if (enemy.isBoss && pushFactor > 0) keepBossInArena(enemy);
             relocateSpatialIndexEntry(
               enemyCollisionIndex,
               collisionOrder,
@@ -8132,6 +8468,19 @@ export const EnergySwarmGame: React.FC = () => {
                   const commandLinkPulseSourceHealthBeforeSplashHit = otherEnemy.health;
                   otherEnemy.health -= splashDamage;
                   otherEnemy.flashTicks = 4;
+                  if (energyReaction && !otherEnemy.isBoss) {
+                    if (energyReaction.slowMs > 0) {
+                      otherEnemy.slowTimer = Math.max(
+                        otherEnemy.slowTimer ?? 0, energyReaction.slowMs);
+                    }
+                    if (energyReaction.push > 0) {
+                      const pushX = otherEnemy.x - enemy.x;
+                      const pushY = otherEnemy.y - enemy.y;
+                      const pushD = Math.hypot(pushX, pushY) || 1;
+                      otherEnemy.x += (pushX / pushD) * energyReaction.push;
+                      otherEnemy.y += (pushY / pushD) * energyReaction.push;
+                    }
+                  }
 
                   if (otherEnemy.isBoss) {
                     setBossHp(Math.max(0, otherEnemy.health));
@@ -8336,6 +8685,9 @@ export const EnergySwarmGame: React.FC = () => {
             }
         }
       } else {
+        // Guard formations answer hostile fire with their own bodies.
+        if (tryFormationGuard(proj)) return;
+
         // Enemy projectiles vs Player core
         const dx = proj.x - playerPosRef.current.x;
         const dy = proj.y - playerPosRef.current.y;
@@ -8406,6 +8758,123 @@ export const EnergySwarmGame: React.FC = () => {
     });
 
     collisionEnemyIndexRef.current = null;
+  };
+
+  /** Mobile bosses may stagger under fire, but never out of the arena. */
+  const keepBossInArena = (boss: Enemy) => {
+    if (bossIntroTimeRef.current !== null) return;
+    boss.x = Math.max(16, Math.min(WORLD_WIDTH - 16, boss.x));
+    boss.y = Math.max(16, Math.min(WORLD_HEIGHT - 16, boss.y));
+  };
+
+  // --- FORMATION VERBS (ES-14B) ---
+  /** LINE absorbs a shot, V_SHAPE sends it back. One charge per ORBI. */
+  const tryFormationGuard = (shot: Projectile): boolean => {
+    const verb = FORMATION_VERBS[activeFormationRef.current];
+    const cooldown = GUARD_COOLDOWN_MS[verb];
+    if (cooldown === undefined) return false;
+    // Lava patches, trails and mines are ground hazards, not shots.
+    if (Math.hypot(shot.vx, shot.vy) < 0.6) return false;
+    const now = timeElapsedRef.current;
+    for (const member of swarmRef.current) {
+      if ((member.guardReadyAtMs ?? 0) > now) continue;
+      const dx = shot.x - member.x;
+      const dy = shot.y - member.y;
+      const reach = member.size + shot.size + 5;
+      if (dx * dx + dy * dy > reach * reach) continue;
+      member.guardReadyAtMs = now + cooldown;
+      member.flashTicks = 4;
+      pushShockwave(shockwavesRef.current, member.x, member.y, member.color, 30, 260, 3);
+      playShieldDeflectSound();
+      if (verb === "REFLECT") {
+        shot.fromPlayer = true;
+        shot.vx *= -1.35;
+        shot.vy *= -1.35;
+        shot.damage *= 1.5;
+        shot.color = member.color;
+        shot.energyId = member.energyId;
+        shot.affinity = member.affinity;
+        shot.life = Math.max(shot.life, 1200);
+      } else {
+        shot.life = 0;
+      }
+      return true;
+    }
+    return false;
+  };
+
+  /** DELTA pushes the nearby crowd away with a periodic orbital pulse. */
+  const updateFormationRepel = () => {
+    if (FORMATION_VERBS[activeFormationRef.current] !== "REPEL") return;
+    const now = timeElapsedRef.current;
+    if (now < repelReadyAtMsRef.current) return;
+    const { x, y } = playerPosRef.current;
+    let touched = false;
+    for (const enemy of enemiesRef.current) {
+      if (enemy.isDead || enemy.isBoss) continue;
+      const dx = enemy.x - x;
+      const dy = enemy.y - y;
+      const distance = Math.hypot(dx, dy) || 1;
+      if (distance > REPEL_RADIUS + enemy.size) continue;
+      touched = true;
+      const force = REPEL_FORCE * (1.25 - distance / (REPEL_RADIUS * 2));
+      enemy.x = Math.max(16, Math.min(WORLD_WIDTH - 16, enemy.x + (dx / distance) * force));
+      enemy.y = Math.max(16, Math.min(WORLD_HEIGHT - 16, enemy.y + (dy / distance) * force));
+      // Never lethal here: kills always go through the impact pipeline.
+      enemy.health = Math.max(1, enemy.health - REPEL_DAMAGE);
+      enemy.flashTicks = 4;
+    }
+    if (!touched) return;
+    repelReadyAtMsRef.current = now + REPEL_INTERVAL_MS;
+    pushShockwave(shockwavesRef.current, x, y, "#a78bfa", REPEL_RADIUS, 420, 6);
+    playDisruptorPulseSound();
+  };
+
+  /**
+   * The last one or two hostiles close in instead of circling out of range.
+   * Infinite sectors end when the field is clear, and hunting a lone native
+   * across the map was the least fun way to finish one.
+   */
+  const updateStragglers = (delta: number, enemyBudget: number) => {
+    const pending = !waveActiveRef.current || bossActiveRef.current ||
+      waveBudgetSpawnedRef.current < enemyBudget ||
+      countLivingEnemies(enemiesRef.current) > 2;
+    stragglerMsRef.current = pending ? 0 : stragglerMsRef.current + delta;
+    if (stragglerMsRef.current < STRAGGLER_GRACE_MS) return;
+    for (const enemy of enemiesRef.current) {
+      if (enemy.isDead || enemy.isBoss) continue;
+      const dx = playerPosRef.current.x - enemy.x;
+      const dy = playerPosRef.current.y - enemy.y;
+      const distance = Math.hypot(dx, dy) || 1;
+      if (distance < 210) continue;
+      const step = 1.5 * (delta / 16.6);
+      enemy.x += (dx / distance) * step;
+      enemy.y += (dy / distance) * step;
+    }
+  };
+
+  const presentEnergyReaction = (
+    energyReaction: NonNullable<ReturnType<typeof resolveEnergyReaction>>,
+    x: number,
+    y: number,
+  ) => {
+    const first = !discoveredReactionsRef.current.has(energyReaction.id);
+    discoveredReactionsRef.current.add(energyReaction.id);
+    const label = energyReaction.name[language === "es" ? "es" : "en"];
+    pushShockwave(shockwavesRef.current, x, y, energyReaction.color,
+      Math.max(46, energyReaction.radius), 460, first ? 8 : 5);
+    triggerExplosion(
+      particlesRef.current,
+      getQualityConfig(stats.qualityPreset).maxParticles,
+      ParticleType.FUSION, x, y, energyReaction.color, first ? 22 : 12, 2.6);
+    addFloatingText(first ? `${label}!` : label, x, y - 30, energyReaction.color);
+    playEnergyReactionSound(energyReaction.id);
+    screenShakeRef.current = Math.max(screenShakeRef.current, first ? 10 : 5);
+    if (first) {
+      postDialogue("SYSTEM", language === "es"
+        ? `Reacción descubierta: ${label} (${energyReaction.pair.join(" + ")}).`
+        : `Reaction discovered: ${label} (${energyReaction.pair.join(" + ")}).`);
+    }
   };
 
   // --- SPAWN SPLITTED ENEMY PARTS ---
@@ -8509,13 +8978,30 @@ export const EnergySwarmGame: React.FC = () => {
     const damageMultiplier =
       rematch
         ? (bossRef.current?.milestoneDamageMultiplier ?? 1)
-        : 1;
+        : BOSS_FEROCITY;
     damagePlayer(dmg * damageMultiplier);
   };
 
   // --- DAMAGE PLAYER CORE ENGINE ---
   const damagePlayer = (dmg: number) => {
     if (invincibilityTimerRef.current > 0) return;
+
+    if (isPerfectShift(timeElapsedRef.current, lastFormationChangeMsRef.current)) {
+      const { x, y } = playerPosRef.current;
+      lastFormationChangeMsRef.current = null;
+      invincibilityTimerRef.current = PERFECT_SHIFT_GRACE_MS;
+      slowMotionMsRef.current = 420;
+      combatResonanceRef.current = {
+        ...combatResonanceRef.current,
+        resonance: Math.min(100,
+          combatResonanceRef.current.resonance + PERFECT_SHIFT_RESONANCE),
+      };
+      pushShockwave(shockwavesRef.current, x, y, "#fef08a", 190, 620, 9);
+      playCriticalHitSound();
+      addFloatingText(language === "es" ? "CAMBIO PERFECTO" : "PERFECT SHIFT",
+        x, y - 44, "#fef08a");
+      return;
+    }
 
     // Apply shield reduction adjusted for active formation defense multipliers
     const defenseMod = FORMATIONS[activeFormationRef.current].shieldMod; // e.g. +0.25 (which means -25% damage taken)
@@ -8905,58 +9391,6 @@ export const EnergySwarmGame: React.FC = () => {
         canvas.dataset.pyraLavaDredgerCount=String(dredgers);
         canvas.dataset.pyraCinderlingCount=String(cinderlings);
         canvas.dataset.pyraCalderaSeraphCount=String(seraphs);
-        // Read-only, CI-exclusive view of the genuine Campaign bossRef.
-        if (import.meta.env.MODE === "pyra-e2e") {
-          const liveBoss = bossRef.current?.type === EnemyType.BOSS_SOLFERNAX
-            ? bossRef.current : null;
-          canvas.dataset.pyraE2eBossId = liveBoss?.id ?? "NONE";
-          canvas.dataset.pyraE2eBossStage =
-            liveBoss?.solfernaxAttack?.stage ?? "NONE";
-          canvas.dataset.pyraE2eBossPhase =
-            String(liveBoss?.solfernaxAttack?.phase ?? 0);
-          canvas.dataset.pyraE2eBossHealth =
-            String(liveBoss?.health ?? 0);
-          canvas.dataset.pyraE2eBossMaxHealth =
-            String(liveBoss?.maxHealth ?? 0);
-          canvas.dataset.pyraE2eBossIntro =
-            String(liveBoss !== null && bossIntroTimeRef.current !== null);
-          canvas.dataset.pyraE2eCinematic =
-            String(bossDefeatedSequenceActiveRef.current);
-          canvas.dataset.pyraE2eRuntimeMode =
-            runtimeProgressionRef.current.mode;
-          canvas.dataset.pyraE2eWave = String(currentWaveRef.current);
-          canvas.dataset.pyraE2eSwarmSize = String(swarmRef.current.length);
-          canvas.dataset.pyraE2eShield = String(shieldRef.current);
-          canvas.dataset.pyraE2eShots =
-            String(collisionTracePlayerShotRef.current);
-          canvas.dataset.pyraE2eDamageDealt = String(bossDamageDealtRef.current);
-          canvas.dataset.pyraE2eDefeats =
-            String(runEnemiesDestroyedRef.current);
-          canvas.dataset.pyraE2eVictoryCommitted =
-            String(runCommitLedgerRef.current.campaignVictoryCommitted);
-          canvas.dataset.pyraE2eVictoryCount =
-            String(statsRef.current?.totalVictories ?? 0);
-          // Diagnostic readouts: why the original swarm stops acquiring targets.
-          canvas.dataset.pyraE2eBossX = String(liveBoss?.x ?? 0);
-          canvas.dataset.pyraE2eBossY = String(liveBoss?.y ?? 0);
-          canvas.dataset.pyraE2ePlayerX = String(playerPosRef.current.x);
-          canvas.dataset.pyraE2ePlayerY = String(playerPosRef.current.y);
-          canvas.dataset.pyraE2eWaveActive = String(waveActiveRef.current);
-          canvas.dataset.pyraE2eBossInEnemies = String(
-            Boolean(liveBoss && enemiesRef.current.includes(liveBoss))
-          );
-          canvas.dataset.pyraE2eNearestFollower = String(
-            liveBoss && swarmRef.current.length
-              ? Math.min(...swarmRef.current.map(m =>
-                  Math.hypot(m.x-liveBoss.x,m.y-liveBoss.y)))
-              : -1
-          );
-          canvas.dataset.pyraE2eMinCooldown = String(
-            swarmRef.current.length
-              ? Math.min(...swarmRef.current.map(m => m.shootCooldown))
-              : -1
-          );
-        }
       }else{
         delete canvas.dataset.pyraLandmark;
         delete canvas.dataset.pyraEmberSkaterCount;
@@ -8964,6 +9398,59 @@ export const EnergySwarmGame: React.FC = () => {
         delete canvas.dataset.pyraLavaDredgerCount;
         delete canvas.dataset.pyraCinderlingCount;
         delete canvas.dataset.pyraCalderaSeraphCount;
+      }
+      // ES-14C: outside the PYRA branch, because victory now crosses worlds.
+      // Read-only, CI-exclusive view of the genuine Campaign bossRef.
+      if (import.meta.env.MODE === "pyra-e2e") {
+        const liveBoss = bossRef.current?.type === EnemyType.BOSS_SOLFERNAX
+          ? bossRef.current : null;
+        canvas.dataset.pyraE2eBossId = liveBoss?.id ?? "NONE";
+        canvas.dataset.pyraE2eBossStage =
+          liveBoss?.solfernaxAttack?.stage ?? "NONE";
+        canvas.dataset.pyraE2eBossPhase =
+          String(liveBoss?.solfernaxAttack?.phase ?? 0);
+        canvas.dataset.pyraE2eBossHealth =
+          String(liveBoss?.health ?? 0);
+        canvas.dataset.pyraE2eBossMaxHealth =
+          String(liveBoss?.maxHealth ?? 0);
+        canvas.dataset.pyraE2eBossIntro =
+          String(liveBoss !== null && bossIntroTimeRef.current !== null);
+        canvas.dataset.pyraE2eCinematic =
+          String(bossDefeatedSequenceActiveRef.current);
+        canvas.dataset.pyraE2eRuntimeMode =
+          runtimeProgressionRef.current.mode;
+        canvas.dataset.pyraE2eWave = String(currentWaveRef.current);
+        canvas.dataset.pyraE2eSwarmSize = String(swarmRef.current.length);
+        canvas.dataset.pyraE2eShield = String(shieldRef.current);
+        canvas.dataset.pyraE2eShots =
+          String(collisionTracePlayerShotRef.current);
+        canvas.dataset.pyraE2eDamageDealt = String(bossDamageDealtRef.current);
+        canvas.dataset.pyraE2eDefeats =
+          String(runEnemiesDestroyedRef.current);
+        canvas.dataset.pyraE2eVictoryCommitted =
+          String(runCommitLedgerRef.current.campaignVictoryCommitted);
+        canvas.dataset.pyraE2eVictoryCount =
+          String(statsRef.current?.totalVictories ?? 0);
+        // Diagnostic readouts: why the original swarm stops acquiring targets.
+        canvas.dataset.pyraE2eBossX = String(liveBoss?.x ?? 0);
+        canvas.dataset.pyraE2eBossY = String(liveBoss?.y ?? 0);
+        canvas.dataset.pyraE2ePlayerX = String(playerPosRef.current.x);
+        canvas.dataset.pyraE2ePlayerY = String(playerPosRef.current.y);
+        canvas.dataset.pyraE2eWaveActive = String(waveActiveRef.current);
+        canvas.dataset.pyraE2eBossInEnemies = String(
+          Boolean(liveBoss && enemiesRef.current.includes(liveBoss))
+        );
+        canvas.dataset.pyraE2eNearestFollower = String(
+          liveBoss && swarmRef.current.length
+            ? Math.min(...swarmRef.current.map(m =>
+                Math.hypot(m.x-liveBoss.x,m.y-liveBoss.y)))
+            : -1
+        );
+        canvas.dataset.pyraE2eMinCooldown = String(
+          swarmRef.current.length
+            ? Math.min(...swarmRef.current.map(m => m.shootCooldown))
+            : -1
+        );
       }
       if(ferrumActive){
         canvas.dataset.ferrumShadeGearCount=String(gear);
@@ -9050,6 +9537,7 @@ export const EnergySwarmGame: React.FC = () => {
 
     // 3. Draw active shooter projectiles
     drawProjectilesList(ctx, projectilesRef.current);
+    drawShockwaves(ctx, shockwavesRef.current);
 
     const flashProfile =
       projectFlashAccessibility(
@@ -9232,6 +9720,12 @@ export const EnergySwarmGame: React.FC = () => {
       fotonThreatDirectionRef.current,
       runOrbiAcquiredRef.current,
       energyThrusterPoseRef.current.bankRadians,
+    );
+    drawOverloadMeter(
+      ctx, playerPosRef.current.x, playerPosRef.current.y,
+      fusionEnergyRef.current / 100,
+      (overloadUntilMsRef.current - timeElapsedRef.current) / OVERLOAD_DURATION_MS,
+      timeElapsedRef.current,
     );
     // World-space charge filaments and short electric stroke over ENERGY.
     drawOrbiConvergence(
@@ -9757,7 +10251,7 @@ export const EnergySwarmGame: React.FC = () => {
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,
       setActiveThreatIntel, triggerFormationChange, handleOverdriveActivation,
       startCampaignGame, startWorldRouteGame, startFerrumWorldRouteGame,
-      startPyraWorldRouteGame,
+      startPyraWorldRouteGame, startInfiniteGame,
       createEnemyIndex: (items: Enemy[]) => buildSpatialIndex(items, {
         cellSize: ENEMY_SPATIAL_CELL_SIZE,
         getX: (enemy) => enemy.x,
@@ -9871,6 +10365,7 @@ export const EnergySwarmGame: React.FC = () => {
           onStartWorldRoute={startWorldRouteGame}
           onStartFerrumRoute={startFerrumWorldRouteGame}
           onStartPyraRoute={startPyraWorldRouteGame}
+          onStartInfinite={startInfiniteGame}
           onStartScoreAttack={() => {
             void startGameWithMode("SCORE_ATTACK");
           }}
@@ -9907,9 +10402,7 @@ export const EnergySwarmGame: React.FC = () => {
       {isPlaying && isPaused && !isPhotoMode && mobilePanel === "closed" && (
         <PauseMenu
           onResume={togglePause}
-          onRestart={() => {
-            void startGameWithMode(presentationMode);
-          }}
+          onRestart={restartRun}
           onEnterPhotoMode={enterPhotoMode}
           onExitToMenu={() => {
             stopBgm();
@@ -9981,9 +10474,7 @@ export const EnergySwarmGame: React.FC = () => {
           infiniteMinibossesDefeated={stats.infiniteMinibossesDefeated}
           infiniteBossRematchesDefeated={stats.infiniteBossRematchesDefeated}
           recentRunArchive={stats.recentRunArchive}
-          onRestart={() => {
-            void startGameWithMode(presentationMode);
-          }}
+          onRestart={restartRun}
           onExitToMenu={() => {
             setIsPlaying(false);
             setIsGameOver(false);

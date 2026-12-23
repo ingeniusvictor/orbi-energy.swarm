@@ -23,28 +23,28 @@ const FORMATION_BRIEFS: Record<FormationType, {
   en: { name: string; shape: string; effect: string; tradeoff: string };
 }> = {
   [FormationType.LINE]: {
-    es: { name: "Línea de Asalto", shape: "Anillos orbitales defensivos", effect: "25% menos daño recibido", tradeoff: "Prioriza la supervivencia" },
-    en: { name: "Assault Line", shape: "Defensive orbital rings", effect: "25% less incoming damage", tradeoff: "Prioritizes survival" },
+    es: { name: "Línea de Asalto", shape: "Anillos orbitales defensivos", effect: "Tus ORBI bloquean disparos con el cuerpo; 25% menos daño recibido", tradeoff: "10% menos daño de disparo" },
+    en: { name: "Assault Line", shape: "Defensive orbital rings", effect: "Your ORBI body-block shots; 25% less incoming damage", tradeoff: "10% less shot damage" },
   },
   [FormationType.CIRCLE]: {
-    es: { name: "Círculo Colector", shape: "Matriz estelar de cinco puntas", effect: "Proyectiles 15% más rápidos", tradeoff: "15% más daño recibido" },
-    en: { name: "Collector Circle", shape: "Five-point star matrix", effect: "15% faster projectiles", tradeoff: "15% more incoming damage" },
+    es: { name: "Círculo Colector", shape: "Matriz estelar de cinco puntas", effect: "30% más daño; proyectiles 15% más rápidos", tradeoff: "15% más daño recibido" },
+    en: { name: "Collector Circle", shape: "Five-point star matrix", effect: "30% more damage; 15% faster projectiles", tradeoff: "15% more incoming damage" },
   },
   [FormationType.DELTA]: {
-    es: { name: "Delta Convergente", shape: "Espiral orbital dinámica", effect: "Cobertura de posiciones en espiral", tradeoff: "Proyectiles 10% más lentos" },
-    en: { name: "Convergent Delta", shape: "Dynamic orbital spiral", effect: "Spiral position coverage", tradeoff: "10% slower projectiles" },
+    es: { name: "Delta Convergente", shape: "Espiral orbital dinámica", effect: "Un pulso empuja a los enemigos cercanos cada 2,4 s; 10% más daño", tradeoff: "Proyectiles 10% más lentos" },
+    en: { name: "Convergent Delta", shape: "Dynamic orbital spiral", effect: "A pulse shoves nearby enemies every 2.4 s; 10% more damage", tradeoff: "10% slower projectiles" },
   },
   [FormationType.SHIELD]: {
-    es: { name: "Escudo Protector", shape: "Halo de interceptación exterior", effect: "Proyectiles 20% más rápidos", tradeoff: "15% más daño recibido" },
-    en: { name: "Protective Shield", shape: "Outer interception halo", effect: "20% faster projectiles", tradeoff: "15% more incoming damage" },
+    es: { name: "Escudo Protector", shape: "Halo de interceptación exterior", effect: "Mayor alcance de disparo; 15% más daño; +10% crítico", tradeoff: "15% más daño recibido; 5% más lento" },
+    en: { name: "Protective Shield", shape: "Outer interception halo", effect: "Longer firing range; 15% more damage; +10% critical", tradeoff: "15% more incoming damage; 5% slower" },
   },
   [FormationType.V_SHAPE]: {
-    es: { name: "Guardia Cruzada", shape: "Cuatro brazos diagonales en X", effect: "30% menos daño recibido", tradeoff: "Movimiento 10% más lento" },
-    en: { name: "Cross Guard", shape: "Four diagonal X-shaped arms", effect: "30% less incoming damage", tradeoff: "10% slower movement" },
+    es: { name: "Guardia Cruzada", shape: "Cuatro brazos diagonales en X", effect: "Tus ORBI devuelven disparos al enemigo; 30% menos daño recibido", tradeoff: "Movimiento 10% más lento" },
+    en: { name: "Cross Guard", shape: "Four diagonal X-shaped arms", effect: "Your ORBI reflect shots back; 30% less incoming damage", tradeoff: "10% slower movement" },
   },
   [FormationType.SCATTERED]: {
-    es: { name: "Delta Concéntrica", shape: "Triángulos anidados: 3 / 9 / 18", effect: "10% menos daño recibido; +15% movilidad", tradeoff: "Requiere espacio cerca de los bordes" },
-    en: { name: "Concentric Delta", shape: "Nested triangles: 3 / 9 / 18", effect: "10% less incoming damage; +15% movement", tradeoff: "Needs room near map edges" },
+    es: { name: "Delta Concéntrica", shape: "Triángulos anidados: 3 / 9 / 18", effect: "+20% crítico; +15% movilidad; 10% menos daño recibido", tradeoff: "Requiere espacio cerca de los bordes" },
+    en: { name: "Concentric Delta", shape: "Nested triangles: 3 / 9 / 18", effect: "+20% critical; +15% movement; 10% less incoming damage", tradeoff: "Needs room near map edges" },
   },
 };
 

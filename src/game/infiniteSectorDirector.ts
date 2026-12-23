@@ -153,7 +153,9 @@ const getTierIndex = (tier: InfiniteProgressionTier) => {
 };
 
 const getMilestone = (sector: number) => {
-  if (sector % 25 === 0) {
+  // ES-14C: a boss every ten sectors. Waiting until 25 meant about half an
+  // hour of Infinite before the first one.
+  if (sector % 25 === 0 || sector % 10 === 0) {
     return {
       kind: "BOSS_REMATCH" as const,
       id: `devourer-rematch-${sector}`,

@@ -11,7 +11,8 @@ import {
   createInfiniteRuntimeWaveDescriptor,
 } from "../src/game/runtimeWaveDescriptor.ts";
 
-test("campaign projection preserves the legacy health curve and leaves all new combat axes neutral", () => {
+test("campaign projection preserves the legacy health curve and grows bolder from sector four", () => {
+  let previousAxes = [1, 1, 1];
   for (let sector = 1; sector <= 10; sector += 1) {
     const descriptor =
       createCampaignRuntimeWaveDescriptor(sector);
@@ -23,12 +24,18 @@ test("campaign projection preserves the legacy health curve and leaves all new c
       projection.enemyHealthMultiplier,
       descriptor.pressure.legacyDifficultyMultiplier ?? 1,
     );
-    assert.equal(
+    const axes = [
       projection.enemyMovementSpeedMultiplier,
-      1,
-    );
-    assert.equal(projection.contactDamageMultiplier, 1);
-    assert.equal(projection.enemyAttackRateMultiplier, 1);
+      projection.contactDamageMultiplier,
+      projection.enemyAttackRateMultiplier,
+    ];
+    if (sector <= 3) {
+      assert.deepEqual(axes, [1, 1, 1]);
+    } else {
+      assert.ok(axes.every((value, index) => value > previousAxes[index]), `sector ${sector}`);
+      assert.ok(axes.every((value) => value <= 2));
+    }
+    previousAxes = axes;
     assert.equal(projection.resourceValueMultiplier, 1);
     assert.equal(projection.projectileBudget, null);
     assert.equal(projection.spawnSafetyRadius, 150);

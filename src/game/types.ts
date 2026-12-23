@@ -127,6 +127,8 @@ export type OrbiAttackShape =
   | "SYNTHESIS";
 
 export interface OrbiMember {
+  /** Simulation time when this ORBI can intercept or reflect again. */
+  guardReadyAtMs?: number;
   id: string;
   type: OrbiType;
   name: string;
@@ -218,6 +220,9 @@ export type BossChassisId = "DEVOURER" | "TITAN_CORE" | "WORM_SEGMENTS" | "ASTER
 export type BossEncounterStage = "PRIMARY" | "RAID_ESCALATION";
 
 export interface Enemy {
+  /** Last energy that struck this enemy, for energy reactions. */
+  reactionMark?: { energyId: OrbiEnergyId; atMs: number };
+  reactionReadyAtMs?: number;
   id: string;
   type: EnemyType;
   x: number;
@@ -300,6 +305,9 @@ export interface Enemy {
 }
 
 export interface Projectile {
+  /** Enemies this shot can still go through, and the ones it already hit. */
+  pierceRemaining?: number;
+  pierceHitIds?: string[];
   id: string;
   x: number;
   y: number;

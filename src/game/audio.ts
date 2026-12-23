@@ -953,3 +953,53 @@ export const playOrbiConvergenceSound = (phase: "CHARGE" | "FIRE") => {
   osc.connect(gain); gain.connect(ctx.destination);
   osc.start(now); osc.stop(now + duration);
 };
+
+const REACTION_ROOT_HZ: Record<string, number> = {
+  STEAM: 392, RAIL: 587.33, FIRESTORM: 293.66, FUEL_CELL: 523.25,
+  FISSION: 246.94, ELECTROLYSIS: 493.88, PRISM: 659.25, COLLAPSE: 220,
+  TEMPEST: 440, METEOR: 261.63, SONIC: 698.46, SUPERCONDUCTOR: 554.37,
+};
+
+/** ES-14B — each energy reaction answers with its own two-note interval. */
+export const playEnergyReactionSound = (id: string) => {
+  const ctx = initAudio();
+  if (!ctx || isMuted || !soundEffectsEnabled) return;
+  const now = ctx.currentTime;
+  const root = REACTION_ROOT_HZ[id] ?? 440;
+  [1, 1.5].forEach((ratio, index) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const start = now + index * 0.045;
+    osc.type = index === 0 ? "triangle" : "sine";
+    osc.frequency.setValueAtTime(root * ratio, start);
+    osc.frequency.exponentialRampToValueAtTime(root * ratio * 1.5, start + 0.12);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(0.07, start + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.26);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + 0.28);
+  });
+};
+
+/** ES-14B — rising chord for Elemental Overload, distinct from Overdrive. */
+export const playEnergyOverloadSound = () => {
+  const ctx = initAudio();
+  if (!ctx || isMuted || !soundEffectsEnabled) return;
+  const now = ctx.currentTime;
+  [261.63, 392, 523.25, 783.99].forEach((frequency, index) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const start = now + index * 0.07;
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(frequency, start);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(0.09, start + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.6);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + 0.62);
+  });
+};

@@ -74,7 +74,7 @@ test("J2C-B preserves projectile budget and existing resolved damage ordering", 
     "gaiaScale?.damageMultiplier ?? 1",
   );
   const criticalDamageIndex = shootSource.indexOf(
-    "critical ? profile.criticalDamageMultiplier : 1",
+    "critical ? criticalDamage : 1",
   );
   const adjustedDamageIndex = shootSource.indexOf(
     "const overdriveAdjustedDamage =",

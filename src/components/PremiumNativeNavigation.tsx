@@ -33,6 +33,7 @@ interface Props {
   nanoCredits?: number;
   purifiedEnergy?: number;
   hasInfiniteRecord: boolean;
+  onInfinite: () => void;
   audioMuted: boolean;
   musicEnabled: boolean;
   soundEffectsEnabled: boolean;
@@ -52,12 +53,12 @@ const pages = [
 ] as const;
 
 const formations = [
-  { key: "01", Icon: Target, es: "Línea de Asalto", en: "Assault Line", descEs: "Presión frontal", descEn: "Forward pressure" },
-  { key: "02", Icon: Orbit, es: "Círculo Colector", en: "Collector Circle", descEs: "Protección orbital", descEn: "Orbital protection" },
-  { key: "03", Icon: Zap, es: "Delta Convergente", en: "Convergent Delta", descEs: "Ataque enfocado", descEn: "Focused attack" },
-  { key: "04", Icon: Shield, es: "Escudo Protector", en: "Protective Shield", descEs: "Defensa del núcleo", descEn: "Core defense" },
-  { key: "05", Icon: Move, es: "Guardia Cruzada", en: "Cross Guard", descEs: "Cobertura táctica", descEn: "Tactical coverage" },
-  { key: "06", Icon: Sparkles, es: "Delta Concéntrica", en: "Concentric Delta", descEs: "3 / 9 / 18 posiciones", descEn: "3 / 9 / 18 positions" },
+  { key: "01", Icon: Target, es: "Línea de Asalto", en: "Assault Line", descEs: "Bloquea disparos", descEn: "Blocks shots" },
+  { key: "02", Icon: Orbit, es: "Círculo Colector", en: "Collector Circle", descEs: "Daño máximo", descEn: "Maximum damage" },
+  { key: "03", Icon: Zap, es: "Delta Convergente", en: "Convergent Delta", descEs: "Empuja a la multitud", descEn: "Shoves the crowd" },
+  { key: "04", Icon: Shield, es: "Escudo Protector", en: "Protective Shield", descEs: "Mayor alcance", descEn: "Longer range" },
+  { key: "05", Icon: Move, es: "Guardia Cruzada", en: "Cross Guard", descEs: "Devuelve disparos", descEn: "Reflects shots" },
+  { key: "06", Icon: Sparkles, es: "Delta Concéntrica", en: "Concentric Delta", descEs: "Críticos y movilidad", descEn: "Criticals and mobility" },
 ] as const;
 
 const modes = [
@@ -67,12 +68,12 @@ const modes = [
     descEs: "ASTERIA · ruta horizontal 2.5D. Beta con combate y mejoras de Campaña.",
     descEn: "ASTERIA · 2.5D horizontal route. Beta with Campaign combat and upgrades.",
     testId: "orbi-mobile-world-route", lock: false },
-  { key: "infinite", Icon: LockKeyhole, es: "INFINITE", en: "INFINITE", descEs: "Modo de progresión condicionado a la campaña.", descEn: "Progression mode linked to the campaign.", testId: "orbi-mobile-infinite-locked", lock: true },
+  { key: "infinite", Icon: LockKeyhole, es: "INFINITE", en: "INFINITE", descEs: "Viaja sin fin por ASTERIA, FERRUM, PYRA y las Grietas. Se abre al vencer la campaña.", descEn: "Travel endlessly through ASTERIA, FERRUM, PYRA and the Rifts. Opens after the campaign.", testId: "orbi-mobile-infinite-locked", lock: true },
 ] as const;
 
 export const PremiumNativeNavigation: React.FC<Props> = ({
   layer, section, tab, language, onLanguage, onEnter, onBack, onOpen,
-  onPlay, onScoreAttack, onWorldRoute, onFerrumRoute, onPyraRoute, nanoCredits = 0, purifiedEnergy = 0, hasInfiniteRecord,
+  onPlay, onScoreAttack, onWorldRoute, onFerrumRoute, onPyraRoute, nanoCredits = 0, purifiedEnergy = 0, hasInfiniteRecord, onInfinite,
   audioMuted, musicEnabled, soundEffectsEnabled, onAudioToggle, onMusicToggle, onEffectsToggle,
 }) => {
   const es = language === "es";
@@ -180,7 +181,7 @@ export const PremiumNativeNavigation: React.FC<Props> = ({
             <div className="orbi-ux10c-modes">
               {modes.map(mode => (
                 <article key={mode.key} className={"orbi-ux09-mode-card orbi-ux10c-mode orbi-ux10c-mode--" + mode.key}
-                  data-selected={selectedMode === mode.key} data-locked={mode.lock}>
+                  data-selected={selectedMode === mode.key} data-locked={mode.lock && !(mode.key === "infinite" && hasInfiniteRecord)}>
                   <div className="orbi-ux10c-mode-art" aria-hidden="true">
                     <PremiumMissionArtwork scene={mode.key} />
                     <span className="orbi-ux11f-mode-seal"><mode.Icon size={20} strokeWidth={1.8}/></span>
@@ -188,7 +189,7 @@ export const PremiumNativeNavigation: React.FC<Props> = ({
                       {mode.key === "campaign" ? "EVO8 · ORBI" :
                         mode.key === "score" ? `${SCORE_ATTACK_DURATION_MS / 1000}s · SCORE` :
                         mode.key === "route" ? "ASTERIA · 2.5D · BETA" :
-                        hasInfiniteRecord ? (es ? "ACCESO EN CAMPAÑA" : "IN CAMPAIGN") :
+                        hasInfiniteRecord ? (es ? "ACCESO DIRECTO" : "DIRECT ACCESS") :
                           (es ? "ACCESO CONDICIONAL" : "CONDITIONAL ACCESS")}
                     </span>
                   </div>
@@ -198,11 +199,17 @@ export const PremiumNativeNavigation: React.FC<Props> = ({
                       {mode.key === "campaign" ? (es ? "MISIÓN PRINCIPAL" : "MAIN MISSION") :
                         mode.key === "score" ? (es ? "DESAFÍO CRONOMETRADO" : "TIMED CHALLENGE") :
                         mode.key === "route" ? (es ? "NUEVO MODO · BETA" : "NEW MODE · BETA") :
-                        (es ? "DESDE CAMPAÑA" : "FROM CAMPAIGN")}
+                        hasInfiniteRecord ? (es ? "MAESTRÍA" : "MASTERY") :
+                          (es ? "DESDE CAMPAÑA" : "FROM CAMPAIGN")}
                     </span>
                     <h3>{es ? mode.es : mode.en}</h3>
                     <p>{es ? mode.descEs : mode.descEn}</p>
-                    {mode.lock ? (
+                    {mode.key === "infinite" && hasInfiniteRecord ? (
+                      <button type="button" data-testid="orbi-infinite-start" className="orbi-ux10c-mode-start"
+                        onClick={onInfinite} onFocus={() => setSelectedMode("infinite")}>
+                        <Play size={15} fill="currentColor" />{es ? "INICIAR" : "START"}<ChevronRight size={16}/>
+                      </button>
+                    ) : mode.lock ? (
                       <div className="orbi-ux10c-mode-locked" data-testid="orbi-mobile-infinite-locked" aria-disabled="true"><LockKeyhole size={15}/>{hasInfiniteRecord ? (es ? "DESDE CAMPAÑA" : "FROM CAMPAIGN") : (es ? "BLOQUEADO" : "LOCKED")}</div>
                     ) : (
                       <>

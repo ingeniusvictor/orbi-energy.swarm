@@ -26,6 +26,7 @@ interface Props {
   onFerrumRoute: () => void;
   onPyraRoute: () => void;
   hasInfiniteRecord: boolean;
+  onInfinite: () => void;
   audioMuted: boolean;
   musicEnabled: boolean;
   soundEffectsEnabled: boolean;
@@ -38,7 +39,7 @@ interface Props {
 
 export const MobileLaunchNavigation: React.FC<Props> = ({
   layer, section, tab, language, onLanguage, onEnter, onBack,
-  onOpen, onPlay, onScoreAttack, onWorldRoute, onFerrumRoute, onPyraRoute, hasInfiniteRecord,
+  onOpen, onPlay, onScoreAttack, onWorldRoute, onFerrumRoute, onPyraRoute, hasInfiniteRecord, onInfinite,
   audioMuted, musicEnabled, soundEffectsEnabled, onAudioToggle, onMusicToggle, onEffectsToggle,
   nanoCredits = 0, purifiedEnergy = 0,
 }) => {
@@ -100,7 +101,7 @@ export const MobileLaunchNavigation: React.FC<Props> = ({
     <PremiumNativeNavigation layer={layer} section={section} tab={tab} language={language}
       onLanguage={onLanguage} onEnter={onEnter} onBack={onBack} onOpen={onOpen}
       onPlay={onPlay} onScoreAttack={onScoreAttack} onWorldRoute={onWorldRoute}
-      onFerrumRoute={onFerrumRoute} onPyraRoute={onPyraRoute} hasInfiniteRecord={hasInfiniteRecord}
+      onFerrumRoute={onFerrumRoute} onPyraRoute={onPyraRoute} hasInfiniteRecord={hasInfiniteRecord} onInfinite={onInfinite}
       audioMuted={audioMuted} musicEnabled={musicEnabled} soundEffectsEnabled={soundEffectsEnabled}
       onAudioToggle={onAudioToggle} onMusicToggle={onMusicToggle} onEffectsToggle={onEffectsToggle}
       nanoCredits={nanoCredits} purifiedEnergy={purifiedEnergy}/>
@@ -190,7 +191,11 @@ export const MobileLaunchNavigation: React.FC<Props> = ({
                       <div><h3>{mode.name}</h3><strong>{mode.subtitle}</strong></div>
                     </div>
                       <p>{mode.description}</p>
-                      {mode.locked ? (
+                      {mode.id === "INFINITE" && hasInfiniteRecord ? (
+                        <button data-testid="orbi-infinite-start" className="orbi-ux09-mode-action" onClick={onInfinite}>
+                          {es ? "INICIAR" : "START"} <ChevronRight size={18}/>
+                        </button>
+                      ) : mode.locked ? (
                         <div className="orbi-ux09-mode-action orbi-ux09-mode-action--locked"
                           data-testid="orbi-mobile-infinite-locked" aria-disabled="true">
                           <LockKeyhole size={18}/>{hasInfiniteRecord ? (es ? "DESDE CAMPAÑA" : "FROM CAMPAIGN") : (es ? "BLOQUEADO" : "LOCKED")}

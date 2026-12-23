@@ -243,7 +243,8 @@ test("live swarm targeting uses one lazy spatial index and no full enemy scan", 
     /enemyIndex: SpatialIndex<Enemy>/,
   );
   assert.match(shoot, /findNearestSpatialItem\(/);
-  assert.match(shoot, /300[\s\S]*FormationType\.SHIELD[\s\S]*100/);
+  // ES-14B: the Energy Halo reach lives in projectFormationShotEffects.
+  assert.match(shoot, /300 \+ formationEffects\.rangeBonus/);
   assert.doesNotMatch(
     shoot,
     /enemiesRef\.current\.forEach/,

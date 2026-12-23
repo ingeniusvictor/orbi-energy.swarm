@@ -25,7 +25,9 @@ test("public Score Attack delegates into frozen J8O and presentation identity st
 });
 
 test("Score Attack restarts reuse the same J8O start path and menu exit clears presentation identity", () => {
-  const restartMatches = game.match(/startGameWithMode\(presentationMode\)/g) ?? [];
+  // ES-14C: reboot, pause and result screens share one restart owner.
+  assert.match(game, /const restartRun = \(\) => \{[\s\S]*?startGameWithMode\(presentationMode\)/);
+  const restartMatches = game.match(/restartRun\(\)|onRestart=\{restartRun\}/g) ?? [];
   assert.ok(restartMatches.length >= 3);
   const menuResets = game.match(/setPresentationMode\("CAMPAIGN"\)/g) ?? [];
   assert.ok(menuResets.length >= 2);

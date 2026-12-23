@@ -51,6 +51,21 @@ export const getEvo8SwarmCapacity = (state:Evo8SwarmDoctrineState):number =>
   Math.min(EVO8_ABSOLUTE_SWARM_CAP,
     EVO8_FOUNDING_SLOTS + state.veteranFounderIds.length + state.eliteFounderIds.length);
 
+/**
+ * ES-14B — who a wild core goes to. A matching ORBI is still fed first, but
+ * the slots earned at E5 and E8 can finally be used: each energy may bring a
+ * second body once its leader is E5 and a third once it is E8. Before this,
+ * follower 11 needed 261 pickups and the 30-ORBI swarm was unreachable.
+ */
+export const shouldRecruitEnergyCopy = (input: {
+  copies: number; topLevel: number; freeSlots: number;
+}): boolean => {
+  if (input.freeSlots <= 0) return false;
+  if (input.copies === 0) return true;
+  if (input.copies === 1) return input.topLevel >= EVO8_VETERAN_LEVEL;
+  return input.copies === 2 && input.topLevel >= EVO8_ELITE_LEVEL;
+};
+
 export const projectEvo8Doctrine = (state:Evo8SwarmDoctrineState) => ({
   capacity:getEvo8SwarmCapacity(state),
   maxCapacity:EVO8_ABSOLUTE_SWARM_CAP,

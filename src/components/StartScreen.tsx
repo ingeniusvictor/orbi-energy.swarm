@@ -18,6 +18,7 @@ interface StartScreenProps {
   stats: GameStats;
   onStartGame: () => void;
   onStartScoreAttack: () => void;
+  onStartInfinite: () => void;
   onStartWorldRoute: () => void;
   onStartFerrumRoute: () => void;
   onStartPyraRoute: () => void;
@@ -33,6 +34,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
   stats,
   onStartGame,
   onStartScoreAttack,
+  onStartInfinite,
   onStartWorldRoute,
   onStartFerrumRoute,
   onStartPyraRoute,
@@ -83,6 +85,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
         onBack={backMobileMenu} onOpen={openMobileMenu}
         onPlay={() => { playClickSound(); onStartGame(); }}
         onScoreAttack={() => { playClickSound(); onStartScoreAttack(); }}
+        onInfinite={() => { playClickSound(); onStartInfinite(); }}
         onWorldRoute={() => { playClickSound(); onStartWorldRoute(); }}
         onFerrumRoute={() => { playClickSound(); onStartFerrumRoute(); }}
         onPyraRoute={() => { playClickSound(); onStartPyraRoute(); }}

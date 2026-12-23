@@ -45,45 +45,45 @@ export const en: TranslationSchema = {
   formations: {
     LINE: {
       name: "Assault Line",
-      description: "+25% Shield Resistance, +Circular Shield Guard | -10% Projectile Damage",
-      advantages: "Circular Shield Guard (+25%)",
-      disadvantages: "Projectile Damage (-10%)",
-      recommendation: "Ideal for protecting ENERGY's vital vectors from scattered fire."
+      description: "Your ORBI body-block shots, +25% resistance | -10% damage",
+      advantages: "Blocks enemy shots, resistance (+25%)",
+      disadvantages: "Shot damage (-10%)",
+      recommendation: "Use it when projectiles rain down and you need to hold."
     },
     CIRCLE: {
       name: "Collector Circle",
-      description: "+30% Damage, +15% Proj Speed | Reduced Side Protection",
-      advantages: "Massive Damage (+30%), Projectile Speed (+15%)",
-      disadvantages: "Reduced Side Protection",
-      recommendation: "Excellent for flanking armored enemies and dealing concentrated damage."
+      description: "+30% damage, +15% projectile speed | -15% resistance",
+      advantages: "Damage (+30%), projectile speed (+15%)",
+      disadvantages: "Resistance (-15%)",
+      recommendation: "Use it to melt armored foes and bosses while they are exposed."
     },
     DELTA: {
       name: "Convergent Delta",
-      description: "+Orbital Area Fire, +Repel Near Enemies | High Spray Dispersion",
-      advantages: "Orbital Area Fire, Repel Near Enemies",
-      disadvantages: "High Spray Dispersion",
-      recommendation: "Perfect for repelling large swarms advancing from alternate vectors."
+      description: "A pulse shoves nearby enemies, +10% damage | 10% slower projectiles",
+      advantages: "Shoves the crowd every 2.4 s, damage (+10%)",
+      disadvantages: "Projectile speed (-10%)",
+      recommendation: "Use it when the enemy swarm is closing in around you."
     },
     SHIELD: {
       name: "Protective Shield",
-      description: "+35% Range, +Precision Targeting | -15% Shield Resistance",
-      advantages: "Increased Range (+35%), Precision Aiming",
-      disadvantages: "Shield Resistance (-15%)",
-      recommendation: "Perfect for intercepting distant threats quickly."
+      description: "Longer range, +15% damage, +10% critical | -15% resistance",
+      advantages: "Longer range, damage (+15%), critical (+10%)",
+      disadvantages: "Resistance (-15%), movement (-5%)",
+      recommendation: "Use it to remove distant shooters before they take aim."
     },
     V_SHAPE: {
       name: "Cross Guard",
-      description: "Wide four-arm cross guard | -10% Movement Speed",
-      advantages: "Crosswise defensive coverage",
-      disadvantages: "Movement Speed (-10%)",
-      recommendation: "Use its four diagonals to guard against multi-directional pressure."
+      description: "Your ORBI reflect shots back, +30% resistance | -10% movement",
+      advantages: "Reflects enemy shots, resistance (+30%)",
+      disadvantages: "Movement (-10%)",
+      recommendation: "Use it against artillery: its own shots will destroy it."
     },
     SCATTERED: {
       name: "Concentric Delta",
-      description: "Concentric triangular layers | Existing tactical modifiers retained",
-      advantages: "Balanced triangular swarm layers",
-      disadvantages: "World-edge compression can reduce spacing",
-      recommendation: "Place companions on concentric triangular perimeters."
+      description: "+20% critical, +15% mobility, +10% resistance | Compresses near edges",
+      advantages: "Critical (+20%), mobility (+15%)",
+      disadvantages: "Compresses near map edges",
+      recommendation: "Use it to hunt fast and sweep up crystals and ORBI."
     }
   },
   waves: {
@@ -164,27 +164,27 @@ export const en: TranslationSchema = {
     items: {
       solar_overcharge: {
         name: "Solar Overcharge",
-        description: "Increases Solar elemental damage by +25% and enhances projectile glow density."
+        description: "FOTON deals +25% damage and its lance goes through one more enemy per level."
       },
       hydro_regenesis: {
         name: "Hydro Regenesis",
-        description: "Adds mild passive shield regeneration (+0.6/sec) and improves Hydro slowdown intensity by +20%."
+        description: "Recover +0.6 shield per second and HYDRO slows enemies 20% longer."
       },
       wind_acceleration: {
         name: "Wind Acceleration",
-        description: "Increases Wind followers' rate of fire by +20% and projectile velocity by +25%."
+        description: "AERO fires 20% more often and its shots fly 25% faster."
       },
       thermal_expansion: {
         name: "Thermal Expansion",
-        description: "Increases heavy explosion splash radius by +30% and enhances fiery blast visuals."
+        description: "TERMO explosions grow 30% and deal 20% more damage to nearby enemies."
       },
       nuclear_density: {
         name: "Nuclear Density",
-        description: "Increases raw physical kinetic damage by +25% with safe hit-stop dampening."
+        description: "ATON, KINETRIX and MAGNE deal +25% damage."
       },
       quantum_fracture: {
         name: "Quantum Fracture",
-        description: "Improves overall swarm critical strike chance by +8% up to a strict safe probability cap."
+        description: "The whole swarm gains +8% critical hit chance."
       },
       foton_integrity: {
         name: "ENERGY Integrity",
@@ -192,7 +192,7 @@ export const en: TranslationSchema = {
       },
       swarm_cohesion: {
         name: "Swarm Cohesion",
-        description: "Enhances swarm leash pull force by +30% and reduces electromagnetic disruption recovery duration by 50%."
+        description: "ORBI return to their place 30% faster and electromagnetic scatter lasts half as long."
       },
       formation_synchronizer: {
         name: "Formation Synchronizer",
@@ -200,15 +200,15 @@ export const en: TranslationSchema = {
       },
       core_magnetism: {
         name: "Core Magnetism",
-        description: "Expands ENERGY's gravitational magnetism attraction radius for resources by +100 pixels."
+        description: "ENERGY pulls energies and crystals from much farther away (+100)."
       },
       fusion_resonance: {
         name: "Fusion Resonance",
-        description: "Amplifies fusion energy generation speed by +25% when feeding energy cores."
+        description: "Crystals charge Elemental Overload 25% faster."
       },
       command_velocity: {
         name: "Command Velocity",
-        description: "Increases ORBI ENERGY's manual propulsion thruster speed by +15% without tearing camera sync."
+        description: "ENERGY moves 15% faster."
       },
       mitotic_mitosis: {
         name: "Mitotic Mitosis",
@@ -486,7 +486,7 @@ export const en: TranslationSchema = {
     simulationOps: "SIMULATION OPERATIONS",
     howToStep1: "Pilot ORBI ENERGY: ENERGY (Amber Leader) automatically tracks your mouse pointer, or WASD / Arrow Keys on keyboard.",
     howToStep2: "Collect Energy Crystals: Run over Cyan crystals and Pink hexagons. Rescuing Pink Wild Orbis recruits new fighters to your shooter swarm.",
-    howToStep3: "Shift Formations (1 to 6): Re-aligning your flock changes passive stats! E.g., Assault Line boosts shield values, while Collector Circle increases projectile speeds.",
+    howToStep3: "Shift Formations (1 to 6): each one is a play. Assault Line blocks shots, Cross Guard reflects them, Convergent Delta shoves the crowd. Shift right before a hit for a Perfect Shift and take no damage.",
     howToStep4: "Shield Integrity: Swarms automatically focus-fire incoming crawler threats. Prevent enemy collisions from leaking onto ENERGY's central core!",
     howToStep5: "Slay the Devourer: Progress through wave tiers, collect Nano-Credits, unlock terminal relics, and survive the giant boss at Wave 10.",
     controlKeybindings: "CONTROL KEYBINDINGS",

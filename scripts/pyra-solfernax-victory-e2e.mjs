@@ -36,7 +36,7 @@ async function run(name,width,height,mobile){
  page.on("console",m=>{if(m.type()==="error")evidence.errors.push(name+": "+m.text())});
  const phases=new Set(),stageByPhase={1:new Set(),2:new Set(),3:new Set()};
  let sawIntro=false,sawFullHealth=false,sawDeath=false,sawCinematic=false;
- let first=null,final=null,maximumDamage=0,maximumShots=0,minimumHp=2200;
+ let first=null,final=null,maximumDamage=0,maximumShots=0,minimumHp=5280;
  let initialVictoryCount=null,maxVictoryCount=0;
  let stalledSamples=0,lastShots=0;
  const snapshots=[];
@@ -80,7 +80,9 @@ async function run(name,width,height,mobile){
      });
      if(!first)first=v;
      final=v;
-     assert.equal(v.world,"PYRA_MAGMA_CORE",name+": wrong world");
+     // Victory hands over to Infinite, which travels to other worlds.
+     if(v.mode==="CAMPAIGN")
+       assert.equal(v.world,"PYRA_MAGMA_CORE",name+": wrong world");
      assert.equal(v.live,"true",name+": fake combat");
      assert.ok(v.swarm>=1 && v.swarm<=30,name+": roster outside normal cap");
      assert.ok(v.shield>=0,name+": invalid shield");
@@ -89,12 +91,12 @@ async function run(name,width,height,mobile){
      maximumDamage=Math.max(maximumDamage,v.damage);
      maximumShots=Math.max(maximumShots,v.shots);
      if(tick>18 && v.shots===lastShots && v.mode==="CAMPAIGN" &&
-       v.hp>1540) stalledSamples++;
+       v.hp>3696) stalledSamples++;
      else stalledSamples=0;
      lastShots=v.shots;
      if(v.id==="world:pyra:solfernax:v1"){
        sawIntro ||= v.intro==="true";
-       sawFullHealth ||= v.maxHp===2200 && v.hp===2200;
+       sawFullHealth ||= v.maxHp===5280 && v.hp===5280;
        minimumHp=Math.min(minimumHp,v.hp);
        if(v.hp<=0)sawDeath=true;
        if(!sawDeath&&v.phase>=1&&v.phase<=3){
@@ -132,10 +134,10 @@ async function run(name,width,height,mobile){
      cinematic:sawCinematic,minimumHp,maximumDamage,maximumShots,
      initialVictoryCount,maxVictoryCount,snapshots,screenshot};
    evidence.cases.push(trace);
-   assert.ok(sawFullHealth&&sawIntro,name+": did not observe native boss at full 2200 HP with intro");
+   assert.ok(sawFullHealth&&sawIntro,name+": did not observe native boss at full 5280 HP with intro");
    assert.ok(first.swarm>=8,name+": standard recruitment did not prepare roster");
    assert.ok(maximumShots>0,name+": native ORBI shots missing");
-   assert.ok(maximumDamage>0&&minimumHp<1540,
+   assert.ok(maximumDamage>0&&minimumHp<3696,
      name+": no meaningful real projectile damage / phase-II threshold");
    for(const phase of [1,2,3]){
      assert.ok(phases.has(phase),name+": boss health did not reach phase "+phase);
