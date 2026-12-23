@@ -1,7 +1,9 @@
 import React, { useState } from "react";
-import { Play, RotateCcw, Volume2, VolumeX, Keyboard, LogOut, Settings, Globe, Camera } from "lucide-react";
+import { Play, RotateCcw, Volume2, VolumeX, Keyboard, LogOut, Settings, Globe, Camera, Orbit } from "lucide-react";
 import { playClickSound } from "../game/audio";
+import type { AnatomyPlace, AnatomyState } from "../game/swarmAnatomy";
 import { useGameTranslation } from "../i18n";
+import { SwarmAnatomyPanel } from "./SwarmAnatomyPanel";
 
 interface PauseMenuProps {
   onResume: () => void;
@@ -20,6 +22,9 @@ interface PauseMenuProps {
   onSetFlashIntensity: (intensity: "FULL" | "REDUCED") => void;
   coreLabelsMode: "FULL" | "PROXIMITY" | "MINIMAL";
   onSetCoreLabelsMode: (mode: "FULL" | "PROXIMITY" | "MINIMAL") => void;
+  /** ES-16C: who sits in the Heart, the Halo and the Trail of this run. */
+  anatomy: AnatomyState["places"];
+  onCycleAnatomy: (place: AnatomyPlace) => void;
 }
 
 export const PauseMenu: React.FC<PauseMenuProps> = ({
@@ -38,12 +43,15 @@ export const PauseMenu: React.FC<PauseMenuProps> = ({
   flashIntensity,
   onSetFlashIntensity,
   coreLabelsMode,
-  onSetCoreLabelsMode
+  onSetCoreLabelsMode,
+  anatomy,
+  onCycleAnatomy
 }) => {
   const { language, setLanguage, t } = useGameTranslation();
   const [showConfirmRestart, setShowConfirmRestart] = useState(false);
   const [showKeys, setShowKeys] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showAnatomy, setShowAnatomy] = useState(false);
 
   const clickRestart = () => {
     playClickSound();
@@ -81,8 +89,8 @@ export const PauseMenu: React.FC<PauseMenuProps> = ({
         </div>
 
         {/* CONTENT SWITCHER */}
-        {!showConfirmRestart && !showKeys && !showSettings ? (
-          <div className="space-y-2.5">
+        {!showConfirmRestart && !showKeys && !showSettings && !showAnatomy ? (
+          <div className="orbi-pause-actions space-y-2.5">
             {/* 1. RESUME */}
             <button
               id="resume-btn"
@@ -95,6 +103,19 @@ export const PauseMenu: React.FC<PauseMenuProps> = ({
             >
               <Play size={13} fill="black" />
               {language === "es" ? "REANUDAR SIMULACIÓN" : "RESUME SIMULATION"}
+            </button>
+
+            {/* ES-16C. SWARM ANATOMY */}
+            <button
+              id="anatomy-btn"
+              onClick={() => {
+                playClickSound();
+                setShowAnatomy(true);
+              }}
+              className="w-full py-2.5 rounded bg-cyan-950/40 hover:bg-cyan-950/60 text-cyan-200 border border-cyan-500/40 transition flex items-center justify-center gap-2 text-xs uppercase"
+            >
+              <Orbit size={13} />
+              {language === "es" ? "Corazón, Halo y Estela" : "Heart, Halo and Trail"}
             </button>
 
             {/* 2. RESTART */}
@@ -230,6 +251,24 @@ export const PauseMenu: React.FC<PauseMenuProps> = ({
                 {language === "es" ? "CANCELAR" : "CANCEL"}
               </button>
             </div>
+          </div>
+        )}
+
+        {/* SWARM ANATOMY DRAWER */}
+        {showAnatomy && (
+          <div className="space-y-4 animate-fadeIn" id="anatomy-section">
+            <SwarmAnatomyPanel places={anatomy} language={language} onCycle={onCycleAnatomy} />
+            <button
+              id="back-from-anatomy"
+              autoFocus
+              onClick={() => {
+                playClickSound();
+                setShowAnatomy(false);
+              }}
+              className="w-full py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded font-mono border border-slate-700/60 uppercase"
+            >
+              &larr; {language === "es" ? "VOLVER AL MENÚ DE PAUSA" : "BACK TO PAUSE MENU"}
+            </button>
           </div>
         )}
 

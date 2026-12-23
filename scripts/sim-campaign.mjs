@@ -10,6 +10,7 @@
  *   npm run sim -- --mode=mortal                 bot can die (difficulty)
  *   npm run sim -- --until=16                    continue into Infinite
  *   npm run sim -- --world=INFINITE --until=21   direct Infinite start
+ *   npm run sim -- --anatomy=CORE:HYDRO           seats an energy as soon as it is owned
  *   npm run sim -- --tactical                    bot puts enemies in each other's line
  *
  * Needs Chromium through Playwright: `npm install --no-save playwright`.
@@ -33,6 +34,7 @@ if (unknown.length) throw new Error(`Unknown world: ${unknown.join(", ")}`);
 const runs = Math.max(1, Number(args.runs ?? 3));
 const mortal = args.mode === "mortal";
 const until = Math.max(worlds.includes("INFINITE") ? 12 : 10, Number(args.until ?? 10));
+const anatomy = (args.anatomy ?? "").split(",").filter(Boolean).map((item) => item.split(":"));
 const tactical = args.tactical === "true";
 const formation = args.formation ?? (tactical ? "DELTA" : "LINE");
 const port = Number(args.port ?? 4310);
@@ -66,7 +68,7 @@ const CLOCK = () => {
 };
 
 /** Plain steering: dodge, chase energy, stay in range of bosses. */
-const BOT = ({ world, formation, mortal, tactical = false }) => {
+const BOT = ({ world, formation, mortal, tactical = false, anatomy = [] }) => {
   const sim = () => window.__ORBI_SIM__;
   window.__ORBI_SIM_SKIP_RENDER__ = true;
   window.__simManual();
@@ -95,6 +97,17 @@ const BOT = ({ world, formation, mortal, tactical = false }) => {
         }
       }
       game.activeFormationRef.current = log.formation;
+      for (const [place, energy] of anatomy) {
+        if (game.anatomyRef.current.places[place] !== energy &&
+            game.swarmRef.current.some((member) => member.energyId === energy)) {
+          game.seatEnergy(game.anatomyRef.current, place, energy);
+        }
+      }
+      // How long the boss stood: the only fight without a spawn limit.
+      if (game.bossActiveRef.current && game.bossRef.current && !game.bossRef.current.isDead) {
+        log.bossFrom ??= game.timeElapsedRef.current;
+        log.bossSeconds = Math.round((game.timeElapsedRef.current - log.bossFrom) / 100) / 10;
+      }
       if (!mortal) game.invincibilityTimerRef.current = 500;
       let ax = (800 - player.x) * 0.0016, ay = (480 - player.y) * 0.0016;
       const push = (x, y, radius, power) => {
@@ -269,7 +282,7 @@ try {
     await page.goto(url, { waitUntil: "load" });
     await page.waitForFunction(() => window.__ORBI_SIM__);
     await page.waitForTimeout(300);
-    await page.evaluate(BOT, { world, formation, mortal, tactical });
+    await page.evaluate(BOT, { world, formation, mortal, tactical, anatomy });
     await page.waitForTimeout(120);
     let outcome = "timeout";
     for (;;) {
@@ -304,6 +317,7 @@ try {
         raiders: { ...game.raiderTallyRef.current },
         lawsTamed: game.lawsTamedRef.current,
         crossfire: { ...game.crossfireTallyRef.current },
+        anatomy: { ...game.anatomyRef.current.places }, bossSeconds: log.bossSeconds,
         missions: log.missions,
         routes: log.gate ?? {},
         bossLeftArena: log.bossOut, minShield: log.minShield, sectors: log.sectors, enemies: log.enemies,
@@ -313,7 +327,7 @@ try {
     console.log(`${world.padEnd(9)} #${index + 1} ${outcome.padEnd(10)} ` +
       `${summary.seconds}s kills=${summary.kills} swarm=${summary.swarm} ` +
       `maxLevel=E${summary.maxLevel} raiders=${Object.values(summary.raiders).join("/")} ` +
-      `tamed=${summary.lawsTamed} crossfire=${summary.crossfire.hits}/${summary.crossfire.kills} missions=${Object.values(summary.missions ?? {}).filter((m) => m.endsWith("DONE")).length}/${Object.keys(summary.missions ?? {}).length}` +
+      `${Object.values(summary.anatomy).join("/")} tamed=${summary.lawsTamed} boss=${summary.bossSeconds}s crossfire=${summary.crossfire.hits}/${summary.crossfire.kills} missions=${Object.values(summary.missions ?? {}).filter((m) => m.endsWith("DONE")).length}/${Object.keys(summary.missions ?? {}).length}` +
       `${summary.bossLeftArena ? ` BOSS-LEFT-ARENA ${JSON.stringify(summary.bossLeftArena)}` : ""}` +
       `${errors.length ? ` errors=${errors.length}` : ""}`);
     await context.close();

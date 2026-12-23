@@ -302,6 +302,11 @@ import {
   canCatchCrossfire, CROSSFIRE_COOLDOWN_MS, CROSSFIRE_RESONANCE, CROSSFIRE_SCORE, displace,
   DISPLACING_PUSH, isDisplaced, projectCrossfireDamage, projectDashShove,
 } from "./crossfire";
+import {
+  absorbHaloBlow, burstCoreKill, createAnatomy, landCoreHit, nextSeatEnergy, seatEnergy,
+  shapeCoreShot, stepAnatomy, syncAnatomy, type AnatomyPlace,
+} from "./swarmAnatomy";
+import { drawAnatomy, drawAnatomyNotice, NOTICE_MS, type AnatomyNotice } from "./swarmAnatomyArt";
 import { drawDisplacedMarks, drawOmens } from "./omenArt";
 import { isInsideOmen, isRushing, projectBossOmens, projectEnemyOmens, rankOmens, RIFT_LOCK_MS, type Omen } from "./omens";
 import { LAW_AFFINITY, projectTamingGoal } from "./lawTaming";
@@ -2100,6 +2105,9 @@ export const EnergySwarmGame: React.FC = () => {
     worldLawRef.current = createWorldLaw("NONE", 1);
     lawsTamedRef.current = 0;
     crossfireTallyRef.current = { hits: 0, kills: 0 };
+    anatomyRef.current = createAnatomy();
+    anatomyNoticesRef.current = [];
+    setAnatomyPlaces(anatomyRef.current.places);
     groundStrikesRef.current = [];
     gaiaMomentMsRef.current = 0;
     echoRecordRef.current = scoreAttackActivationRef.current ? null : loadEchoRecord();
@@ -2459,6 +2467,11 @@ export const EnergySwarmGame: React.FC = () => {
   const worldLawRef = useRef(createWorldLaw("NONE", 1));
   const groundStrikesRef = useRef<GroundStrike[]>([]);
   const crossfireTallyRef = useRef({ hits: 0, kills: 0 });
+  /** ES-16C: who sits in the Heart, the Halo and the Trail. */
+  const anatomyRef = useRef(createAnatomy());
+  const anatomyNoticesRef = useRef<AnatomyNotice[]>([]);
+  const pilotMovingRef = useRef(false);
+  const [anatomyPlaces, setAnatomyPlaces] = useState(anatomyRef.current.places);
   /** Laws tamed in this run: the hint beside each object stops after the first. */
   const lawsTamedRef = useRef(0);
   const raiderPlanRef = useRef<{ sector: number; clockMs: number; visits: RaiderVisit[] }>({
@@ -6349,6 +6362,8 @@ export const EnergySwarmGame: React.FC = () => {
       dashStep?.activeDuringFrame === true,
     );
     updateMission(delta, dashStep?.activeDuringFrame === true);
+    updateAnatomy(delta, playerPosRef.current.x - preMotionX, playerPosRef.current.y - preMotionY,
+      dashStep?.activeDuringFrame === true);
     updateFeelings(delta, Math.hypot(playerPosRef.current.x - preMotionX, playerPosRef.current.y - preMotionY));
 
     // 4. Align and smooth swarm followers following Foton leader
@@ -7960,10 +7975,21 @@ export const EnergySwarmGame: React.FC = () => {
         projectile.collisionTracePhysicsFrame = collisionTracePhysicsFrameRef.current;
         projectile.collisionTraceProjectileOrdinal = shotOrdinal;
       }
+      if (echo) shapeCoreShot({ ...anatomyRef.current, shots: 0 }, projectile, pilotMovingRef.current);
       return projectile;
     };
 
     projectilesRef.current.push(makeProjectile(baseAngle));
+    // ES-16C: the Heart shapes every shot of the swarm, and QUANTUM adds a twin
+    // that comes back from the far side of the target.
+    const leadShot = projectilesRef.current[projectilesRef.current.length - 1];
+    if (shapeCoreShot(anatomyRef.current, leadShot, pilotMovingRef.current) &&
+        projectilesRef.current.length < MAX_PROJECTILES) {
+      const twin = makeProjectile(baseAngle + Math.PI, 1, 1, 1, true);
+      twin.x = member.x + dx + (dx / dist) * 62;
+      twin.y = member.y + dy + (dy / dist) * 62;
+      projectilesRef.current.push(twin);
+    }
 
     // QUANTUM phase echoes are bounded by the existing global projectile cap.
     if (profile.echoAngleRadians > 0) {
@@ -8657,6 +8683,13 @@ export const EnergySwarmGame: React.FC = () => {
               displace(enemy, timeElapsedRef.current);
             }
 
+            // ES-16C: what the Heart adds to every ordinary hit.
+            if (!proj.secondary && !proj.crossfire && !proj.convergenceTargetId) {
+              const beat = landCoreHit(anatomyRef.current, enemy);
+              if (beat.heal > 0) restoreShield(beat.heal);
+              if (beat.leaps && projectilesRef.current.length < MAX_PROJECTILES) leapToNeighbour(proj, enemy);
+            }
+
             // Signature-driven control effects. These reuse the collision
             // spatial index already built for this frame; no full enemy scan.
             if ((proj.slowDurationMs ?? 0) > 0) {
@@ -8849,6 +8882,8 @@ export const EnergySwarmGame: React.FC = () => {
             if (enemy.health <= 0) {
               enemy.isDead = true;
               if (proj.crossfire) crossfireTallyRef.current.kills += 1;
+              const burst = proj.secondary ? null : burstCoreKill(anatomyRef.current, enemy);
+              if (burst) groundStrikesRef.current.push(burst);
               runEnemiesDestroyedRef.current += 1;
               if (
                 enemy.milestoneKind === "MINIBOSS"
@@ -9878,6 +9913,89 @@ export const EnergySwarmGame: React.FC = () => {
     }
   };
 
+  // --- SWARM ANATOMY (ES-16C) ---
+  const recoverDash = (recoveredMs: number) => {
+    const dash = propulsionDashRef.current;
+    if (dash.cooldownUntilMs <= timeElapsedRef.current) return;
+    propulsionDashRef.current = {
+      ...dash, cooldownUntilMs: Math.max(dash.activeUntilMs, dash.cooldownUntilMs - recoveredMs),
+    };
+  };
+
+  /** HYDRO in the Heart: the hit carries on to whoever is next to the victim. */
+  const leapToNeighbour = (shot: Projectile, victim: Enemy) => {
+    let next: Enemy | null = null;
+    let gap = 190;
+    for (const enemy of enemiesRef.current) {
+      if (enemy === victim || enemy.isDead) continue;
+      const distance = Math.hypot(enemy.x - victim.x, enemy.y - victim.y);
+      if (distance < gap) { gap = distance; next = enemy; }
+    }
+    if (!next) return;
+    projectilesRef.current.push({
+      ...shot, id: `leap-${shot.id}`, x: victim.x, y: victim.y,
+      vx: (next.x - victim.x) / (gap || 1) * 11, vy: (next.y - victim.y) / (gap || 1) * 11,
+      damage: shot.damage * 0.65, life: 420, maxLife: 420, color: "#38bdf8", secondary: true,
+      pierceRemaining: 0, pierceHitIds: [victim.id], isCriticalShot: false, supportShieldRestore: 0,
+    });
+  };
+
+  const updateAnatomy = (delta: number, movedX: number, movedY: number, dashing: boolean) => {
+    const anatomy = anatomyRef.current;
+    const seated = syncAnatomy(anatomy, swarmRef.current);
+    if (seated.length > 0) {
+      anatomyNoticesRef.current.push(...seated.map((item) => ({ ...item, ageMs: 0 })));
+      setAnatomyPlaces({ ...anatomy.places });
+    }
+    const notice = anatomyNoticesRef.current[0];
+    if (notice) {
+      notice.ageMs += delta;
+      if (notice.ageMs >= NOTICE_MS) anatomyNoticesRef.current.shift();
+    }
+    const moved = Math.hypot(movedX, movedY);
+    pilotMovingRef.current = moved / (delta / 16.6) > 1.7;
+    if (!waveActiveRef.current && !bossActiveRef.current) return;
+    const player = playerPosRef.current;
+    const step = stepAnatomy(anatomy, {
+      deltaMs: delta, nowMs: timeElapsedRef.current, x: player.x, y: player.y, moved, dashing,
+      enemies: enemiesRef.current, shots: projectilesRef.current, items: resourcesRef.current,
+    });
+    groundStrikesRef.current.push(...step.strikes);
+    if (step.heal > 0) restoreShield(step.heal);
+    if (step.dashRecoveryMs > 0) recoverDash(step.dashRecoveryMs);
+    if (step.boosted && !dashing) {
+      player.x = Math.max(16, Math.min(WORLD_WIDTH - 16, player.x + movedX * 0.24));
+      player.y = Math.max(16, Math.min(WORLD_HEIGHT - 16, player.y + movedY * 0.24));
+    }
+    for (const { enemy, damage } of step.impacts) {
+      if (projectilesRef.current.length >= MAX_PROJECTILES) break;
+      projectilesRef.current.push({
+        id: `burn-${enemy.id}`, x: enemy.x, y: enemy.y, vx: 0.01, vy: 0.01, damage,
+        color: "#ff7a1f", size: 1, fromPlayer: true, life: 1, maxLife: 1, pushMultiplier: 0, secondary: true,
+      });
+    }
+    for (const shot of step.ghosts) {
+      if (projectilesRef.current.length >= MAX_PROJECTILES) break;
+      projectilesRef.current.push({
+        ...shot, id: `ghost-${timeElapsedRef.current}`, color: "#c084fc", size: 4.4,
+        fromPlayer: true, life: 900, maxLife: 900, energyId: "QUANTUM", affinity: "quantum", secondary: true,
+      });
+    }
+    for (const guard of step.guards) {
+      pushShockwave(shockwavesRef.current, guard.x, guard.y, "#e0f2fe", 34, 260, 4);
+      playShieldDeflectSound();
+    }
+  };
+
+  const cycleAnatomy = (place: AnatomyPlace) => {
+    const anatomy = anatomyRef.current;
+    const energy = nextSeatEnergy(anatomy, place, swarmRef.current);
+    if (!energy || !seatEnergy(anatomy, place, energy)) return;
+    syncAnatomy(anatomy, swarmRef.current);
+    anatomyNoticesRef.current = [{ place, energy, ageMs: 0 }];
+    setAnatomyPlaces({ ...anatomy.places });
+  };
+
   // --- PRESAGIO AND CROSSFIRE (ES-16B) ---
   /** Everything about to happen, boss included, in the shared language. */
   const collectOmens = (): Omen[] => {
@@ -9977,14 +10095,16 @@ export const EnergySwarmGame: React.FC = () => {
     if (strikes.length === 0) return;
     const player = playerPosRef.current;
     for (const strike of strikes) {
+      const own = strike.kind === "ANATOMY";
       const heat = strike.kind === "HEAT_RING" || strike.kind === "GAIA_BLOOM" ||
         strike.kind === "MISSION_PULSE" || strike.kind === "WELL_BURST";
-      const color = strike.kind === "PRESS" ? "#fbbf24" : strike.kind === "MISSION_PULSE" ? "#fde68a"
+      const color = own ? "#f0abfc" : strike.kind === "PRESS" ? "#fbbf24" : strike.kind === "MISSION_PULSE" ? "#fde68a"
         : strike.kind === "WELL_BURST" ? TAMED_GOLD
         : strike.kind === "GAIA_BLOOM" ? "#a3e635" : "#ff7a1f";
       pushShockwave(shockwavesRef.current, strike.x, strike.y, color,
         strike.halfWidth * (heat ? 1 : 1.5), heat ? 480 : 380, heat ? 14 : 8);
-      const near = Math.hypot(strike.x - player.x, strike.y - player.y) < 420;
+      // The swarm's own bursts are frequent: they glow, but never shake the camera.
+      const near = !own && Math.hypot(strike.x - player.x, strike.y - player.y) < 420;
       if (near) {
         touch("IMPACT");
         screenShakeRef.current = Math.max(screenShakeRef.current, heat ? 7 : 9);
@@ -10010,7 +10130,7 @@ export const EnergySwarmGame: React.FC = () => {
           damage: enemy.isBoss ? strike.damage
             : strike.damage + enemy.maxHealth * strike.healthShare,
           color, size: 1, fromPlayer: true, life: 1, maxLife: 1,
-          pushMultiplier: heat ? 4 : 1,
+          pushMultiplier: heat ? 4 : 1, secondary: own,
         });
       }
       if (strike.playerDamage > 0 && isInsideStrike(strike, player.x, player.y, 14)) {
@@ -10234,8 +10354,21 @@ export const EnergySwarmGame: React.FC = () => {
           gaiaMemberRef.current.level,
         ).incomingDamageMultiplier
       : 1;
-    const finalDamage =
-      dmg * multiplier * gaiaDefenseMultiplier * newcomerMercy();
+    const halo = absorbHaloBlow(anatomyRef.current,
+      dmg * multiplier * gaiaDefenseMultiplier * newcomerMercy(),
+      playerPosRef.current.x, playerPosRef.current.y);
+    if (halo.nova) groundStrikesRef.current.push(halo.nova);
+    if (halo.dashRecoveryMs > 0) recoverDash(halo.dashRecoveryMs);
+    if (halo.damage <= 0) {
+      // The Halo took the whole blow: nothing breaks, nothing shakes.
+      const { x, y } = playerPosRef.current;
+      invincibilityTimerRef.current = halo.phased ? 620 : 260;
+      pushShockwave(shockwavesRef.current, x, y, halo.phased ? "#c4b5fd" : "#67e8f9", 74, 360, 5);
+      playShieldDeflectSound();
+      if (halo.phased) addFloatingText(language === "es" ? "FASE" : "PHASED", x, y - 40, "#c4b5fd");
+      return;
+    }
+    const finalDamage = halo.damage;
 
     combatResonanceRef.current = applyCombatResonanceDamageBreak(
       combatResonanceRef.current,
@@ -10819,6 +10952,8 @@ export const EnergySwarmGame: React.FC = () => {
         nightView, resourcesRef.current, timeElapsedRef.current);
     }
 
+    drawAnatomy(ctx, anatomyRef.current, playerPosRef.current, timeElapsedRef.current,
+      stats.qualityPreset === "LOW");
     // ES-16B: danger is written on the ground, before anything stands on it.
     drawOmens(ctx, rankOmens(collectOmens(), playerPosRef.current), timeElapsedRef.current,
       stats.qualityPreset === "LOW");
@@ -11035,6 +11170,10 @@ export const EnergySwarmGame: React.FC = () => {
     }
     if (firstNightRef.current) {
       drawFirstNightWords(ctx, firstNightRef.current, nightView, language,
+        viewportProfile.touchControlsRecommended);
+    }
+    if (anatomyNoticesRef.current[0]) {
+      drawAnatomyNotice(ctx, anatomyNoticesRef.current[0], nightView, language,
         viewportProfile.touchControlsRecommended);
     }
     drawWorldLawOverlay(ctx, worldLawRef.current, timeElapsedRef.current);
@@ -11569,7 +11708,7 @@ export const EnergySwarmGame: React.FC = () => {
       activeFormationRef, bossRef, bossActiveRef, runEnemiesDestroyedRef,
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
-      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
+      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,
@@ -11725,6 +11864,8 @@ export const EnergySwarmGame: React.FC = () => {
       {/* PAUSE MENU DRAWERS */}
       {isPlaying && isPaused && !isPhotoMode && mobilePanel === "closed" && (
         <PauseMenu
+          anatomy={anatomyPlaces}
+          onCycleAnatomy={cycleAnatomy}
           onResume={togglePause}
           onRestart={restartRun}
           onEnterPhotoMode={enterPhotoMode}
@@ -11836,7 +11977,7 @@ export const EnergySwarmGame: React.FC = () => {
       )}
 
       {/* CINEMATIC WAVE INTRODUCTION BANNER OVERLAY */}
-      {waveIntroConfig && waveIntroText && !isPhotoMode && (
+      {waveIntroConfig && waveIntroText && !isPhotoMode && !isPaused && (
         <div className="orbi-wave-intro fixed inset-0 flex items-center justify-center z-40 pointer-events-none select-none" aria-live="polite">
           <div className="orbi-wave-intro-card bg-slate-950/85 border border-slate-900 rounded-xl p-6 shadow-[0_0_50px_rgba(0,0,0,0.85)] max-w-lg w-full text-center space-y-4 animate-scaleUp backdrop-blur-md">
             <span 

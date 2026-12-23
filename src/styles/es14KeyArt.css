@@ -118,3 +118,35 @@
   .orbi-wave-intro-mission + .orbi-wave-intro-advice > p {display:none;}
   .orbi-wave-intro-mission + .orbi-wave-intro-advice > div {padding-top:0;font-size:11px;}
 }
+
+/* ES-16C — Heart, Halo and Trail in the pause menu. */
+.orbi-anatomy { display: grid; gap: 8px; max-height: min(58vh, 340px); overflow-y: auto; }
+.orbi-anatomy-lead { margin: 0; color: #cbd5e1; font-size: 12px; line-height: 1.4; }
+.orbi-anatomy-place {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px;
+  padding: 9px 12px; border: 1px solid #475569; border-radius: 10px;
+  background: rgba(2, 6, 23, 0.72); color: #f8fafc; text-align: left; cursor: pointer;
+}
+.orbi-anatomy-place:hover:not(:disabled), .orbi-anatomy-place:focus-visible { background: rgba(14, 116, 144, 0.28); }
+.orbi-anatomy-place:disabled { cursor: default; opacity: 0.6; }
+.orbi-anatomy-dot { flex: 0 0 auto; width: 16px; height: 16px; border-radius: 50%; }
+.orbi-anatomy-copy { display: grid; gap: 2px; font-size: 12.5px; line-height: 1.35; color: #dbe4f0; }
+.orbi-anatomy-copy strong { display: flex; gap: 8px; align-items: baseline; font-size: 13.5px; color: #ffffff; }
+.orbi-anatomy-copy em { font-style: normal; font-size: 12px; font-weight: 700; }
+
+/* The pause menu was taller than a phone held sideways: two columns fit whole. */
+@media (max-height: 520px) and (orientation: landscape) {
+  #pause-menu-backdrop { padding: 6px; }
+  #pause-menu-container {
+    max-width: min(720px, 96vw); max-height: calc(100dvh - 12px); overflow-y: auto; padding: 12px 18px;
+  }
+  #pause-menu-container > :not([hidden]) ~ :not([hidden]) { margin-top: 10px; }
+  #pause-menu-title { font-size: 16px; }
+  .orbi-pause-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .orbi-pause-actions > :not([hidden]) ~ :not([hidden]) { margin-top: 0; }
+  .orbi-pause-actions > button { min-height: 44px; }
+  .orbi-anatomy { grid-template-columns: repeat(3, minmax(0, 1fr)); max-height: none; }
+  .orbi-anatomy-lead { grid-column: 1 / -1; }
+  .orbi-anatomy-place { align-items: flex-start; min-height: 118px; padding: 10px; }
+  .orbi-anatomy-copy strong { flex-direction: column; gap: 0; }
+}

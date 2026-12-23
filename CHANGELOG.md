@@ -14,6 +14,16 @@ channels remain explicit until their certification gates are satisfied.
 - Una energía afín carga casi el doble de rápido: MAGNE o QUANTUM, KINETRIX o MAGNE, TERMO o ATON.
 - Al terminar, la ley vuelve exactamente a donde estaba. Sin cargarla, nada cambia.
 
+### Corazón, Halo y Estela
+- Las tres primeras energías que reclutas ocupan tres lugares, y el lugar cambia su oficio: qué hace cada impacto, cómo te protege y qué deja tu movimiento.
+- Son 27 comportamientos distintos. TERMO enciende de Corazón, quema a quien se acerca de Halo y deja fuego de Estela.
+- En Pausa puedes sentar otra de tus energías con un toque; el enjambre tarda 2,5 segundos en reconectarse.
+- Si te roban la energía, su lugar se duerme hasta que vuelva.
+
+### Pausa
+- En teléfonos apaisados el menú de pausa ya cabe entero: antes se cortaba arriba y abajo.
+- La tarjeta de sector ya no tapa el menú de pausa.
+
 ### Presagio: un solo lenguaje para el peligro
 - Dieciséis enemigos y los siete ataques compartidos de los jefes se anuncian en el suelo igual: rojo, con la forma exacta del golpe y un relleno que se completa cuando cae.
 - El rayo, el barrido, el pulso y los carriles del Devorador ahora se ven mientras hacen daño; antes solo había partículas. En el barrido, la única zona segura es verde azulada.

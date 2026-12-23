@@ -34,7 +34,7 @@ export interface LavaVent {
 }
 
 export interface GroundStrike {
-  kind: "PRESS" | "VENT" | "HEAT_RING" | "GAIA_BLOOM" | "MISSION_PULSE" | "WELL_BURST";
+  kind: "PRESS" | "VENT" | "HEAT_RING" | "GAIA_BLOOM" | "MISSION_PULSE" | "WELL_BURST" | "ANATOMY";
   x: number; y: number; halfWidth: number; halfHeight: number;
   /** Damage to one enemy: a floor plus a share of its maximum health. */
   damage: number; healthShare: number;

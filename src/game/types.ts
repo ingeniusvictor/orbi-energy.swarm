@@ -239,6 +239,9 @@ export interface Enemy {
   displacedUntilMs?: number;
   crossfireReadyAtMs?: number;
   crossfireHitAtMs?: number;
+  /** ES-16C: burning from the swarm's fire. */
+  burnMs?: number;
+  burnTickMs?: number;
   /** The Dash that already threw it aside. */
   shovedByDash?: number;
   /** ES-16B: the Rift Hunter announces its dash. */
@@ -345,6 +348,8 @@ export interface Projectile {
   fromPlayer: boolean;
   /** Who fired it: its own shot never becomes crossfire against it. */
   sourceEnemyId?: string;
+  /** ES-16C: an impact of fire or a leap, which never starts another one. */
+  secondary?: boolean;
   /** ES-16B: an enemy attack that the pilot turned against another enemy. */
   crossfire?: boolean;
   life: number;
