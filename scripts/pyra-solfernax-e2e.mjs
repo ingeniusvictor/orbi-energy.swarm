@@ -38,6 +38,10 @@ async function run(name,width,height,touch){
    if(m.type()==="error")evidence.errors.push(name+": "+m.text());
  });
  try{
+   // This proves combat, not graphics: Low quality keeps the software-rendered
+   // CI browser inside its time limit now that bosses last longer.
+   await page.addInitScript(()=>localStorage.setItem("orbi_energy_swarm_stats_v2",
+     JSON.stringify({qualityPreset:"LOW"})));
    await page.clock.install({time:new Date("2026-10-27T10:00:00Z")});
    await page.goto(url+"/?pyra-e2e-boss=1",
      {waitUntil:"domcontentloaded",timeout:30000});

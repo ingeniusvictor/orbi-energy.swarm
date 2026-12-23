@@ -41,6 +41,10 @@ async function run(name,width,height,mobile){
  let stalledSamples=0,lastShots=0;
  const snapshots=[];
  try{
+   // This proves combat, not graphics: Low quality keeps the software-rendered
+   // CI browser inside its time limit now that bosses last longer.
+   await page.addInitScript(()=>localStorage.setItem("orbi_energy_swarm_stats_v2",
+     JSON.stringify({qualityPreset:"LOW"})));
    await page.clock.install({time:new Date("2026-10-27T10:00:00Z")});
    await page.goto(host+"/?pyra-e2e-boss=1&pyra-e2e-victory=1",
      {waitUntil:"domcontentloaded",timeout:30000});
@@ -159,8 +163,13 @@ try{
  browser=await chromium.launch({headless:true,args:[
    "--disable-dev-shm-usage","--use-gl=angle",
    "--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
- await run("desktop-1440x900",1440,900,false);
- await run("mobile-844x390",844,390,true);
+ // Independent contexts, one per core: both must pass, and both report.
+ const outcomes=await Promise.allSettled([
+   run("desktop-1440x900",1440,900,false),
+   run("mobile-844x390",844,390,true),
+ ]);
+ for(const outcome of outcomes)
+   if(outcome.status==="rejected")throw outcome.reason;
 }catch(error){
  evidence.failures.push({message:String(error),stack:error?.stack??""});
  process.exitCode=1;
