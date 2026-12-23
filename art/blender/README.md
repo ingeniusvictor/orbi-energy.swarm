@@ -13,6 +13,7 @@ Requiere un Python con los módulos `bpy` (Blender), `opencv-python-headless` y 
 | `pyra.py` | Las 3 capas de PYRA y sus 6 monumentos |
 | `energy.py` + `pack_energy.py` | ENERGY desde su propio GLB, de respaldo si no hay 3D |
 | `laws.py` + `pack_laws.py` | Pozos, cintas, prensas, grietas y el marco de los portales |
+| `missions.py` + `pack_missions.py` | Torre, reactor, cápsula, jaula, cristal y base de las misiones |
 | `energy_echo.py` | El Eco: ENERGY corrompido, desde su propio GLB |
 | `keyart.py` | Portadas de los menús |
 | `space.py`, `nebula.py` | Planetas y un cielo por bioma |

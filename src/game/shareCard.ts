@@ -16,6 +16,8 @@ export interface ShareRun {
   worldName: string;
   formation: FormationType;
   formationName: string;
+  /** Sector missions completed in this run. */
+  missions: number;
   backdrop: readonly ForgedArtId[];
   swarm: readonly ShareOrb[];
 }
@@ -164,7 +166,8 @@ export const renderShareCard = async (
   fit(ctx, run.newRecord ? (es ? "puntos, récord nuevo" : "points, new record") : (es ? "puntos" : "points"),
     60, 466, 600, 24, 430);
   ctx.fillStyle = "#cbd5e1";
-  fit(ctx, `${run.swarm.length} ORBI · ${run.formationName}`, 60, 520, 600, 24, 430);
+  fit(ctx, `${run.swarm.length} ORBI · ${run.formationName}${run.missions > 0
+    ? ` · ${run.missions} ${es ? (run.missions === 1 ? "misión" : "misiones") : (run.missions === 1 ? "mission" : "missions")}` : ""}`, 60, 520, 600, 24, 430);
   ctx.fillStyle = "#7dd3fc";
   fit(ctx, SHARE_URL.replace(/^https:\/\/|\/$/g, ""), 60, 580, 700, 22, 430);
   return canvas;

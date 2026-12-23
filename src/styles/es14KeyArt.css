@@ -101,3 +101,20 @@
   .orbi-wave-intro-law {padding:6px 10px;margin-top:6px !important;}
   .orbi-wave-intro-law strong,.orbi-wave-intro-law p {font-size:11px;}
 }
+
+/* ES-15A: the sector card carries the order and leaves the arena in sight. */
+.orbi-wave-intro-mission {display:none;}
+@media (min-width:900px) and (min-height:521px) {
+  .orbi-game-root .orbi-wave-intro {align-items:flex-start;padding-top:64px;}
+  .orbi-game-root .orbi-wave-intro-card {max-width:470px;padding:16px 20px;background:rgba(2,6,23,.84);}
+  .orbi-game-root .orbi-wave-intro-card > * + * {margin-top:9px;}
+  .orbi-game-root .orbi-wave-intro-card h2 {font-size:22px;line-height:1.15;}
+  .orbi-wave-intro-mission {display:block;padding:11px 14px;border-radius:10px;border:1px solid rgba(253,224,71,.38);background:linear-gradient(90deg,rgba(253,224,71,.17),rgba(15,23,42,.45));text-align:left;}
+  .orbi-wave-intro-mission span {display:block;font-size:12px;color:#fde68a;}
+  .orbi-wave-intro-mission strong {display:block;font-size:19px;line-height:1.25;color:#fff;}
+  .orbi-wave-intro-mission p {margin:2px 0 0;font-size:13px;line-height:1.4;color:#e2e8f0;}
+  .orbi-wave-intro-mission + .orbi-wave-intro-advice {padding:0 14px;border:0;background:none;}
+  .orbi-wave-intro-mission + .orbi-wave-intro-advice > span,
+  .orbi-wave-intro-mission + .orbi-wave-intro-advice > p {display:none;}
+  .orbi-wave-intro-mission + .orbi-wave-intro-advice > div {padding-top:0;font-size:11px;}
+}

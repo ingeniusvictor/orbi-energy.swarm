@@ -153,6 +153,18 @@ const BOT = ({ world, formation, mortal }) => {
         ax += (dx / d) * 1.1;
         ay += (dy / d) * 1.1;
       }
+      // The sector's mission: go where it asks, and Dash through cages.
+      const mission = game.missionRef.current;
+      const goal = mission && game.waveActiveRef.current
+        ? game.projectMissionGoal(mission, player.x, player.y) : null;
+      if (goal) {
+        const dx = goal.x - player.x, dy = goal.y - player.y, d = Math.hypot(dx, dy) || 1;
+        const rest = { SPARKS: 12, CAGES: 30, HAUL: 24, REACTOR: 120 }[mission.kind] ?? 60;
+        if (d > rest) { ax += (dx / d) * 2.1; ay += (dy / d) * 2.1; }
+        if (mission.kind === "CAGES" && d < 120) game.handleDashActivation();
+        if (mission.kind === "SPARKS" && d < 170) game.handleDashActivation();
+      }
+      if (mission) (log.missions ??= {})[mission.key] = `${mission.kind}:${mission.outcome}`;
       // Between sectors, take a different gate each time.
       const gates = game.portalsRef.current.portals;
       if (gates.length > 0) {
@@ -264,6 +276,7 @@ try {
         maxLevel: Math.max(0, ...swarm.map((member) => member.level)),
         upgrades: { ...game.activeRunUpgradesRef.current },
         raiders: { ...game.raiderTallyRef.current },
+        missions: log.missions,
         routes: log.gate ?? {},
         bossLeftArena: log.bossOut, minShield: log.minShield, sectors: log.sectors, enemies: log.enemies,
       };
@@ -271,7 +284,8 @@ try {
     results.push({ world, run: index + 1, outcome, errors, ...summary });
     console.log(`${world.padEnd(9)} #${index + 1} ${outcome.padEnd(10)} ` +
       `${summary.seconds}s kills=${summary.kills} swarm=${summary.swarm} ` +
-      `maxLevel=E${summary.maxLevel} raiders=${Object.values(summary.raiders).join("/")}` +
+      `maxLevel=E${summary.maxLevel} raiders=${Object.values(summary.raiders).join("/")} ` +
+      `missions=${Object.values(summary.missions ?? {}).filter((m) => m.endsWith("DONE")).length}/${Object.keys(summary.missions ?? {}).length}` +
       `${summary.bossLeftArena ? ` BOSS-LEFT-ARENA ${JSON.stringify(summary.bossLeftArena)}` : ""}` +
       `${errors.length ? ` errors=${errors.length}` : ""}`);
     await context.close();

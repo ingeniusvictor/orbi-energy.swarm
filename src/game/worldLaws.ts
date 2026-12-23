@@ -27,7 +27,7 @@ export type VentPhase = "WARN" | "ERUPT";
 export interface LavaVent { x: number; y: number; phase: VentPhase; remainingMs: number }
 
 export interface GroundStrike {
-  kind: "PRESS" | "VENT" | "HEAT_RING" | "GAIA_BLOOM";
+  kind: "PRESS" | "VENT" | "HEAT_RING" | "GAIA_BLOOM" | "MISSION_PULSE";
   x: number; y: number; halfWidth: number; halfHeight: number;
   /** Damage to one enemy: a floor plus a share of its maximum health. */
   damage: number; healthShare: number;

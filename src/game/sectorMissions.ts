@@ -1,0 +1,437 @@
+import { WORLD_HEIGHT, WORLD_WIDTH } from "./constants";
+
+/**
+ * ES-15A — every sector asks for something different. Missions run inside the
+ * sector they belong to: completing one pays, ignoring it never blocks the run.
+ *
+ * Pure simulation: no DOM, no Math.random, no damage of its own. It reports
+ * what happened and the engine answers through its usual systems.
+ */
+export type MissionKind =
+  | "TOWERS" | "SPARKS" | "CAGES" | "REACTOR" | "HAUL" | "LIGHT" | "ESCORT" | "ZONES";
+export type MissionScene = "CAMPAIGN" | "ASTERIA" | "FERRUM" | "PYRA" | "RIFT";
+export type MissionOutcome = "ACTIVE" | "DONE" | "FAILED" | "MISSED";
+type Bilingual = Readonly<Record<"es" | "en", string>>;
+
+export interface MissionText { title: Bilingual; how: Bilingual }
+export const MISSION_TEXT: Readonly<Record<MissionKind, MissionText>> = {
+  TOWERS: {
+    title: { es: "Enciende las tres torres", en: "Light the three towers" },
+    how: { es: "Quédate junto a cada una hasta cargarla", en: "Stay next to each one until it charges" },
+  },
+  SPARKS: {
+    title: { es: "Atrapa las chispas fugitivas", en: "Catch the runaway sparks" },
+    how: { es: "Se cansan: persíguelas o usa el Dash", en: "They get tired: chase them or Dash" },
+  },
+  CAGES: {
+    title: { es: "Libera a los ORBI presos", en: "Free the caged ORBI" },
+    how: { es: "Dash para romper la jaula, o quédate a su lado", en: "Dash into a cage, or stay by it" },
+  },
+  REACTOR: {
+    title: { es: "Protege el reactor", en: "Protect the reactor" },
+    how: { es: "Aleja a los que lo ataquen; contigo cerca se repara", en: "Clear its attackers; it repairs near you" },
+  },
+  HAUL: {
+    title: { es: "Recupera la energía perdida", en: "Recover the lost energy" },
+    how: { es: "Lleva los cristales a la base; un golpe te quita uno", en: "Carry crystals to the pad; a hit drops one" },
+  },
+  LIGHT: {
+    title: { es: "No salgas de la luz", en: "Stay inside the light" },
+    how: { es: "El claro se mueve y afuera hace frío", en: "The clearing moves, and outside it is cold" },
+  },
+  ESCORT: {
+    title: { es: "Escolta la cápsula de luz", en: "Escort the light capsule" },
+    how: { es: "Avanza contigo cerca y sin enemigos encima", en: "It moves when you are near and it is clear" },
+  },
+  ZONES: {
+    title: { es: "Carga el pulso final", en: "Charge the final pulse" },
+    how: { es: "Aguanta dentro de cada círculo", en: "Hold your ground inside each circle" },
+  },
+};
+
+/** Sectors 2 to 9; the first one belongs to the story and the tenth to the boss. */
+const ROUTES: Readonly<Record<Exclude<MissionScene, "RIFT">, readonly MissionKind[]>> = {
+  CAMPAIGN: ["TOWERS", "SPARKS", "CAGES", "REACTOR", "HAUL", "LIGHT", "ESCORT", "ZONES"],
+  ASTERIA: ["SPARKS", "TOWERS", "ESCORT", "CAGES", "LIGHT", "HAUL", "REACTOR", "ZONES"],
+  FERRUM: ["CAGES", "ESCORT", "REACTOR", "HAUL", "TOWERS", "SPARKS", "LIGHT", "ZONES"],
+  PYRA: ["HAUL", "LIGHT", "TOWERS", "SPARKS", "CAGES", "ESCORT", "REACTOR", "ZONES"],
+};
+const INFINITE_ORDER: readonly MissionKind[] =
+  ["CAGES", "TOWERS", "HAUL", "SPARKS", "ESCORT", "LIGHT", "REACTOR"];
+
+/** Infinite alternates: a mission, then a sector of pure fight. */
+export const planMission = (
+  scene: MissionScene, sector: number, infinite: boolean,
+): MissionKind | null => {
+  if (infinite) {
+    if (sector < 11 || sector % 2 === 0 || sector % 5 === 0) return null;
+    return INFINITE_ORDER[Math.floor((sector - 11) / 2) % INFINITE_ORDER.length];
+  }
+  return scene === "RIFT" ? null : ROUTES[scene][sector - 2] ?? null;
+};
+
+export const MISSIONS_PER_UPGRADE = 3;
+export const TOWER_REACH = 108;
+export const TOWER_CHARGE_MS = 2_600;
+export const TOWER_PULSE_MS = 2_300;
+export const TOWER_PULSE_RADIUS = 185;
+export const SPARK_REACH = 40;
+export const SPARK_SCARE = 250;
+export const SPARK_RUN_MS = 1_500;
+export const SPARK_TIRED_MS = 1_600;
+export const SPARK_SPEED = 5.7;
+export const CAGE_REACH = 74;
+export const CAGE_STAND_MS = 4_200;
+export const REACTOR_RADIUS = 62;
+export const REACTOR_REPAIR_REACH = 190;
+export const CRYSTAL_REACH = 46;
+export const PAD_REACH = 92;
+export const LIGHT_RADIUS = 200;
+export const LIGHT_NEEDED_MS = 17_000;
+export const LIGHT_GRACE_MS = 1_600;
+export const ESCORT_REACH = 185;
+export const ESCORT_CLEAR = 74;
+export const ESCORT_SPEED = 2.05;
+export const ZONE_REACH = 128;
+export const ZONE_HOLD_MS = 4_600;
+
+export interface MissionPoint { x: number; y: number }
+export interface MissionNode extends MissionPoint {
+  /** 0 to 1: charge, damage taken or distance, depending on the mission. */
+  progress: number;
+  done: boolean;
+  /** Free timer: tower pulses, spark stamina, crystal cooldown. */
+  clockMs: number;
+  vx: number;
+  vy: number;
+  carried: boolean;
+}
+export interface MissionState {
+  readonly kind: MissionKind;
+  readonly key: string;
+  outcome: MissionOutcome;
+  ageMs: number;
+  nodes: MissionNode[];
+  /** Pad, destination or moving light. */
+  anchor: MissionPoint;
+  path: MissionPoint[];
+  leg: number;
+  integrity: number;
+  lightMs: number;
+  coldMs: number;
+  /** Escort: why it is not moving, for the pilot to read. */
+  halted: "NONE" | "FAR" | "BLOCKED";
+  underAttack: boolean;
+}
+
+export type MissionEvent =
+  | { type: "NODE_DONE" | "PICKED" | "DROPPED" | "COLD" | "UNDER_ATTACK"; x: number; y: number }
+  | { type: "PULSE"; x: number; y: number; radius: number }
+  | { type: "COMPLETE" | "FAILED"; x: number; y: number };
+
+export interface MissionInput {
+  deltaMs: number;
+  x: number;
+  y: number;
+  dashing: boolean;
+  wasHit: boolean;
+  enemies: readonly { x: number; y: number; size: number; isDead: boolean; isBoss?: boolean }[];
+}
+
+const clampX = (x: number) => Math.max(90, Math.min(WORLD_WIDTH - 90, x));
+const clampY = (y: number) => Math.max(110, Math.min(WORLD_HEIGHT - 90, y));
+const far = (a: MissionPoint, x: number, y: number) => Math.hypot(a.x - x, a.y - y);
+const node = (x: number, y: number): MissionNode => ({
+  x: clampX(x), y: clampY(y), progress: 0, done: false, clockMs: 0, vx: 0, vy: 0, carried: false,
+});
+
+/** Deterministic spread: the same sector always lays out the same mission. */
+const scatter = (count: number, seed: number, radiusX: number, radiusY: number): MissionNode[] =>
+  Array.from({ length: count }, (_, index) => {
+    const angle = seed * 1.37 + (index / count) * Math.PI * 2;
+    const wobble = 0.86 + 0.14 * Math.sin(seed * 5.1 + index * 2.3);
+    return node(WORLD_WIDTH / 2 + Math.cos(angle) * radiusX * wobble,
+      WORLD_HEIGHT / 2 + Math.sin(angle) * radiusY * wobble);
+  });
+
+export const createMission = (
+  kind: MissionKind, sector: number, key: string, player: MissionPoint,
+): MissionState => {
+  const state: MissionState = {
+    kind, key, outcome: "ACTIVE", ageMs: 0, nodes: [], path: [], leg: 0,
+    anchor: { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2 },
+    integrity: 100, lightMs: 0, coldMs: 0, halted: "NONE", underAttack: false,
+  };
+  if (kind === "TOWERS") state.nodes = scatter(3, sector, 430, 260);
+  if (kind === "SPARKS") state.nodes = scatter(3, sector, 330, 220);
+  if (kind === "CAGES") state.nodes = scatter(3, sector + 1, 470, 280);
+  if (kind === "ZONES") state.nodes = scatter(3, sector + 2, 340, 210);
+  if (kind === "HAUL") {
+    state.nodes = scatter(5, sector, 560, 330);
+    state.anchor = { x: clampX(player.x), y: clampY(player.y + 40) };
+  }
+  if (kind === "LIGHT" || kind === "ESCORT") {
+    const side = player.x < WORLD_WIDTH / 2 ? 1 : -1;
+    const start = { x: clampX(player.x + side * 70), y: clampY(player.y - 60) };
+    const rise = player.y < WORLD_HEIGHT / 2 ? 1 : -1;
+    state.path = [
+      start,
+      { x: clampX(WORLD_WIDTH / 2 + side * 60), y: clampY(WORLD_HEIGHT / 2 + rise * 230) },
+      { x: clampX(WORLD_WIDTH / 2 + side * 430), y: clampY(WORLD_HEIGHT / 2 + rise * 60) },
+      { x: clampX(WORLD_WIDTH / 2 + side * 520), y: clampY(WORLD_HEIGHT / 2 - rise * 250) },
+    ];
+    if (kind === "LIGHT") {
+      state.path.push({ x: clampX(WORLD_WIDTH / 2 - side * 120), y: clampY(WORLD_HEIGHT / 2 - rise * 200) });
+      state.path.push(start);
+    }
+    state.anchor = { ...start };
+  }
+  return state;
+};
+
+/** How many of how many, for the panel. */
+export const projectMissionCount = (state: MissionState): { done: number; total: number } | null =>
+  state.nodes.length > 0
+    ? { done: state.nodes.filter((item) => item.done).length, total: state.nodes.length } : null;
+
+export const projectMissionProgress = (state: MissionState): number => {
+  if (state.outcome === "DONE") return 1;
+  if (state.kind === "REACTOR") return state.integrity / 100;
+  if (state.kind === "LIGHT") return Math.min(1, state.lightMs / LIGHT_NEEDED_MS);
+  if (state.kind === "ESCORT") {
+    let total = 0, walked = 0;
+    for (let leg = 1; leg < state.path.length; leg += 1) {
+      const length = Math.hypot(state.path[leg].x - state.path[leg - 1].x, state.path[leg].y - state.path[leg - 1].y);
+      total += length;
+      if (leg <= state.leg) walked += length;
+      else if (leg === state.leg + 1) {
+        walked += length - Math.min(length, far(state.path[leg], state.anchor.x, state.anchor.y));
+      }
+    }
+    return total > 0 ? walked / total : 0;
+  }
+  return state.nodes.reduce((sum, item) => sum + (item.done ? 1 : item.progress), 0) / state.nodes.length;
+};
+
+/** Where to go now: feeds the arrow on the edge and the simulator's pilot. */
+export const projectMissionGoal = (state: MissionState, x: number, y: number): MissionPoint | null => {
+  if (state.outcome !== "ACTIVE") return null;
+  if (state.kind === "REACTOR" || state.kind === "LIGHT" || state.kind === "ESCORT") return state.anchor;
+  const open = state.nodes.filter((item) => !item.done && !item.carried);
+  if (state.kind === "HAUL") {
+    const carried = state.nodes.filter((item) => item.carried).length;
+    if (carried >= 3 || (open.length === 0 && carried > 0)) return state.anchor;
+  }
+  if (state.kind === "ZONES") return open[0] ?? null;
+  return open.reduce<MissionNode | null>((best, item) =>
+    !best || far(item, x, y) < far(best, x, y) ? item : best, null);
+};
+
+const walkPath = (state: MissionState, distance: number, loop: boolean): boolean => {
+  let left = distance;
+  while (left > 0) {
+    const next = state.path[state.leg + 1];
+    if (!next) {
+      if (!loop) return true;
+      state.leg = 0;
+      state.anchor = { ...state.path[0] };
+      continue;
+    }
+    const gap = far(next, state.anchor.x, state.anchor.y);
+    if (gap <= left) {
+      state.anchor = { ...next };
+      state.leg += 1;
+      left -= gap;
+      if (gap === 0 && left === distance && !state.path[state.leg + 1] && !loop) return true;
+      continue;
+    }
+    state.anchor.x += (next.x - state.anchor.x) / gap * left;
+    state.anchor.y += (next.y - state.anchor.y) / gap * left;
+    left = 0;
+  }
+  return !loop && state.leg >= state.path.length - 1;
+};
+
+export const stepMission = (state: MissionState, input: MissionInput): MissionEvent[] => {
+  if (state.outcome !== "ACTIVE") return [];
+  const events: MissionEvent[] = [];
+  const { deltaMs, x, y } = input;
+  const frames = deltaMs / 16.6;
+  state.ageMs += deltaMs;
+  const finish = (item: MissionNode) => {
+    item.done = true;
+    item.progress = 1;
+    item.clockMs = 0;
+    events.push({ type: "NODE_DONE", x: item.x, y: item.y });
+  };
+
+  if (state.kind === "TOWERS") {
+    for (const tower of state.nodes) {
+      if (tower.done) {
+        tower.clockMs += deltaMs;
+        if (tower.clockMs >= TOWER_PULSE_MS) {
+          tower.clockMs = 0;
+          events.push({ type: "PULSE", x: tower.x, y: tower.y, radius: TOWER_PULSE_RADIUS });
+        }
+        continue;
+      }
+      if (far(tower, x, y) <= TOWER_REACH) tower.progress += deltaMs / TOWER_CHARGE_MS;
+      if (tower.progress >= 1) finish(tower);
+    }
+  } else if (state.kind === "ZONES") {
+    const zone = state.nodes.find((item) => !item.done);
+    if (zone) {
+      const inside = far(zone, x, y) <= ZONE_REACH;
+      zone.progress = Math.max(0, zone.progress + (inside ? 1 : -0.45) * deltaMs / ZONE_HOLD_MS);
+      if (zone.progress >= 1) {
+        finish(zone);
+        events.push({ type: "PULSE", x: zone.x, y: zone.y, radius: 300 });
+      }
+    }
+  } else if (state.kind === "CAGES") {
+    for (const cage of state.nodes) {
+      if (cage.done || far(cage, x, y) > CAGE_REACH) continue;
+      // Staying close also opens it, for whoever cannot use the Dash.
+      cage.progress = input.dashing ? 1 : cage.progress + deltaMs / CAGE_STAND_MS;
+      if (cage.progress >= 1) finish(cage);
+    }
+  } else if (state.kind === "SPARKS") {
+    for (const spark of state.nodes) {
+      if (spark.done) continue;
+      const distance = far(spark, x, y);
+      if (distance <= SPARK_REACH + (input.dashing ? 26 : 0)) { finish(spark); continue; }
+      // clockMs counts up while running and down, from below zero, while tired.
+      if (spark.clockMs < 0) {
+        spark.clockMs = Math.min(0, spark.clockMs + deltaMs);
+        spark.vx *= 0.9 ** frames;
+        spark.vy *= 0.9 ** frames;
+      } else if (distance < SPARK_SCARE) {
+        spark.clockMs += deltaMs;
+        // Away from ENERGY, but never into a corner where it would freeze.
+        const awayX = (spark.x - x) / (distance || 1) + (WORLD_WIDTH / 2 - spark.x) / WORLD_WIDTH * 1.5;
+        const awayY = (spark.y - y) / (distance || 1) + (WORLD_HEIGHT / 2 - spark.y) / WORLD_HEIGHT * 1.7;
+        const length = Math.hypot(awayX, awayY) || 1;
+        const turn = Math.min(1, 0.22 * frames);
+        spark.vx += (awayX / length * SPARK_SPEED - spark.vx) * turn;
+        spark.vy += (awayY / length * SPARK_SPEED - spark.vy) * turn;
+        if (spark.clockMs >= SPARK_RUN_MS) spark.clockMs = -SPARK_TIRED_MS;
+      } else {
+        spark.clockMs = Math.max(0, spark.clockMs - deltaMs * 0.5);
+        spark.vx *= 0.94 ** frames;
+        spark.vy *= 0.94 ** frames;
+      }
+      spark.x = clampX(spark.x + spark.vx * frames);
+      spark.y = clampY(spark.y + spark.vy * frames);
+    }
+  } else if (state.kind === "HAUL") {
+    let carried = state.nodes.filter((item) => item.carried);
+    if (input.wasHit && carried.length > 0) {
+      const lost = carried[carried.length - 1];
+      const angle = state.ageMs * 0.01;
+      lost.carried = false;
+      lost.clockMs = 900;
+      lost.x = clampX(x + Math.cos(angle) * 110);
+      lost.y = clampY(y + Math.sin(angle) * 90);
+      events.push({ type: "DROPPED", x: lost.x, y: lost.y });
+      carried = carried.filter((item) => item !== lost);
+    }
+    const atPad = far(state.anchor, x, y) <= PAD_REACH;
+    for (const item of state.nodes) {
+      if (item.done) continue;
+      if (item.carried) {
+        // A trail of light behind ENERGY.
+        const place = carried.indexOf(item) + 1;
+        const gap = far(item, x, y);
+        const rest = 30 + place * 24;
+        if (gap > rest) {
+          const pull = Math.min(gap - rest, gap * 0.16 * frames);
+          item.x += (x - item.x) / gap * pull;
+          item.y += (y - item.y) / gap * pull;
+        }
+        if (atPad) { item.carried = false; item.x = state.anchor.x; item.y = state.anchor.y; finish(item); }
+        continue;
+      }
+      item.clockMs = Math.max(0, item.clockMs - deltaMs);
+      if (item.clockMs === 0 && far(item, x, y) <= CRYSTAL_REACH) {
+        item.carried = true;
+        item.progress = 0.5;
+        events.push({ type: "PICKED", x: item.x, y: item.y });
+      } else if (!item.carried) item.progress = 0;
+    }
+  } else if (state.kind === "REACTOR") {
+    const { x: rx, y: ry } = state.anchor;
+    let attackers = 0;
+    for (const enemy of input.enemies) {
+      if (enemy.isDead || enemy.isBoss) continue;
+      if (Math.hypot(enemy.x - rx, enemy.y - ry) < REACTOR_RADIUS + enemy.size + 8) attackers += 1;
+    }
+    const wasUnder = state.underAttack;
+    state.underAttack = attackers > 0;
+    if (state.underAttack) {
+      state.integrity -= Math.min(3, attackers) * 4.2 * deltaMs / 1_000;
+      if (!wasUnder) events.push({ type: "UNDER_ATTACK", x: rx, y: ry });
+    } else if (far(state.anchor, x, y) <= REACTOR_REPAIR_REACH) {
+      state.integrity = Math.min(100, state.integrity + 4 * deltaMs / 1_000);
+    }
+    // The reactor helps whoever defends it.
+    state.coldMs += deltaMs;
+    if (state.coldMs >= 5_200) {
+      state.coldMs = 0;
+      events.push({ type: "PULSE", x: rx, y: ry, radius: 170 });
+    }
+    if (state.integrity <= 0) {
+      state.integrity = 0;
+      state.outcome = "FAILED";
+      events.push({ type: "FAILED", x: rx, y: ry });
+    }
+    return events;
+  } else if (state.kind === "LIGHT") {
+    walkPath(state, 1.55 * frames, true);
+    if (far(state.anchor, x, y) <= LIGHT_RADIUS) {
+      state.lightMs += deltaMs;
+      state.coldMs = Math.max(0, state.coldMs - deltaMs * 2);
+    } else {
+      state.coldMs += deltaMs;
+      if (state.coldMs >= LIGHT_GRACE_MS + 900) {
+        state.coldMs = LIGHT_GRACE_MS;
+        events.push({ type: "COLD", x, y });
+      }
+    }
+    if (state.lightMs >= LIGHT_NEEDED_MS) state.outcome = "DONE";
+  } else {
+    const blocked = input.enemies.some((enemy) => !enemy.isDead && !enemy.isBoss &&
+      Math.hypot(enemy.x - state.anchor.x, enemy.y - state.anchor.y) < ESCORT_CLEAR);
+    const near = far(state.anchor, x, y) <= ESCORT_REACH;
+    state.halted = !near ? "FAR" : blocked ? "BLOCKED" : "NONE";
+    // Slowed, never stuck: a clinging enemy cannot ruin the trip alone.
+    if (near && walkPath(state, ESCORT_SPEED * (blocked ? 0.3 : 1) * frames, false)) state.outcome = "DONE";
+  }
+
+  if (state.nodes.length > 0 && state.nodes.every((item) => item.done)) state.outcome = "DONE";
+  // Read back through the type: the branches above may have closed the mission.
+  if ((state.outcome as MissionOutcome) === "DONE") {
+    const last = state.nodes[state.nodes.length - 1] ?? state.anchor;
+    events.push({ type: "COMPLETE", x: last.x, y: last.y });
+  }
+  return events;
+};
+
+/** The sector ended. Whoever kept the reactor standing made it. */
+export const closeMission = (state: MissionState): MissionOutcome => {
+  if (state.outcome === "ACTIVE") state.outcome = state.kind === "REACTOR" ? "DONE" : "MISSED";
+  return state.outcome;
+};
+
+/** Killing everyone no longer cuts a mission short. */
+export const holdsSectorOpen = (state: MissionState | null): boolean =>
+  state !== null && state.outcome === "ACTIVE" && state.kind !== "REACTOR";
+
+/** Nearly half of the common enemies go for the reactor instead of ENERGY. */
+export const huntsReactor = (
+  state: MissionState | null, enemyId: string, distanceToPlayer: number,
+): boolean => {
+  if (!state || state.kind !== "REACTOR" || state.outcome !== "ACTIVE" || distanceToPlayer < 130) return false;
+  let hash = 0;
+  for (let index = 0; index < enemyId.length; index += 1) hash = (hash * 31 + enemyId.charCodeAt(index)) | 0;
+  return Math.abs(hash) % 100 < 48;
+};

@@ -285,6 +285,12 @@ import {
   holdsFirstSector, placeFirstLights, projectNewcomerDamage, rememberFirstNight,
   stepFirstNight, type FirstNightState,
 } from "./firstNight";
+import {
+  closeMission, createMission, holdsSectorOpen, huntsReactor, MISSIONS_PER_UPGRADE, planMission,
+  MISSION_TEXT, projectMissionGoal, projectMissionProgress, REACTOR_RADIUS, stepMission, type MissionState,
+} from "./sectorMissions";
+import { drawMission, drawMissionGuide, drawMissionNight, drawMissionWords } from "./missionArt";
+import { createSwarmFeelings, feelAlone, feelTogether } from "./orbiFeelings";
 import { drawRaiderGuides } from "./raiderArt";
 import {
   cartographerDamageMultiplier, CORRUPT_PURIFY_RANGE, createCartographer, createCorrupt,
@@ -625,6 +631,10 @@ export const EnergySwarmGame: React.FC = () => {
   const worldRouteThemeRef = useRef<PlayableWorld>(ASTERIA_WORLD_CHOICE);
   const introLawId = projectWorldLaw(worldRouteRunActiveRef.current, worldRouteThemeRef.current);
   const waveIntroLaw = introLawId === "NONE" ? null : WORLD_LAW_TEXT[introLawId];
+  const introMissionKind = waveIntroConfig ? planMission(!worldRouteRunActiveRef.current ? "CAMPAIGN"
+    : isFerrum(true, worldRouteThemeRef.current) ? "FERRUM"
+    : isPyra(true, worldRouteThemeRef.current) ? "PYRA" : "ASTERIA", currentWave, false) : null;
+  const waveIntroMission = introMissionKind ? MISSION_TEXT[introMissionKind] : null;
   const performanceDiagnosticsEnabledRef = useRef(false);
   const performanceDiagnosticsStateRef =
     useRef<PerformanceDiagnosticsState>(
@@ -2083,6 +2093,11 @@ export const EnergySwarmGame: React.FC = () => {
     echoRecordRef.current = scoreAttackActivationRef.current ? null : loadEchoRecord();
     portalsRef.current = closedPortals();
     bossBreakRef.current = createBossBreakState();
+    missionRef.current = null;
+    missionTallyRef.current = 0;
+    feelingsRef.current = createSwarmFeelings();
+    missionHitRef.current = false;
+    missionOvertimeMsRef.current = 0;
     routeRef.current = null;
     raiderPlanRef.current = { sector: 0, clockMs: 0, visits: [] };
     stolenOrbiRef.current = [];
@@ -2434,6 +2449,12 @@ export const EnergySwarmGame: React.FC = () => {
   const portalsRef = useRef(closedPortals());
   const bossBreakRef = useRef(createBossBreakState());
   const firstNightRef = useRef<FirstNightState | null>(null);
+  // ES-15A: what this sector asks for, and how many the run has delivered.
+  const missionRef = useRef<MissionState | null>(null);
+  const missionTallyRef = useRef(0);
+  const feelingsRef = useRef(createSwarmFeelings());
+  const missionHitRef = useRef(false);
+  const missionOvertimeMsRef = useRef(0);
   /** The route flown for one sector: its threat now, its reward when cleared. */
   const routeRef = useRef<{ kind: PortalKind; sector: number; hordeMs: number } | null>(null);
   const musicSignatureRef = useRef("");
@@ -2652,6 +2673,7 @@ export const EnergySwarmGame: React.FC = () => {
       targetOrbi.xp = acquisitionsForLevel(targetOrbi.level) - 1 +
         targetOrbi.matchingCoresAtLevel;
       targetOrbi.evolutionStage = getEvo8VisualStage(targetOrbi.level);
+      if (update.levelUp) feelAlone(feelingsRef.current, targetOrbi.id, "JOY", timeElapsedRef.current, 1_700);
       // Physical hitboxes remain as before; visual radius is independently
       // capped to ENERGY in the Canvas renderer, even for E8 and fusions.
       targetOrbi.size = Math.min(10.5, 5 + (targetOrbi.evolutionStage - 1) * 1.5 +
@@ -2743,6 +2765,7 @@ export const EnergySwarmGame: React.FC = () => {
     };
 
     swarmRef.current.push(member);
+    feelAlone(feelingsRef.current, member.id, "JOY", timeElapsedRef.current, 1_900);
     swarmDoctrineRef.current = registerSwarmDoctrineMember(
       swarmDoctrineRef.current,
       member.id,
@@ -3275,6 +3298,7 @@ export const EnergySwarmGame: React.FC = () => {
         descriptor.sourceMode === "CAMPAIGN" &&
         descriptor.completionPolicy.type === "TIMEBOX" &&
         !scoreAttackActivationRef.current &&
+        !holdsSectorOpen(missionRef.current) &&
         waveBudgetSpawnedRef.current >= effectiveEnemyBudget &&
         livingEnemyCount === 0;
       if (sectorCleared) {
@@ -3289,7 +3313,7 @@ export const EnergySwarmGame: React.FC = () => {
         spawnResource(Math.min(WORLD_WIDTH - 60, x + 70), y, "ORBI");
       }
       const waveComplete =
-        (baseWaveComplete || sectorCleared) &&
+        ((baseWaveComplete && !runsMissionOvertime(descriptor.sourceMode, delta)) || sectorCleared) &&
         isRuntimeBossRematchResolved(
           bossRematchGateRef.current,
           milestoneEncounter,
@@ -3321,6 +3345,7 @@ export const EnergySwarmGame: React.FC = () => {
         }
 
         // Wave complete! Transition into intermission
+        if (descriptor.sourceMode === "CAMPAIGN") settleMission();
         waveActiveRef.current = false;
         waveBreakTimerRef.current = INTER_WAVE_DURATION;
         setIsWaveBreak(true);
@@ -4377,6 +4402,7 @@ export const EnergySwarmGame: React.FC = () => {
 
     startBgm("HIGH_INTENSITY");
     playBossArrivalSound();
+    feelTogether(feelingsRef.current, "AWE", timeElapsedRef.current, 2_800);
     postDialogue(
       "COMPANION",
       stage === "RAID_ESCALATION"
@@ -6289,6 +6315,8 @@ export const EnergySwarmGame: React.FC = () => {
       playerPosRef.current.y - preMotionY,
       dashStep?.activeDuringFrame === true,
     );
+    updateMission(delta, dashStep?.activeDuringFrame === true);
+    updateFeelings(delta, Math.hypot(playerPosRef.current.x - preMotionX, playerPosRef.current.y - preMotionY));
 
     // 4. Align and smooth swarm followers following Foton leader
     const mouseAngle = Math.atan2(
@@ -6822,6 +6850,21 @@ export const EnergySwarmGame: React.FC = () => {
         }
       } else {
         // Normal enemy following vectors
+        const mission = missionRef.current;
+        if (mission?.kind === "REACTOR" && huntsReactor(mission, enemy.id,
+          Math.hypot(tx - enemy.x, ty - enemy.y))) {
+          const rx = mission.anchor.x, ry = mission.anchor.y;
+          const away = Math.hypot(enemy.x - rx, enemy.y - ry) || 1;
+          const edge = REACTOR_RADIUS + enemy.size * 0.5;
+          tx = rx + (enemy.x - rx) / away * edge;
+          ty = ry + (enemy.y - ry) / away * edge;
+          // Natives keep their own brain; this only leans them towards the prize.
+          if (enemy.type !== EnemyType.CRAWLER && away > edge) {
+            const lean = Math.min(1.05, enemy.speed) * (delta / 16.6);
+            enemy.x += (rx - enemy.x) / away * lean;
+            enemy.y += (ry - enemy.y) / away * lean;
+          }
+        }
         const dx = tx - enemy.x;
         const dy = ty - enemy.y;
         const dist = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -8966,6 +9009,12 @@ export const EnergySwarmGame: React.FC = () => {
 
   // --- MUSIC, TOUCH AND THE GAIA MOMENT (ES-14E) ---
   const touch = (cue: HapticCue) => {
+    // What the hand feels, the swarm feels too.
+    const now = timeElapsedRef.current;
+    if (cue === "HIT") feelTogether(feelingsRef.current, "SCARED", now, 750);
+    if (cue === "LOSS") feelTogether(feelingsRef.current, "SAD", now, 2_600);
+    if (cue === "TRIUMPH") feelTogether(feelingsRef.current, "JOY", now, 2_200);
+    if (cue === "GAIN") feelTogether(feelingsRef.current, "JOY", now, 850);
     pulseHaptic(cue, (statsRef.current?.screenShakeMode ?? stats.screenShakeMode) !== "OFF");
   };
 
@@ -8987,6 +9036,7 @@ export const EnergySwarmGame: React.FC = () => {
         : scene === "CAMPAIGN" ? (language === "es" ? "Campaña" : "Campaign") : scene,
       formation,
       formationName: getFormationBrief(formation, language).name,
+      missions: missionTallyRef.current,
       backdrop: scene === "FERRUM" ? ["ferrumFar", "ferrumMid"]
         : scene === "PYRA" ? ["pyraFar", "pyraMid"] : [forgedSkyId(activeBiome)],
       swarm: [...swarmRef.current]
@@ -9195,6 +9245,148 @@ export const EnergySwarmGame: React.FC = () => {
   };
 
   // --- PORTALS BETWEEN SECTORS (ES-14F) ---
+  // --- WHAT THE SWARM FEELS (ES-15B) ---
+  const updateFeelings = (delta: number, moved: number) => {
+    const feelings = feelingsRef.current;
+    const { x, y } = playerPosRef.current;
+    feelings.fierce = projectCombatOverdrive(combatOverdriveRef.current, timeElapsedRef.current, true).active;
+    feelings.weak = shieldRef.current > 0 && shieldRef.current < 25;
+    feelings.resting = !waveActiveRef.current && !bossActiveRef.current;
+    feelings.idleMs = feelings.resting && moved < 0.3 ? feelings.idleMs + delta : 0;
+    // They look at what matters: the boss, the gates, the goal or the closest threat.
+    const gate = portalsRef.current.portals[0];
+    let look: { x: number; y: number } | null = bossActiveRef.current ? bossRef.current
+      : gate && feelings.resting ? portalsRef.current.portals.reduce((near, item) =>
+        Math.hypot(item.x - x, item.y - y) < Math.hypot(near.x - x, near.y - y) ? item : near, gate) : null;
+    if (!look && missionRef.current && waveActiveRef.current) look = projectMissionGoal(missionRef.current, x, y);
+    if (!look) {
+      let best = 300;
+      for (const enemy of enemiesRef.current) {
+        const distance = Math.hypot(enemy.x - x, enemy.y - y);
+        if (!enemy.isDead && distance < best) { best = distance; look = enemy; }
+      }
+    }
+    feelings.look = look ? { x: look.x, y: look.y } : null;
+  };
+
+  // --- ONE MISSION PER SECTOR (ES-15A) ---
+  /** A mission well under way is never cut by the clock: up to 15 seconds more. */
+  const runsMissionOvertime = (mode: string, delta: number) => {
+    const mission = missionRef.current;
+    if (mode !== "CAMPAIGN" || !mission || !holdsSectorOpen(mission) ||
+        projectMissionProgress(mission) < 0.35 || missionOvertimeMsRef.current >= 15_000) return false;
+    missionOvertimeMsRef.current += delta;
+    return true;
+  };
+
+  const rewardMission = (mission: MissionState, x: number, y: number) => {
+    missionTallyRef.current += 1;
+    scoreRef.current += 300 + currentWaveRef.current * 60;
+    restoreShield(20);
+    spawnResource(x, y, "ORBI");
+    playEnergyOverloadSound();
+    touch("TRIUMPH");
+    pushShockwave(shockwavesRef.current, x, y, "#fde047", 420, 900, 14);
+    addFloatingText(language === "es" ? "MISIÓN CUMPLIDA" : "MISSION COMPLETE",
+      playerPosRef.current.x, playerPosRef.current.y - 58, "#fde047");
+    if (mission.kind === "ZONES") {
+      // The pulse everybody was holding out for.
+      groundStrikesRef.current.push({ kind: "MISSION_PULSE", x, y, halfWidth: 1_100, halfHeight: 1_100,
+        damage: 60, healthShare: 0.85, playerDamage: 0 });
+    }
+    if (missionTallyRef.current % MISSIONS_PER_UPGRADE === 0) {
+      addFloatingText(language === "es" ? "+1 MEJORA" : "+1 UPGRADE",
+        playerPosRef.current.x, playerPosRef.current.y - 82, "#86efac");
+      if (isUpgradeSelectionOpenRef.current) pendingUpgradePicksRef.current += 1;
+      else triggerUpgradeSelection();
+    }
+  };
+
+  /** The sector is over: a standing reactor is a mission done. */
+  const settleMission = () => {
+    const mission = missionRef.current;
+    missionOvertimeMsRef.current = 0;
+    if (!mission || mission.outcome !== "ACTIVE") return;
+    if (closeMission(mission) === "DONE") rewardMission(mission, playerPosRef.current.x, playerPosRef.current.y - 60);
+    else addFloatingText(language === "es" ? "MISIÓN INCOMPLETA" : "MISSION UNFINISHED",
+      playerPosRef.current.x, playerPosRef.current.y - 58, "#94a3b8");
+  };
+
+  const updateMission = (delta: number, dashing: boolean) => {
+    const wasHit = missionHitRef.current;
+    missionHitRef.current = false;
+    if (scoreAttackActivationRef.current || bossActiveRef.current || !waveActiveRef.current) return;
+    const sector = currentWaveRef.current;
+    const infinite = runtimeProgressionRef.current.mode === "INFINITE";
+    const key = `${infinite ? "I" : "C"}${sector}`;
+    const player = playerPosRef.current;
+    if (missionRef.current?.key !== key) {
+      if (infinite) settleMission();
+      const kind = planMission(currentScene(), sector, infinite);
+      missionRef.current = kind ? createMission(kind, sector, key, player) : null;
+      missionOvertimeMsRef.current = 0;
+      if (kind) playRecruitSound();
+    }
+    const mission = missionRef.current;
+    if (!mission || mission.outcome !== "ACTIVE") return;
+    const events = stepMission(mission, {
+      deltaMs: delta, x: player.x, y: player.y, dashing, wasHit, enemies: enemiesRef.current,
+    });
+    const particleLimit = getQualityConfig(stats.qualityPreset).maxParticles;
+    for (const event of events) {
+      switch (event.type) {
+        case "NODE_DONE":
+          playCrystalSound();
+          touch("GAIN");
+          pushShockwave(shockwavesRef.current, event.x, event.y,
+            mission.kind === "CAGES" ? "#f472b6" : "#7dd3fc", 200, 620, 9);
+          triggerExplosion(particlesRef.current, particleLimit, ParticleType.FORMATION_CHANGE,
+            event.x, event.y, mission.kind === "CAGES" ? "#f472b6" : "#fde047", 18);
+          if (mission.kind === "CAGES") spawnResource(event.x, event.y, "ORBI");
+          if (mission.kind === "CAGES" || mission.kind === "SPARKS") {
+            // Each catch gives the Dash back, so one leads to the next.
+            propulsionDashRef.current = { ...propulsionDashRef.current,
+              cooldownUntilMs: Math.max(propulsionDashRef.current.activeUntilMs, timeElapsedRef.current) };
+          }
+          if (mission.kind === "SPARKS") {
+            for (const side of [-1, 1]) spawnResource(event.x + side * 26, event.y, "NANO");
+          }
+          break;
+        case "PICKED": playCrystalSound(); touch("GAIN"); break;
+        case "DROPPED":
+          playDamageSound();
+          addFloatingText(language === "es" ? "CRISTAL PERDIDO" : "CRYSTAL DROPPED",
+            event.x, event.y - 30, "#7dd3fc");
+          break;
+        case "UNDER_ATTACK":
+          playDroneChargeSound();
+          addFloatingText(language === "es" ? "ATACAN EL REACTOR" : "REACTOR UNDER ATTACK",
+            event.x, event.y - 104, "#fca5a5");
+          break;
+        case "PULSE":
+          groundStrikesRef.current.push({ kind: "MISSION_PULSE", x: event.x, y: event.y,
+            halfWidth: event.radius, halfHeight: event.radius,
+            damage: 10 + sector, healthShare: 0.08, playerDamage: 0 });
+          break;
+        case "COLD":
+          addFloatingText(language === "es" ? "FRÍO: VUELVE A LA LUZ" : "COLD: BACK TO THE LIGHT",
+            event.x, event.y - 46, "#7dd3fc");
+          if (shieldRef.current > 25) damagePlayer(4);
+          break;
+        case "FAILED":
+          playEnemyExplodeSound(true);
+          touch("LOSS");
+          screenShakeRef.current = Math.max(screenShakeRef.current, 14);
+          pushShockwave(shockwavesRef.current, event.x, event.y, "#f87171", 360, 800, 14);
+          addFloatingText(language === "es" ? "REACTOR PERDIDO" : "REACTOR LOST",
+            event.x, event.y - 104, "#f87171");
+          break;
+        case "COMPLETE": rewardMission(mission, event.x, event.y); break;
+        default: break;
+      }
+    }
+  };
+
   // --- THE FIRST NIGHT (ES-14H) ---
   const updateFirstNight = (delta: number) => {
     const night = firstNightRef.current;
@@ -9456,6 +9648,7 @@ export const EnergySwarmGame: React.FC = () => {
     member.shootCooldown = 20;
     member.flashTicks = 8;
     swarmRef.current.push(member);
+    feelAlone(feelingsRef.current, member.id, "JOY", timeElapsedRef.current, 1_900);
     updateRunMaxSwarmSize();
   };
 
@@ -9625,8 +9818,9 @@ export const EnergySwarmGame: React.FC = () => {
     if (strikes.length === 0) return;
     const player = playerPosRef.current;
     for (const strike of strikes) {
-      const heat = strike.kind === "HEAT_RING" || strike.kind === "GAIA_BLOOM";
-      const color = strike.kind === "PRESS" ? "#fbbf24"
+      const heat = strike.kind === "HEAT_RING" || strike.kind === "GAIA_BLOOM" ||
+        strike.kind === "MISSION_PULSE";
+      const color = strike.kind === "PRESS" ? "#fbbf24" : strike.kind === "MISSION_PULSE" ? "#fde68a"
         : strike.kind === "GAIA_BLOOM" ? "#a3e635" : "#ff7a1f";
       pushShockwave(shockwavesRef.current, strike.x, strike.y, color,
         strike.halfWidth * (heat ? 1 : 1.5), heat ? 480 : 380, heat ? 14 : 8);
@@ -9886,6 +10080,7 @@ export const EnergySwarmGame: React.FC = () => {
       combatResonanceRef.current,
     );
     shieldRef.current = Math.max(0, shieldRef.current - finalDamage);
+    missionHitRef.current = true;
     setShield(shieldRef.current);
 
     if (
@@ -9983,6 +10178,18 @@ export const EnergySwarmGame: React.FC = () => {
       ctx.beginPath();
       ctx.arc(cx, cy, 3, 0, Math.PI * 2);
       ctx.fill();
+
+      const goal = missionRef.current && waveActiveRef.current
+        ? projectMissionGoal(missionRef.current, px, py) : null;
+      if (goal) {
+        const reach = Math.min(size / 2 - 6, Math.hypot(goal.x - px, goal.y - py) * scale);
+        const bearing = Math.atan2(goal.y - py, goal.x - px);
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(bearing) * reach, cy + Math.sin(bearing) * reach,
+          3.4 + Math.sin(timeElapsedRef.current * 0.008), 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       // Draw allies Orbi followers
       ctx.fillStyle = "#10b981"; // green
@@ -10427,11 +10634,18 @@ export const EnergySwarmGame: React.FC = () => {
     }, stats.qualityPreset === "LOW");
 
     drawSectorPortals(ctx, portalsRef.current, timeElapsedRef.current, language);
+    const mission = missionRef.current;
+    const showsMission = mission !== null && !bossActiveRef.current &&
+      (waveActiveRef.current || mission.outcome === "DONE");
     const nightView = {
       left: lawCamera.cameraX, top: lawCamera.cameraY,
       right: lawCamera.cameraX + lawCamera.viewportWidth / lawCamera.zoom,
       bottom: lawCamera.cameraY + lawCamera.viewportHeight / lawCamera.zoom,
     };
+    if (mission && showsMission) {
+      drawMissionNight(ctx, mission, nightView);
+      drawMission(ctx, mission, playerPosRef.current, timeElapsedRef.current);
+    }
     if (firstNightRef.current) {
       drawFirstNightShade(ctx, firstNightRef.current, playerPosRef.current.x, playerPosRef.current.y,
         nightView, resourcesRef.current, timeElapsedRef.current);
@@ -10602,6 +10816,8 @@ export const EnergySwarmGame: React.FC = () => {
       timeElapsedRef.current,
       flashProfile,
       !waveActiveRef.current && !bossActiveRef.current,
+      feelingsRef.current,
+      stats.screenShakeMode === "OFF",
     );
 
     // UX12: two independent RCS jets are rendered behind the ENERGY leader,
@@ -10640,6 +10856,10 @@ export const EnergySwarmGame: React.FC = () => {
       right: lawCamera.cameraX + lawCamera.viewportWidth / lawCamera.zoom,
       bottom: lawCamera.cameraY + lawCamera.viewportHeight / lawCamera.zoom,
     });
+    if (mission && showsMission && waveActiveRef.current) {
+      drawMissionGuide(ctx, mission, playerPosRef.current, nightView, timeElapsedRef.current,
+        viewportProfile.touchControlsRecommended ? (nightView.right - nightView.left) * 0.14 : 0);
+    }
     if (firstNightRef.current) {
       drawFirstNightWords(ctx, firstNightRef.current, nightView, language,
         viewportProfile.touchControlsRecommended);
@@ -10988,6 +11208,15 @@ export const EnergySwarmGame: React.FC = () => {
       ctx.restore();
     }
 
+    if (missionRef.current && waveActiveRef.current && !bossActiveRef.current) {
+      drawMissionWords(ctx, missionRef.current, {
+        left: 0, top: 0, right: cameraStateRef.current.viewportWidth,
+        bottom: cameraStateRef.current.viewportHeight,
+      }, language, viewportProfile.touchControlsRecommended, missionOvertimeMsRef.current > 0,
+      // On large screens the sector card already carries the order.
+      viewportProfile.touchControlsRecommended || runtimeProgressionRef.current.mode === "INFINITE");
+    }
+
     // 12. Draw a tactical minimap (radar overlay) in the top-right corner if mode is not OFF
     const minimapMode = statsRef.current?.minimapMode || stats.minimapMode || "COMPACT";
     if (minimapMode !== "OFF") {
@@ -11164,7 +11393,7 @@ export const EnergySwarmGame: React.FC = () => {
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
       worldLawRef, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
-      portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef,
+      portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,
       setActiveThreatIntel, triggerFormationChange, handleOverdriveActivation,
@@ -11477,6 +11706,13 @@ export const EnergySwarmGame: React.FC = () => {
               )}
             </div>
 
+            {waveIntroMission && (
+              <div className="orbi-wave-intro-mission" data-testid="orbi-sector-mission">
+                <span>{language === "es" ? "Tu misión" : "Your mission"}</span>
+                <strong>{waveIntroMission.title[language]}</strong>
+                <p>{waveIntroMission.how[language]}</p>
+              </div>
+            )}
             <div className="orbi-wave-intro-advice bg-slate-900/50 border border-slate-850 p-3 rounded-lg text-left space-y-1 font-mono text-[10px]">
               <span className="text-amber-400 font-black tracking-wider uppercase block">💡 {language === "es" ? "CONSEJO TÁCTICO" : "TACTICAL RECOMMENDATION"}</span>
               <p className="text-slate-300 leading-relaxed">
@@ -11487,7 +11723,7 @@ export const EnergySwarmGame: React.FC = () => {
                 <span className="text-amber-500 font-bold uppercase">{waveIntroText.formation}</span>
               </div>
             </div>
-            {waveIntroLaw && (
+            {waveIntroLaw && !waveIntroMission && (
               <div className="orbi-wave-intro-law rounded-lg p-3 text-left" data-testid="orbi-world-law">
                 <strong>{waveIntroLaw.name[language]}</strong>
                 <p>{waveIntroLaw.rule[language]}</p>

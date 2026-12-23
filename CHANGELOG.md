@@ -5,6 +5,20 @@ All notable changes to ORBI Energy Swarm are recorded here.
 The project uses Semantic Versioning for repository release metadata. Pre-release
 channels remain explicit until their certification gates are satisfied.
 
+## Sin publicar — ES-15
+
+### Misiones
+- Los sectores 2 a 9 piden algo distinto: encender torres, atrapar chispas, liberar ORBI presos, proteger un reactor, recuperar cristales, seguir la luz, escoltar una cápsula y cargar el pulso final.
+- Cada mundo las trae en otro orden, y se mezclan con su ley: en PYRA cargar una torre calienta, en FERRUM la cinta te empuja.
+- Cumplirla da puntos, escudo y un núcleo ORBI; cada tres dan una mejora. Fallarla nunca corta la partida.
+- Limpiar el sector ya no lo termina si la misión sigue abierta, y una misión avanzada recibe hasta 15 segundos extra.
+- Infinito alterna un sector con misión y uno de puro combate. Score Attack no cambia.
+- La tarjeta de sector muestra la misión y ya no tapa el centro de la pantalla.
+
+### ORBI con cara
+- El vidrio oscuro de cada ORBI es también su cara: alegría, susto, tristeza, asombro, furia, curiosidad y sueño según lo que pasa.
+- Miran a los jefes, a los portales y a la meta. Con la vibración de cámara apagada no saltan ni tiemblan.
+
 ## Sin publicar — ES-14
 
 ### Combate
