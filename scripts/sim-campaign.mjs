@@ -123,6 +123,12 @@ const BOT = ({ world, formation, mortal }) => {
       for (const shot of game.projectilesRef.current) {
         if (!shot.fromPlayer && shot.life > 0) push(shot.x, shot.y, 90, 3);
       }
+      // World laws: step off announced presses and vents, vent heat in time.
+      const law = game.worldLawRef.current;
+      for (const zone of [...law.presses, ...law.vents]) {
+        if (zone.phase === "WARN") push(zone.x, zone.y, 130, 3.4);
+      }
+      if (law.heat > 86) game.handleDashActivation();
       let best = null, bestDistance = Infinity;
       for (const item of game.resourcesRef.current) {
         if (item.consumed) continue;

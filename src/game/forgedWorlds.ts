@@ -206,6 +206,7 @@ export const forgedSkyId = (biome: BiomeType): ForgedArtId => `space_${biome}`;
 
 /** Asks for a world's layers before its first frame needs them. */
 export const prewarmWorldArt = (route: boolean, world: string): void => {
+  if (route) prewarmForgedArt(["laws"]);
   if (!route) prewarmForgedArt(Object.values(BiomeType).map(forgedSkyId));
   else if (world.startsWith("FERRUM")) prewarmForgedArt(["ferrumFar", "ferrumMid", "ferrumNear"]);
   else if (world.startsWith("PYRA")) prewarmForgedArt(["pyraFar", "pyraMid", "pyraNear", "pyraLandmarks"]);

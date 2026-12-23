@@ -92,3 +92,12 @@
   .orbi-game-root .orbi-upgrade-choice p {font-size:17px!important;line-height:1.4!important;color:#c9d8ea!important;}
   .orbi-game-root .orbi-upgrade-choice > div:last-child {font-size:14px!important;color:#9fb4cc!important;}
 }
+
+/* ES-14D: the law of the world, on the sector card. */
+.orbi-wave-intro-law {border:1px solid rgba(251,191,36,.35);background:linear-gradient(90deg,rgba(251,146,60,.16),rgba(15,23,42,.5));}
+.orbi-wave-intro-law strong {display:block;font-size:12px;color:#fde68a;}
+.orbi-wave-intro-law p {margin:2px 0 0;font-size:12px;line-height:1.45;color:#e2e8f0;}
+@media (max-height:520px) {
+  .orbi-wave-intro-law {padding:6px 10px;margin-top:6px !important;}
+  .orbi-wave-intro-law strong,.orbi-wave-intro-law p {font-size:11px;}
+}

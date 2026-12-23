@@ -305,6 +305,8 @@ export interface Enemy {
 }
 
 export interface Projectile {
+  /** Already crossed a gravity well: the boost applies once. */
+  slingshot?: boolean;
   /** Enemies this shot can still go through, and the ones it already hit. */
   pierceRemaining?: number;
   pierceHitIds?: string[];

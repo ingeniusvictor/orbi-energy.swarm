@@ -265,6 +265,13 @@ import { drawAsteriaAtmosphere, drawForgedSpace, prewarmWorldArt, type BackdropV
 import { drawGlow } from "./forgedArt";
 import { drawCombatTexts, localizeCombatText, pushCombatText } from "./combatText";
 import { describeThreatIntel, describeWaveIntro } from "./briefingText";
+import { drawHeatGauge, drawWorldLawFloor, drawWorldLawOverlay } from "./worldLawArt";
+import {
+  createWorldLaw, findSlingshotWell, HEAT_BURN_DAMAGE, isInsideStrike,
+  projectHeatDamage, projectHeatDashRecovery, projectLawDrift, projectWorldLaw,
+  SLINGSHOT_DAMAGE, SLINGSHOT_SPEED, stepWorldLaw, WORLD_LAW_TEXT,
+  type GroundStrike,
+} from "./worldLaws";
 import { drawOverloadMeter, drawShockwaves, pushShockwave, stepShockwaves, type Shockwave } from "./impactFx";
 
 import { 
@@ -586,6 +593,8 @@ export const EnergySwarmGame: React.FC = () => {
   const asteriaLiveCursorRef = useRef(createRouteCursor("asteria-campaign-qa"));
   const worldRouteRunActiveRef = useRef(false);
   const worldRouteThemeRef = useRef<PlayableWorld>(ASTERIA_WORLD_CHOICE);
+  const introLawId = projectWorldLaw(worldRouteRunActiveRef.current, worldRouteThemeRef.current);
+  const waveIntroLaw = introLawId === "NONE" ? null : WORLD_LAW_TEXT[introLawId];
   const performanceDiagnosticsEnabledRef = useRef(false);
   const performanceDiagnosticsStateRef =
     useRef<PerformanceDiagnosticsState>(
@@ -2036,6 +2045,8 @@ export const EnergySwarmGame: React.FC = () => {
     slowMotionMsRef.current = 0;
     shockwavesRef.current = [];
     discoveredReactionsRef.current = new Set();
+    worldLawRef.current = createWorldLaw("NONE", 1);
+    groundStrikesRef.current = [];
 
     if (requestedScoreAttackActivation) {
       runtimeProgressionRef.current =
@@ -2364,6 +2375,8 @@ export const EnergySwarmGame: React.FC = () => {
   const slowMotionMsRef = useRef(0);
   const shockwavesRef = useRef<Shockwave[]>([]);
   const discoveredReactionsRef = useRef<Set<EnergyReactionId>>(new Set());
+  const worldLawRef = useRef(createWorldLaw("NONE", 1));
+  const groundStrikesRef = useRef<GroundStrike[]>([]);
   // Direct Infinite start, kept across restarts until another mode is chosen.
   const directInfiniteStartRef = useRef(false);
   const pendingUpgradePicksRef = useRef(0);
@@ -6169,6 +6182,12 @@ export const EnergySwarmGame: React.FC = () => {
       delta,
       dashStep?.activeDuringFrame === true,
     );
+    updateWorldLaw(
+      delta,
+      playerPosRef.current.x - preMotionX,
+      playerPosRef.current.y - preMotionY,
+      dashStep?.activeDuringFrame === true,
+    );
 
     // 4. Align and smooth swarm followers following Foton leader
     const mouseAngle = Math.atan2(
@@ -7529,6 +7548,7 @@ export const EnergySwarmGame: React.FC = () => {
         }
       }
     }
+    resolveGroundStrikes();
     updateFormationRepel();
     updateStragglers(delta, frameRuntimeProjection.enemyBudget);
     stepShockwaves(shockwavesRef.current, delta);
@@ -7676,7 +7696,7 @@ export const EnergySwarmGame: React.FC = () => {
     const criticalDamage = Math.max(1.6, profile.criticalDamageMultiplier);
     const baseDamage = 4 * formationEffects.damageMultiplier *
       upgradeEffects.damageMultiplier * evo8Scale.damageMultiplier *
-      biomeEffects.damageMultiplier;
+      biomeEffects.damageMultiplier * projectHeatDamage(worldLawRef.current);
     const primaryDamage =
       baseDamage *
       profile.damageMultiplier *
@@ -8810,6 +8830,135 @@ export const EnergySwarmGame: React.FC = () => {
     return false;
   };
 
+  // --- WORLD LAWS (ES-14D) ---
+  /** Moves every body under the law of the current world, once per step. */
+  const updateWorldLaw = (
+    delta: number, inputX: number, inputY: number, dashing: boolean,
+  ) => {
+    const lawId = projectWorldLaw(worldRouteRunActiveRef.current, worldRouteThemeRef.current);
+    let law = worldLawRef.current;
+    if (law.law !== lawId || law.sector !== currentWaveRef.current) {
+      const heat = law.law === lawId ? law.heat : 0;
+      law = worldLawRef.current = createWorldLaw(lawId, currentWaveRef.current);
+      law.heat = heat;
+    }
+    if (law.law === "NONE" || bossIntroTimeRef.current !== null ||
+        (!waveActiveRef.current && !bossActiveRef.current)) return;
+    const player = playerPosRef.current;
+    const step = stepWorldLaw(law, {
+      deltaMs: delta, playerX: player.x, playerY: player.y, inputX, inputY, dashing,
+      bossActive: bossActiveRef.current,
+    });
+    player.x = Math.max(16, Math.min(WORLD_WIDTH - 16, player.x + step.shift.x));
+    player.y = Math.max(16, Math.min(WORLD_HEIGHT - 16, player.y + step.shift.y));
+    groundStrikesRef.current.push(...step.strikes);
+
+    const frames = delta / 16.6;
+    if (law.law !== "HEAT") {
+      for (const enemy of enemiesRef.current) {
+        if (enemy.isDead || enemy.isBoss) continue;
+        const drift = projectLawDrift(law, enemy.x, enemy.y, false);
+        const grip = enemy.size > 20 ? 0.55 : 1;
+        enemy.x += drift.x * grip * frames;
+        enemy.y += drift.y * grip * frames;
+      }
+      for (const resource of resourcesRef.current) {
+        const drift = projectLawDrift(law, resource.x, resource.y, false);
+        resource.x = Math.max(24, Math.min(WORLD_WIDTH - 24, resource.x + drift.x * 0.6 * frames));
+        resource.y = Math.max(24, Math.min(WORLD_HEIGHT - 24, resource.y + drift.y * 0.6 * frames));
+      }
+    }
+    if (law.law === "ORBIT") {
+      for (const shot of projectilesRef.current) {
+        const well = shot.slingshot || shot.convergenceTargetId
+          ? null : findSlingshotWell(law, shot.x, shot.y);
+        if (!well) continue;
+        shot.slingshot = true;
+        if (!shot.fromPlayer) continue;
+        shot.damage *= SLINGSHOT_DAMAGE;
+        shot.vx *= SLINGSHOT_SPEED;
+        shot.vy *= SLINGSHOT_SPEED;
+      }
+    }
+    if (law.law === "HEAT") {
+      const dash = propulsionDashRef.current;
+      const recovered = projectHeatDashRecovery(law) * delta;
+      if (recovered > 0 && dash.cooldownUntilMs > timeElapsedRef.current) {
+        propulsionDashRef.current = {
+          ...dash,
+          cooldownUntilMs: Math.max(dash.activeUntilMs, dash.cooldownUntilMs - recovered),
+        };
+      }
+    }
+    for (const signal of step.signals) {
+      switch (signal) {
+        case "BELT_WARNING": playDisruptorChargeSound(); break;
+        case "BELT_REVERSED": playBossPulseSound(); break;
+        case "PRESS_WARNING": playDroneChargeSound(); break;
+        case "VENT_WARNING": playDroneChargeSound(); break;
+        case "HOT":
+          playEliteChargeSound();
+          addFloatingText(language === "es" ? "AL ROJO VIVO" : "RED HOT",
+            player.x, player.y - 46, "#fb923c");
+          break;
+        case "OVERHEAT_BURN":
+          addFloatingText(language === "es" ? "SOBRECALOR" : "OVERHEAT",
+            player.x, player.y - 46, "#f87171");
+          damagePlayer(HEAT_BURN_DAMAGE);
+          break;
+        case "HEAT_RELEASED":
+          playEnergyOverloadSound();
+          break;
+        default: break;
+      }
+    }
+  };
+
+  /** Presses, vents and heat rings land through the normal impact pipeline. */
+  const resolveGroundStrikes = () => {
+    const strikes = groundStrikesRef.current;
+    if (strikes.length === 0) return;
+    const player = playerPosRef.current;
+    for (const strike of strikes) {
+      const heat = strike.kind === "HEAT_RING";
+      const color = strike.kind === "PRESS" ? "#fbbf24" : "#ff7a1f";
+      pushShockwave(shockwavesRef.current, strike.x, strike.y, color,
+        strike.halfWidth * (heat ? 1 : 1.5), heat ? 480 : 380, heat ? 14 : 8);
+      const near = Math.hypot(strike.x - player.x, strike.y - player.y) < 420;
+      if (near) {
+        screenShakeRef.current = Math.max(screenShakeRef.current, heat ? 7 : 9);
+        if (strike.kind === "PRESS") playHeavyImpactSound();
+        if (strike.kind === "VENT") playBossShardsSound();
+      }
+      triggerExplosion(particlesRef.current,
+        getQualityConfig(stats.qualityPreset).maxParticles,
+        ParticleType.ENEMY_DESTROYED, strike.x, strike.y, color,
+        near ? (heat ? 26 : 16) : 6, heat ? 4.2 : 3);
+      let hits = 0;
+      for (const enemy of enemiesRef.current) {
+        if (enemy.isDead || hits >= 16 ||
+            projectilesRef.current.length >= MAX_PROJECTILES) continue;
+        if (!isInsideStrike(strike, enemy.x, enemy.y, enemy.size)) continue;
+        hits += 1;
+        const dx = enemy.x - strike.x;
+        const dy = enemy.y - strike.y;
+        const distance = Math.hypot(dx, dy) || 1;
+        projectilesRef.current.push({
+          id: `ground-${strike.kind}-${enemy.id}`,
+          x: enemy.x, y: enemy.y, vx: dx / distance, vy: dy / distance,
+          damage: enemy.isBoss ? strike.damage
+            : strike.damage + enemy.maxHealth * strike.healthShare,
+          color, size: 1, fromPlayer: true, life: 1, maxLife: 1,
+          pushMultiplier: heat ? 4 : 1,
+        });
+      }
+      if (strike.playerDamage > 0 && isInsideStrike(strike, player.x, player.y, 14)) {
+        damagePlayer(strike.playerDamage);
+      }
+    }
+    strikes.length = 0;
+  };
+
   /** DELTA pushes the nearby crowd away with a periodic orbital pulse. */
   const updateFormationRepel = () => {
     if (FORMATION_VERBS[activeFormationRef.current] !== "REPEL") return;
@@ -9557,6 +9706,13 @@ export const EnergySwarmGame: React.FC = () => {
       isOverloaded() ? 190 : 120, isOverloaded() ? "#67e8f9" : "#ffcf7a",
       isOverloaded() ? 0.42 : 0.24);
 
+    const lawCamera = cameraStateRef.current;
+    drawWorldLawFloor(ctx, worldLawRef.current, timeElapsedRef.current, {
+      left: lawCamera.cameraX - 20, top: lawCamera.cameraY - 20,
+      right: lawCamera.cameraX + lawCamera.viewportWidth / lawCamera.zoom + 20,
+      bottom: lawCamera.cameraY + lawCamera.viewportHeight / lawCamera.zoom + 20,
+    });
+
     // 2. Draw resources
     drawResources(ctx, resourcesRef.current, timeElapsedRef.current, playerPosRef.current, stats.coreLabelsMode);
 
@@ -9747,6 +9903,9 @@ export const EnergySwarmGame: React.FC = () => {
       runOrbiAcquiredRef.current,
       energyThrusterPoseRef.current.bankRadians,
     );
+    drawWorldLawOverlay(ctx, worldLawRef.current, timeElapsedRef.current);
+    drawHeatGauge(ctx, worldLawRef.current,
+      playerPosRef.current.x, playerPosRef.current.y, timeElapsedRef.current);
     drawOverloadMeter(
       ctx, playerPosRef.current.x, playerPosRef.current.y,
       fusionEnergyRef.current / 100,
@@ -10263,6 +10422,7 @@ export const EnergySwarmGame: React.FC = () => {
       activeFormationRef, bossRef, bossActiveRef, runEnemiesDestroyedRef,
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
+      worldLawRef, handleDashActivation,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,
       setActiveThreatIntel, triggerFormationChange, handleOverdriveActivation,
@@ -10583,6 +10743,12 @@ export const EnergySwarmGame: React.FC = () => {
                 <span className="text-amber-500 font-bold uppercase">{waveIntroText.formation}</span>
               </div>
             </div>
+            {waveIntroLaw && (
+              <div className="orbi-wave-intro-law rounded-lg p-3 text-left" data-testid="orbi-world-law">
+                <strong>{waveIntroLaw.name[language]}</strong>
+                <p>{waveIntroLaw.rule[language]}</p>
+              </div>
+            )}
           </div>
         </div>
       )}
