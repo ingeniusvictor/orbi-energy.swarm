@@ -121,7 +121,7 @@ export const es: TranslationSchema = {
       name: "Tormenta Disruptora",
       subtitle: "Interferencia electromagnética activa",
       description: "Unidades disruptoras emitiendo pulsos que dispersan la cohesión del enjambre.",
-      tacticalAdvice: "Dispersa con Delta Concéntrica o usa Escudo Protector para absorber choques y mantener amplitud."
+      tacticalAdvice: "Abre el enjambre con Delta Concéntrica: resiste más y esquiva mejor los pulsos."
     },
     7: {
       name: "Colapso de la Red",
@@ -139,7 +139,7 @@ export const es: TranslationSchema = {
       name: "Asedio Blackout",
       subtitle: "Fuerzas blackout de nivel de extinción",
       description: "Múltiples vectores de alta densidad combinándose. Resistencia al límite.",
-      tacticalAdvice: "Utiliza Guardia Cruzada de frente o cambia dinámicamente a Línea de Asalto para sobrevivir."
+      tacticalAdvice: "Guardia Cruzada devuelve disparos y Línea de Asalto los bloquea. Alterna según lo que venga."
     },
     10: {
       name: "Devorador Blackout",

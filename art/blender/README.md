@@ -11,6 +11,8 @@ Requiere un Python con los módulos `bpy` (Blender), `opencv-python-headless` y 
 | `enemies.py` | 25 enemigos y 5 jefes vistos desde arriba |
 | `ferrum.py` | Las 3 capas de FERRUM |
 | `pyra.py` | Las 3 capas de PYRA y sus 6 monumentos |
+| `energy.py` + `pack_energy.py` | ENERGY desde su propio GLB, de respaldo si no hay 3D |
+| `keyart.py` | Portadas de los menús |
 | `space.py`, `nebula.py` | Planetas y un cielo por bioma |
 | `pack_world.py` | Brillo, sombra de contacto y atlas finales |
 

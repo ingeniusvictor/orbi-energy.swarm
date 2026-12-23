@@ -8,7 +8,7 @@ test("UX04 compact wave HUD preserves content and never intercepts touches",()=>
  assert.match(g,/orbi-wave-intro-card/);
  assert.match(g,/orbi-wave-intro-advice/);
  assert.match(g,/pointer-events-none select-none/);
- assert.match(g,/waveIntroConfig\.tacticalAdvice/);
+ assert.match(g,/waveIntroText\.advice/);
  assert.match(css,/\.orbi-wave-intro-card \{/);
  assert.match(css,/max-height:min\(36dvh,145px\)/);
  assert.match(css,/@media \(orientation: landscape\) and \(max-height: 600px\) and \(pointer: coarse\)/);

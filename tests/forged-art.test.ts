@@ -11,6 +11,8 @@ import {
 import { drawGlow, FORGED_ART_FILES, getForgedArt } from "../src/game/forgedArt";
 import { drawForgedEnemy, FORGED_BOSS_ORDER, FORGED_FOE_ORDER } from "../src/game/forgedEnemies";
 import { FORGED_ORBI_RADIUS, getForgedOrbiStage } from "../src/game/forgedOrbis";
+import { drawForgedEnergy, FORGED_ENERGY_SIZE } from "../src/game/forgedEnergy";
+import { FOTON_GAMEPLAY_DRAW_SIZE } from "../src/game/fotonGameplay3DRenderer";
 import { drawForgedFerrum, drawForgedPyra, drawForgedSpace, RESTING_VIEW } from "../src/game/forgedWorlds";
 import { BiomeType, EnemyType, type Enemy } from "../src/game/types";
 import { ORBI_COLLECTIBLE_ENERGY_IDS } from "../src/game/orbiEnergyCanon";
@@ -49,6 +51,7 @@ test("shipped art exists, matches its atlas grid and stays light", () => {
     bytes += statSync(new URL(`../public/${file}`, import.meta.url)).size;
   }
   assert.ok(bytes < 2.6 * 1024 * 1024, `${bytes} bytes`);
+  assert.deepEqual(webpSize(FORGED_ART_FILES.energy), [256, 256]);
   assert.deepEqual(webpSize(FORGED_ART_FILES.orbis), [800, 1600]);
   assert.deepEqual(webpSize(FORGED_ART_FILES.foes), [1120, 1120]);
   assert.deepEqual(webpSize(FORGED_ART_FILES.bosses), [2048, 1024]);
@@ -145,4 +148,17 @@ test("messages the engine writes in English have a Spanish form", () => {
     if (!spanish.test(text) && localizeCombatText(text, "es") === text) missing.push(text);
   }
   assert.deepEqual(missing, []);
+});
+
+test("ENERGY keeps its own body while the GLB loads or without WebGL", () => {
+  // Without WebGL the leader used to be an abstract circle for the whole run.
+  const leader = canvas.slice(canvas.indexOf("export function drawFoton("), canvas.indexOf("Draws active swarm members."));
+  const glb = leader.indexOf("if (glbFrame)");
+  const forged = leader.indexOf("drawForgedEnergy(ctx");
+  const vector = leader.indexOf("drawFotonTacticalAvatar(ctx");
+  assert.ok(glb >= 0 && forged > glb && vector > forged, "GLB, then its render, then the vector avatar");
+  assert.equal(drawForgedEnergy(ctx, {
+    x: 0, y: 0, time: 0, shieldRatio: 1, damageHighlightStrength: 0, movementBankRadians: 0,
+  }), false, "outside a browser the vector avatar still draws");
+  assert.ok(Math.abs(FORGED_ENERGY_SIZE - FOTON_GAMEPLAY_DRAW_SIZE) <= 3);
 });

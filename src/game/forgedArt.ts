@@ -4,6 +4,7 @@
  * drawing its historical Canvas2D geometry, so nothing depends on the network.
  */
 const FILES = {
+  energy: "assets/forged/energy.webp",
   orbis: "assets/forged/orbis.webp",
   foes: "assets/forged/foes.webp",
   bosses: "assets/forged/bosses.webp",

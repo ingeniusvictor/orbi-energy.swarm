@@ -121,13 +121,13 @@ export const en: TranslationSchema = {
       name: "Disruptor Storm",
       subtitle: "Electromagnetic interference active",
       description: "Disruptor units pulsing waves that scatter swarm cohesion.",
-      tacticalAdvice: "Spread into Concentric Delta or use Protective Shield to absorb shocks and stay wide."
+      tacticalAdvice: "Spread into Concentric Delta: it resists more and dodges pulses better."
     },
     7: {
       name: "Grid Collapse",
       subtitle: "Sector integrity failing",
       description: "Unstable environment. Active hazard zones emerging on map.",
-      tacticalAdvice: "Mobility is key. Change formations frequently and avoid the red blackout pools."
+      tacticalAdvice: "Mobility is key. Change formations frequently and avoid the blackout pools."
     },
     8: {
       name: "Titan Warning",
@@ -139,7 +139,7 @@ export const en: TranslationSchema = {
       name: "Blackout Siege",
       subtitle: "Extinction-level blackout forces",
       description: "Multiple high-density hostile vectors combining. Critical systems pushed to their limits.",
-      tacticalAdvice: "Utilize Cross Guard forward or switch dynamically to Assault Line for shield buffs."
+      tacticalAdvice: "Cross Guard returns shots and Assault Line blocks them. Switch as the threat changes."
     },
     10: {
       name: "Blackout Devourer",

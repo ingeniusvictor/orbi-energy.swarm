@@ -11,6 +11,7 @@ import {traceCalderaMeteor} from "./pyraCalderaSeraph";
 import { prewarmEvo8Lot1Sprites, disposeEvo8Lot1Sprites, drawEvo8Lot1Sprite } from "./evo8PremiumSprite";
 import { prewarmPremiumEnemySprites, disposePremiumEnemySprites, drawPremiumEnemyBody } from "./premiumEnemySprites";
 import { drawForgedEnemy, isForgedEnemyReady } from "./forgedEnemies";
+import { drawForgedEnergy } from "./forgedEnergy";
 import { drawForgedOrbi, drawForgedOrbiCore, isForgedOrbiReady } from "./forgedOrbis";
 import { drawGlow, prewarmForgedArt } from "./forgedArt";
 import { projectWorldEnemyMotion, drawWorldEnemyMotionFeedback } from "./worldEnemyMotion";
@@ -298,6 +299,10 @@ export function drawFoton(
     ctx.stroke();
     ctx.restore();
   }
+
+  if (drawForgedEnergy(ctx, {
+    x, y, time, shieldRatio, damageHighlightStrength, movementBankRadians,
+  })) return;
 
   drawFotonTacticalAvatar(ctx, {
     x,

@@ -20,6 +20,8 @@ channels remain explicit until their certification gates are satisfied.
 - La escena se dibuja a la resolución real de la pantalla y baja sola si el equipo no alcanza.
 - Mensajes de combate en un solo idioma y sin encimarse.
 - Centro de Mando, modos de juego, Códice y mejoras con arte del propio juego.
+- ENERGY conserva su cuerpo mientras carga el modelo 3D o si el equipo no tiene WebGL.
+- La tarjeta de sector y la ficha de enemigos salen en el idioma elegido.
 
 ## [0.2.0-beta.1] — 2026-09-27
 

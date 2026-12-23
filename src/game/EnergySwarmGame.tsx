@@ -264,6 +264,7 @@ import {
 import { drawAsteriaAtmosphere, drawForgedSpace, prewarmWorldArt, type BackdropView } from "./forgedWorlds";
 import { drawGlow } from "./forgedArt";
 import { drawCombatTexts, localizeCombatText, pushCombatText } from "./combatText";
+import { describeThreatIntel, describeWaveIntro } from "./briefingText";
 import { drawOverloadMeter, drawShockwaves, pushShockwave, stepShockwaves, type Shockwave } from "./impactFx";
 
 import { 
@@ -298,7 +299,7 @@ import {
 } from "./runtimeCadence";
 
 import { StartScreen } from "../components/StartScreen";
-import { useGameTranslation } from "../i18n";
+import { getActiveLanguage, useGameTranslation } from "../i18n";
 import { GameHud } from "../components/GameHud";
 import { PauseMenu } from "../components/PauseMenu";
 import { ResultScreen } from "../components/ResultScreen";
@@ -561,6 +562,8 @@ export const EnergySwarmGame: React.FC = () => {
   const [rerollsRemaining, setRerollsRemaining] = useState(1);
   const [wasRerollUsed, setWasRerollUsed] = useState(false);
   const [waveIntroConfig, setWaveIntroConfig] = useState<WaveConfig | null>(null);
+  const waveIntroText = waveIntroConfig ? describeWaveIntro(waveIntroConfig, language) : null;
+  const threatIntelText = activeThreatIntel ? describeThreatIntel(activeThreatIntel, language) : null;
 
   // Boss HUD React states
   const [bossHp, setBossHp] = useState(1500);
@@ -3398,7 +3401,9 @@ export const EnergySwarmGame: React.FC = () => {
           : solfernaxWaveIntro ? "Solfernax" : descriptor.display.name;
         setWaveName(activeWaveName);
 
-        postDialogue("SYSTEM", `OLEADA ${currentWaveRef.current} ACTIVA: ${activeWaveName}`);
+        postDialogue("SYSTEM", getActiveLanguage() === "es"
+          ? `OLEADA ${currentWaveRef.current} ACTIVA: ${cfg ? describeWaveIntro({ ...cfg, displayName: activeWaveName }, "es").title : activeWaveName}`
+          : `WAVE ${currentWaveRef.current} ACTIVE: ${activeWaveName}`);
 
         // Set up hazards if applicable
         if (descriptor.modifiers.includes("BLACKOUT_HAZARD_ZONES")) {
@@ -10521,27 +10526,27 @@ export const EnergySwarmGame: React.FC = () => {
       )}
 
       {/* CINEMATIC WAVE INTRODUCTION BANNER OVERLAY */}
-      {waveIntroConfig && !isPhotoMode && (
+      {waveIntroConfig && waveIntroText && !isPhotoMode && (
         <div className="orbi-wave-intro fixed inset-0 flex items-center justify-center z-40 pointer-events-none select-none" aria-live="polite">
           <div className="orbi-wave-intro-card bg-slate-950/85 border border-slate-900 rounded-xl p-6 shadow-[0_0_50px_rgba(0,0,0,0.85)] max-w-lg w-full text-center space-y-4 animate-scaleUp backdrop-blur-md">
             <span 
               className="text-[10px] font-black tracking-[0.25em] block font-mono uppercase"
               style={{ color: waveIntroConfig.introColor }}
             >
-              --- SECTOR {currentWave.toString().padStart(2, '0')} INCOMING ---
+              --- SECTOR {currentWave.toString().padStart(2, '0')}{language === "es" ? "" : " INCOMING"} ---
             </span>
             <div className="space-y-1">
               <h2 className="text-2xl md:text-3xl font-black tracking-tight text-white uppercase font-sans">
-                {waveIntroConfig.displayName}
+                {waveIntroText.title}
               </h2>
               <p className="text-xs text-slate-400 italic">
-                "{waveIntroConfig.subtitle}"
+                {waveIntroText.subtitle}
               </p>
             </div>
             
             <div className="flex items-center justify-center gap-4 py-1">
               <div className="flex flex-col items-center">
-                <span className="text-[8px] text-slate-500 font-bold uppercase tracking-wider font-mono">THREAT LEVEL</span>
+                <span className="text-[8px] text-slate-500 font-bold uppercase tracking-wider font-mono">{language === "es" ? "NIVEL DE AMENAZA" : "THREAT LEVEL"}</span>
                 <span 
                   className="text-[10px] font-bold px-2 py-0.5 rounded uppercase font-mono mt-0.5"
                   style={{ 
@@ -10550,32 +10555,32 @@ export const EnergySwarmGame: React.FC = () => {
                     border: `1px solid ${waveIntroConfig.introColor}30`
                   }}
                 >
-                  {waveIntroConfig.warningLevel}
+                  {waveIntroText.level}
                 </span>
               </div>
 
-              {waveIntroConfig.environmentalModifier && (
+              {waveIntroText.modifier && (
                 <div className="w-[1px] h-6 bg-slate-900" />
               )}
 
-              {waveIntroConfig.environmentalModifier && (
+              {waveIntroText.modifier && (
                 <div className="flex flex-col items-center">
-                  <span className="text-[8px] text-rose-500 font-bold uppercase tracking-wider font-mono">⚠️ ACTIVE MODIFIER</span>
+                  <span className="text-[8px] text-rose-500 font-bold uppercase tracking-wider font-mono">⚠️ {language === "es" ? "CONDICIÓN" : "ACTIVE MODIFIER"}</span>
                   <span className="text-[10px] text-rose-300 font-bold uppercase font-mono mt-0.5">
-                    {waveIntroConfig.environmentalModifier.replace(/_/g, " ")}
+                    {waveIntroText.modifier}
                   </span>
                 </div>
               )}
             </div>
 
             <div className="orbi-wave-intro-advice bg-slate-900/50 border border-slate-850 p-3 rounded-lg text-left space-y-1 font-mono text-[10px]">
-              <span className="text-amber-400 font-black tracking-wider uppercase block">💡 TACTICAL RECOMMENDATION</span>
+              <span className="text-amber-400 font-black tracking-wider uppercase block">💡 {language === "es" ? "CONSEJO TÁCTICO" : "TACTICAL RECOMMENDATION"}</span>
               <p className="text-slate-300 leading-relaxed">
-                {waveIntroConfig.tacticalAdvice}
+                {waveIntroText.advice}
               </p>
               <div className="flex items-center gap-1.5 pt-1 text-slate-500 text-[9px]">
-                <span>RECOMMENDED FORMATION:</span>
-                <span className="text-amber-500 font-bold uppercase">{waveIntroConfig.recommendedFormation}</span>
+                <span>{language === "es" ? "FORMACIÓN SUGERIDA:" : "RECOMMENDED FORMATION:"}</span>
+                <span className="text-amber-500 font-bold uppercase">{waveIntroText.formation}</span>
               </div>
             </div>
           </div>
@@ -11061,44 +11066,32 @@ export const EnergySwarmGame: React.FC = () => {
             <div className="orbi-threat-intel-heading flex items-center gap-2 border-b border-cyan-950/60 pb-3">
               <span className="w-3 h-3 bg-cyan-500 rounded-full animate-ping" />
               <div className="flex-1">
-                <span className="text-[10px] text-cyan-400 font-bold uppercase tracking-wider">THREAT DETECTED</span>
+                <span className="text-[10px] text-cyan-400 font-bold uppercase tracking-wider">{language === "es" ? "AMENAZA DETECTADA" : "THREAT DETECTED"}</span>
                 <h3 id="threat-intel-title" className="text-base font-extrabold tracking-tight text-white uppercase mt-0.5">
-                  {activeThreatIntel === EnemyType.DRONE ? "Drone de Asalto (V-Wing)" :
-                   activeThreatIntel === EnemyType.DISRUPTOR ? "Emisor Disruptor EMP" :
-                   activeThreatIntel === EnemyType.BLACKOUT_ELITE ? "Acorazado Blackout Elite" :
-                   "Boss Devorador Coloidal"}
+                  {threatIntelText?.name}
                 </h3>
               </div>
             </div>
 
             <div className="orbi-threat-intel-details space-y-3.5 leading-relaxed text-[11px]">
               <div className="bg-slate-950/50 p-2.5 rounded border border-slate-800">
-                <span className="text-slate-500 text-[10px] uppercase font-bold">DESCRIPCIÓN OPERATIVA</span>
+                <span className="text-slate-500 text-[10px] uppercase font-bold">{language === "es" ? "QUÉ ES" : "WHAT IT IS"}</span>
                 <p id="threat-intel-description" className="text-slate-300 mt-1">
-                  {activeThreatIntel === EnemyType.DRONE ? "Enemigo ágil que dispara ráfagas de proyectiles de plasma dirigidas." :
-                   activeThreatIntel === EnemyType.DISRUPTOR ? "Emisor de gran tamaño que emite pulsos radiales EMP anulando seguidos." :
-                   activeThreatIntel === EnemyType.BLACKOUT_ELITE ? "Unidad pesada que realiza embestidas frontales de velocidad extrema." :
-                   "La entidad suprema corrupta. Posee torbellinos de plasma y capacidad de devorar fotones."}
+                  {threatIntelText?.description}
                 </p>
               </div>
 
               <div className="bg-slate-950/50 p-2.5 rounded border border-rose-950/30">
-                <span className="text-rose-400 text-[10px] uppercase font-bold">TELEGRIFO DE ATAQUE (TELEGRAPH)</span>
+                <span className="text-rose-400 text-[10px] uppercase font-bold">{language === "es" ? "CÓMO AVISA SU ATAQUE" : "HOW IT WARNS YOU"}</span>
                 <p className="text-rose-300 mt-1">
-                  {activeThreatIntel === EnemyType.DRONE ? "Una línea de mira intermitente violeta que apunta hacia Foton antes de disparar." :
-                   activeThreatIntel === EnemyType.DISRUPTOR ? "Un anillo cian concéntrico que se expande antes de la detonación EMP." :
-                   activeThreatIntel === EnemyType.BLACKOUT_ELITE ? "Línea roja intensa y cono de viento antes de ejecutar la embestida." :
-                   "Segmentos de alas oscilantes expandiéndose con destellos rosas intermitentes."}
+                  {threatIntelText?.telegraph}
                 </p>
               </div>
 
               <div className="bg-slate-950/50 p-2.5 rounded border border-cyan-950/30">
-                <span className="text-cyan-400 text-[10px] uppercase font-bold">RECOMENDACIÓN TÁCTICA</span>
+                <span className="text-cyan-400 text-[10px] uppercase font-bold">{language === "es" ? "CÓMO VENCERLO" : "HOW TO BEAT IT"}</span>
                 <p className="text-cyan-300 mt-1 font-semibold">
-                  {activeThreatIntel === EnemyType.DRONE ? "Ataca rápido usando formación Delta o Círculo para sobrepasarlos." :
-                   activeThreatIntel === EnemyType.DISRUPTOR ? "Mantén distancia y ataca desde lejos en formación de Línea." :
-                   activeThreatIntel === EnemyType.BLACKOUT_ELITE ? "Esquiva en círculos. Ataca su motor trasero expuesto (punto ciego)." :
-                   "Utiliza formación Shield para absorber impactos de plasma y golpear su ocular central."}
+                  {threatIntelText?.counter}
                 </p>
               </div>
             </div>
@@ -11112,7 +11105,7 @@ export const EnergySwarmGame: React.FC = () => {
               }}
               className="orbi-threat-intel-continue w-full bg-cyan-500 hover:bg-cyan-400 text-black py-2.5 rounded font-bold transition duration-200 active:scale-[0.98] shadow-lg shadow-cyan-500/20 text-center text-xs tracking-wider uppercase border border-cyan-300/30 cursor-pointer"
             >
-              ENTENDIDO - REANUDAR CONEXIÓN
+              {language === "es" ? "ENTENDIDO, SEGUIR" : "GOT IT, RESUME"}
             </button>
           </div>
         </div>
