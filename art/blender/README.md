@@ -8,7 +8,7 @@ Requiere un Python con los módulos `bpy` (Blender), `opencv-python-headless` y 
 | Script | Qué produce |
 |---|---|
 | `orbis.py` + `pack_orbis.py` | Los 10 ORBI en 4 etapas, más su núcleo con emblema |
-| `enemies.py` | 25 enemigos y 5 jefes vistos desde arriba |
+| `enemies.py` | 25 enemigos y 6 jefes vistos desde arriba |
 | `ferrum.py` | Las 3 capas de FERRUM |
 | `pyra.py` | Las 3 capas de PYRA y sus 6 monumentos |
 | `energy.py` + `pack_energy.py` | ENERGY desde su propio GLB, de respaldo si no hay 3D |

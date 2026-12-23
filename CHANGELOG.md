@@ -15,9 +15,9 @@ channels remain explicit until their certification gates are satisfied.
 - Los primeros ORBI están garantizados y al terminar un sector se recoge todo.
 
 ### Mundos con ley propia
-- ASTERIA tiene pozos de gravedad que curvan disparos y sirven para salir catapultado.
+- ASTERIA tiene pozos de gravedad que aceleran los disparos y sirven para salir catapultado.
 - FERRUM tiene cintas que arrastran a todos y prensas que golpean también a los enemigos.
-- PYRA calienta a ENERGY si se queda quieto; el Dash suelta ese calor contra los enemigos.
+- PYRA calienta a ENERGY si se queda quieto: pega más fuerte, pero se quema si no suelta el calor con el Dash.
 
 ### Enemigos que responden al enjambre
 - El Ladrón de energía se lleva un ORBI vivo y lo devuelve si lo alcanzas.
@@ -30,10 +30,17 @@ channels remain explicit until their certification gates are satisfied.
 - Al terminar se crea una imagen con tu enjambre para compartir, también en Android.
 - Jugar de nuevo queda siempre a la vista en la pantalla de resultados.
 
+### Primeros minutos y jefes
+- Quien juega Campaña por primera vez empieza a oscuras: cada ORBI rescatado devuelve la luz y el primer sector espera.
+- Un piloto nuevo recibe menos daño en los sectores 1 a 3; Score Attack e Infinito no cambian.
+- Los jefes se desarman: pierden tres piezas en combate, cada una suelta un núcleo ORBI, y al caer estallan por partes.
+- El Devorador Blackout tiene cuerpo propio y ya no se vuelve un disco blanco al recibir disparos.
+- El sobrecalor de PYRA nunca da el golpe final.
+
 ### Música y tacto
 - La música se compone en vivo: cada energía del enjambre toca su instrumento y cada mundo tiene su tema.
 - GAIA tiene su propio momento al despertar.
-- Vibración en Android para golpes, rescates y Sobrecarga; se apaga junto con la vibración de cámara.
+- Vibración en Android para golpes, pérdidas y rescates; se apaga junto con la vibración de cámara.
 
 ### Imagen
 - ORBI, enemigos, jefes, FERRUM, PYRA y los cielos de Campaña modelados en 3D.

@@ -63,6 +63,13 @@ async function run(name,width,height,mobile){
      "a LAB route is not the real Campaign");
    for(let tick=0;tick<520;tick++){
      await page.clock.runFor(500);
+     // PYRA's own law: whoever stands still overheats until a Dash releases it.
+     if(tick%9===8){
+       const way=(final?.playerY??0)>400?"w":"s"; // never into the boss
+       await page.keyboard.down(way);
+       await page.keyboard.press("e");
+       await page.keyboard.up(way);
+     }
      const v=await canvas.evaluate(el=>{
        const d=el.dataset;
        return {world:d.ux15World,live:d.ux15LiveCombat,

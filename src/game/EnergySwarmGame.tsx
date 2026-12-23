@@ -276,6 +276,15 @@ import {
   PORTAL_OFFERS, stepPortals, SWIFT_DASH_RECOVERY, SWIFT_SPEED, type PortalKind,
 } from "./sectorPortals";
 import type { ShareRun } from "./shareCard";
+import {
+  CORE_BURST_MS, createBossBreakState, drawBossChunks, stepBossBreakage,
+} from "./bossBreakage";
+import { getBossHeading, paintForgedBossBody } from "./forgedEnemies";
+import {
+  createFirstNight, drawFirstNightShade, drawFirstNightWords, FIRST_NIGHT_LIGHTS, hasSeenFirstNight,
+  holdsFirstSector, isFirstNight, placeFirstLights, projectNewcomerDamage, rememberFirstNight,
+  stepFirstNight, type FirstNightState,
+} from "./firstNight";
 import { drawRaiderGuides } from "./raiderArt";
 import {
   cartographerDamageMultiplier, CORRUPT_PURIFY_RANGE, createCartographer, createCorrupt,
@@ -2073,6 +2082,7 @@ export const EnergySwarmGame: React.FC = () => {
     gaiaMomentMsRef.current = 0;
     echoRecordRef.current = scoreAttackActivationRef.current ? null : loadEchoRecord();
     portalsRef.current = closedPortals();
+    bossBreakRef.current = createBossBreakState();
     routeRef.current = null;
     raiderPlanRef.current = { sector: 0, clockMs: 0, visits: [] };
     stolenOrbiRef.current = [];
@@ -2164,6 +2174,14 @@ export const EnergySwarmGame: React.FC = () => {
 
     // Recruits initial Orbi member
     addSwarmMember();
+    // ES-14H: a brand new pilot begins Campaign in the dark.
+    firstNightRef.current = null;
+    if (!scoreAttackActivationRef.current && !worldRouteRunActiveRef.current &&
+        runtimeProgressionRef.current.mode === "CAMPAIGN" &&
+        isFirstNight(freshStats, hasSeenFirstNight())) {
+      firstNightRef.current = createFirstNight(swarmRef.current.length);
+      floatingTextsRef.current = [];
+    }
     // PYRA-07A-2: E2E-only late-campaign fixture. Replay ordinary ORBI
     // acquisitions through the original doctrine/EVO8/GAIA engine.
     // Does not fabricate shots, damage, boss HP, rewards or timing.
@@ -2414,6 +2432,8 @@ export const EnergySwarmGame: React.FC = () => {
   const gaiaMomentMsRef = useRef(0);
   const echoRecordRef = useRef<EchoRecord | null>(null);
   const portalsRef = useRef(closedPortals());
+  const bossBreakRef = useRef(createBossBreakState());
+  const firstNightRef = useRef<FirstNightState | null>(null);
   /** The route flown for one sector: its threat now, its reward when cleared. */
   const routeRef = useRef<{ kind: PortalKind; sector: number; hordeMs: number } | null>(null);
   const musicSignatureRef = useRef("");
@@ -3442,7 +3462,8 @@ export const EnergySwarmGame: React.FC = () => {
     } else {
       // In intermission break
       updatePortals(delta);
-      waveBreakTimerRef.current -= delta;
+      updateFirstNight(delta);
+      if (!holdsFirstSector(firstNightRef.current)) waveBreakTimerRef.current -= delta;
       setWaveBreakTimeLeft(Math.ceil(waveBreakTimerRef.current / 1000));
 
       if (waveBreakTimerRef.current <= 0) {
@@ -5968,9 +5989,11 @@ export const EnergySwarmGame: React.FC = () => {
 
   // --- ENGINE UPDATES (Movement, projectile, spawn, single-impact collision sweeps) ---
   const updateEnginePhysics = (delta: number) => {
+    updateBossBreakage(delta);
     // 0. BOSS DEFEAT CINEMATIC SEQUENCE HANDLING
     if (bossDefeatedSequenceActiveRef.current) {
       updateBossDefeatSequence(delta);
+      stepShockwaves(shockwavesRef.current, delta);
 
       // We still update screen shake and camera zoom for dramatic effect!
       if (screenShakeRef.current > 0) {
@@ -7522,8 +7545,9 @@ export const EnergySwarmGame: React.FC = () => {
     // 9. Resources Magnet and Collection checks
     // ES-14B harvest: between sectors everything still on the ground flies
     // home, so earned cores are never abandoned at the far side of the map.
-    const harvesting = !waveActiveRef.current && !bossActiveRef.current &&
-      !bossDefeatedSequenceActiveRef.current;
+    const harvesting = !holdsFirstSector(firstNightRef.current) &&
+      (!waveActiveRef.current && !bossActiveRef.current &&
+      !bossDefeatedSequenceActiveRef.current);
     resourcesRef.current.forEach((res) => {
       if (res.consumed || res.size <= 0) return;
 
@@ -9171,6 +9195,74 @@ export const EnergySwarmGame: React.FC = () => {
   };
 
   // --- PORTALS BETWEEN SECTORS (ES-14F) ---
+  // --- THE FIRST NIGHT (ES-14H) ---
+  const updateFirstNight = (delta: number) => {
+    const night = firstNightRef.current;
+    if (!night) return;
+    const freedBefore = swarmRef.current.length;
+    const beat = stepFirstNight(night, freedBefore, delta);
+    if (!beat) return;
+    const { x, y } = playerPosRef.current;
+    if (beat === "SEEK") {
+      for (const light of placeFirstLights(x, y)) spawnResource(light.x, light.y, "ORBI");
+    } else if (beat === "DAWN") {
+      // Anything still out there comes along: the night never leaves debts.
+      for (let left = night.startSwarm + FIRST_NIGHT_LIGHTS - swarmRef.current.length; left > 0; left -= 1) {
+        addSwarmMember();
+      }
+      resourcesRef.current = [];
+      floatingTextsRef.current = [];
+      rememberFirstNight();
+      playEnergyOverloadSound();
+      touch("TRIUMPH");
+      for (const [color, reach, life, width] of [
+        ["#fef9c3", 420, 900, 18], ["#7dd3fc", 900, 1_700, 10],
+      ] as const) pushShockwave(shockwavesRef.current, x, y, color, reach, life, width);
+    } else if (beat === "ONE" || beat === "TWO") {
+      pushShockwave(shockwavesRef.current, x, y, "#7dd3fc", 260, 700, 8);
+    } else if (beat === "OVER") {
+      firstNightRef.current = null;
+    }
+  };
+
+  // --- BOSSES COME APART (ES-14G) ---
+  const updateBossBreakage = (delta: number) => {
+    const boss = bossActiveRef.current && !architectQaBossRef.current ? bossRef.current : null;
+    const dyingMs = bossDefeatedSequenceActiveRef.current
+      ? bossDefeatedSequenceTimerRef.current : null;
+    const torn = stepBossBreakage(bossBreakRef.current, boss,
+      boss ? getBossHeading(boss, timeElapsedRef.current) : 0, dyingMs, delta);
+    const particleLimit = getQualityConfig(stats.qualityPreset).maxParticles;
+    for (const chunk of torn) {
+      playEnemyExplodeSound(true);
+      touch("IMPACT");
+      pushShockwave(shockwavesRef.current, chunk.x, chunk.y, "#ffb27a", chunk.size * 2.4, 520, 9);
+      triggerExplosion(particlesRef.current, particleLimit, ParticleType.ENEMY_DESTROYED,
+        chunk.x, chunk.y, "#ff9a4a", 26, 2.6);
+      screenShakeRef.current = Math.max(screenShakeRef.current, dyingMs === null ? 13 : 9);
+      if (dyingMs === null) {
+        // What it had swallowed comes back out: one ORBI core per piece.
+        spawnResource(chunk.x, chunk.y, "ORBI");
+        addFloatingText(language === "es" ? "PIEZA ARRANCADA" : "PIECE TORN OFF",
+          chunk.x, chunk.y - 34, "#ffd9a0");
+      }
+    }
+    if (boss && dyingMs !== null && dyingMs <= CORE_BURST_MS && !boss.coreBurst) {
+      boss.coreBurst = true;
+      playEnergyOverloadSound();
+      playEnemyExplodeSound(true);
+      touch("TRIUMPH");
+      for (const [color, reach, life, width] of [
+        ["#ffffff", 340, 620, 26], ["#fde047", 620, 1_000, 16], ["#7dd3fc", 900, 1_300, 10],
+      ] as const) pushShockwave(shockwavesRef.current, boss.x, boss.y, color, reach, life, width);
+      for (const color of ["#ffffff", "#fde047", "#ff7a2e"]) {
+        triggerExplosion(particlesRef.current, particleLimit, ParticleType.ENEMY_DESTROYED,
+          boss.x, boss.y, color, 44, 4.6);
+      }
+      screenShakeRef.current = Math.max(screenShakeRef.current, 26);
+    }
+  };
+
   const cameraView = () => {
     const camera = cameraStateRef.current;
     const width = camera.viewportWidth / camera.zoom;
@@ -9516,7 +9608,8 @@ export const EnergySwarmGame: React.FC = () => {
         case "OVERHEAT_BURN":
           addFloatingText(language === "es" ? "SOBRECALOR" : "OVERHEAT",
             player.x, player.y - 46, "#f87171");
-          damagePlayer(HEAT_BURN_DAMAGE);
+          // Heat hurts and hurries, but never lands the final blow.
+          if (shieldRef.current > HEAT_BURN_DAMAGE * 4) damagePlayer(HEAT_BURN_DAMAGE);
           break;
         case "HEAT_RELEASED":
           playEnergyOverloadSound();
@@ -9752,6 +9845,11 @@ export const EnergySwarmGame: React.FC = () => {
     damagePlayer(dmg * damageMultiplier);
   };
 
+  /** Only for pilots who never got past sector 3; Score Attack stays equal for all. */
+  const newcomerMercy = () => scoreAttackActivationRef.current ||
+      runtimeProgressionRef.current.mode === "INFINITE" ? 1
+      : projectNewcomerDamage(statsRef.current?.bestWave ?? 4, currentWaveRef.current);
+
   // --- DAMAGE PLAYER CORE ENGINE ---
   const damagePlayer = (dmg: number) => {
     if (invincibilityTimerRef.current > 0) return;
@@ -9782,7 +9880,7 @@ export const EnergySwarmGame: React.FC = () => {
         ).incomingDamageMultiplier
       : 1;
     const finalDamage =
-      dmg * multiplier * gaiaDefenseMultiplier;
+      dmg * multiplier * gaiaDefenseMultiplier * newcomerMercy();
 
     combatResonanceRef.current = applyCombatResonanceDamageBreak(
       combatResonanceRef.current,
@@ -10329,6 +10427,15 @@ export const EnergySwarmGame: React.FC = () => {
     });
 
     drawSectorPortals(ctx, portalsRef.current, timeElapsedRef.current, language);
+    const nightView = {
+      left: lawCamera.cameraX, top: lawCamera.cameraY,
+      right: lawCamera.cameraX + lawCamera.viewportWidth / lawCamera.zoom,
+      bottom: lawCamera.cameraY + lawCamera.viewportHeight / lawCamera.zoom,
+    };
+    if (firstNightRef.current) {
+      drawFirstNightShade(ctx, firstNightRef.current, playerPosRef.current.x, playerPosRef.current.y,
+        nightView, resourcesRef.current, timeElapsedRef.current);
+    }
 
     // 2. Draw resources
     drawResources(ctx, resourcesRef.current, timeElapsedRef.current, playerPosRef.current, stats.coreLabelsMode);
@@ -10342,6 +10449,8 @@ export const EnergySwarmGame: React.FC = () => {
         statsRef.current?.flashIntensity ??
           stats.flashIntensity,
       );
+
+    drawBossChunks(ctx, bossBreakRef.current, timeElapsedRef.current, paintForgedBossBody);
 
     // 4. Draw enemies
     drawEnemiesList(
@@ -10531,6 +10640,10 @@ export const EnergySwarmGame: React.FC = () => {
       right: lawCamera.cameraX + lawCamera.viewportWidth / lawCamera.zoom,
       bottom: lawCamera.cameraY + lawCamera.viewportHeight / lawCamera.zoom,
     });
+    if (firstNightRef.current) {
+      drawFirstNightWords(ctx, firstNightRef.current, nightView, language,
+        viewportProfile.touchControlsRecommended);
+    }
     drawWorldLawOverlay(ctx, worldLawRef.current, timeElapsedRef.current);
     drawHeatGauge(ctx, worldLawRef.current,
       playerPosRef.current.x, playerPosRef.current.y, timeElapsedRef.current);
@@ -11051,7 +11164,7 @@ export const EnergySwarmGame: React.FC = () => {
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
       worldLawRef, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
-      portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver,
+      portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,
       setActiveThreatIntel, triggerFormationChange, handleOverdriveActivation,

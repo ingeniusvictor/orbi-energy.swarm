@@ -250,6 +250,9 @@ export interface Enemy {
   pulseCooldown: number;
   contactDamageCooldown: number;
   isDead: boolean;
+  /** ES-14G: pieces this boss has lost, and whether its core already burst. */
+  brokenPlates?: number;
+  coreBurst?: boolean;
   isBoss: boolean;
   bossPhase?: number;
   flashTicks: number;

@@ -552,6 +552,49 @@ def solfernax():
     torus(.52, .08, (0, 0, .28), mat=P["trim"]); eye(.44, z=.40)
 
 
+def scythe(phase, reach, sweep, width, z0, z1, mat, rim):
+    """A hooked blade that spirals out of the maw and ends in a point."""
+    steps = 22
+    lead, trail = [], []
+    for k in range(steps + 1):
+        t = k / steps
+        a = phase + sweep * t ** 1.15
+        r = .58 + reach * t
+        w = width * (1 - t) ** .72 * (1 + .35 * math.sin(math.pi * t))
+        lead.append(at(a + w / r * .5, r + w * .12))
+        trail.append(at(a - w / r * .5, r - w * .12))
+    poly(lead + trail[::-1][1:], z0, z1, mat, .035)
+    if rim:
+        edge(lead[3:], z1 + .02, .017, P["neon"], False)
+
+
+def devourer():
+    """The Blackout itself: a maw that swallows light, dragged by its scythes."""
+    paint("#1c1830", "#e4d9f2", "#8b7ab8", "#d946ef", "#ffd9a0", .5)
+    rock = cracked("rock", "#4a4058", "#ff4a1c")
+    under = cracked("under", "#2c2440", "#c2185b")
+    blade = metal("blade", "#6f63a0", .34, .55, .14, 5)
+    dark = metal("void", "#050309", .2, .9)
+    for i in range(6):
+        scythe(TAU * (i + .5) / 6, .78, .95, .62, -.30, -.06, under, False)
+    for i in range(6):
+        scythe(TAU * i / 6, 1.12, 1.18, .60, -.10, .16, blade, True)
+        b = TAU * i / 6 + .30
+        shard = [(.56, -.24), (.94, -.30), (1.20, -.05), (1.02, .22), (.56, .24)]
+        poly([(math.cos(b) * x - math.sin(b) * y, math.sin(b) * x + math.cos(b) * y) for x, y in shard], .02, .34, rock, .06)
+    torus(.68, .11, (0, 0, .34), mat=P["trim"], n=96)
+    torus(.80, .035, (0, 0, .34), mat=P["neon"], n=96)
+    cyl(.66, .2, (0, 0, .28), mat=dark)
+    torus(.50, .05, (0, 0, .36), mat=glow("throat", "#ff3a12", 2.2), n=64)
+    for i in range(14):
+        a = TAU * i / 14
+        r, half = (.24, .10) if i % 2 == 0 else (.36, .085)
+        tooth = [(.66, -half), (r, 0), (.66, half)]
+        poly([(math.cos(a) * x - math.sin(a) * y, math.sin(a) * x + math.cos(a) * y) for x, y in tooth], .40, .54, P["plate"], .02)
+    ball(.15, (0, 0, .42), mat=glow("heart", "#ff6a2a", 2.4))
+    ball(.075, (0, 0, .54), mat=dark)
+
+
 def solfernax_ring(r, n, w):
     paint(*PYRA)
     torus(r, w, (0, 0, 0), mat=metal("dk", "#4a3630", .5, .6, .15, 5), n=128); torus(r, w * .34, (0, 0, w * .92), mat=P["neon"], n=128)
@@ -568,7 +611,7 @@ ART = {
     "EMBER_SKATER": ember_skater, "SLAG_SPEAR": slag_spear, "LAVA_DREDGER": lava_dredger, "CINDERLING": cinderling, "CALDERA_SERAPH": caldera_seraph,
     "RIFT_HUNTER": rift_hunter, "SWARM_REAVER": swarm_reaver, "VOID_ANCHOR": void_anchor, "MINE_WEAVER": mine_weaver, "MIRROR_WARDEN": mirror_warden,
     "ENERGY_THIEF": energy_thief, "FORMATION_CARTOGRAPHER": cartographer, "CORRUPTION_SHELL": corruption_shell,
-    "BOSS_WORM": worm, "BOSS_TITAN": titan, "BOSS_ARCHON": archon, "BOSS_OMEGA": omega, "BOSS_SOLFERNAX": solfernax,
+    "BOSS_WORM": worm, "BOSS_TITAN": titan, "BOSS_ARCHON": archon, "BOSS_OMEGA": omega, "BOSS_SOLFERNAX": solfernax, "BOSS_DEVOURER": devourer,
     "SOLFERNAX_RING_OUTER": lambda: solfernax_ring(1.62, 8, .075), "SOLFERNAX_RING_INNER": lambda: solfernax_ring(1.24, 8, .05),
 }
 

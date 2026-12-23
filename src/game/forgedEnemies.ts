@@ -1,3 +1,4 @@
+import { clipBrokenPlates, drawBrokenEdges } from "./bossBreakage";
 import { drawGlow, getForgedArt } from "./forgedArt";
 import { EnemyType, type Enemy } from "./types";
 
@@ -22,7 +23,7 @@ export const FORGED_FOE_ORDER = [
 ] as const;
 export const FORGED_BOSS_ORDER = [
   "BOSS_WORM", "BOSS_TITAN", "BOSS_ARCHON", "BOSS_OMEGA",
-  "BOSS_SOLFERNAX", "SOLFERNAX_RING_OUTER", "SOLFERNAX_RING_INNER",
+  "BOSS_SOLFERNAX", "SOLFERNAX_RING_OUTER", "SOLFERNAX_RING_INNER", "BOSS_DEVOURER",
 ] as const;
 
 const FOE_INDEX = new Map<EnemyType, number>(FORGED_FOE_ORDER.map((type, index) => [type, index]));
@@ -70,9 +71,13 @@ const headingOf = (enemy: Enemy, time: number, toPlayer: number): number => {
     case EnemyType.BOSS_ARCHON: return time * 0.00022;
     case EnemyType.BOSS_OMEGA: return 0;
     case EnemyType.BOSS_SOLFERNAX: return time * 0.0002;
+    case EnemyType.BOSS_DEVOURER: return time * 0.0008;
     default: return toPlayer;
   }
 };
+
+/** Rotation of a boss body right now, so its torn pieces leave from the same angle. */
+export const getBossHeading = (boss: Enemy, time: number): number => headingOf(boss, time, 0);
 
 /** Core light: the same cue colors the vector art used to warn the pilot. */
 export const getForgedCoreCue = (enemy: Enemy): string | null => {
@@ -115,6 +120,34 @@ const paintBossCell = (
   const index = BOSS_INDEX.get(id) ?? 0;
   ctx.drawImage(atlas, (index % BOSS_COLUMNS) * BOSS_CELL, Math.floor(index / BOSS_COLUMNS) * BOSS_CELL,
     BOSS_CELL, BOSS_CELL, -half, -half, half * 2, half * 2);
+};
+
+/** Only the body, unrotated. Torn pieces are cut from it. */
+export const paintForgedBossBody = (
+  ctx: CanvasRenderingContext2D, type: EnemyType, size: number,
+): boolean => {
+  const atlas = BOSS_INDEX.has(type) ? getForgedArt("bosses") : null;
+  if (!atlas) return false;
+  paintBossCell(ctx, atlas, type, size * HALF_FRAME);
+  return true;
+};
+
+/** The Devourer keeps its own painter (orbiting eyes); this is its new body. */
+export const drawForgedDevourer = (
+  ctx: CanvasRenderingContext2D, enemy: Enemy, time: number,
+): boolean => {
+  const broken = enemy.brokenPlates ?? 0;
+  ctx.save();
+  ctx.shadowBlur = 0;
+  clipBrokenPlates(ctx, broken, enemy.size);
+  const painted = paintForgedBossBody(ctx, enemy.type, enemy.size);
+  ctx.restore();
+  if (!painted) return false;
+  drawBrokenEdges(ctx, broken, enemy.size, time, "#d946ef");
+  const beat = 0.5 + Math.sin(time * 0.007) * 0.5;
+  drawGlow(ctx, 0, 0, enemy.size * (0.62 + beat * 0.16), "#ff5a2a", 0.6);
+  if (enemy.flashTicks > 0) drawGlow(ctx, 0, 0, enemy.size * 1.2, "#ffffff", 0.22);
+  return true;
 };
 
 const drawArchonRings = (ctx: CanvasRenderingContext2D, size: number, time: number): void => {
@@ -185,6 +218,7 @@ export const drawForgedEnemy = (
   const bossIndex = BOSS_INDEX.get(enemy.type);
   const foeIndex = FOE_INDEX.get(enemy.type);
   if (bossIndex === undefined && foeIndex === undefined) return false;
+  if (enemy.type === EnemyType.BOSS_DEVOURER) return false;
   const atlas = getForgedArt(bossIndex === undefined ? "foes" : "bosses");
   if (!atlas) return false;
   const size = enemy.size;
@@ -213,8 +247,14 @@ export const drawForgedEnemy = (
     const twitch = 1 + Math.sin(time * 0.045) * 0.07;
     ctx.scale(twitch, 2 - twitch);
   }
-  if (bossIndex !== undefined) paintBossCell(ctx, atlas, enemy.type, half);
-  else {
+  if (bossIndex !== undefined) {
+    const broken = enemy.brokenPlates ?? 0;
+    ctx.save();
+    clipBrokenPlates(ctx, broken, size);
+    paintBossCell(ctx, atlas, enemy.type, half);
+    ctx.restore();
+    drawBrokenEdges(ctx, broken, size, time, enemy.color);
+  } else {
     const index = foeIndex ?? 0;
     ctx.drawImage(atlas, (index % FOE_COLUMNS) * FOE_CELL, Math.floor(index / FOE_COLUMNS) * FOE_CELL,
       FOE_CELL, FOE_CELL, -half, -half, half * 2, half * 2);

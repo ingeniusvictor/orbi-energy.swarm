@@ -10,7 +10,7 @@ import { getEvo8WingCount } from "./orbiEvolution";
 import {traceCalderaMeteor} from "./pyraCalderaSeraph";
 import { prewarmEvo8Lot1Sprites, disposeEvo8Lot1Sprites, drawEvo8Lot1Sprite } from "./evo8PremiumSprite";
 import { prewarmPremiumEnemySprites, disposePremiumEnemySprites, drawPremiumEnemyBody } from "./premiumEnemySprites";
-import { drawForgedEnemy, isForgedEnemyReady } from "./forgedEnemies";
+import { drawForgedDevourer, drawForgedEnemy, isForgedEnemyReady } from "./forgedEnemies";
 import { drawForgedEnergy } from "./forgedEnergy";
 import { drawRaider } from "./raiderArt";
 import { drawForgedOrbi, drawForgedOrbiCore, isForgedOrbiReady } from "./forgedOrbis";
@@ -1075,7 +1075,7 @@ export function drawEnemiesList(
     projectFlashAccessibility("FULL"),
 ) {
   enemies.forEach((enemy) => {
-    if (enemy.isDead) return;
+    if (enemy.isDead || enemy.coreBurst) return;
 
     ctx.save();
     ctx.translate(enemy.x, enemy.y);
@@ -1152,7 +1152,8 @@ export function drawEnemiesList(
     // and the enemy silhouette remain visible.
     if (
       enemy.flashTicks > 0 &&
-      flashProfile.enemyWhiteFlashStrength >= 1
+      flashProfile.enemyWhiteFlashStrength >= 1 &&
+      !(enemy.type === EnemyType.BOSS_DEVOURER && isForgedEnemyReady(enemy.type))
     ) {
       // ES-14C: the body stays visible under the flash instead of becoming a
       // white disc, so a swarm firing nonstop no longer hides who it is hitting.
@@ -2941,7 +2942,8 @@ export function drawEnemiesList(
         
         // Swap only the Devourer chassis. Keep six original pulsating
         // satellites + animated hostile pupil (and all boss attack logic).
-        const premiumDevourer = drawPremiumEnemyBody(ctx, enemy);
+        const forgedDevourer = drawForgedDevourer(ctx, enemy, time);
+        const premiumDevourer = forgedDevourer || drawPremiumEnemyBody(ctx, enemy);
         if (!premiumDevourer) {
         // Main mass
         ctx.fillStyle = "#1e1b4b"; // Deep violet core
@@ -2981,6 +2983,7 @@ export function drawEnemiesList(
 
         // Central hyper giant evil glowing pupil eye: keep movement and
         // pulse, but preserve the magma reactor visible through the new art.
+        if (forgedDevourer) break; // the maw is already its own eye
         if (premiumDevourer) {
           ctx.save();
           ctx.lineWidth = 1.7;
@@ -3011,6 +3014,8 @@ export function drawEnemiesList(
     }
 
     if (worldMotion) ctx.restore();
+    // The body spins; its health bar must not.
+    if (enemy.type === EnemyType.BOSS_DEVOURER) ctx.rotate(-time * 0.0008);
 
     // Distinct, bounded visual coating on allies linked by the live Modulator.
     // No duplicate collision bodies or extra projectiles.
