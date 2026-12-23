@@ -1,6 +1,7 @@
 /** WEB UX01B regression: actual production Chromium gameplay and recoverability,
  * including a browser with WebGL forcibly disabled before any app JS. */
 import {chromium} from "playwright";
+import { withStorySeen } from "./story-already-seen.mjs";
 import {spawn} from "node:child_process";
 import {mkdir,writeFile,stat} from "node:fs/promises";
 import {join} from "node:path";
@@ -134,8 +135,8 @@ async function run(name,width,height,denyWebgl,skewRaf=false){
 await mkdir(output,{recursive:true});
 try{
  await boot();
- browser=await chromium.launch({channel:"chrome",headless:true,
-   args:["--disable-dev-shm-usage","--use-gl=angle","--use-angle=swiftshader"]});
+ browser=withStorySeen(await chromium.launch({channel:"chrome",headless:true,
+   args:["--disable-dev-shm-usage","--use-gl=angle","--use-angle=swiftshader"]}));
  await run("desktop-real-chrome",1728,850,false);
  await run("desktop-no-webgl-fallback",1728,850,true);
  await run("desktop-negative-raf-timestamp",1728,850,false,true);

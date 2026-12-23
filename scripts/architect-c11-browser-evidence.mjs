@@ -5,6 +5,7 @@
  * No game-state injection, forged owner/guard, or direct DEV action invocation.
  */
 import { chromium } from "playwright";
+import { withStorySeen } from "./story-already-seen.mjs";
 import { spawn } from "node:child_process";
 import { mkdir, writeFile, stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -200,7 +201,7 @@ let browser;
 try{
   await startServer([],devPort,"Vite DEV");
   await startServer(["preview"],productionPort,"Vite production preview");
-  browser=await chromium.launch({headless:true,args:["--disable-dev-shm-usage","--use-gl=angle","--use-angle=swiftshader"]});
+  browser=withStorySeen(await chromium.launch({headless:true,args:["--disable-dev-shm-usage","--use-gl=angle","--use-angle=swiftshader"]}));
   await runDevCase(browser,{name:"desktop",width:1440,height:900,isMobile:false,hasTouch:false});
   await runDevCase(browser,{name:"mobile-compact",width:320,height:700,isMobile:true,hasTouch:true});
   await runDevCase(browser,{name:"mobile-touch",width:390,height:844,isMobile:true,hasTouch:true});

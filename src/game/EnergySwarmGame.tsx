@@ -282,7 +282,7 @@ import {
 import { getBossHeading, paintForgedBossBody } from "./forgedEnemies";
 import {
   createFirstNight, drawFirstNightShade, drawFirstNightWords, FIRST_NIGHT_LIGHTS, hasSeenFirstNight,
-  holdsFirstSector, isFirstNight, placeFirstLights, projectNewcomerDamage, rememberFirstNight,
+  holdsFirstSector, placeFirstLights, projectNewcomerDamage, rememberFirstNight,
   stepFirstNight, type FirstNightState,
 } from "./firstNight";
 import { drawRaiderGuides } from "./raiderArt";
@@ -2174,11 +2174,11 @@ export const EnergySwarmGame: React.FC = () => {
 
     // Recruits initial Orbi member
     addSwarmMember();
-    // ES-14H: a brand new pilot begins Campaign in the dark.
+    // ES-14H: everyone's first Campaign begins in the dark, once.
     firstNightRef.current = null;
     if (!scoreAttackActivationRef.current && !worldRouteRunActiveRef.current &&
         runtimeProgressionRef.current.mode === "CAMPAIGN" &&
-        isFirstNight(freshStats, hasSeenFirstNight())) {
+        !hasSeenFirstNight()) {
       firstNightRef.current = createFirstNight(swarmRef.current.length);
       floatingTextsRef.current = [];
     }
@@ -10424,7 +10424,7 @@ export const EnergySwarmGame: React.FC = () => {
       left: lawCamera.cameraX - 20, top: lawCamera.cameraY - 20,
       right: lawCamera.cameraX + lawCamera.viewportWidth / lawCamera.zoom + 20,
       bottom: lawCamera.cameraY + lawCamera.viewportHeight / lawCamera.zoom + 20,
-    });
+    }, stats.qualityPreset === "LOW");
 
     drawSectorPortals(ctx, portalsRef.current, timeElapsedRef.current, language);
     const nightView = {

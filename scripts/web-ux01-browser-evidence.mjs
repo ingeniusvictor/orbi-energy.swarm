@@ -1,6 +1,7 @@
 /** WEB UX01 — real Chromium evidence for native desktop panorama and panels.
  * No mock Canvas snapshots. QA diagnostics are not enabled by this script. */
 import { chromium } from "playwright";
+import { withStorySeen } from "./story-already-seen.mjs";
 import { spawn } from "node:child_process";
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -1766,8 +1767,8 @@ async function runFotonPropulsionQa(name,width,height,touch){
 await mkdir(output,{recursive:true});
 try {
   await startServer();
-  browser=await chromium.launch({headless:true,args:["--disable-dev-shm-usage",
-    "--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
+  browser=withStorySeen(await chromium.launch({headless:true,args:["--disable-dev-shm-usage",
+    "--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]}));
   await run("desktop-1440x900",1440,900,false,true,true);
   await run("desktop-1920x1080",1920,1080,false,true,true);
   await run("laptop-1366x768",1366,768,false,true,true);

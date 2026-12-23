@@ -156,6 +156,8 @@ const drawVentFloor = (
 /** Everything that lies on the ground: drawn before resources and enemies. */
 export const drawWorldLawFloor = (
   ctx: CanvasRenderingContext2D, state: WorldLawState, time: number, view: LawView,
+  /** Low quality keeps the shape of every rule and drops the extra light. */
+  lite = false,
 ): void => {
   if (state.law === "NONE") return;
   const art = getForgedArt("laws");
@@ -180,11 +182,12 @@ export const drawWorldLawFloor = (
     ctx.beginPath();
     ctx.arc(0, 0, well.radius, 0, Math.PI * 2);
     ctx.fill();
-    drawGlow(ctx, 0, 0, well.radius * 1.15, "#5b7cff", 0.5);
+    if (!lite) drawGlow(ctx, 0, 0, well.radius * 1.15, "#5b7cff", 0.5);
     if (art) {
       const turn = time * 0.00055 * well.spin;
-      ctx.globalCompositeOperation = "lighter";
-      for (const [size, speed, alpha] of [[2.12, 1, 0.5], [1.4, 1.7, 0.5]] as const) {
+      if (!lite) ctx.globalCompositeOperation = "lighter";
+      for (const [size, speed, alpha] of lite ? [[2.12, 1, 0.75]] as const
+        : [[2.12, 1, 0.5], [1.4, 1.7, 0.5]] as const) {
         ctx.save();
         // The arms trail behind the spin, whichever way it goes.
         ctx.scale(1, -well.spin);

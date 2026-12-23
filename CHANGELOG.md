@@ -31,7 +31,7 @@ channels remain explicit until their certification gates are satisfied.
 - Jugar de nuevo queda siempre a la vista en la pantalla de resultados.
 
 ### Primeros minutos y jefes
-- Quien juega Campaña por primera vez empieza a oscuras: cada ORBI rescatado devuelve la luz y el primer sector espera.
+- La primera Campaña empieza a oscuras, una sola vez: cada ORBI rescatado devuelve la luz y el primer sector espera.
 - Un piloto nuevo recibe menos daño en los sectores 1 a 3; Score Attack e Infinito no cambian.
 - Los jefes se desarman: pierden tres piezas en combate, cada una suelta un núcleo ORBI, y al caer estallan por partes.
 - El Devorador Blackout tiene cuerpo propio y ya no se vuelve un disco blanco al recibir disparos.

@@ -2,7 +2,7 @@ import { WORLD_HEIGHT, WORLD_WIDTH } from "./constants";
 import { drawGlow } from "./forgedArt";
 
 /**
- * ES-14H — the first minute of a new pilot. The grid went dark, three lights
+ * ES-14H — the story's first minute, shown once to every pilot. The grid went dark, three lights
  * are left out there, and each one recruited gives the world its colour back.
  * It teaches moving and recruiting before anything hostile arrives.
  */
@@ -21,7 +21,7 @@ export const FIRST_NIGHT_LIGHTS = 3;
 export const DARK_MS = 2_600;
 export const DAWN_MS = 2_400;
 /** Nobody is kept waiting: past this the sector starts on its own. */
-export const FIRST_NIGHT_LIMIT_MS = 45_000;
+export const FIRST_NIGHT_LIMIT_MS = 24_000;
 
 const STORY: Readonly<Record<Exclude<FirstNightBeat, "OVER">, Bilingual>> = {
   DARK: { es: "Esta noche se apagó toda la red.", en: "Tonight the whole grid went dark." },
@@ -32,11 +32,6 @@ const STORY: Readonly<Record<Exclude<FirstNightBeat, "OVER">, Bilingual>> = {
 };
 const HINT_KEYS: Bilingual = { es: "Muévete con WASD o las flechas", en: "Move with WASD or the arrow keys" };
 const HINT_TOUCH: Bilingual = { es: "Desliza el control de la izquierda para moverte", en: "Slide the left control to move" };
-
-/** New means new: never finished a run, never saw the first night. */
-export const isFirstNight = (
-  stats: { totalRuns: number; bestWave: number }, seen: boolean,
-): boolean => !seen && stats.totalRuns === 0 && stats.bestWave <= 1;
 
 export const hasSeenFirstNight = (): boolean => {
   try { return localStorage.getItem(FIRST_NIGHT_KEY) !== null; } catch { return true; }

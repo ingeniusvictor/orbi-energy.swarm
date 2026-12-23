@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
-  createFirstNight, FIRST_NIGHT_LIMIT_MS, FIRST_NIGHT_LIGHTS, holdsFirstSector, isFirstNight,
+  createFirstNight, FIRST_NIGHT_LIMIT_MS, FIRST_NIGHT_LIGHTS, holdsFirstSector,
   placeFirstLights, projectNewcomerDamage, stepFirstNight, type FirstNightBeat,
 } from "../src/game/firstNight";
 
@@ -20,11 +20,10 @@ const play = (sizeAt: (beat: FirstNightBeat, ms: number) => number) => {
   return { state, beats, ms };
 };
 
-test("only a pilot who never played sees the first night, and only once", () => {
-  assert.equal(isFirstNight({ totalRuns: 0, bestWave: 0 }, false), true);
-  assert.equal(isFirstNight({ totalRuns: 0, bestWave: 0 }, true), false);
-  assert.equal(isFirstNight({ totalRuns: 1, bestWave: 1 }, false), false);
-  assert.equal(isFirstNight({ totalRuns: 0, bestWave: 6 }, false), false);
+test("it is told once, and only in Campaign", () => {
+  const engine = readFileSync(new URL("../src/game/EnergySwarmGame.tsx", import.meta.url), "utf8");
+  assert.match(engine, /!worldRouteRunActiveRef\.current &&\s+runtimeProgressionRef\.current\.mode === "CAMPAIGN" &&\s+!hasSeenFirstNight\(\)/);
+  assert.match(engine, /beat === "DAWN"[\s\S]{0,700}rememberFirstNight\(\)/);
 });
 
 test("each light recruited brings the world back, and then the sector begins", () => {

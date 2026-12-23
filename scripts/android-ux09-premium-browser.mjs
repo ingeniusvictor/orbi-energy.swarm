@@ -1,6 +1,7 @@
 /** UX10-C genuine production Chrome proof: native ES/EN surfaces and geometry.
  * Captures web/Android Chromium emulation, NOT a physical Android device. */
 import { chromium } from "playwright";
+import { withStorySeen } from "./story-already-seen.mjs";
 import { spawn } from "node:child_process";
 import { mkdir, writeFile, stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -234,7 +235,7 @@ try{
  server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port",String(port),"--strictPort"],{stdio:"ignore"});
  let ready=false;for(let i=0;i<100;i++){try{if((await fetch(origin)).ok){ready=true;break;}}catch{}await sleep(200);}
  ensure(ready,"production preview server failed");
- browser=await chromium.launch({channel:"chrome",headless:true,args:["--disable-dev-shm-usage","--use-gl=angle","--use-angle=swiftshader"]});
+ browser=withStorySeen(await chromium.launch({channel:"chrome",headless:true,args:["--disable-dev-shm-usage","--use-gl=angle","--use-angle=swiftshader"]}));
  for(const [w,h,dpr] of [[740,360,1],[844,390,1],[915,412,1],[768,346,2]])await run(w,h,true,dpr);
  await run(1440,900,false);
  await run(390,844,true);

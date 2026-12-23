@@ -2,6 +2,7 @@
  * Synthetic intel/upgrade nodes check geometry only, not combat spawning.
  * Real W1 announcement is observed without bypassing any gameplay event. */
 import { chromium } from "playwright";
+import { withStorySeen } from "./story-already-seen.mjs";
 import { spawn } from "node:child_process";
 import { mkdir, writeFile, stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -104,8 +105,8 @@ try{
  let ready=false;
  for(let i=0;i<100;i++){try{if((await fetch(origin)).ok){ready=true;break;}}catch{}await pause(200);}
  ensure(ready,"Vite production preview unavailable");
- browser=await chromium.launch({channel:"chrome",headless:true,
-  args:["--disable-dev-shm-usage","--use-gl=angle","--use-angle=swiftshader"]});
+ browser=withStorySeen(await chromium.launch({channel:"chrome",headless:true,
+  args:["--disable-dev-shm-usage","--use-gl=angle","--use-angle=swiftshader"]}));
  for(const [w,h] of [[740,360],[844,390],[915,412]])await run(w,h,true);
  // Physical screenshots around 1536x691 are commonly DPR2: 768x346 CSS.
  // Emulate CSS viewport separately from real output pixel resolution.
