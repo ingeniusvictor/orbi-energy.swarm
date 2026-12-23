@@ -1,0 +1,237 @@
+/** ES-14A — plays whole runs of the REAL engine with a bot.
+ *
+ * Unit contracts prove isolated rules; this proves that a run can be finished
+ * and that the player actually grows. The game is built with mode `sim`, which
+ * is never deployed, and simulation time is stepped by hand, so a ten-minute
+ * campaign takes a few seconds.
+ *
+ *   npm run sim                                  three worlds + campaign
+ *   npm run sim -- --world=ASTERIA --runs=5
+ *   npm run sim -- --mode=mortal                 bot can die (difficulty)
+ *   npm run sim -- --until=16                    continue into Infinite
+ *
+ * Needs Chromium through Playwright: `npm install --no-save playwright`.
+ * ORBI_CHROME_PATH can point to an installed Chrome.
+ */
+import { spawn } from "node:child_process";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+
+const args = Object.fromEntries(process.argv.slice(2).map((raw) => {
+  const [key, value = "true"] = raw.replace(/^--/, "").split("=");
+  return [key, value];
+}));
+const WORLDS = ["CAMPAIGN", "ASTERIA", "FERRUM", "PYRA"];
+const worlds = !args.world || args.world === "ALL"
+  ? WORLDS : args.world.toUpperCase().split(",");
+const unknown = worlds.filter((world) => !WORLDS.includes(world));
+if (unknown.length) throw new Error(`Unknown world: ${unknown.join(", ")}`);
+const runs = Math.max(1, Number(args.runs ?? 3));
+const mortal = args.mode === "mortal";
+const until = Math.max(10, Number(args.until ?? 10));
+const formation = args.formation ?? "LINE";
+const port = Number(args.port ?? 4310);
+const maxMinutes = Number(args.minutes ?? (until > 10 ? 60 : 20));
+
+const { chromium } = await import(process.env.ORBI_PLAYWRIGHT ?? "playwright");
+
+/** Replaces the browser clock so frames only advance when the bot asks. */
+const CLOCK = () => {
+  let queue = [], now = 0, id = 0, manual = false;
+  const native = window.requestAnimationFrame.bind(window);
+  const nativeNow = performance.now.bind(performance);
+  window.requestAnimationFrame = (callback) => {
+    if (!manual) return native(callback);
+    queue.push(callback);
+    return ++id;
+  };
+  window.__simManual = () => {
+    manual = true;
+    now = nativeNow() + 1000;
+    performance.now = () => now;
+  };
+  window.__simStep = (frames) => {
+    for (let i = 0; i < frames; i += 1) {
+      now += 1000 / 60;
+      const batch = queue;
+      queue = [];
+      for (const callback of batch) callback(now);
+    }
+  };
+};
+
+/** Plain steering: dodge, chase energy, stay in range of bosses. */
+const BOT = ({ world, formation, mortal }) => {
+  const sim = () => window.__ORBI_SIM__;
+  window.__ORBI_SIM_SKIP_RENDER__ = true;
+  window.__simManual();
+  ({
+    CAMPAIGN: sim().startCampaignGame,
+    ASTERIA: sim().startWorldRouteGame,
+    FERRUM: sim().startFerrumWorldRouteGame,
+    PYRA: sim().startPyraWorldRouteGame,
+  })[world]();
+  const log = { sectors: [], enemies: {}, seen: new Set(), sector: 0, bossOut: false };
+  window.__simLog = log;
+  window.__simPlay = (decisions) => {
+    const game = sim();
+    for (let n = 0; n < decisions; n += 1) {
+      if (!game.loopActiveRef.current || game.isPausedRef.current ||
+          game.isUpgradeSelectionOpenRef.current) return;
+      const player = game.playerPosRef.current;
+      game.activeFormationRef.current = formation;
+      if (!mortal) game.invincibilityTimerRef.current = 500;
+      let ax = (800 - player.x) * 0.0016, ay = (480 - player.y) * 0.0016;
+      const push = (x, y, radius, power) => {
+        const dx = player.x - x, dy = player.y - y, d = Math.hypot(dx, dy) || 1;
+        if (d >= radius) return;
+        const weight = (1 - d / radius) * power;
+        ax += (dx / d) * weight;
+        ay += (dy / d) * weight;
+      };
+      for (const enemy of game.enemiesRef.current) {
+        if (enemy.isDead) continue;
+        if (!log.seen.has(enemy.id)) {
+          log.seen.add(enemy.id);
+          const bucket = (log.enemies[game.currentWaveRef.current] ??= {});
+          bucket[enemy.type] = (bucket[enemy.type] ?? 0) + 1;
+        }
+        if (enemy.isBoss) {
+          const dx = player.x - enemy.x, dy = player.y - enemy.y;
+          const d = Math.hypot(dx, dy) || 1;
+          if (d > 210) { ax -= (dx / d) * 2.2; ay -= (dy / d) * 2.2; }
+          push(enemy.x, enemy.y, 170, 3);
+          // Bosses enter from above; only leaving AFTER arriving is a defect.
+          const inside = enemy.x >= 0 && enemy.x <= 1600 && enemy.y >= 0 && enemy.y <= 960;
+          if (inside) log.bossArrived = enemy.id;
+          else if (log.bossArrived === enemy.id) log.bossOut = true;
+        } else push(enemy.x, enemy.y, 120, 3);
+      }
+      for (const shot of game.projectilesRef.current) {
+        if (!shot.fromPlayer && shot.life > 0) push(shot.x, shot.y, 90, 3);
+      }
+      let best = null, bestDistance = Infinity;
+      for (const item of game.resourcesRef.current) {
+        if (item.consumed) continue;
+        const d = Math.hypot(item.x - player.x, item.y - player.y) *
+          (item.type === "ORBI" ? 0.45 : 1);
+        if (d < bestDistance) { bestDistance = d; best = item; }
+      }
+      if (best) {
+        const dx = best.x - player.x, dy = best.y - player.y, d = Math.hypot(dx, dy) || 1;
+        ax += (dx / d) * 1.1;
+        ay += (dy / d) * 1.1;
+      }
+      const keys = game.keysPressedRef.current;
+      keys.D = ax > 0.25; keys.A = ax < -0.25;
+      keys.S = ay > 0.25; keys.W = ay < -0.25;
+      if (game.currentWaveRef.current !== log.sector) {
+        log.sector = game.currentWaveRef.current;
+        const swarm = game.swarmRef.current;
+        log.sectors.push({
+          sector: log.sector,
+          seconds: Math.round(game.timeElapsedRef.current / 1000),
+          swarm: swarm.length,
+          maxLevel: Math.max(0, ...swarm.map((member) => member.level)),
+          upgrades: Object.values(game.activeRunUpgradesRef.current)
+            .reduce((sum, stacks) => sum + stacks, 0),
+          shield: Math.round(game.shieldRef.current),
+        });
+      }
+      window.__simStep(3);
+    }
+  };
+};
+
+const outDir = await mkdtemp(join(tmpdir(), "orbi-sim-"));
+const vite = "node_modules/vite/bin/vite.js";
+const run = (argv) => new Promise((resolve, reject) => {
+  const child = spawn(process.execPath, argv, { stdio: ["ignore", "ignore", "inherit"] });
+  child.on("exit", (code) => code === 0 ? resolve() : reject(new Error(`exit ${code}`)));
+});
+
+let server, browser;
+const results = [];
+try {
+  await run([vite, "build", "--mode", "sim", "--outDir", outDir, "--emptyOutDir", "--logLevel", "error"]);
+  server = spawn(process.execPath, [vite, "preview", "--outDir", outDir, "--host",
+    "127.0.0.1", "--port", String(port), "--strictPort"], { stdio: "ignore" });
+  const url = `http://127.0.0.1:${port}/`;
+  for (let i = 0; i < 100; i += 1) {
+    try { if ((await fetch(url)).ok) break; } catch { /* starting */ }
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+  browser = await chromium.launch({
+    headless: true,
+    executablePath: process.env.ORBI_CHROME_PATH || undefined,
+    args: ["--no-sandbox", "--mute-audio", "--use-gl=angle",
+      "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+  });
+  for (const world of worlds) for (let index = 0; index < runs; index += 1) {
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 720 }, serviceWorkers: "block" });
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(String(error)));
+    await page.addInitScript(CLOCK);
+    await page.goto(url, { waitUntil: "load" });
+    await page.waitForFunction(() => window.__ORBI_SIM__);
+    await page.waitForTimeout(300);
+    await page.evaluate(BOT, { world, formation, mortal });
+    await page.waitForTimeout(120);
+    let outcome = "timeout";
+    for (;;) {
+      await page.evaluate(() => window.__simPlay(40));
+      // Yield to React so state-driven screens (upgrades, results) can mount.
+      await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
+      const state = await page.evaluate(() => {
+        const game = window.__ORBI_SIM__;
+        if (game.activeThreatIntel) game.setActiveThreatIntel(null);
+        if (game.isUpgradeSelectionOpenRef.current) game.selectUpgradeByIndex(0);
+        if (game.isPausedRef.current && !game.isGameOver) game.setPausedState(false);
+        if (game.combatResonanceRef.current.resonance >= 100) game.handleOverdriveActivation();
+        return {
+          over: game.isGameOver, victory: game.victory,
+          sector: game.currentWaveRef.current,
+          infinite: game.runtimeProgressionRef.current.mode === "INFINITE",
+          minutes: game.timeElapsedRef.current / 60000,
+        };
+      });
+      if (state.over) { outcome = state.victory ? "victory" : `death@${state.sector}`; break; }
+      if (state.infinite && state.sector > until) { outcome = "victory"; break; }
+      if (state.minutes > maxMinutes) break;
+    }
+    const summary = await page.evaluate(() => {
+      const game = window.__ORBI_SIM__, log = window.__simLog, swarm = game.swarmRef.current;
+      return {
+        seconds: Math.round(game.timeElapsedRef.current / 1000),
+        kills: game.runEnemiesDestroyedRef.current,
+        swarm: swarm.length,
+        maxLevel: Math.max(0, ...swarm.map((member) => member.level)),
+        upgrades: { ...game.activeRunUpgradesRef.current },
+        bossLeftArena: log.bossOut, sectors: log.sectors, enemies: log.enemies,
+      };
+    });
+    results.push({ world, run: index + 1, outcome, errors, ...summary });
+    console.log(`${world.padEnd(9)} #${index + 1} ${outcome.padEnd(10)} ` +
+      `${summary.seconds}s kills=${summary.kills} swarm=${summary.swarm} ` +
+      `maxLevel=E${summary.maxLevel}` +
+      `${summary.bossLeftArena ? " BOSS-LEFT-ARENA" : ""}` +
+      `${errors.length ? ` errors=${errors.length}` : ""}`);
+    await context.close();
+  }
+} finally {
+  await browser?.close();
+  server?.kill("SIGTERM");
+  await rm(outDir, { recursive: true, force: true });
+}
+
+if (args.out) {
+  await mkdir(dirname(args.out), { recursive: true });
+  await writeFile(args.out, `${JSON.stringify(results, null, 2)}\n`);
+}
+const broken = results.filter((result) => result.errors.length || result.bossLeftArena ||
+  (!mortal && result.outcome !== "victory"));
+console.log(`SIM: ${broken.length ? "FAIL" : "PASS"} — ${results.length - broken.length}/${results.length} runs healthy`);
+if (broken.length) process.exitCode = 1;

@@ -188,3 +188,18 @@ export const getBossChassisAttackWeight = (
   const override = PROFILES[chassis].attackWeights[attackId];
   return override === undefined ? baseWeight : Math.max(0.05, override);
 };
+
+/**
+ * Stationary world bosses own their position. ORBI knockback must never move
+ * them: a few hundred normal hits used to push the Threshold Archon and the
+ * Omega Foundry above the playable arena (y < 0), where they could no longer
+ * be hit and the encounter could never end.
+ */
+const ANCHORED_WORLD_BOSSES: ReadonlySet<EnemyType> = new Set([
+  EnemyType.BOSS_ARCHON,
+  EnemyType.BOSS_OMEGA,
+  EnemyType.BOSS_SOLFERNAX,
+]);
+
+export const isAnchoredWorldBoss = (type: EnemyType): boolean =>
+  ANCHORED_WORLD_BOSSES.has(type);

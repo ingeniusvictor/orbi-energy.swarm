@@ -199,6 +199,7 @@ import {
 import {
   getBossChassisAttackWeight,
   getBossChassisProfile,
+  isAnchoredWorldBoss,
 } from "./bossChassis";
 import {
   createWormSegmentChain,
@@ -8049,13 +8050,13 @@ export const EnergySwarmGame: React.FC = () => {
                   : 1.8;
             const signatureBehavior =
               enemySignatureBehaviorCacheRef.current.get(enemy);
-            // PYRA-07A-2: Solfernax is a fixed reactor, not a mobile
-            // knockback target. Authentic ORBI shots used to displace its
-            // centre above the playable arena (y<0), silently losing targeting.
+            // Stationary world bosses (Archon, Omega, Solfernax) are never
+            // knockback targets: authentic ORBI shots used to displace them
+            // above the playable arena (y<0), silently losing targeting.
             // Keep all damage/status/projectile rules and pushback for every
-            // other boss and regular enemy entirely unchanged.
+            // mobile boss and regular enemy entirely unchanged.
             const pushFactor =
-              enemy.type === EnemyType.BOSS_SOLFERNAX ? 0 :
+              isAnchoredWorldBoss(enemy.type) ? 0 :
               proj.convergenceTargetId ? 0 :
               basePushFactor *
               signatureBehavior.projectilePushbackMultiplier *
@@ -8781,6 +8782,8 @@ export const EnergySwarmGame: React.FC = () => {
 
   // --- RENDER CURRENT GAME SCENE DIRECTLY INTO CANVAS ---
   const renderCanvasScene = () => {
+    if (import.meta.env.MODE === "sim" &&
+        (window as unknown as { __ORBI_SIM_SKIP_RENDER__?: boolean }).__ORBI_SIM_SKIP_RENDER__) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -9739,6 +9742,32 @@ export const EnergySwarmGame: React.FC = () => {
   };
 
   // --- MOBILE / ANDROID HELD-DIRECTION INPUT ---
+  // ES-14A — `npm run sim` only. MODE is a compile-time constant, so normal
+  // web/Android builds drop this block entirely (see check-sim-isolation).
+  // It exposes live refs to a bot; it never changes rules, HP or rewards.
+  if (import.meta.env.MODE === "sim") {
+    (window as unknown as { __ORBI_SIM__?: Record<string, unknown> }).__ORBI_SIM__ = {
+      playerPosRef, swarmRef, enemiesRef, projectilesRef, resourcesRef,
+      shieldRef, scoreRef, currentWaveRef, waveActiveRef, keysPressedRef,
+      isPausedRef, isUpgradeSelectionOpenRef, activeRunUpgradesRef,
+      activeFormationRef, bossRef, bossActiveRef, runEnemiesDestroyedRef,
+      runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
+      loopActiveRef, combatResonanceRef, fusionEnergyRef,
+      isGameOver, victory, activeThreatIntel, activeBiome,
+      addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,
+      setActiveThreatIntel, triggerFormationChange, handleOverdriveActivation,
+      startCampaignGame, startWorldRouteGame, startFerrumWorldRouteGame,
+      startPyraWorldRouteGame,
+      createEnemyIndex: (items: Enemy[]) => buildSpatialIndex(items, {
+        cellSize: ENEMY_SPATIAL_CELL_SIZE,
+        getX: (enemy) => enemy.x,
+        getY: (enemy) => enemy.y,
+        getRadius: (enemy) => enemy.size,
+        include: (enemy) => !enemy.isDead,
+      }),
+    };
+  }
+
   const setMobileAnalogVector = (vector: AnalogVector) => {
     if (!isPlaying || isPausedRef.current || isGameOver || isUpgradeSelectionOpenRef.current) {
       analogJoystickRef.current = { x: 0, y: 0 };
