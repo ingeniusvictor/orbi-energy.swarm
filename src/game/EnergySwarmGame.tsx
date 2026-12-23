@@ -433,7 +433,7 @@ const DIRECT_INFINITE_UPGRADES = 3;
 const STRAGGLER_GRACE_MS = 6000;
 
 export const EnergySwarmGame: React.FC = () => {
-  const { language } = useGameTranslation();
+  const { language, t: translate } = useGameTranslation();
   // UX15-C1 is an opt-in live combat background pilot ONLY, not infinite
   // physics or a new game mode. No query => byte-for-byte legacy draw path.
   const asteriaLiveQaRequested = typeof window !== "undefined" &&
@@ -880,7 +880,7 @@ export const EnergySwarmGame: React.FC = () => {
       35
     );
 
-    addFloatingText(`ACQUIRED: ${card.name.toUpperCase()}`, playerPosRef.current.x, playerPosRef.current.y - 40, "#38bdf8");
+    addFloatingText(`ACQUIRED: ${translate(`upgrades.items.${card.id}.name`).toUpperCase()}`, playerPosRef.current.x, playerPosRef.current.y - 40, "#38bdf8");
 
     if (card.id === "foton_integrity") {
       const currentShieldMax = SHIELD_MAX + (upgradesLevel.hydrogen_deflector || 0) * 15 + (currentStacks + 1) * 30;
@@ -1841,7 +1841,7 @@ export const EnergySwarmGame: React.FC = () => {
     );
 
     // Floating text feedback (Section 5)
-    addFloatingText(`FORMATION: ${cfg.name.toUpperCase()}`, playerPosRef.current.x, playerPosRef.current.y - 25, "#c084fc");
+    addFloatingText(`FORMATION: ${getFormationBrief(nextForm, language).name.toUpperCase()}`, playerPosRef.current.x, playerPosRef.current.y - 25, "#c084fc");
 
     postDialogue("SYSTEM", `Vectores alienados: ${cfg.name}`);
   };

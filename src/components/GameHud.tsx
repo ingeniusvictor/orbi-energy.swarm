@@ -165,12 +165,12 @@ export const GameHud: React.FC<GameHudProps> = ({
     ),
   );
   const overdriveStatus = combatOverdriveActive
-    ? `ACTIVE ${overdriveSeconds}s`
+    ? `${language === "es" ? "ACTIVO" : "ACTIVE"} ${overdriveSeconds}s`
     : combatOverdriveReentryLocked
-      ? `RECHARGING ${overdriveSeconds}s`
+      ? `${language === "es" ? "RECARGA" : "RECHARGING"} ${overdriveSeconds}s`
       : combatOverdriveCanActivate
-        ? "READY"
-        : "CHARGE";
+        ? (language === "es" ? "LISTO" : "READY")
+        : (language === "es" ? "CARGANDO" : "CHARGE");
   // The lightning action is the existing Overdrive, NOT a dash or shield.
   // It consumes combat resonance; +20% player damage for 8s, then 4s reentry.
   const overdriveAriaLabel = language === "es"
@@ -478,7 +478,7 @@ export const GameHud: React.FC<GameHudProps> = ({
           <span>{Math.round(combatResonance)}%</span>
           <span>×{combatScoreMultiplier.toFixed(2)}</span>
           {combatResonanceTier === "OVERDRIVE_READY" && (
-            <span className="text-amber-200">READY</span>
+            <span className="text-amber-200">{language === "es" ? "LISTO" : "READY"}</span>
           )}
         </div>
       </div>

@@ -19,6 +19,7 @@ channels remain explicit until their certification gates are satisfied.
 - Cinco enemigos de Infinito eran invisibles y ahora tienen cuerpo.
 - La escena se dibuja a la resolución real de la pantalla y baja sola si el equipo no alcanza.
 - Mensajes de combate en un solo idioma y sin encimarse.
+- Centro de Mando, modos de juego, Códice y mejoras con arte del propio juego.
 
 ## [0.2.0-beta.1] — 2026-09-27
 

@@ -1,0 +1,89 @@
+/* ES-14C: mode cards show the game itself. Loaded last on purpose. */
+.orbi-ux10c[data-layer="HUB"] .orbi-ux10c-tile-picture>.orbi-es14-key-art,
+.orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode-art .orbi-es14-key-art {
+  position:absolute;inset:0;z-index:1;width:100%;height:100%;
+  object-fit:cover;object-position:50% 46%;pointer-events:none;
+  transition:transform .6s cubic-bezier(.2,.7,.2,1);
+}
+.orbi-ux10c[data-layer="HUB"] button:hover .orbi-es14-key-art,
+.orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode:hover .orbi-es14-key-art,
+.orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode:focus-within .orbi-es14-key-art {transform:scale(1.045);}
+.orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode-art::after {
+  content:"";position:absolute;inset:auto 0 0;height:34%;z-index:1;pointer-events:none;
+  background:linear-gradient(180deg,rgba(4,16,34,0),rgba(4,18,36,.92));
+}
+.orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode[data-locked="true"] .orbi-es14-key-art {
+  filter:saturate(.45) brightness(.62);
+}
+/* Tall screens: the art takes the empty half of each card. */
+@media (min-height:700px) {
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode-art {flex:1 1 62%;}
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode-body {flex:0 1 auto;min-height:38%;}
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode--route .orbi-ux10c-mode-art {flex-basis:50%;}
+}
+.orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode-start.orbi-es14-world {
+  justify-content:flex-start;gap:9px;margin-top:0;padding:6px 12px;text-align:left;
+  color:#fff;border:1px solid rgba(214,232,255,.42);
+  background:linear-gradient(90deg,rgba(3,9,24,.78),rgba(3,9,24,.18) 62%),
+    var(--orbi-es14-world) 50% 50% / cover no-repeat #061227;
+  text-shadow:0 1px 3px #000,0 0 10px rgba(0,0,0,.85);
+}
+.orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode-start.orbi-es14-world:first-of-type {margin-top:auto;}
+.orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode-start.orbi-es14-world:hover {
+  border-color:#ffe9b0;filter:brightness(1.18);
+}
+.orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode-start.orbi-es14-world>svg {flex:none;}
+.orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode-start.orbi-es14-world>svg:last-child {
+  margin-left:auto;filter:drop-shadow(0 0 3px #000);
+}
+.orbi-es14-world-name {display:flex;flex-direction:column;line-height:1.12;min-width:0;}
+.orbi-es14-world-name b {font-size:clamp(12px,1.05vw,17px);letter-spacing:.12em;}
+.orbi-es14-world-name small {
+  font-size:clamp(8px,.68vw,11px);font-weight:700;white-space:nowrap;line-height:1.45;letter-spacing:.06em;color:#dbe8f8;
+}
+@media (min-height:700px) {
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode-start.orbi-es14-world {min-height:64px;}
+}
+/* Phones in landscape: three worlds need the height more than the art does. */
+@media (orientation:landscape) and (max-height:520px) {
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode--route .orbi-ux10c-mode-art {flex:1 1 30%;}
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode--route .orbi-ux10c-mode-body {flex:0 0 auto;}
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode--route .orbi-ux10c-mode-body p {display:none;}
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode-start.orbi-es14-world {padding:4px 9px;}
+  .orbi-es14-world-name small {letter-spacing:.02em;}
+}
+@media (prefers-reduced-motion:reduce) {
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode .orbi-es14-key-art {transition:none;transform:none!important;}
+}
+
+.orbi-upgrade-choice:focus-visible {outline-offset:-3px!important;}
+
+/* Codex: the modelled ORBI turns slowly behind its emblem. */
+.orbi-es14-codex-body {transform-origin:170px 116px;animation:orbi-es14-turn 42s linear infinite;}
+@keyframes orbi-es14-turn {to {transform:rotate(360deg);}}
+@media (prefers-reduced-motion:reduce) {.orbi-es14-codex-body {animation:none;}}
+
+/* Choosing an upgrade is the decision of the run: give it the screen. */
+.orbi-game-root .orbi-upgrade-choice {
+  background:
+    radial-gradient(120% 70% at 50% 0,color-mix(in srgb,var(--orbi-es14-tone,#38bdf8) 30%,transparent),transparent 72%),
+    linear-gradient(170deg,rgba(9,28,52,.97),rgba(3,10,24,.98))!important;
+}
+.orbi-upgrade-choice[data-orbi-category="OFFENSE"] {--orbi-es14-tone:#ff5a4a;}
+.orbi-upgrade-choice[data-orbi-category="DEFENSE"] {--orbi-es14-tone:#38bdf8;}
+.orbi-upgrade-choice[data-orbi-category="SWARM"] {--orbi-es14-tone:#fbbf24;}
+.orbi-upgrade-choice[data-orbi-category="TACTICAL"] {--orbi-es14-tone:#34d399;}
+.orbi-upgrade-choice[data-orbi-category="FUSION"] {--orbi-es14-tone:#a78bfa;}
+.orbi-upgrade-choice {border-color:color-mix(in srgb,var(--orbi-es14-tone,#38bdf8) 62%,transparent)!important;}
+.orbi-upgrade-choice:hover:not(:disabled) {
+  transform:translateY(-4px);border-color:#fff3c4!important;
+  box-shadow:0 16px 44px color-mix(in srgb,var(--orbi-es14-tone,#38bdf8) 40%,transparent)!important;
+}
+@media (min-height:700px) and (min-width:900px) {
+  .orbi-game-root .orbi-upgrade-choice {min-height:340px!important;padding:26px 24px!important;gap:16px!important;}
+  .orbi-game-root .orbi-upgrade-choice > span:first-child {font-size:13px!important;padding:5px 13px!important;}
+  .orbi-game-root .orbi-upgrade-choice > span:nth-child(2) {font-size:84px!important;}
+  .orbi-game-root .orbi-upgrade-choice h3 {font-size:25px!important;}
+  .orbi-game-root .orbi-upgrade-choice p {font-size:17px!important;line-height:1.4!important;color:#c9d8ea!important;}
+  .orbi-game-root .orbi-upgrade-choice > div:last-child {font-size:14px!important;color:#9fb4cc!important;}
+}

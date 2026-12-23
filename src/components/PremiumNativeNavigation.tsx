@@ -6,7 +6,7 @@ import { FormationDiagram, getFormationBrief, TACTICAL_FORMATION_IDS } from "./F
 import { FormationType } from "../game/types";
 import {
   ArrowLeft, Atom, BookOpen, ChevronRight, Compass, Cpu, Gamepad2,
-  Globe, Info, LockKeyhole, Play, Settings, Shield, Sparkles, Zap,
+  Globe, Info, Infinity as InfinityIcon, LockKeyhole, Play, Settings, Shield, Sparkles, Zap,
   Gauge, Orbit, Radio, Target, Move,
 } from "lucide-react";
 import type { MobileLaunchLayer, MobileLaunchSection, MobileLaunchTab } from "./MobileLaunchNavigation";
@@ -65,11 +65,24 @@ const modes = [
   { key: "campaign", Icon: Sparkles, es: "CAMPAÑA", en: "CAMPAIGN", descEs: "Explora sectores, recluta energías y protege a ENERGY de Blackout.", descEn: "Explore sectors, recruit energies and protect ENERGY against Blackout.", testId: "orbi-mobile-campaign", lock: false },
   { key: "score", Icon: Gauge, es: "SCORE ATTACK", en: "SCORE ATTACK", descEs: "Desafío contrarreloj: consigue la mejor puntuación.", descEn: "Race the clock and set a new high score.", testId: "orbi-mobile-score-attack", lock: false },
   { key: "route", Icon: Compass, es: "TRAVESÍA DE MUNDOS", en: "WORLD TRAVERSAL",
-    descEs: "ASTERIA · ruta horizontal 2.5D. Beta con combate y mejoras de Campaña.",
-    descEn: "ASTERIA · 2.5D horizontal route. Beta with Campaign combat and upgrades.",
+    descEs: "Cada mundo tiene sus criaturas, su paisaje y su propio jefe.",
+    descEn: "Each world has its own creatures, scenery and boss.",
     testId: "orbi-mobile-world-route", lock: false },
   { key: "infinite", Icon: LockKeyhole, es: "INFINITE", en: "INFINITE", descEs: "Viaja sin fin por ASTERIA, FERRUM, PYRA y las Grietas. Se abre al vencer la campaña.", descEn: "Travel endlessly through ASTERIA, FERRUM, PYRA and the Rifts. Opens after the campaign.", testId: "orbi-mobile-infinite-locked", lock: true },
 ] as const;
+
+/** ES-14C: key art composed from the game's own renders (art/blender/keyart.py).
+ * The vector scene stays underneath while an image loads. */
+const MODE_ART = {
+  campaign: "mode-campaign", score: "mode-score", route: "mode-worlds", infinite: "mode-infinite",
+} as const;
+const HUB_ART = {
+  modes: "mode-campaign", hangar: "hub-hangar", tactics: "hub-tactics",
+  codex: "hub-codex", about: "hub-about",
+} as const;
+const keyArt = (name: string) => `${import.meta.env.BASE_URL}assets/forged/menu/${name}.webp`;
+const worldArt = (world: "asteria" | "ferrum" | "pyra") =>
+  ({ "--orbi-es14-world": `url('${keyArt(`world-${world}`)}')` }) as React.CSSProperties;
 
 export const PremiumNativeNavigation: React.FC<Props> = ({
   layer, section, tab, language, onLanguage, onEnter, onBack, onOpen,
@@ -150,6 +163,10 @@ export const PremiumNativeNavigation: React.FC<Props> = ({
                 onClick={() => onOpen(item.tab, item.section)}>
                 <div className="orbi-ux10c-tile-picture" aria-hidden="true">
                   <PremiumMissionArtwork scene={item.key} />
+                  {item.key in HUB_ART && (
+                    <img className="orbi-es14-key-art" src={keyArt(HUB_ART[item.key as keyof typeof HUB_ART])}
+                      alt="" width={760} height={560} decoding="async" draggable={false} />
+                  )}
                   <span className="orbi-ux11f-tile-icon"><item.Icon size={17} strokeWidth={1.8}/></span>
                   <span className="orbi-ux10c-tile-rune">{String(i + 1).padStart(2, "0")}</span>
                 </div>
@@ -184,11 +201,17 @@ export const PremiumNativeNavigation: React.FC<Props> = ({
                   data-selected={selectedMode === mode.key} data-locked={mode.lock && !(mode.key === "infinite" && hasInfiniteRecord)}>
                   <div className="orbi-ux10c-mode-art" aria-hidden="true">
                     <PremiumMissionArtwork scene={mode.key} />
-                    <span className="orbi-ux11f-mode-seal"><mode.Icon size={20} strokeWidth={1.8}/></span>
+                    <picture>
+                      {mode.key === "route" && <source media="(min-height:700px)" srcSet={keyArt("mode-worlds-tall")} />}
+                      <img className="orbi-es14-key-art" src={keyArt(MODE_ART[mode.key])}
+                        alt="" width={760} height={560} decoding="async" draggable={false} />
+                    </picture>
+                    <span className="orbi-ux11f-mode-seal">{mode.key === "infinite" && hasInfiniteRecord
+                      ? <InfinityIcon size={20} strokeWidth={1.8}/> : <mode.Icon size={20} strokeWidth={1.8}/>}</span>
                     <span className="orbi-ux11f-mode-progress">
                       {mode.key === "campaign" ? "EVO8 · ORBI" :
                         mode.key === "score" ? `${SCORE_ATTACK_DURATION_MS / 1000}s · SCORE` :
-                        mode.key === "route" ? "ASTERIA · 2.5D · BETA" :
+                        mode.key === "route" ? (es ? "3 MUNDOS · 3 JEFES" : "3 WORLDS · 3 BOSSES") :
                         hasInfiniteRecord ? (es ? "ACCESO DIRECTO" : "DIRECT ACCESS") :
                           (es ? "ACCESO CONDICIONAL" : "CONDITIONAL ACCESS")}
                     </span>
@@ -198,12 +221,14 @@ export const PremiumNativeNavigation: React.FC<Props> = ({
                       <span className="orbi-ux11f-edition-dot" />
                       {mode.key === "campaign" ? (es ? "MISIÓN PRINCIPAL" : "MAIN MISSION") :
                         mode.key === "score" ? (es ? "DESAFÍO CRONOMETRADO" : "TIMED CHALLENGE") :
-                        mode.key === "route" ? (es ? "NUEVO MODO · BETA" : "NEW MODE · BETA") :
+                        mode.key === "route" ? (es ? "ELIGE TU DESTINO" : "CHOOSE YOUR DESTINATION") :
                         hasInfiniteRecord ? (es ? "MAESTRÍA" : "MASTERY") :
                           (es ? "DESDE CAMPAÑA" : "FROM CAMPAIGN")}
                     </span>
                     <h3>{es ? mode.es : mode.en}</h3>
-                    <p>{es ? mode.descEs : mode.descEn}</p>
+                    <p>{mode.key === "infinite" && hasInfiniteRecord
+                      ? (es ? "Viaja sin fin por ASTERIA, FERRUM, PYRA y las Grietas." : "Travel endlessly through ASTERIA, FERRUM, PYRA and the Rifts.")
+                      : es ? mode.descEs : mode.descEn}</p>
                     {mode.key === "infinite" && hasInfiniteRecord ? (
                       <button type="button" data-testid="orbi-infinite-start" className="orbi-ux10c-mode-start"
                         onClick={onInfinite} onFocus={() => setSelectedMode("infinite")}>
@@ -213,18 +238,22 @@ export const PremiumNativeNavigation: React.FC<Props> = ({
                       <div className="orbi-ux10c-mode-locked" data-testid="orbi-mobile-infinite-locked" aria-disabled="true"><LockKeyhole size={15}/>{hasInfiniteRecord ? (es ? "DESDE CAMPAÑA" : "FROM CAMPAIGN") : (es ? "BLOQUEADO" : "LOCKED")}</div>
                     ) : (
                       <>
-                        <button type="button" data-testid={mode.testId} className="orbi-ux10c-mode-start"
+                        <button type="button" data-testid={mode.testId}
+                          className={"orbi-ux10c-mode-start" + (mode.key === "route" ? " orbi-es14-world" : "")}
+                          style={mode.key === "route" ? worldArt("asteria") : undefined}
                           onClick={mode.key === "campaign" ? onPlay : mode.key === "route" ? onWorldRoute : onScoreAttack}
-                          onFocus={() => setSelectedMode(mode.key)}><Play size={15} fill="currentColor" />{es ? "INICIAR" : "START"}<ChevronRight size={16}/></button>
+                          onFocus={() => setSelectedMode(mode.key)}><Play size={15} fill="currentColor" />{mode.key === "route"
+                            ? <span className="orbi-es14-world-name"><b>ASTERIA</b><small>{es ? "UMBRAL ORBITAL" : "ORBITAL THRESHOLD"}</small></span>
+                            : es ? "INICIAR" : "START"}<ChevronRight size={16}/></button>
                         {mode.key === "route" && (
                           <>
                             <button type="button" data-testid="orbi-mobile-ferrum-world"
-                              className="orbi-ux10c-mode-start" onClick={onFerrumRoute}>
-                              <Play size={15} fill="currentColor"/> FERRUM · {es ? "CIUDAD MECÁNICA" : "MECHANICAL CITY"} <ChevronRight size={16}/>
+                              className="orbi-ux10c-mode-start orbi-es14-world" style={worldArt("ferrum")} onClick={onFerrumRoute}>
+                              <Play size={15} fill="currentColor"/><span className="orbi-es14-world-name"><b>FERRUM</b><small>{es ? "CIUDAD MECÁNICA" : "MECHANICAL CITY"}</small></span><ChevronRight size={16}/>
                             </button>
                             <button type="button" data-testid="orbi-mobile-pyra-world"
-                              className="orbi-ux10c-mode-start" onClick={onPyraRoute}>
-                              <Play size={15} fill="currentColor"/> PYRA · {es ? "NÚCLEO MAGMÁTICO · ALFA" : "MAGMA CORE · ALPHA"} <ChevronRight size={16}/>
+                              className="orbi-ux10c-mode-start orbi-es14-world" style={worldArt("pyra")} onClick={onPyraRoute}>
+                              <Play size={15} fill="currentColor"/><span className="orbi-es14-world-name"><b>PYRA</b><small>{es ? "NÚCLEO MAGMÁTICO" : "MAGMA CORE"}</small></span><ChevronRight size={16}/>
                             </button>
                           </>
                         )}

@@ -431,7 +431,7 @@ export function drawSwarmRoster(
         ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
         ctx.font = "bold 7px monospace";
         ctx.textAlign = "center";
-        ctx.fillText(`${getActiveLanguage() === "es" ? "N" : "L"}${member.level}`, 0, 23);
+        ctx.fillText(`${getActiveLanguage() === "es" ? "N" : "L"}${member.level}`, 0, 20);
       }
       ctx.restore();
       return;

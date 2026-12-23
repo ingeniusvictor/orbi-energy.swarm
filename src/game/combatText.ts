@@ -93,6 +93,13 @@ const FROM_EN = byLength(0);
 const FROM_ES = byLength(1);
 
 export const localizeCombatText = (text: string, language: string): string => {
+  // "TERMO CORE · 2/3" and "CORE TERMO · SIN SLOT" name the energy itself.
+  const core = /^(\S+) CORE( ·.*)$/.exec(text) ?? /^CORE (\S+)( ·.*)$/.exec(text);
+  if (core) {
+    const rest = language === "es" ? core[2].replace("SIN SLOT", "SIN ESPACIO")
+      : core[2].replace("SIN SLOT", "NO SLOT").replace("MÁX", "MAX");
+    return language === "es" ? `NÚCLEO ${core[1]}${rest}` : `${core[1]} CORE${rest}`;
+  }
   const source = language === "es" ? 0 : 1;
   const target = language === "es" ? 1 : 0;
   for (const pair of language === "es" ? FROM_EN : FROM_ES) {

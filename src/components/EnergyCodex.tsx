@@ -1,3 +1,5 @@
+import { FORGED_ART_FILES } from "../game/forgedArt";
+import { FORGED_ORBI_ROWS } from "../game/forgedOrbis";
 import React, { useState } from "react";
 import { Atom, ChevronLeft, ChevronRight, Droplets, Flame, Leaf, Magnet, Orbit, Sun, Waves, Wind, Zap, Shield, Sparkles, PanelsTopLeft } from "lucide-react";
 import { ORBI_ENERGY_CANON, ORBI_GAIA_REQUIRED_FOLLOWER_IDS, ORBI_PROTAGONIST_ID } from "../game/orbiEnergyCanon";
@@ -81,6 +83,12 @@ export const EnergyCodexArtwork = React.memo(function EnergyCodexArtwork({
 }: {id:OrbiEnergyId;color:string;level:number;language:Locale}) {
   const Icon=ICONS[id];
   const stage=getEvo8VisualStage(level);
+  // ES-14C: the same modelled ORBI that fights. Vectors stay until it loads.
+  const [modelled,setModelled]=React.useState(false);
+  const [atlas,setAtlas]=React.useState<string|null>(null);
+  React.useEffect(()=>setAtlas(import.meta.env.BASE_URL+FORGED_ART_FILES.orbis),[]);
+  const half=104+stage*9;
+  const cell=(column:number)=>`${column*160} ${FORGED_ORBI_ROWS[id]*160} 160 160`;
   const wingCount=getEvo8WingCount(level);
   return (
     <div className="orbi-ux11c-art" style={{"--codex-art":color} as React.CSSProperties}>
@@ -101,17 +109,27 @@ export const EnergyCodexArtwork = React.memo(function EnergyCodexArtwork({
           const c=ORBI_ENERGY_CANON.find(e=>e.id===energy)?.color||color;
           return <circle key={energy} cx={x} cy={y} r="5" fill={c} stroke="#f4fbff" strokeWidth=".8"/>;
         })}
-        <circle cx="170" cy="116" r={stage===4?61:55} fill="#081729" stroke={color} strokeWidth="4"/>
-        <circle cx="170" cy="116" r="45" fill={color} fillOpacity=".13" stroke="#d2f8ff" strokeOpacity=".3"/>
-        {id==="FOTON"&&<g stroke="#a6ff80" strokeWidth="2" fill="#134523">
+        {!modelled&&<>
+          <circle cx="170" cy="116" r={stage===4?61:55} fill="#081729" stroke={color} strokeWidth="4"/>
+          <circle cx="170" cy="116" r="45" fill={color} fillOpacity=".13" stroke="#d2f8ff" strokeOpacity=".3"/>
+        </>}
+        {id==="FOTON"&&!modelled&&<g stroke="#a6ff80" strokeWidth="2" fill="#134523">
           <rect x="135" y="86" width="70" height="54" rx="3" strokeWidth="3"/>
           <path d="M157 86V140M180 86V140M135 103H205M135 121H205" stroke="#66ed97"/>
           <circle cx="170" cy="71" r="8" fill="#e3ff9e"/>
           <path d="M170 56V60M157 62L161 66M183 62L179 66" fill="none"/>
         </g>}
+        {atlas&&<><g className="orbi-es14-codex-body">
+          <svg x={170-half} y={116-half} width={half*2} height={half*2} viewBox={cell(stage-1)}>
+            <image href={atlas} width="800" height="1600" onLoad={()=>setModelled(true)}/>
+          </svg>
+        </g>
+        <svg x={170-half} y={116-half} width={half*2} height={half*2} viewBox={cell(4)}>
+          <image href={atlas} width="800" height="1600"/>
+        </svg></>}
         <text x="170" y="228" fill={color} textAnchor="middle" fontSize="12" fontWeight="900" letterSpacing="4">{id==="GAIA"?"SYNTHESIS / IX":"EVO8 / "+String(level).padStart(2,"0")}</text>
       </svg>
-      {id!=="FOTON"&&<div className="orbi-ux11c-icon" aria-hidden="true"><Icon size={56} strokeWidth={1.6}/></div>}
+      {id!=="FOTON"&&!modelled&&<div className="orbi-ux11c-icon" aria-hidden="true"><Icon size={56} strokeWidth={1.6}/></div>}
       {id==="FOTON"&&<span className="orbi-ux11c-foton-tag">{language==="es"?"PANEL SOLAR VERDE":"GREEN SOLAR PANEL"}</span>}
     </div>
   );

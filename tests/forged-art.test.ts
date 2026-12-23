@@ -123,6 +123,8 @@ test("battlefield messages speak one language and never pile up", () => {
   assert.equal(localizeCombatText("HUNTER WAVE INCOMING", "es"), "OLEADA CAZADORA EN CAMINO");
   assert.equal(localizeCombatText("GAIA SYNC 3/9", "es"), "SINCRONÍA GAIA 3/9");
   assert.equal(localizeCombatText("NUCLEO EXPUESTO", "en"), "CORE EXPOSED");
+  assert.equal(localizeCombatText("TERMO CORE · 2/3", "es"), "NÚCLEO TERMO · 2/3");
+  assert.equal(localizeCombatText("CORE TERMO · SIN SLOT", "en"), "TERMO CORE · NO SLOT");
   assert.equal(localizeBossText("Threshold Archon", "es"), "Arconte del Umbral");
   assert.equal(localizeBossText("Threshold Archon", "en"), "Threshold Archon");
 

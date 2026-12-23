@@ -14,6 +14,7 @@ import './styles/ux11EnergyStatus.css';
 import './styles/ux11Dash.css';
 import './styles/ux11PremiumFinish.css';
 import './styles/ux12CombatCockpit.css';
+import './styles/es14KeyArt.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

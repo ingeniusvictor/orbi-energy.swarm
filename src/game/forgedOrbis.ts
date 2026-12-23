@@ -8,7 +8,8 @@ import type { OrbiEnergyId, OrbiMember } from "./types";
 const CELL = 160;
 /** The render frames 1.5 body radii to each side; the rest is baked glow. */
 const FRAME_RADII = 1.5;
-const ROWS: Readonly<Record<OrbiEnergyId, number>> = {
+/** Atlas row of each energy; columns are the four bodies and the core. */
+export const FORGED_ORBI_ROWS: Readonly<Record<OrbiEnergyId, number>> = {
   FOTON: 0, HYDRO: 1, AERO: 2, TERMO: 3, MAGNE: 4,
   ATON: 5, KINETRIX: 6, H2NOVA: 7, QUANTUM: 8, GAIA: 9,
 };
@@ -19,7 +20,7 @@ export const getForgedOrbiStage = (stage: number | undefined): 0 | 1 | 2 | 3 =>
   Math.max(0, Math.min(3, Math.floor(stage ?? 1) - 1)) as 0 | 1 | 2 | 3;
 
 export const isForgedOrbiReady = (energyId: OrbiEnergyId | undefined): boolean =>
-  energyId !== undefined && ROWS[energyId] !== undefined && getForgedArt("orbis") !== null;
+  energyId !== undefined && FORGED_ORBI_ROWS[energyId] !== undefined && getForgedArt("orbis") !== null;
 
 export const drawForgedOrbi = (
   ctx: CanvasRenderingContext2D,
@@ -29,7 +30,7 @@ export const drawForgedOrbi = (
   time: number,
   flashStrength: number,
 ): boolean => {
-  const row = member.energyId ? ROWS[member.energyId] : undefined;
+  const row = member.energyId ? FORGED_ORBI_ROWS[member.energyId] : undefined;
   if (row === undefined) return false;
   const atlas = getForgedArt("orbis");
   if (!atlas) return false;
@@ -62,7 +63,7 @@ export const drawForgedOrbiCore = (
   ctx: CanvasRenderingContext2D, energyId: OrbiEnergyId | undefined,
   radius: number,
 ): boolean => {
-  const row = energyId ? ROWS[energyId] : undefined;
+  const row = energyId ? FORGED_ORBI_ROWS[energyId] : undefined;
   const atlas = row === undefined ? null : getForgedArt("orbis");
   if (!atlas || row === undefined) return false;
   const half = (radius / 0.56) * FRAME_RADII;

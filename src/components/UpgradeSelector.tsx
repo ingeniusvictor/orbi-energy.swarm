@@ -143,7 +143,7 @@ export const UpgradeSelector: React.FC<UpgradeSelectorProps> = ({
 
                 {/* Stack indicator */}
                 <div className="mt-5 pt-3 w-full border-t border-slate-900 flex justify-between items-center text-[10px] font-mono text-slate-500">
-                  <span className="uppercase">{t("upgrades.stack")} LEVEL:</span>
+                  <span className="uppercase">{t("upgrades.stack")}:</span>
                   <span className={`font-bold uppercase ${isMaxed ? "text-rose-500" : currentStacks > 0 ? "text-amber-400" : "text-slate-400"}`}>
                     {isMaxed ? t("upgrades.maxLevel") : `${currentStacks} / ${upgrade.maxStacks}`}
                   </span>
