@@ -2,6 +2,7 @@
  * Pure scenery: no collisions, contact hazards, actor spawning or timers.
  */
 import {drawPyraSceneLandmarks} from "./pyraWorldLandmarks";
+import {drawForgedPyra,type BackdropView} from "./forgedWorlds";
 export const PYRA_SECTIONS=[
   "OBSIDIAN_GATE","EMBER_ESCARPMENT","LAVA_CAUSEWAY",
   "PRESSURE_FISSURE","MAGMA_SANCTUM","CORE_CALDERA",
@@ -24,10 +25,12 @@ const PYRA_SCENE_PALETTES=[
 const wrap=(x:number,w:number)=>((x%w)+w)%w;
 const hash=(n:number)=>Math.imul((n|0)^0x3c6ef372,2246822519)>>>0;
 export function drawPyraWorld(ctx:CanvasRenderingContext2D,
-  distance:number,width:number,ordinal:number):void{
+  distance:number,width:number,ordinal:number,view?:BackdropView):void{
   if(![distance,width,ordinal].every(Number.isFinite)||distance<0||
     width<800||width>2400||!Number.isSafeInteger(ordinal)||ordinal<0)
     throw new RangeError("Invalid PYRA backdrop");
+  // ES-14C: modelled layers and landmarks; vectors remain as the fallback.
+  if(drawForgedPyra(ctx,distance,width,ordinal%PYRA_SECTIONS.length,view))return;
   const H=480;
   const palette=PYRA_SCENE_PALETTES[ordinal%PYRA_SECTIONS.length];
   ctx.save();ctx.clearRect(0,0,width,H);

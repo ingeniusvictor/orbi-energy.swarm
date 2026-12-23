@@ -200,6 +200,7 @@ import {
   getBossChassisAttackWeight,
   getBossChassisProfile,
   isAnchoredWorldBoss,
+  BOSS_CEILING,
   BOSS_FEROCITY,
   BOSS_RESILIENCE,
 } from "./bossChassis";
@@ -260,6 +261,9 @@ import {
   INFINITE_WORLD_NAMES, getInfiniteNativeWorld, getInfiniteWorld, getNativeTypeCap,
   grantsInfiniteUpgrade, selectInfiniteWorldBoss,
 } from "./infiniteWorldDirector";
+import { drawAsteriaAtmosphere, drawForgedSpace, prewarmWorldArt, type BackdropView } from "./forgedWorlds";
+import { drawGlow } from "./forgedArt";
+import { drawCombatTexts, localizeCombatText, pushCombatText } from "./combatText";
 import { drawOverloadMeter, drawShockwaves, pushShockwave, stepShockwaves, type Shockwave } from "./impactFx";
 
 import { 
@@ -795,16 +799,8 @@ export const EnergySwarmGame: React.FC = () => {
   const floatingTextsRef = useRef<Array<{ id: string; text: string; x: number; y: number; color: string; life: number; maxLife: number; vy: number }>>([]);
 
   const addFloatingText = (text: string, x: number, y: number, color: string) => {
-    floatingTextsRef.current.push({
-      id: Math.random().toString(),
-      text,
-      x,
-      y,
-      color,
-      life: 800, // 800 ms of display
-      maxLife: 800,
-      vy: -0.65 // Float upwards slightly
-    });
+    pushCombatText(floatingTextsRef.current,
+      localizeCombatText(text, language), x, y, color);
   };
 
   // Historical 10-frame @ 60 Hz HUD cadence, now time-based for 60/90/120 Hz parity.
@@ -2183,6 +2179,7 @@ export const EnergySwarmGame: React.FC = () => {
     runOriginRef.current = {
       route: worldRouteRunActiveRef.current, theme: worldRouteThemeRef.current };
     if(isAsteria(worldRouteRunActiveRef.current,worldRouteThemeRef.current)) preloadAsteriaPremiumWorld();
+    prewarmWorldArt(worldRouteRunActiveRef.current,worldRouteThemeRef.current);
     setWorldRouteSelected(worldRouteRunActiveRef.current);
     scoreAttackActivationRef.current = activation;
     setPresentationMode(mode);
@@ -2802,6 +2799,10 @@ export const EnergySwarmGame: React.FC = () => {
     worldRouteRunActiveRef.current = world !== "RIFT";
     if (isAsteria(worldRouteRunActiveRef.current, worldRouteThemeRef.current)) {
       preloadAsteriaPremiumWorld();
+    }
+    // Two sectors per world: the next one loads while this one is played.
+    for (const next of [world, getInfiniteWorld(sector + 2)]) {
+      prewarmWorldArt(next !== "RIFT", next);
     }
     if (world === current) return;
     asteriaLiveCursorRef.current = createRouteCursor(
@@ -4744,7 +4745,7 @@ export const EnergySwarmGame: React.FC = () => {
       let hitWall = false;
       if (boss.x < WORLD_BOUNDS.minX + 40) { boss.x = WORLD_BOUNDS.minX + 40; boss.vx *= -0.5; hitWall = true; }
       if (boss.x > WORLD_BOUNDS.maxX - 40) { boss.x = WORLD_BOUNDS.maxX - 40; boss.vx *= -0.5; hitWall = true; }
-      if (boss.y < WORLD_BOUNDS.minY + 40) { boss.y = WORLD_BOUNDS.minY + 40; boss.vy *= -0.5; hitWall = true; }
+      if (boss.y < BOSS_CEILING) { boss.y = BOSS_CEILING; boss.vy *= -0.5; hitWall = true; }
       if (boss.y > WORLD_BOUNDS.maxY - 40) { boss.y = WORLD_BOUNDS.maxY - 40; boss.vy *= -0.5; hitWall = true; }
 
       if (hitWall) {
@@ -4774,6 +4775,7 @@ export const EnergySwarmGame: React.FC = () => {
       });
       boss.x = pursuit.x;
       boss.y = pursuit.y;
+      keepBossInArena(boss);
     }
 
     if (chassisProfile.id === "DEVOURER") {
@@ -8764,7 +8766,7 @@ export const EnergySwarmGame: React.FC = () => {
   const keepBossInArena = (boss: Enemy) => {
     if (bossIntroTimeRef.current !== null) return;
     boss.x = Math.max(16, Math.min(WORLD_WIDTH - 16, boss.x));
-    boss.y = Math.max(16, Math.min(WORLD_HEIGHT - 16, boss.y));
+    boss.y = Math.max(BOSS_CEILING, Math.min(WORLD_HEIGHT - 16, boss.y));
   };
 
   // --- FORMATION VERBS (ES-14B) ---
@@ -9261,7 +9263,7 @@ export const EnergySwarmGame: React.FC = () => {
     ctx.fillStyle = "rgba(6, 182, 212, 0.65)";
     ctx.font = "bold 7px monospace";
     ctx.textAlign = "left";
-    ctx.fillText(`RADAR:${mode}`, rx + 5, ry + size - 5);
+    if (mode === "FULL") ctx.fillText("RADAR", rx + 5, ry + size - 5);
 
     ctx.restore();
   };
@@ -9313,12 +9315,20 @@ export const EnergySwarmGame: React.FC = () => {
     // We deliberately keep physics in the 1600x960 arena until the real
     // origin-rebase/camera integration is certified in UX15-C2/D.
     const asteriaCombatVisualActive = worldRouteRunActiveRef.current;
+    const backdropCamera = cameraStateRef.current;
+    const backdropView: BackdropView = {
+      panX: backdropCamera.cameraX /
+        Math.max(1, WORLD_WIDTH - backdropCamera.viewportWidth / backdropCamera.zoom),
+      panY: backdropCamera.cameraY /
+        Math.max(1, WORLD_HEIGHT - backdropCamera.viewportHeight / backdropCamera.zoom),
+      time: timeElapsedRef.current,
+    };
     if (asteriaCombatVisualActive) {
       const ferrumActive=isFerrum(worldRouteRunActiveRef.current,worldRouteThemeRef.current);
       const pyraActive=isPyra(worldRouteRunActiveRef.current,worldRouteThemeRef.current);
       if(pyraActive){
         drawPyraWorld(ctx,projectRouteDistance(asteriaLiveCursorRef.current),
-          panoramicViewport.width,asteriaLiveCursorRef.current.segmentOrdinal);
+          panoramicViewport.width,asteriaLiveCursorRef.current.segmentOrdinal,backdropView);
         canvas.dataset.ux15Visual="pyra-magma-canvas";
         const pyraScene=pyraSceneAt(asteriaLiveCursorRef.current.segmentOrdinal);
         canvas.dataset.ux15Scene=pyraScene;
@@ -9326,13 +9336,16 @@ export const EnergySwarmGame: React.FC = () => {
         canvas.dataset.ux15World=PYRA_WORLD_ID;
       }else if(ferrumActive){
         drawFerrumWorld(ctx,projectRouteDistance(asteriaLiveCursorRef.current),
-          panoramicViewport.width,asteriaLiveCursorRef.current.segmentOrdinal);
+          panoramicViewport.width,asteriaLiveCursorRef.current.segmentOrdinal,backdropView);
         canvas.dataset.ux15Visual="ferrum-industrial-canvas";
         canvas.dataset.ux15Scene=ferrumSceneAt(asteriaLiveCursorRef.current.segmentOrdinal);
         canvas.dataset.ux15World=FERRUM_WORLD_ID;
       }else{
         const asteriaPremiumReady = drawAsteriaPremiumWorld(
           ctx, asteriaLiveCursorRef.current, panoramicViewport.width);
+        if (asteriaPremiumReady) {
+          drawAsteriaAtmosphere(ctx, panoramicViewport.width, backdropView);
+        }
         if (!asteriaPremiumReady) {
           drawWorldRouteQaScene(ctx, asteriaLiveCursorRef.current,
             { manualX: 0, y: 240 }, panoramicViewport.width, false);
@@ -9488,7 +9501,9 @@ export const EnergySwarmGame: React.FC = () => {
       delete canvas.dataset.ferrumOxideModulatorCount;
       // Stable existing background for all default and other-mode sessions.
       const quality = getQualityConfig(stats.qualityPreset);
-      backgroundRenderer.render(
+      if (!quality.drawNebula || !drawForgedSpace(ctx, activeBiome,
+        cameraStateRef.current.viewportWidth, cameraStateRef.current.viewportHeight,
+        backdropView, quality.drawPlanets, bossActiveRef.current)) backgroundRenderer.render(
         ctx,
         timeElapsedRef.current,
         activeBiome,
@@ -9531,6 +9546,11 @@ export const EnergySwarmGame: React.FC = () => {
     // 2. Scale and pan according to camera zoom and coordinates
     ctx.scale(cameraStateRef.current.zoom, cameraStateRef.current.zoom);
     ctx.translate(-cameraStateRef.current.cameraX, -cameraStateRef.current.cameraY);
+
+    // ES-14C: ENERGY lights the space around it, stronger in Overload.
+    drawGlow(ctx, playerPosRef.current.x, playerPosRef.current.y,
+      isOverloaded() ? 190 : 120, isOverloaded() ? "#67e8f9" : "#ffcf7a",
+      isOverloaded() ? 0.42 : 0.24);
 
     // 2. Draw resources
     drawResources(ctx, resourcesRef.current, timeElapsedRef.current, playerPosRef.current, stats.coreLabelsMode);
@@ -9688,6 +9708,7 @@ export const EnergySwarmGame: React.FC = () => {
       swarmRef.current,
       timeElapsedRef.current,
       flashProfile,
+      !waveActiveRef.current && !bossActiveRef.current,
     );
 
     // UX12: two independent RCS jets are rendered behind the ENERGY leader,
@@ -9742,18 +9763,8 @@ export const EnergySwarmGame: React.FC = () => {
     );
 
     // 8. Draw active floating text feedback (such as CRITICAL or BLOCK)
-    ctx.save();
-    floatingTextsRef.current.forEach((t) => {
-      const alpha = Math.max(0, Math.min(1, t.life / t.maxLife));
-      ctx.fillStyle = t.color;
-      ctx.globalAlpha = alpha;
-      ctx.font = "bold 9px monospace";
-      ctx.shadowBlur = 4;
-      ctx.shadowColor = t.color;
-      ctx.textAlign = "center";
-      ctx.fillText(t.text, t.x, t.y);
-    });
-    ctx.restore();
+    drawCombatTexts(ctx, floatingTextsRef.current, cameraStateRef.current.cameraY +
+      (bossActiveRef.current ? 58 : 14) / cameraStateRef.current.zoom);
 
     ctx.restore(); // Restore camera transformation matrix context
 

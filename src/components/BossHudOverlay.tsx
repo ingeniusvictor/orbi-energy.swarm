@@ -1,3 +1,4 @@
+import { localizeBossText } from "../game/combatText";
 import React from "react";
 import { BLACKOUT_DEVOURER_CANON } from "../game/waveDirector";
 import {ARCHON_ATTACK_NAMES} from "../game/asteriaThresholdArchon";
@@ -61,6 +62,7 @@ export const BossHudOverlay: React.FC<BossHudOverlayProps> = ({
   onSkipIntro,
 }) => {
   const { language } = useGameTranslation();
+  const es = language === "es";
   const chassis = getBossChassisProfile(bossChassis);
   const family =
     bossChassis === "DEVOURER" && infiniteBossIdentity
@@ -118,16 +120,18 @@ export const BossHudOverlay: React.FC<BossHudOverlayProps> = ({
       <div className="orbi-boss-heading">
         <span className="orbi-boss-kicker">
           {bossChassis === "PYRA_SOLFERNAX"
-            ? "⚠ PYRA // MAGMA CORE REACTOR"
+            ? (es ? "⚠ PYRA // REACTOR DEL NÚCLEO" : "⚠ PYRA // MAGMA CORE REACTOR")
             : bossChassis === "ASTERIA_ARCHON"
-            ? "⚠ ASTERIA // ORBITAL THRESHOLD"
+            ? (es ? "⚠ ASTERIA // UMBRAL ORBITAL" : "⚠ ASTERIA // ORBITAL THRESHOLD")
             : bossChassis === "FERRUM_OMEGA"
-              ? "⚠ FERRUM // INDUSTRIAL REACTOR"
-              : bossChassis === "DEVOURER" ? "⚠ MAJOR COLLAPSE DETECTED" : "⚠ RAID ESCALATION DETECTED"}
+              ? (es ? "⚠ FERRUM // REACTOR INDUSTRIAL" : "⚠ FERRUM // INDUSTRIAL REACTOR")
+              : es
+                ? (bossChassis === "DEVOURER" ? "⚠ COLAPSO MAYOR DETECTADO" : "⚠ LA INVASIÓN ESCALA")
+                : bossChassis === "DEVOURER" ? "⚠ MAJOR COLLAPSE DETECTED" : "⚠ RAID ESCALATION DETECTED"}
         </span>
         <div className="orbi-boss-title-row">
-          <h2 id="orbi-boss-title" className="orbi-boss-title">{displayName}</h2>
-          <span className="orbi-boss-phase">PHASE {bossPhase}</span>
+          <h2 id="orbi-boss-title" className="orbi-boss-title">{localizeBossText(displayName, language)}</h2>
+          <span className="orbi-boss-phase">{es ? <>FASE {bossPhase}</> : <>PHASE {bossPhase}</>}</span>
         </div>
         <p className="orbi-boss-subtitle">{subtitle}</p>
       </div>
@@ -165,7 +169,7 @@ export const BossHudOverlay: React.FC<BossHudOverlayProps> = ({
 
       <div className="orbi-boss-integrity">
         <span className="orbi-boss-integrity-label">
-          INTEGRITY: {Math.ceil(bossHp)} / {bossMaxHp}
+          {es ? "INTEGRIDAD" : "INTEGRITY"}: {Math.ceil(bossHp)} / {bossMaxHp}
         </span>
         <strong>{healthPercent}%</strong>
       </div>
@@ -183,17 +187,17 @@ export const BossHudOverlay: React.FC<BossHudOverlayProps> = ({
       <div className="orbi-boss-alerts">
         {bossIntroTime !== null && (
           <div className="orbi-boss-alert orbi-boss-alert--intro pointer-events-auto">
-            <span className="orbi-boss-alert-label">Threat approach</span>
+            <span className="orbi-boss-alert-label">{es ? "Amenaza en camino" : "Threat approach"}</span>
             <button type="button" onClick={onSkipIntro}>
-              <span className="orbi-boss-desktop-hint">[SPACE] </span>SKIP INTRO
+              <span className="orbi-boss-desktop-hint">{es ? "[ESPACIO] " : "[SPACE] "}</span>{es ? "SALTAR INTRO" : "SKIP INTRO"}
             </button>
           </div>
         )}
 
         {bossTransitionName !== null && (
           <div className="orbi-boss-alert orbi-boss-alert--transition">
-            <span className="orbi-boss-alert-label">MUTATION</span>
-            <strong>{bossTransitionName}</strong>
+            <span className="orbi-boss-alert-label">{es ? "MUTACIÓN" : "MUTATION"}</span>
+            <strong>{localizeBossText(bossTransitionName, language)}</strong>
           </div>
         )}
 
@@ -201,7 +205,7 @@ export const BossHudOverlay: React.FC<BossHudOverlayProps> = ({
           <div className="orbi-boss-alert orbi-boss-alert--attack">
             <span className="orbi-boss-alert-pulse" aria-hidden="true" />
             <div className="orbi-boss-attack-copy">
-              <span>ATTACK: {bossAttackName}</span>
+              <span>{es ? "ATAQUE" : "ATTACK"}: {localizeBossText(bossAttackName, language)}</span>
               {counterHint && (
                 <span className="orbi-boss-counter-hint">
                   {language === "es" ? "RESPUESTA" : "COUNTER"}: {counterHint}
@@ -213,14 +217,14 @@ export const BossHudOverlay: React.FC<BossHudOverlayProps> = ({
 
         {bossShieldNodes > 0 && (
           <div className="orbi-boss-alert orbi-boss-alert--shield">
-            <span>🛡 {chassis.weakpoints.hudLabel}</span>
+            <span>🛡 {localizeBossText(chassis.weakpoints.hudLabel, language)}</span>
             <strong>{bossShieldNodes}</strong>
           </div>
         )}
 
         {isCoreExposed && (
           <div className="orbi-boss-alert orbi-boss-alert--critical">
-            ⚠ CORE EXPOSED · INCREASED DAMAGE
+            {es ? "⚠ NÚCLEO EXPUESTO · MÁS DAÑO" : "⚠ CORE EXPOSED · INCREASED DAMAGE"}
           </div>
         )}
       </div>

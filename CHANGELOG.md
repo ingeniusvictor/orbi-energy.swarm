@@ -5,6 +5,21 @@ All notable changes to ORBI Energy Swarm are recorded here.
 The project uses Semantic Versioning for repository release metadata. Pre-release
 channels remain explicit until their certification gates are satisfied.
 
+## Sin publicar — ES-14
+
+### Combate
+- Las 14 mejoras, los 8 niveles EVO y las 6 formaciones cambian números reales.
+- 12 reacciones entre energías, Sobrecarga y Cambio Perfecto.
+- Infinito recorre los mundos, con enemigos nativos y jefes en los sectores 20, 30 y 40.
+- Los jefes de ASTERIA y FERRUM ya no se salen del mapa.
+- Los primeros ORBI están garantizados y al terminar un sector se recoge todo.
+
+### Imagen
+- ORBI, enemigos, jefes, FERRUM, PYRA y los cielos de Campaña modelados en 3D.
+- Cinco enemigos de Infinito eran invisibles y ahora tienen cuerpo.
+- La escena se dibuja a la resolución real de la pantalla y baja sola si el equipo no alcanza.
+- Mensajes de combate en un solo idioma y sin encimarse.
+
 ## [0.2.0-beta.1] — 2026-09-27
 
 This beta marks the transition from the recovered gameplay baseline into the

@@ -208,6 +208,8 @@ const ANCHORED_WORLD_BOSSES: ReadonlySet<EnemyType> = new Set([
 export const BOSS_RESILIENCE = 2.4;
 /** Same reason, for what a boss attack costs the pilot. */
 export const BOSS_FEROCITY = 1.6;
+/** Highest Y a mobile boss may hold: above it the boss panel covers it. */
+export const BOSS_CEILING = 130;
 
 export const isAnchoredWorldBoss = (type: EnemyType): boolean =>
   ANCHORED_WORLD_BOSSES.has(type);

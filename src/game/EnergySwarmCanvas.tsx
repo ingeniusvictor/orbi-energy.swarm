@@ -10,12 +10,18 @@ import { getEvo8WingCount } from "./orbiEvolution";
 import {traceCalderaMeteor} from "./pyraCalderaSeraph";
 import { prewarmEvo8Lot1Sprites, disposeEvo8Lot1Sprites, drawEvo8Lot1Sprite } from "./evo8PremiumSprite";
 import { prewarmPremiumEnemySprites, disposePremiumEnemySprites, drawPremiumEnemyBody } from "./premiumEnemySprites";
+import { drawForgedEnemy, isForgedEnemyReady } from "./forgedEnemies";
+import { drawForgedOrbi, drawForgedOrbiCore, isForgedOrbiReady } from "./forgedOrbis";
+import { drawGlow, prewarmForgedArt } from "./forgedArt";
 import { projectWorldEnemyMotion, drawWorldEnemyMotionFeedback } from "./worldEnemyMotion";
 import { 
   OrbiMember, Enemy, Projectile, Resource, BiomeType, 
   FormationType, EnemyType, OrbiType, QualityPreset
 } from "./types";
 import { getCanvasBackingStoreSize } from "./canvasResolution";
+import {
+  createAdaptiveResolution, getAdaptiveCap, getDisplayDpr, sampleFrame,
+} from "./adaptiveResolution";
 import { projectLiveSiegeVolleyTelegraph } from "./liveSiegeVolleyIntegration";
 import { projectLiveCommandCorePresentation } from "./liveCommandCorePresentation";
 import {
@@ -78,6 +84,7 @@ export const EnergySwarmCanvas: React.FC<EnergySwarmCanvasProps> = ({
 }) => {
   const flashProfile =
     projectFlashAccessibility(flashIntensity);
+  const adaptiveResolutionRef = React.useRef(createAdaptiveResolution());
 
   React.useEffect(() => {
     const syncBackingStore = () => {
@@ -87,8 +94,8 @@ export const EnergySwarmCanvas: React.FC<EnergySwarmCanvasProps> = ({
       const { dpr, width, height } = getCanvasBackingStoreSize(
         logicalWidth,
         logicalHeight,
-        window.devicePixelRatio,
-        maxDpr,
+        getDisplayDpr(window.devicePixelRatio, canvas.clientHeight, logicalHeight),
+        Math.min(maxDpr, getAdaptiveCap(adaptiveResolutionRef.current)),
       );
 
       if (canvas.width !== width) canvas.width = width;
@@ -101,10 +108,26 @@ export const EnergySwarmCanvas: React.FC<EnergySwarmCanvasProps> = ({
     syncBackingStore();
     window.addEventListener("resize", syncBackingStore);
     window.visualViewport?.addEventListener("resize", syncBackingStore);
+    // The stage also changes size without a window resize (HUD, fullscreen).
+    const observer = typeof ResizeObserver === "undefined" || !canvasRef.current
+      ? null : new ResizeObserver(syncBackingStore);
+    if (observer && canvasRef.current) observer.observe(canvasRef.current);
+
+    let frame = 0;
+    let previous = 0;
+    const watch = (now: number) => {
+      if (previous > 0 && !document.hidden &&
+          sampleFrame(adaptiveResolutionRef.current, now - previous)) syncBackingStore();
+      previous = document.hidden ? 0 : now;
+      frame = window.requestAnimationFrame(watch);
+    };
+    frame = window.requestAnimationFrame(watch);
 
     return () => {
       window.removeEventListener("resize", syncBackingStore);
       window.visualViewport?.removeEventListener("resize", syncBackingStore);
+      window.cancelAnimationFrame(frame);
+      observer?.disconnect();
     };
   }, [canvasRef, maxDpr, logicalWidth, logicalHeight]);
 
@@ -112,6 +135,7 @@ export const EnergySwarmCanvas: React.FC<EnergySwarmCanvasProps> = ({
     prewarmFotonGameplay3D(qualityPreset);
     prewarmEvo8Lot1Sprites(import.meta.env.BASE_URL);
     prewarmPremiumEnemySprites(import.meta.env.BASE_URL);
+    prewarmForgedArt(["orbis", "foes", "bosses", "planets"]);
     return () => {
       disposePremiumEnemySprites();
       disposeEvo8Lot1Sprites();
@@ -290,12 +314,53 @@ export function drawFoton(
 /**
  * Draws active swarm members.
  */
+/** E6-E8 keep their 2/4/6 wings, now as light so they read past the body. */
+function drawEnergyFins(
+  ctx: CanvasRenderingContext2D, wings: number, color: string, time: number, idx: number,
+) {
+  ctx.save();
+  ctx.rotate(time * 0.0006 * (idx % 2 ? -1 : 1));
+  ctx.globalCompositeOperation = "lighter";
+  ctx.fillStyle = color;
+  ctx.globalAlpha = 0.5;
+  const reach = 19 + Math.sin(time * 0.006 + idx) * 1.2;
+  ctx.beginPath();
+  for (let wing = 0; wing < wings; wing += 1) {
+    const angle = (wing / wings) * Math.PI * 2 - Math.PI / 2;
+    const spread = wings === 2 ? 0.5 : 0.34;
+    ctx.moveTo(Math.cos(angle - spread) * 9, Math.sin(angle - spread) * 9);
+    ctx.lineTo(Math.cos(angle + 0.12) * reach, Math.sin(angle + 0.12) * reach);
+    ctx.lineTo(Math.cos(angle + spread) * 9, Math.sin(angle + spread) * 9);
+  }
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawGaiaOrbits(
+  ctx: CanvasRenderingContext2D, r: number, color: string, time: number,
+) {
+  ctx.save();
+  ctx.globalAlpha = 0.6 + Math.sin(time * 0.004) * 0.12;
+  ctx.lineWidth = 1.15;
+  for (let plane = 0; plane < 3; plane += 1) {
+    ctx.save();
+    ctx.rotate(time * 0.0018 + (plane * Math.PI) / 3);
+    ctx.strokeStyle = plane === 1 ? "#ffffff" : color;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 1.75, r * 0.72, plane * 0.42, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 export function drawSwarmRoster(
   ctx: CanvasRenderingContext2D,
   swarm: OrbiMember[],
   time: number,
   flashProfile: FlashAccessibilityProfile =
     projectFlashAccessibility("FULL"),
+  showLevels = true,
 ) {
   const drawSingleMember = (member: OrbiMember, idx: number) => {
     // LOD Thresholds
@@ -342,6 +407,32 @@ export function drawSwarmRoster(
     // No new entity, collision box, attack effect or game progression mutation.
     if (drawEvo8Lot1Sprite(ctx, member, flashProfile.friendlyWhiteFlashStrength,
       member.flashTicks ?? 0)) {
+      ctx.restore();
+      return;
+    }
+
+    // ES-14C: the modelled ORBI of the cover. Everything below this block is
+    // the historical vector member, still used until the art has loaded.
+    if (isForgedOrbiReady(member.energyId)) {
+      const wings = getEvo8WingCount(member.level);
+      if (wings > 0) drawEnergyFins(ctx, wings, member.color, time, idx);
+      if (isGaia) drawGaiaOrbits(ctx, 10.5, member.color, time);
+      drawForgedOrbi(ctx, member, idx, time, flashProfile.friendlyWhiteFlashStrength);
+      if (member.type === OrbiType.SOLAR_GUARDIAN || member.type === OrbiType.HYDRO_LEVIATHAN) {
+        const turn = time * 0.005 + idx;
+        ctx.strokeStyle = member.color;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 18, 0, Math.PI * 2);
+        ctx.stroke();
+        drawGlow(ctx, Math.cos(turn) * 18, Math.sin(turn) * 18, 7, "#ffffff");
+      }
+      if (showLevels && member.level > 1) {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+        ctx.font = "bold 7px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(`${getActiveLanguage() === "es" ? "N" : "L"}${member.level}`, 0, 23);
+      }
       ctx.restore();
       return;
     }
@@ -677,7 +768,10 @@ export function drawResources(
     const bounce = Math.sin(time * 0.006 + res.x) * 2;
     ctx.translate(0, bounce);
 
-    ctx.shadowBlur = res.size * 1.2;
+    // ES-14C: cached light instead of a blur per pickup.
+    const lit = drawGlow(ctx, 0, 0, res.size * (res.type === "ORBI" ? 3.6 : 2.6), res.color,
+      0.75 + Math.sin(time * 0.006 + res.x) * 0.2);
+    ctx.shadowBlur = lit ? 0 : res.size * 1.2;
     ctx.shadowColor = res.color;
     ctx.fillStyle = res.color;
 
@@ -687,6 +781,13 @@ export function drawResources(
       ctx.moveTo(0, -res.size);
       ctx.lineTo(res.size * 0.7, 0);
       ctx.lineTo(0, res.size);
+      ctx.lineTo(-res.size * 0.7, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.6)";
+      ctx.beginPath();
+      ctx.moveTo(0, -res.size);
+      ctx.lineTo(0, res.size * 0.1);
       ctx.lineTo(-res.size * 0.7, 0);
       ctx.closePath();
       ctx.fill();
@@ -701,6 +802,23 @@ export function drawResources(
       }
       ctx.closePath();
       ctx.fill();
+      // Two lit facets turn the flat hexagon into a cut crystal.
+      ctx.fillStyle = "rgba(255,255,255,0.62)";
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-res.size, 0);
+      ctx.lineTo(-res.size * 0.5, -res.size * 0.866);
+      ctx.lineTo(res.size * 0.5, -res.size * 0.866);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "rgba(4,40,70,0.38)";
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(res.size, 0);
+      ctx.lineTo(res.size * 0.5, res.size * 0.866);
+      ctx.lineTo(-res.size * 0.5, res.size * 0.866);
+      ctx.closePath();
+      ctx.fill();
     } else if (res.type === "ORBI") {
       const affinity = res.orbiAffinity || "solar";
       const coreColor = res.color;
@@ -710,7 +828,7 @@ export function drawResources(
       const sizeWithPulse = res.size * pulseFactor;
 
       // 1. Amplified elemental shadow glow
-      ctx.shadowBlur = res.size * 2.5;
+      ctx.shadowBlur = lit ? 0 : res.size * 2.5;
       ctx.shadowColor = coreColor;
       ctx.fillStyle = coreColor;
       ctx.strokeStyle = coreColor;
@@ -734,7 +852,9 @@ export function drawResources(
       ctx.strokeStyle = coreColor;
       ctx.lineWidth = 1.5;
 
-      if (affinity === "solar") {
+      if (drawForgedOrbiCore(ctx, res.orbiEnergyId, sizeWithPulse * 1.12)) {
+        // The emblem of the energy about to be recruited.
+      } else if (affinity === "solar") {
         // Solar Core: Golden sun with rotating spires (12-pointed sunburst)
         ctx.beginPath();
         const numSpires = 12;
@@ -925,6 +1045,20 @@ export function drawResources(
  * Draws Crawlers, Parasites, Drones, ASTERIA exclusives, and Boss.
  */
 const SPAN_WARDEN_SHOT_ANGLE=0.56;
+function drawEnemyHealthBar(ctx: CanvasRenderingContext2D, enemy: Enemy) {
+  const barW = enemy.size * 1.8;
+  const barH = 3;
+  const pct = Math.max(0, enemy.health / enemy.maxHealth);
+  ctx.save();
+  ctx.shadowBlur = 0;
+  ctx.translate(0, -enemy.size - 8);
+  ctx.fillStyle = "rgba(3,5,14,0.72)";
+  ctx.fillRect(-barW / 2 - 0.7, -0.7, barW + 1.4, barH + 1.4);
+  ctx.fillStyle = enemy.isBoss ? "#f43f5e" : "#ef4444";
+  ctx.fillRect(-barW / 2, 0, barW * pct, barH);
+  ctx.restore();
+}
+
 export function drawEnemiesList(
   ctx: CanvasRenderingContext2D,
   enemies: Enemy[],
@@ -1009,6 +1143,14 @@ export function drawEnemiesList(
       enemy.flashTicks > 0 &&
       flashProfile.enemyWhiteFlashStrength >= 1
     ) {
+      // ES-14C: the body stays visible under the flash instead of becoming a
+      // white disc, so a swarm firing nonstop no longer hides who it is hitting.
+      if (drawForgedEnemy(ctx, enemy, time, playerPos)) {
+        drawGlow(ctx, 0, 0, enemy.size * (enemy.isBoss ? 1.2 : 1.7), "#ffffff", enemy.isBoss ? 0.22 : 0.85);
+        if (enemy.health < enemy.maxHealth) drawEnemyHealthBar(ctx, enemy);
+        ctx.restore();
+        return;
+      }
       ctx.shadowBlur = enemy.size * 2.5;
       ctx.shadowColor = "#ffffff";
       ctx.fillStyle = "#ffffff";
@@ -1633,7 +1775,7 @@ export function drawEnemiesList(
     }
 
     // Set normal enemy shadows & glow
-    ctx.shadowBlur = enemy.size * 1.4;
+    ctx.shadowBlur = isForgedEnemyReady(enemy.type) ? 0 : enemy.size * 1.4;
     ctx.shadowColor = enemy.color;
     // Foreman crew command is a bounded native movement cue (no new actors).
     if((enemy.type===EnemyType.SHADE_GEAR||enemy.type===EnemyType.M9_WELDER) &&
@@ -1654,7 +1796,7 @@ export function drawEnemiesList(
       ctx.rotate(worldMotion.tilt);
       ctx.scale(worldMotion.scaleX, worldMotion.scaleY);
     }
-    switch (enemy.type) {
+    if (!drawForgedEnemy(ctx, enemy, time, playerPos)) switch (enemy.type) {
       case EnemyType.BOSS_SOLFERNAX: {
         const a=enemy.solfernaxAttack,s=enemy.size;
         const exposed=a?.stage==="EXPOSED",phase=a?.phase??1,t=time*.0015;
@@ -2899,20 +3041,7 @@ export function drawEnemiesList(
     }
 
     // HEALTH BAR OVERLAY (Only show if damaged)
-    if (enemy.health < enemy.maxHealth) {
-      const barW = enemy.size * 1.8;
-      const barH = 3;
-      const pct = Math.max(0, enemy.health / enemy.maxHealth);
-      
-      ctx.save();
-      ctx.translate(0, -enemy.size - 8);
-      ctx.fillStyle = "rgba(0,0,0,0.5)";
-      ctx.fillRect(-barW / 2, 0, barW, barH);
-      
-      ctx.fillStyle = enemy.isBoss ? "#f43f5e" : "#ef4444";
-      ctx.fillRect(-barW / 2, 0, barW * pct, barH);
-      ctx.restore();
-    }
+    if (enemy.health < enemy.maxHealth) drawEnemyHealthBar(ctx, enemy);
 
     ctx.restore();
   });
@@ -2984,7 +3113,18 @@ export function drawProjectilesList(
   projectiles.forEach((proj) => {
     ctx.save();
     ctx.translate(proj.x, proj.y);
-    ctx.shadowBlur = proj.size * 2.2;
+    // ES-14C: every shot carries its own light and a tail along its path.
+    const speed = Math.hypot(proj.vx, proj.vy);
+    let lit = drawGlow(ctx, 0, 0, Math.max(9, proj.size * (proj.fromPlayer ? 2.7 : 3.2)), proj.color, 0.8);
+    if (lit && speed > 0.6) {
+      ctx.save();
+      ctx.rotate(Math.atan2(proj.vy, proj.vx));
+      ctx.scale(1, 0.34);
+      const tail = Math.min(proj.fromPlayer ? 26 : 17, 6 + speed * 3);
+      lit = drawGlow(ctx, -tail * 0.72, 0, tail, proj.color, proj.fromPlayer ? 0.7 : 0.55);
+      ctx.restore();
+    }
+    ctx.shadowBlur = lit ? 0 : proj.size * 2.2;
     ctx.shadowColor = proj.color;
     ctx.fillStyle = proj.color;
     ctx.strokeStyle = proj.color;
@@ -3015,6 +3155,14 @@ export function drawProjectilesList(
       }else{
         ctx.beginPath();
         ctx.arc(0, 0, proj.size, 0, Math.PI * 2);
+        ctx.fill();
+        // White-hot centre and dark rim: danger must never look like loot.
+        ctx.strokeStyle = "rgba(20,4,12,0.85)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = "rgba(255,255,255,0.92)";
+        ctx.beginPath();
+        ctx.arc(0, 0, proj.size * 0.45, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
