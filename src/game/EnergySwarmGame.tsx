@@ -319,7 +319,7 @@ import { drawLawTaming, drawLawTamingHint, TAMED_GOLD } from "./lawTamingArt";
 import { drawHeatGauge, drawWorldLawFloor, drawWorldLawOverlay } from "./worldLawArt";
 import {
   createWorldLaw, findSlingshotWell, HEAT_BURN_DAMAGE, isInsideStrike,
-  projectHeatDamage, projectHeatDashRecovery, projectLawDrift, projectWorldLaw,
+  projectHeatDamage, projectHeatDashRecovery, projectLawDrift, projectWorldLaw, stepWellGrip,
   SLINGSHOT_DAMAGE, SLINGSHOT_SPEED, stepWorldLaw, WORLD_LAW_TEXT,
   type GroundStrike,
 } from "./worldLaws";
@@ -9963,6 +9963,8 @@ export const EnergySwarmGame: React.FC = () => {
       for (const enemy of enemiesRef.current) {
         if (enemy.isDead || enemy.isBoss) continue;
         const drift = projectLawDrift(law, enemy.x, enemy.y, false);
+        if (law.law === "GRAVITY" && !law.taming.active && !stepWellGrip(
+          enemy.wellGrip ??= { heldMs: 0, freeMs: 0 }, drift.x !== 0 || drift.y !== 0, delta)) continue;
         const grip = enemy.size > 20 ? 0.55 : 1;
         enemy.x += drift.x * grip * frames;
         enemy.y += drift.y * grip * frames;

@@ -5,7 +5,7 @@ import {
   TAME_CHARGE_MS, TAME_REST_MS, WELL_BURST_RADIUS,
 } from "../src/game/lawTaming";
 import {
-  createWorldLaw, isInsideStrike, projectLawDrift, stepWorldLaw, WORLD_LAW_TEXT,
+  createWorldLaw, isInsideStrike, projectLawDrift, stepWellGrip, stepWorldLaw, WORLD_LAW_TEXT,
   type GroundStrike, type WorldLawInput, type WorldLawSignal, type WorldLawState,
 } from "../src/game/worldLaws";
 
@@ -138,4 +138,28 @@ test("a Dash through an object never tames it, and leaving it forgets the charge
   const charged = law.taming.charge[0];
   run(law, 2_000, { playerX: 800, playerY: 480 });
   assert.ok(law.taming.charge[0] < charged);
+});
+
+test("a wild well holds a body for a while, never for the whole sector", () => {
+  for (const sector of [5, 11, 12, 17]) {
+    const law = createWorldLaw("GRAVITY", sector);
+    for (const well of law.wells) {
+      // A slow enemy that only wants to reach the pilot in the middle.
+      const arrives = (loosens: boolean) => {
+        const body = { x: well.x + 60, y: well.y + 40 }, grip = { heldMs: 0, freeMs: 0 };
+        for (let ms = 0; ms < 60_000; ms += FRAME) {
+          const dx = 800 - body.x, dy = 480 - body.y, d = Math.hypot(dx, dy);
+          if (d < 60) return ms;
+          body.x += dx / d * 0.9; body.y += dy / d * 0.9;
+          const drift = projectLawDrift(law, body.x, body.y, false);
+          if (loosens && !stepWellGrip(grip, drift.x !== 0 || drift.y !== 0, FRAME)) continue;
+          body.x += drift.x; body.y += drift.y;
+        }
+        return Infinity;
+      };
+      assert.equal(arrives(false), Infinity, "this is the trap the rule opens");
+      const ms = arrives(true);
+      assert.ok(ms > 5_000 && ms < 30_000, `sector ${sector}: ${Math.round(ms / 1000)} s`);
+    }
+  }
 });

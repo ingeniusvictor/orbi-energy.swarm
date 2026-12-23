@@ -186,6 +186,28 @@ export const projectLawDrift = (
   return STILL;
 };
 
+/** A wild well holds a body this long; then it breaks loose and comes for you.
+ * Otherwise a sector could wait forever for enemies orbiting in a corner. */
+export const WELL_HOLD_MS = 5_000;
+export const WELL_FREE_MS = 4_000;
+export interface WellGrip { heldMs: number; freeMs: number }
+
+export const stepWellGrip = (grip: WellGrip, inside: boolean, deltaMs: number): boolean => {
+  if (grip.freeMs > 0) {
+    grip.freeMs = Math.max(0, grip.freeMs - deltaMs);
+    return false;
+  }
+  if (!inside) {
+    grip.heldMs = Math.max(0, grip.heldMs - deltaMs);
+    return true;
+  }
+  grip.heldMs += deltaMs;
+  if (grip.heldMs < WELL_HOLD_MS) return true;
+  grip.heldMs = 0;
+  grip.freeMs = WELL_FREE_MS;
+  return false;
+};
+
 /** Belts brake during the warning and speed back up after turning. */
 export const projectBeltPower = (state: WorldLawState): number => {
   const untilTurn = BELT_PERIOD_MS - state.beltClockMs;

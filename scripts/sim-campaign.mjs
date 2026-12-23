@@ -287,7 +287,7 @@ try {
     await page.waitForTimeout(300);
     await page.evaluate(BOT, { world, formation, mortal, tactical, anatomy });
     await page.waitForTimeout(120);
-    let outcome = "timeout";
+    let outcome = "timeout", stall = null, stallSector = 0, stallFrom = 0;
     for (;;) {
       await page.evaluate(() => window.__simPlay(40));
       // Yield to React so state-driven screens (upgrades, results) can mount.
@@ -314,9 +314,22 @@ try {
           sector: game.currentWaveRef.current,
           infinite: game.runtimeProgressionRef.current.mode === "INFINITE",
           minutes: game.timeElapsedRef.current / 60000,
+          boss: game.bossActiveRef.current,
           trip: game.expeditionRef.current?.outcome,
         };
       }, home);
+      // A sector that does not end is a defect no total would show: say what was left.
+      if (state.sector !== stallSector) { stallSector = state.sector; stallFrom = state.minutes; }
+      if (!stall && state.minutes - stallFrom > 4 && !state.boss) {
+        stall = await page.evaluate(() => {
+          const game = window.__ORBI_SIM__, near = game.playerPosRef.current;
+          return { sector: game.currentWaveRef.current, player: [Math.round(near.x), Math.round(near.y)],
+            waveActive: game.waveActiveRef.current, mission: game.missionRef.current?.kind,
+            enemies: game.enemiesRef.current.map((enemy) => ({ type: enemy.type,
+              at: [Math.round(enemy.x), Math.round(enemy.y)], health: Math.round(enemy.health),
+              phase: enemy.corrupt?.phase ?? enemy.thief?.phase ?? enemy.cartographer?.phase })) };
+        });
+      }
       if (state.over) { outcome = state.victory ? "victory"
         : state.trip === "RETURNED" ? "returned" : `death@${state.sector}`; break; }
       if (state.infinite && state.sector > until) { outcome = "victory"; break; }
@@ -340,12 +353,13 @@ try {
         bossLeftArena: log.bossOut, minShield: log.minShield, sectors: log.sectors, enemies: log.enemies,
       };
     });
-    results.push({ world, run: index + 1, outcome, errors, ...summary });
+    results.push({ world, run: index + 1, outcome, errors, stall, ...summary });
     console.log(`${world.padEnd(9)} #${index + 1} ${outcome.padEnd(10)} ` +
       `${summary.seconds}s kills=${summary.kills} swarm=${summary.swarm} ` +
       `maxLevel=E${summary.maxLevel} raiders=${Object.values(summary.raiders).join("/")} ` +
       `${Object.values(summary.anatomy).join("/")} tamed=${summary.lawsTamed} boss=${summary.bossSeconds}s crossfire=${summary.crossfire.hits}/${summary.crossfire.kills} missions=${Object.values(summary.missions ?? {}).filter((m) => m.endsWith("DONE")).length}/${Object.keys(summary.missions ?? {}).length}` +
       `${summary.bossLeftArena ? ` BOSS-LEFT-ARENA ${JSON.stringify(summary.bossLeftArena)}` : ""}` +
+      `${stall ? ` STALLED ${JSON.stringify(stall)}` : ""}` +
       `${errors.length ? ` errors=${errors.length}` : ""}`);
     await context.close();
   }
@@ -359,7 +373,7 @@ if (args.out) {
   await mkdir(dirname(args.out), { recursive: true });
   await writeFile(args.out, `${JSON.stringify(results, null, 2)}\n`);
 }
-const broken = results.filter((result) => result.errors.length || result.bossLeftArena ||
+const broken = results.filter((result) => result.errors.length || result.bossLeftArena || result.stall ||
   (!mortal && result.outcome !== "victory"));
 console.log(`SIM: ${broken.length ? "FAIL" : "PASS"} — ${results.length - broken.length}/${results.length} runs healthy`);
 if (broken.length) process.exitCode = 1;

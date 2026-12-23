@@ -14,6 +14,9 @@ channels remain explicit until their certification gates are satisfied.
 - Cada viaje dibuja un mapa distinto. Campaña, Travesía de Mundos, Score Attack e Infinito no cambian.
 - El registro de vuelo y la tarjeta para compartir distinguen volver a casa de una derrota.
 
+### Pozos de ASTERIA
+- Un pozo sin domar retiene a un enemigo cinco segundos y luego lo suelta. Antes, en Infinito, un grupo podía quedar orbitando en una esquina y el sector no terminaba hasta ir a buscarlo.
+
 ### Domar la ley del mundo
 - ASTERIA: orbitar un pozo lo pone de tu lado 6 segundos: atrapa enemigos a más del doble de distancia y al final colapsa sobre ellos.
 - FERRUM: viajar en una cinta la hace seguir tu paso; arrastra a quien se acerque y su prensa golpea donde vas, sin tocarte.

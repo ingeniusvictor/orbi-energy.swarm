@@ -226,6 +226,8 @@ export type BossChassisId = "DEVOURER" | "TITAN_CORE" | "WORM_SEGMENTS" | "ASTER
 export type BossEncounterStage = "PRIMARY" | "RAID_ESCALATION";
 
 export interface Enemy {
+  /** ES-16D: how long a wild gravity well has been holding this body. */
+  wellGrip?: { heldMs: number; freeMs: number };
   /** ES-14D visitors: see swarmRaiders.ts. */
   thief?: ThiefState;
   corrupt?: CorruptState;
