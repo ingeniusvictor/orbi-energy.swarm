@@ -3,6 +3,7 @@ import { drawGlow, getForgedArt } from "./forgedArt";
 import { drawForgedOrbi } from "./forgedOrbis";
 import { getEvo8VisualStage } from "./orbiEvolution";
 import { getCollectibleEnergyDefinition } from "./orbiEnergyCanon";
+import { ECHO_DASH_MS, ECHO_DASH_SPEED, ECHO_REEL_MS, ECHO_WINDUP_MS, echoOrbPosition } from "./runEcho";
 import {
   CARTOGRAPHER_BROKEN_MS, CARTOGRAPHER_SURVEY_MS, CARTOGRAPHER_VOLLEY_WARNING_MS,
   CORRUPT_KNEEL_MS, CORRUPT_PURIFY_MS, CORRUPT_PURIFY_RANGE, projectHolograms,
@@ -13,7 +14,7 @@ import type { Enemy, OrbiMember } from "./types";
 const CELL = 224;
 const HALF_FRAME = 2.2;
 /** Row 6 of foes.webp. */
-export const RAIDER_CELLS = { thief: [0, 5], cartographer: [1, 5], shell: [2, 5] } as const;
+export const RAIDER_CELLS = { thief: [0, 5], cartographer: [1, 5], shell: [2, 5], echo: [3, 5] } as const;
 type Point = { x: number; y: number };
 
 const say = (es: string, en: string) => (getActiveLanguage() === "es" ? es : en);
@@ -227,15 +228,78 @@ const drawCartographer = (
   healthBar(ctx, enemy, size * 2.2, broken ? "#fde047" : "#59efff");
 };
 
+const drawEcho = (
+  ctx: CanvasRenderingContext2D, enemy: Enemy, time: number, player: Point,
+) => {
+  const state = enemy.echo;
+  if (!state) return;
+  const size = enemy.size;
+  if (state.phase === "WINDUP" || state.phase === "DASH") {
+    // The whole path is announced before it moves.
+    const charge = state.phase === "WINDUP" ? 1 - state.timerMs / ECHO_WINDUP_MS : 1;
+    const reach = ECHO_DASH_SPEED * (ECHO_DASH_MS / 16.6) + 26;
+    ctx.save();
+    ctx.rotate(Math.atan2(state.dashY, state.dashX));
+    ctx.fillStyle = `rgba(255,47,125,${0.12 + charge * 0.2})`;
+    ctx.fillRect(0, -26, reach, 52);
+    ctx.strokeStyle = "#ff5c9a";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(0, -26, reach, 52);
+    ctx.fillStyle = "rgba(255,150,190,0.4)";
+    ctx.fillRect(0, -26, reach * charge, 52);
+    ctx.restore();
+  }
+  drawGlow(ctx, 0, 0, size * 3.2, "#ff2f7d", 0.5 + 0.1 * Math.sin(time * 0.008));
+  for (let index = 0; index < state.alive; index += 1) {
+    const orb = state.record.orbs[index];
+    const at = echoOrbPosition(state, index, enemy, player, time);
+    const energy = getCollectibleEnergyDefinition(orb.energyId);
+    ctx.save();
+    ctx.translate(at.x - enemy.x, at.y - enemy.y);
+    drawGlow(ctx, 0, 0, 20, "#ff2f7d", 0.7);
+    drawForgedOrbi(ctx, still({ energyId: orb.energyId, color: energy.color,
+      evolutionStage: getEvo8VisualStage(orb.level) }), index, time, 0);
+    ctx.globalAlpha = 0.42;
+    ctx.fillStyle = "#1a0620";
+    ctx.beginPath();
+    ctx.arc(0, 0, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.save();
+  const lean = state.phase === "DASH" ? state.dashX * 0.35 : Math.sin(time * 0.003) * 0.05;
+  ctx.translate(0, state.phase === "REEL" ? 0 : Math.sin(time * 0.004) * 2);
+  ctx.rotate(lean + (state.phase === "REEL" ? Math.sin(time * 0.02) * 0.12 : 0));
+  body(ctx, "echo", size);
+  // Its gaze sits where ENERGY's eyes are in the render.
+  const gaze = state.phase === "REEL" ? 0.35 : 0.9;
+  drawGlow(ctx, -0.43 * size, 0.165 * size, size * 0.36, "#ff2f5a", gaze);
+  drawGlow(ctx, 0.18 * size, 0.195 * size, size * 0.36, "#ff2f5a", gaze);
+  ctx.restore();
+  if (state.phase === "REEL") {
+    arc(ctx, size * 1.7, state.timerMs / ECHO_REEL_MS, "#fde047", 3);
+    label(ctx, say("EXPUESTO", "EXPOSED"), -size * 2.1, "#fef9c3");
+  } else {
+    label(ctx, say(`TU ECO DEL SECTOR ${state.record.sector}`, `YOUR ECHO FROM SECTOR ${state.record.sector}`),
+      -size * 2.1, "#fecdd3");
+  }
+  const width = size * 3.4;
+  ctx.fillStyle = "rgba(3,7,18,0.9)";
+  ctx.fillRect(-width / 2 - 2, size * 1.75, width + 4, 8);
+  ctx.fillStyle = "#ff2f7d";
+  ctx.fillRect(-width / 2, size * 1.75 + 2, width * Math.max(0, enemy.health / enemy.maxHealth), 4);
+};
+
 /** Paints at the enemy's own origin. False for every other hostile. */
 export const drawRaider = (
   ctx: CanvasRenderingContext2D, enemy: Enemy, time: number, player: Point,
 ): boolean => {
-  if (!enemy.thief && !enemy.corrupt && !enemy.cartographer) return false;
+  if (!enemy.thief && !enemy.corrupt && !enemy.cartographer && !enemy.echo) return false;
   ctx.save();
   ctx.shadowBlur = 0;
   if (enemy.thief) drawThief(ctx, enemy, time);
   else if (enemy.corrupt) drawCorrupt(ctx, enemy, time);
+  else if (enemy.echo) drawEcho(ctx, enemy, time, player);
   else drawCartographer(ctx, enemy, time, player);
   if (enemy.flashTicks > 0) drawGlow(ctx, 0, 0, enemy.size * 1.7, "#ffffff", 0.5);
   ctx.restore();

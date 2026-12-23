@@ -153,6 +153,16 @@ const BOT = ({ world, formation, mortal }) => {
         ax += (dx / d) * 1.1;
         ay += (dy / d) * 1.1;
       }
+      // Between sectors, take a different gate each time.
+      const gates = game.portalsRef.current.portals;
+      if (gates.length > 0) {
+        const gate = gates[(game.currentWaveRef.current + log.seen.size) % gates.length];
+        log.gate ??= {};
+        const goal = log.gate[game.currentWaveRef.current] ??= gate.kind;
+        const target = gates.find((item) => item.kind === goal) ?? gate;
+        const dx = target.x - player.x, dy = target.y - player.y, d = Math.hypot(dx, dy) || 1;
+        ax = (dx / d) * 3; ay = (dy / d) * 3;
+      }
       const keys = game.keysPressedRef.current;
       keys.D = ax > 0.25; keys.A = ax < -0.25;
       keys.S = ay > 0.25; keys.W = ay < -0.25;
@@ -208,6 +218,12 @@ try {
     const errors = [];
     page.on("pageerror", (error) => errors.push(String(error)));
     await page.addInitScript(CLOCK);
+    if (args.echo) {
+      await page.addInitScript(() => localStorage.setItem("orbi_energy_swarm_echo_v1",
+        JSON.stringify({ version: 1, formation: "CIRCLE", sector: 6, score: 9000,
+          orbs: ["FOTON", "HYDRO", "AERO", "TERMO", "MAGNE", "ATON", "KINETRIX", "H2NOVA"]
+            .map((energyId, index) => ({ energyId, level: 5 - (index >> 1) })) })));
+    }
     if (world === "INFINITE") {
       await page.addInitScript(() => localStorage.setItem("orbi_energy_swarm_stats_v2",
         JSON.stringify({ bestInfiniteSector: 11, bestInfiniteWave: 1 })));
@@ -248,6 +264,7 @@ try {
         maxLevel: Math.max(0, ...swarm.map((member) => member.level)),
         upgrades: { ...game.activeRunUpgradesRef.current },
         raiders: { ...game.raiderTallyRef.current },
+        routes: log.gate ?? {},
         bossLeftArena: log.bossOut, minShield: log.minShield, sectors: log.sectors, enemies: log.enemies,
       };
     });

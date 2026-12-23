@@ -14,6 +14,7 @@ import type { CalderaSeraphAttack } from "./pyraCalderaSeraph";
 import type { SolfernaxAttack } from "./pyraSolfernax";
 import type { SkySpecterAttack,BeaconPrismAttack,IonSailAttack } from "./asteriaOriginalFoes";
 import type { SiegeVolleyTelegraphState } from "./siegeVolleyTelegraph";
+import type { EchoState } from "./runEcho";
 import type { CartographerState, CorruptState, ThiefState } from "./swarmRaiders";
 import type { BlackoutArchitectEngineIdentityTag } from "./blackoutArchitectEngineIdentityLifecycle";
 
@@ -189,6 +190,7 @@ export enum EnemyType {
   ENERGY_THIEF = "ENERGY_THIEF",
   CORRUPTED_ORBI = "CORRUPTED_ORBI",
   FORMATION_CARTOGRAPHER = "FORMATION_CARTOGRAPHER",
+  RUN_ECHO = "RUN_ECHO",
   BOSS_DEVOURER = "BOSS_DEVOURER",
   BOSS_TITAN = "BOSS_TITAN",
   BOSS_WORM = "BOSS_WORM",
@@ -228,6 +230,8 @@ export interface Enemy {
   thief?: ThiefState;
   corrupt?: CorruptState;
   cartographer?: CartographerState;
+  /** ES-14F: the swarm you lost with, see runEcho.ts. */
+  echo?: EchoState;
   /** Last energy that struck this enemy, for energy reactions. */
   reactionMark?: { energyId: OrbiEnergyId; atMs: number };
   reactionReadyAtMs?: number;

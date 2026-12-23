@@ -35,7 +35,7 @@ test("no hostile the engine can spawn is invisible", () => {
   // Five Infinite types used to chase and fire with nothing drawn on screen.
   const forged = new Set<string>([...FORGED_FOE_ORDER, ...FORGED_BOSS_ORDER]);
   // The three ES-14D visitors have their own painter, called before the rest.
-  const raiders = new Set<string>(["ENERGY_THIEF", "CORRUPTED_ORBI", "FORMATION_CARTOGRAPHER"]);
+  const raiders = new Set<string>(["ENERGY_THIEF", "CORRUPTED_ORBI", "FORMATION_CARTOGRAPHER", "RUN_ECHO"]);
   assert.match(canvas, /if \(drawRaider\(ctx, enemy, time, playerPos\)\)/);
   for (const type of Object.values(EnemyType)) {
     if (type === EnemyType.BOSS_ARCHITECT) continue; // QA-only, drawn by its lab.

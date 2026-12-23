@@ -14,6 +14,27 @@ channels remain explicit until their certification gates are satisfied.
 - Los jefes de ASTERIA y FERRUM ya no se salen del mapa.
 - Los primeros ORBI están garantizados y al terminar un sector se recoge todo.
 
+### Mundos con ley propia
+- ASTERIA tiene pozos de gravedad que curvan disparos y sirven para salir catapultado.
+- FERRUM tiene cintas que arrastran a todos y prensas que golpean también a los enemigos.
+- PYRA calienta a ENERGY si se queda quieto; el Dash suelta ese calor contra los enemigos.
+
+### Enemigos que responden al enjambre
+- El Ladrón de energía se lleva un ORBI vivo y lo devuelve si lo alcanzas.
+- Los ORBI corruptos se purifican y se unen si les quitas el escudo sin destruirlos.
+- El Cartógrafo copia tu formación y queda expuesto cuando la cambias.
+- El Eco: tu enjambre derrotado vuelve corrompido en la partida siguiente.
+
+### Razones para volver
+- Desde el sector 3 se abren tres portales entre sectores: eliges la amenaza y el premio.
+- Al terminar se crea una imagen con tu enjambre para compartir, también en Android.
+- Jugar de nuevo queda siempre a la vista en la pantalla de resultados.
+
+### Música y tacto
+- La música se compone en vivo: cada energía del enjambre toca su instrumento y cada mundo tiene su tema.
+- GAIA tiene su propio momento al despertar.
+- Vibración en Android para golpes, rescates y Sobrecarga; se apaga junto con la vibración de cámara.
+
 ### Imagen
 - ORBI, enemigos, jefes, FERRUM, PYRA y los cielos de Campaña modelados en 3D.
 - Cinco enemigos de Infinito eran invisibles y ahora tienen cuerpo.

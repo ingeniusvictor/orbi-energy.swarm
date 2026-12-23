@@ -222,7 +222,7 @@ export const CARTOGRAPHER_VOLLEY_MS = 2_600;
 export const CARTOGRAPHER_VOLLEY_WARNING_MS = 700;
 export const CARTOGRAPHER_HOLOGRAMS = 5;
 export const CARTOGRAPHER_GUARDED_DAMAGE = 0.12;
-export const CARTOGRAPHER_BROKEN_DAMAGE = 1.6;
+export const CARTOGRAPHER_BROKEN_DAMAGE = 2.2;
 const CARTOGRAPHER_RANGE = 235;
 
 export const createCartographer = (): CartographerState => ({

@@ -6,6 +6,8 @@ import type { ScoreAttackLiveEngineStartMode } from "../game/scoreAttackLiveEngi
 import { SCORE_ATTACK_DURATION_MS } from "../game/scoreAttackTimeboxProjection";
 import { useGameTranslation, formatNumber } from "../i18n";
 import RecentRunArchivePanel from "./RecentRunArchivePanel";
+import RunStoryPanel from "./RunStoryPanel";
+import type { ShareRun } from "../game/shareCard";
 
 interface ResultScreenProps {
   presentationMode: ScoreAttackLiveEngineStartMode;
@@ -41,6 +43,10 @@ interface ResultScreenProps {
   damageTaken?: number;
   phaseReached?: number;
   firstVictoryUnlocked?: boolean;
+
+  // The picture of the run and the echo it leaves behind
+  shareRun?: ShareRun | null;
+  echoSector?: number | null;
 }
 
 export const ResultScreen: React.FC<ResultScreenProps> = ({
@@ -72,7 +78,9 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
   shieldNodesDestroyed = 0,
   damageTaken = 0,
   phaseReached = 1,
-  firstVictoryUnlocked = false
+  firstVictoryUnlocked = false,
+  shareRun = null,
+  echoSector = null
 }) => {
   const { language, t } = useGameTranslation();
 
@@ -180,18 +188,23 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
 
   return (
     <div
-      className="absolute inset-0 z-50 flex flex-col items-center justify-center p-4 bg-slate-950/95 text-white select-none backdrop-blur-md overflow-y-auto"
+      className="absolute inset-0 z-50 flex flex-col items-center p-4 bg-slate-950/95 text-white select-none backdrop-blur-md overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="run-result-title"
     >
       {/* RESULT ANNOUNCEMENT CARD */}
-      <div className="w-full max-w-md bg-slate-900/80 border border-slate-800 rounded-2xl p-6 shadow-2xl relative space-y-4 text-center backdrop-blur-xl my-8">
+      <div
+        data-run-result="true"
+        className="relative m-auto w-full max-w-md space-y-4 rounded-2xl border border-slate-800 bg-slate-900/80 p-4 text-center shadow-2xl backdrop-blur-xl sm:grid sm:max-w-4xl sm:grid-cols-2 sm:items-start sm:gap-5 sm:space-y-0 sm:p-5"
+      >
+        {/* The story of the run and the way back in: never below the fold. */}
+        <div className="space-y-3">
         {/* GLOWING ICON HEADER */}
         <div className="space-y-1.5">
           {victory ? (
             <>
-              <div className="w-14 h-14 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center mx-auto shadow-[0_0_20px_rgba(16,185,129,0.3)] text-emerald-400 animate-bounce">
+              <div className="[@media(max-height:500px)]:hidden w-14 h-14 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center mx-auto shadow-[0_0_20px_rgba(16,185,129,0.3)] text-emerald-400 animate-bounce">
                 <Flame size={28} className="animate-pulse" />
               </div>
               <h2 id="run-result-title" className="text-xl md:text-2xl font-sans font-black tracking-tight text-emerald-400 drop-shadow-[0_0_10px_rgba(16,185,129,0.4)] uppercase">
@@ -203,7 +216,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
             </>
           ) : (
             <>
-              <div className="w-14 h-14 rounded-full bg-rose-500/10 border border-rose-500/30 flex items-center justify-center mx-auto shadow-[0_0_20px_rgba(239,68,68,0.3)] text-rose-500">
+              <div className="[@media(max-height:500px)]:hidden w-14 h-14 rounded-full bg-rose-500/10 border border-rose-500/30 flex items-center justify-center mx-auto shadow-[0_0_20px_rgba(239,68,68,0.3)] text-rose-500">
                 <RotateCcw size={28} />
               </div>
               <h2 id="run-result-title" className="text-xl md:text-2xl font-sans font-black tracking-tight text-rose-500 drop-shadow-[0_0_10px_rgba(239,68,68,0.4)] uppercase">
@@ -229,6 +242,38 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           </div>
         )}
 
+        {shareRun && <RunStoryPanel run={shareRun} echoSector={echoSector} language={language} />}
+
+        {/* BUTTON PATHWAYS */}
+        <div className="sticky -bottom-3 z-10 grid grid-cols-[3fr_2fr] gap-2 rounded-xl bg-slate-900/95 py-1.5">
+          {/* PLAY AGAIN */}
+          <button
+            autoFocus
+            onClick={() => {
+              playClickSound();
+              onRestart();
+            }}
+            className="w-full min-h-11 py-2.5 rounded-lg bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 font-semibold text-xs flex justify-center items-center gap-2 cursor-pointer transition shadow-[0_0_15px_rgba(245,158,11,0.2)] active:scale-[0.98] uppercase"
+          >
+            <RotateCcw size={14} />
+            {t("results.playAgain")}
+          </button>
+
+          {/* MAIN MENU */}
+          <button
+            onClick={() => {
+              playClickSound();
+              onExitToMenu();
+            }}
+            className="w-full min-h-11 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 font-medium text-[11px] flex justify-center items-center gap-2 cursor-pointer transition text-slate-300 uppercase"
+          >
+            <Home size={12} />
+            {t("results.returnToMenu")}
+          </button>
+        </div>
+        </div>
+
+        <div className="space-y-4">
         {/* STATISTICS BOARD */}
         <div className="bg-slate-950/50 rounded-xl p-3 border border-slate-800/60 divide-y divide-slate-900">
           {/* Main Score Row */}
@@ -242,7 +287,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
 
           {/* High Score Row */}
           <div className="py-1.5 flex justify-between items-center font-mono text-[10px]">
-            <span className="text-slate-500 uppercase">{language === "es" ? "RÉCORD ANTERIOR" : "PREVIOUS RECORD"}</span>
+            <span className="text-slate-500 uppercase">{language === "es" ? "TU RÉCORD" : "YOUR RECORD"}</span>
             <span className="font-semibold text-slate-300">{formatNumber(highScore)}</span>
           </div>
 
@@ -464,32 +509,6 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
                 : "The parasite swarm penetrated too deep. Permanent stats and scores have been committed to local system archives.")}
         </div>
 
-        {/* BUTTON PATHWAYS */}
-        <div className="space-y-2 pt-1">
-          {/* PLAY AGAIN */}
-          <button
-            autoFocus
-            onClick={() => {
-              playClickSound();
-              onRestart();
-            }}
-            className="w-full py-2.5 rounded-lg bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 font-semibold text-xs flex justify-center items-center gap-2 cursor-pointer transition shadow-[0_0_15px_rgba(245,158,11,0.2)] active:scale-[0.98] uppercase"
-          >
-            <RotateCcw size={14} />
-            {t("results.playAgain")}
-          </button>
-
-          {/* MAIN MENU */}
-          <button
-            onClick={() => {
-              playClickSound();
-              onExitToMenu();
-            }}
-            className="w-full py-2 rounded bg-slate-800 hover:bg-slate-700 font-medium text-[11px] flex justify-center items-center gap-2 cursor-pointer transition text-slate-300 uppercase"
-          >
-            <Home size={12} />
-            {t("results.returnToMenu")}
-          </button>
         </div>
       </div>
     </div>

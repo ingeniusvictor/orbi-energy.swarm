@@ -11,6 +11,7 @@ import {
 export const LAW_CELLS = {
   belt: [0, 0, 512, 332], rail: [512, 0, 512, 64], press: [0, 340, 448, 350],
   disc: [512, 80, 512, 512], vent: [0, 700, 387, 320], core: [512, 600, 256, 256],
+  portal: [772, 600, 248, 248],
 } as const;
 type Cell = keyof typeof LAW_CELLS;
 

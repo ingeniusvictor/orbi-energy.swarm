@@ -196,4 +196,27 @@ def vent():
     render(OUT)
 
 
-{"belt": belt_surface, "rail": belt_rail, "press": press_head, "disc": well_disc, "core": well_core, "vent": vent}[PIECE]()
+def portal():
+    """A gate between sectors: carved ring with nine energy studs."""
+    reset(SAMPLES, (384, 384))
+    world("#1a2036", .8)
+    lights(k=1.1)
+    stone = metal("stone", "#39415e", .55, .5, .3, 5)
+    trim = metal("trim", "#d9b45a", .3, 1, .1, 9)
+    light = glow("light", "#e8f4ff", 3)
+    torus(2.55, .42, mat=stone, n=96)
+    torus(2.55, .10, (0, 0, .40), mat=trim, n=96)
+    torus(2.10, .05, (0, 0, .22), mat=light, n=96)
+    for i in range(9):
+        t = i * math.tau / 9 + math.pi / 2
+        x, y = 2.55 * math.cos(t), 2.55 * math.sin(t)
+        cyl(.34, .5, (x, y, .22), mat=stone, n=8, bevel=.06)
+        cyl(.2, .2, (x, y, .5), mat=light, n=24)
+        torus(.25, .05, (x, y, .5), mat=trim, n=32)
+        u = t + math.tau / 18
+        prism([(2.95 * math.cos(u - .09), 2.95 * math.sin(u - .09)), (3.35 * math.cos(u), 3.35 * math.sin(u)), (2.95 * math.cos(u + .09), 2.95 * math.sin(u + .09))], -.1, .25, trim, .03)
+    top_camera(7.2)
+    render(OUT)
+
+
+{"portal": portal, "belt": belt_surface, "rail": belt_rail, "press": press_head, "disc": well_disc, "core": well_core, "vent": vent}[PIECE]()
