@@ -45,7 +45,7 @@ export interface Omen {
 
 /** More than this at once and nobody reads any of them. */
 export const OMEN_LIMIT = 12;
-export const AIM_FRAMES = 35;
+export const AIM_FRAMES = 37;
 export const RIFT_LOCK_MS = 620;
 export const SHOOTER_RANGE = 320;
 

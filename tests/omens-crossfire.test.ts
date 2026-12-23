@@ -59,10 +59,10 @@ test("nobody announces an attack that is not coming", () => {
   assert.deepEqual(projectEnemyOmens(enemy({ type: EnemyType.DRONE, shootCooldown: 10, isDead: true }), player), []);
 });
 
-test("a shooter shows its aim more than half a second before, and only within range", () => {
+test("a shooter shows its aim at least 0.6 s before, and only within range", () => {
   const drone = enemy({ type: EnemyType.DRONE, shootCooldown: AIM_FRAMES - 1 });
   const [aim] = projectEnemyOmens(drone, player);
-  assert.ok(aim.soft && AIM_FRAMES * 16.6 > 560);
+  assert.ok(aim.soft && AIM_FRAMES * 16.6 >= 600);
   assert.ok(isInsideOmen(aim, player.x, player.y, 14));
   assert.deepEqual(projectEnemyOmens(drone, { x: 400 + SHOOTER_RANGE + 1, y: 400 }), []);
 });
