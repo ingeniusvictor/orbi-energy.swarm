@@ -34,9 +34,12 @@ const webpSize = (path: string): [number, number] => {
 test("no hostile the engine can spawn is invisible", () => {
   // Five Infinite types used to chase and fire with nothing drawn on screen.
   const forged = new Set<string>([...FORGED_FOE_ORDER, ...FORGED_BOSS_ORDER]);
+  // The three ES-14D visitors have their own painter, called before the rest.
+  const raiders = new Set<string>(["ENERGY_THIEF", "CORRUPTED_ORBI", "FORMATION_CARTOGRAPHER"]);
+  assert.match(canvas, /if \(drawRaider\(ctx, enemy, time, playerPos\)\)/);
   for (const type of Object.values(EnemyType)) {
     if (type === EnemyType.BOSS_ARCHITECT) continue; // QA-only, drawn by its lab.
-    assert.ok(forged.has(type) || canvas.includes(`case EnemyType.${type}:`), type);
+    assert.ok(forged.has(type) || raiders.has(type) || canvas.includes(`case EnemyType.${type}:`), type);
   }
   for (const type of ["RIFT_HUNTER", "SWARM_REAVER", "VOID_ANCHOR", "MINE_WEAVER", "MIRROR_WARDEN"]) {
     assert.ok(forged.has(type), type);
@@ -50,10 +53,11 @@ test("shipped art exists, matches its atlas grid and stays light", () => {
     assert.ok(existsSync(new URL(`../public/${file}`, import.meta.url)), file);
     bytes += statSync(new URL(`../public/${file}`, import.meta.url)).size;
   }
-  assert.ok(bytes < 2.6 * 1024 * 1024, `${bytes} bytes`);
+  assert.ok(bytes < 2.8 * 1024 * 1024, `${bytes} bytes`);
   assert.deepEqual(webpSize(FORGED_ART_FILES.energy), [256, 256]);
   assert.deepEqual(webpSize(FORGED_ART_FILES.orbis), [800, 1600]);
-  assert.deepEqual(webpSize(FORGED_ART_FILES.foes), [1120, 1120]);
+  assert.deepEqual(webpSize(FORGED_ART_FILES.foes), [1120, 1344]);
+  assert.deepEqual(webpSize(FORGED_ART_FILES.laws), [1024, 1056]);
   assert.deepEqual(webpSize(FORGED_ART_FILES.bosses), [2048, 1024]);
   assert.deepEqual(webpSize(FORGED_ART_FILES.pyraLandmarks), [2268, 1008]);
   assert.deepEqual(webpSize(FORGED_ART_FILES.planets), [1440, 960]);

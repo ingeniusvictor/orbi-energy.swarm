@@ -66,29 +66,15 @@ test("shared createGain applies lane-aware mix without changing decay timing", (
   );
 });
 
-test("BGM computes historical base volume then applies BGM lane mix", () => {
+test("the orchestra keeps one mix level and applies the BGM lane on top", () => {
+  // ES-14E: per-note volumes moved to swarmOrchestra; ducking stays here.
   const bgm = section(
     audio,
     "export const startBgm",
     "// --- BOSS SPECIAL PROCEDURAL AUDIO LAYERS",
   );
-
-  assert.ok(
-    bgm.includes(
-      'intensity === "BOSS"\n        ? 0.04',
-    ),
-  );
-  assert.ok(
-    bgm.includes(
-      'intensity === "HIGH_INTENSITY"\n          ? 0.03',
-    ),
-  );
-  assert.ok(bgm.includes(": 0.05;"));
-  assert.ok(
-    bgm.includes(
-      'laneGain(\n      ctx,\n      baseVolume,\n      "BGM"',
-    ),
-  );
+  assert.ok(bgm.includes('band.setLevel(laneGain(ctx, 1, "BGM"))'));
+  assert.ok(audio.includes("if (musicDuckTimer) clearInterval(musicDuckTimer);"));
 });
 
 test("all dedicated boss cues open tactical priority before emitting audio", () => {

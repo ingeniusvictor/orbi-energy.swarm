@@ -265,6 +265,8 @@ import { drawAsteriaAtmosphere, drawForgedSpace, prewarmWorldArt, type BackdropV
 import { drawGlow } from "./forgedArt";
 import { drawCombatTexts, localizeCombatText, pushCombatText } from "./combatText";
 import { describeThreatIntel, describeWaveIntro } from "./briefingText";
+import { drawGaiaMoment, GAIA_MOMENT_MS, GAIA_TIME_SCALE } from "./gaiaMoment";
+import { pulseHaptic, type HapticCue } from "./haptics";
 import { drawRaiderGuides } from "./raiderArt";
 import {
   cartographerDamageMultiplier, CORRUPT_PURIFY_RANGE, createCartographer, createCorrupt,
@@ -285,6 +287,7 @@ import {
   playShootSound, playEnemyShootSound, playDamageSound, playEnemyExplodeSound, 
   playRecruitSound, playCrystalSound, playBiomeChangeSound, playClickSound, 
   playPauseSound, playUnpauseSound, playGameOverSound, playVictorySound, 
+  setLiteMusic, setMusicEnsemble, setMusicWorld,
   setMuteState, setMusicEnabled, setSoundEffectsEnabled, initAudio, startBgm, stopBgm,
   playDroneChargeSound, playDisruptorChargeSound, playEliteChargeSound,
   playDisruptorPulseSound, playHeavyImpactSound, playShieldDeflectSound,
@@ -2054,6 +2057,7 @@ export const EnergySwarmGame: React.FC = () => {
     discoveredReactionsRef.current = new Set();
     worldLawRef.current = createWorldLaw("NONE", 1);
     groundStrikesRef.current = [];
+    gaiaMomentMsRef.current = 0;
     raiderPlanRef.current = { sector: 0, clockMs: 0, visits: [] };
     stolenOrbiRef.current = [];
     raiderTallyRef.current = { stolen: 0, rescued: 0, escaped: 0, purified: 0, mapsBroken: 0 };
@@ -2179,6 +2183,8 @@ export const EnergySwarmGame: React.FC = () => {
 
     postDialogue("COMPANION", "Sincronización activada. Núcleo ENERGY operando a resonancia base.");
 
+    setLiteMusic((statsRef.current?.qualityPreset ?? stats.qualityPreset) === "LOW");
+    syncSwarmMusic(true);
     startBgm("EXPLORATION");
 
     loopActiveRef.current = true;
@@ -2389,6 +2395,8 @@ export const EnergySwarmGame: React.FC = () => {
   const groundStrikesRef = useRef<GroundStrike[]>([]);
   const raiderPlanRef = useRef<{ sector: number; clockMs: number; visits: RaiderVisit[] }>({
     sector: 0, clockMs: 0, visits: [] });
+  const gaiaMomentMsRef = useRef(0);
+  const musicSignatureRef = useRef("");
   const raiderTallyRef = useRef({ stolen: 0, rescued: 0, escaped: 0, purified: 0, mapsBroken: 0 });
   /** ORBI a thief got away with: they come back corrupted next sector. */
   const stolenOrbiRef = useRef<OrbiMember[]>([]);
@@ -2499,6 +2507,10 @@ export const EnergySwarmGame: React.FC = () => {
 
     playRecruitSound();
     screenShakeRef.current = isNewGaia ? 18 : 12;
+    if (isNewGaia) {
+      gaiaMomentMsRef.current = GAIA_MOMENT_MS;
+      touch("TRIUMPH");
+    }
     triggerExplosion(
       particlesRef.current,
       getQualityConfig(stats.qualityPreset).maxParticles,
@@ -2863,6 +2875,7 @@ export const EnergySwarmGame: React.FC = () => {
       addSwarmMember(undefined, undefined, energyId, DIRECT_INFINITE_CORES);
     }
     floatingTextsRef.current = [];
+    gaiaMomentMsRef.current = 0;
     pendingUpgradePicksRef.current = DIRECT_INFINITE_UPGRADES;
     worldRouteRunActiveRef.current = false;
     enterInfiniteWorld(currentWaveRef.current);
@@ -5573,6 +5586,14 @@ export const EnergySwarmGame: React.FC = () => {
       delta *= 0.35;
     }
 
+    // GAIA awakens: time nearly stops, nothing can hurt ENERGY, then it blooms.
+    if (gaiaMomentMsRef.current > 0) {
+      gaiaMomentMsRef.current -= delta;
+      delta *= GAIA_TIME_SCALE;
+      invincibilityTimerRef.current = Math.max(invincibilityTimerRef.current, 260);
+      if (gaiaMomentMsRef.current <= 0) bloomGaia();
+    }
+
     timeElapsedRef.current += delta;
     // UX15-C1: no segment may advance while a menu/physics freeze is active.
     // The surrounding loop already aborts on Pause/Upgrade/Hitstop. This
@@ -5667,6 +5688,7 @@ export const EnergySwarmGame: React.FC = () => {
         bossIntroTimeRef.current === null && phaseTransitionTimerRef.current <= 0 &&
         architectQaBossRef.current === null, enemiesRef.current.length > 0,
       ));
+      syncSwarmMusic();
       setScore(scoreRef.current);
       setShield(shieldRef.current);
       setSwarmSize(swarmRef.current.length + 1);
@@ -8864,6 +8886,42 @@ export const EnergySwarmGame: React.FC = () => {
     return false;
   };
 
+  // --- MUSIC, TOUCH AND THE GAIA MOMENT (ES-14E) ---
+  const touch = (cue: HapticCue) => {
+    pulseHaptic(cue, (statsRef.current?.screenShakeMode ?? stats.screenShakeMode) !== "OFF");
+  };
+
+  /** The band is exactly who flies with ENERGY right now. */
+  const syncSwarmMusic = (force = false) => {
+    const world = worldRouteRunActiveRef.current
+      ? (isFerrum(true, worldRouteThemeRef.current) ? "FERRUM"
+        : isPyra(true, worldRouteThemeRef.current) ? "PYRA" : "ASTERIA")
+      : runtimeProgressionRef.current.mode === "INFINITE" ? "RIFT" : "CAMPAIGN";
+    const ensemble: Partial<Record<OrbiEnergyId, number>> = { FOTON: 1 };
+    for (const member of swarmRef.current) {
+      if (member.energyId) {
+        ensemble[member.energyId] = Math.max(ensemble[member.energyId] ?? 0, member.level);
+      }
+    }
+    const signature = `${world}:${Object.entries(ensemble).sort().join()}`;
+    if (!force && signature === musicSignatureRef.current) return;
+    musicSignatureRef.current = signature;
+    setMusicEnsemble(ensemble);
+    setMusicWorld(world, bossActiveRef.current ? "BOSS"
+      : waveActiveRef.current ? "HIGH_INTENSITY" : "EXPLORATION");
+  };
+
+  const bloomGaia = () => {
+    const { x, y } = playerPosRef.current;
+    groundStrikesRef.current.push({
+      kind: "GAIA_BLOOM", x, y, halfWidth: 520, halfHeight: 520,
+      damage: 45, healthShare: 0.6, playerDamage: 0,
+    });
+    for (const shot of projectilesRef.current) if (!shot.fromPlayer) shot.life = 0;
+    restoreShield(60);
+    activateEnergyOverload();
+  };
+
   // --- SWARM RAIDERS (ES-14D) ---
   const say = (es: string, en: string) => (language === "es" ? es : en);
 
@@ -8951,6 +9009,7 @@ export const EnergySwarmGame: React.FC = () => {
           enemy.thief.captive = captive;
           raiderTallyRef.current.stolen += 1;
           playDamageSound();
+          touch("LOSS");
           screenShakeRef.current = Math.max(screenShakeRef.current, 10);
           pushShockwave(shockwavesRef.current, enemy.x, enemy.y, captive.color, 90, 520, 7);
           addFloatingText(say(`SE LLEVAN A ${captive.name}`, `${captive.name} WAS TAKEN`),
@@ -9056,6 +9115,7 @@ export const EnergySwarmGame: React.FC = () => {
     if (!corrupt) return;
     enemy.isDead = true;
     raiderTallyRef.current.purified += 1;
+    touch("GAIN");
     const energy = getCollectibleEnergyDefinition(corrupt.energyId);
     const level = purifiedLevel(corrupt);
     const room = swarmRef.current.length <
@@ -9080,8 +9140,11 @@ export const EnergySwarmGame: React.FC = () => {
       swarmDoctrineRef.current = corrupt.origin
         ? registerSwarmDoctrineLevel(swarmDoctrineRef.current, member.id, level)
         : registerSwarmDoctrineMember(swarmDoctrineRef.current, member.id, level);
-      trackGaiaEnergyAcquisition(energy.id);
-      runOrbiAcquiredRef.current += 1;
+      // Someone coming home is not a new acquisition.
+      if (!corrupt.origin) {
+        trackGaiaEnergyAcquisition(energy.id);
+        runOrbiAcquiredRef.current += 1;
+      }
     } else {
       addSwarmMember(undefined, undefined, energy.id, 3);
     }
@@ -9108,6 +9171,7 @@ export const EnergySwarmGame: React.FC = () => {
     if (!enemy.thief || !captive) return;
     enemy.thief.captive = null;
     raiderTallyRef.current.rescued += 1;
+    touch("GAIN");
     joinSwarm(captive, enemy.x, enemy.y);
     scoreRef.current += 250;
     restoreShield(8);
@@ -9166,7 +9230,7 @@ export const EnergySwarmGame: React.FC = () => {
         resource.y = Math.max(24, Math.min(WORLD_HEIGHT - 24, resource.y + drift.y * 0.6 * frames));
       }
     }
-    if (law.law === "ORBIT") {
+    if (law.law === "GRAVITY") {
       for (const shot of projectilesRef.current) {
         const well = shot.slingshot || shot.convergenceTargetId
           ? null : findSlingshotWell(law, shot.x, shot.y);
@@ -9218,12 +9282,14 @@ export const EnergySwarmGame: React.FC = () => {
     if (strikes.length === 0) return;
     const player = playerPosRef.current;
     for (const strike of strikes) {
-      const heat = strike.kind === "HEAT_RING";
-      const color = strike.kind === "PRESS" ? "#fbbf24" : "#ff7a1f";
+      const heat = strike.kind === "HEAT_RING" || strike.kind === "GAIA_BLOOM";
+      const color = strike.kind === "PRESS" ? "#fbbf24"
+        : strike.kind === "GAIA_BLOOM" ? "#a3e635" : "#ff7a1f";
       pushShockwave(shockwavesRef.current, strike.x, strike.y, color,
         strike.halfWidth * (heat ? 1 : 1.5), heat ? 480 : 380, heat ? 14 : 8);
       const near = Math.hypot(strike.x - player.x, strike.y - player.y) < 420;
       if (near) {
+        touch("IMPACT");
         screenShakeRef.current = Math.max(screenShakeRef.current, heat ? 7 : 9);
         if (strike.kind === "PRESS") playHeavyImpactSound();
         if (strike.kind === "VENT") playBossShardsSound();
@@ -9485,6 +9551,7 @@ export const EnergySwarmGame: React.FC = () => {
     screenShakeRef.current = 12;
 
     playDamageSound();
+    touch("HIT");
 
     // Spawn warning rings
     triggerExplosion(
@@ -10161,6 +10228,12 @@ export const EnergySwarmGame: React.FC = () => {
       playerPosRef.current,
     );
 
+    // The GAIA scene plays behind ENERGY and its swarm, in front of the world.
+    if (gaiaMomentMsRef.current > 0) {
+      drawGaiaMoment(ctx, gaiaMomentMsRef.current, playerPosRef.current.x, playerPosRef.current.y,
+        timeElapsedRef.current, language === "es" ? "GAIA DESPIERTA" : "GAIA AWAKENS",
+        flashProfile.mode === "REDUCED", lawCamera.cameraY);
+    }
     // 6. Draw swarm shooters
     drawSwarmRoster(
       ctx,
@@ -10725,7 +10798,7 @@ export const EnergySwarmGame: React.FC = () => {
       activeFormationRef, bossRef, bossActiveRef, runEnemiesDestroyedRef,
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
-      worldLawRef, handleDashActivation, spawnRaider, stolenOrbiRef, raiderTallyRef,
+      worldLawRef, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,
       setActiveThreatIntel, triggerFormationChange, handleOverdriveActivation,

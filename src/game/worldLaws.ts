@@ -1,7 +1,7 @@
 /**
  * ES-14D — every world obeys its own law, for ENERGY and its enemies alike.
  *
- *  ORBIT    (ASTERIA) gravity wells swing bodies around and accelerate the
+ *  GRAVITY  (ASTERIA) gravity wells swing bodies around and accelerate the
  *           shots that cross them; ENERGY glides instead of stopping dead.
  *  CONVEYOR (FERRUM)  belts drag everything and presses crush what they carry.
  *  HEAT     (PYRA)    standing still builds heat: more damage, faster Dash,
@@ -15,7 +15,7 @@ import {
   ASTERIA_WORLD_CHOICE, FERRUM_WORLD_ID, PYRA_WORLD_ID, type PlayableWorld,
 } from "./ferrumWorld";
 
-export type WorldLawId = "NONE" | "ORBIT" | "CONVEYOR" | "HEAT";
+export type WorldLawId = "NONE" | "GRAVITY" | "CONVEYOR" | "HEAT";
 
 export interface GravityWell { x: number; y: number; radius: number; spin: 1 | -1 }
 export interface ConveyorBelt { y: number; half: number; direction: 1 | -1 }
@@ -27,7 +27,7 @@ export type VentPhase = "WARN" | "ERUPT";
 export interface LavaVent { x: number; y: number; phase: VentPhase; remainingMs: number }
 
 export interface GroundStrike {
-  kind: "PRESS" | "VENT" | "HEAT_RING";
+  kind: "PRESS" | "VENT" | "HEAT_RING" | "GAIA_BLOOM";
   x: number; y: number; halfWidth: number; halfHeight: number;
   /** Damage to one enemy: a floor plus a share of its maximum health. */
   damage: number; healthShare: number;
@@ -84,7 +84,7 @@ export const projectWorldLaw = (
   worldRunActive: boolean, world: PlayableWorld,
 ): WorldLawId => {
   if (!worldRunActive) return "NONE";
-  if (world === ASTERIA_WORLD_CHOICE) return "ORBIT";
+  if (world === ASTERIA_WORLD_CHOICE) return "GRAVITY";
   if (world === FERRUM_WORLD_ID) return "CONVEYOR";
   return world === PYRA_WORLD_ID ? "HEAT" : "NONE";
 };
@@ -110,7 +110,7 @@ export const createWorldLaw = (law: WorldLawId, sector: number): WorldLawState =
     presses: [], vents: [], ventTimerMs: VENT_INTERVAL_MS, heat: 0, hot: false,
     burnTimerMs: 0,
   };
-  if (law === "ORBIT") {
+  if (law === "GRAVITY") {
     const anchors = WELL_ANCHORS.map((anchor) => ({ anchor, order: next(state) }))
       .sort((a, b) => a.order - b.order);
     const count = sector <= 1 ? 1 : sector <= 4 ? 2 : 3;
@@ -145,7 +145,7 @@ const STILL: LawDrift = Object.freeze({ x: 0, y: 0 });
 export const projectLawDrift = (
   state: WorldLawState, x: number, y: number, isPlayer: boolean,
 ): LawDrift => {
-  if (state.law === "ORBIT") {
+  if (state.law === "GRAVITY") {
     for (const well of state.wells) {
       const dx = well.x - x;
       const dy = well.y - y;
@@ -185,7 +185,7 @@ export const projectBeltPower = (state: WorldLawState): number => {
 export const findSlingshotWell = (
   state: WorldLawState, x: number, y: number,
 ): GravityWell | null => {
-  if (state.law !== "ORBIT") return null;
+  if (state.law !== "GRAVITY") return null;
   for (const well of state.wells) {
     const dx = well.x - x;
     const dy = well.y - y;
@@ -233,7 +233,7 @@ export const stepWorldLaw = (state: WorldLawState, input: WorldLawInput): WorldL
   let shiftX = input.dashing ? 0 : drift.x * frames;
   let shiftY = input.dashing ? 0 : drift.y * frames;
 
-  if (state.law === "ORBIT") {
+  if (state.law === "GRAVITY") {
     const velocityX = input.inputX / frames;
     const velocityY = input.inputY / frames;
     const grip = 1 - Math.pow(0.9, frames);
@@ -373,7 +373,7 @@ type Bilingual = Readonly<Record<"es" | "en", string>>;
 export const WORLD_LAW_TEXT: Readonly<Record<Exclude<WorldLawId, "NONE">, {
   name: Bilingual; rule: Bilingual;
 }>> = {
-  ORBIT: {
+  GRAVITY: {
     name: { es: "Ley de gravedad", en: "Law of gravity" },
     rule: {
       es: "Los pozos te hacen orbitar. Tus disparos que los cruzan pegan 35% más.",

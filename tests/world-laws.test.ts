@@ -27,7 +27,7 @@ const run = (law: WorldLawState, ms: number, over: Partial<WorldLawInput> = {}) 
 };
 
 test("each world has its own law and the Campaign keeps the original rules", () => {
-  assert.equal(projectWorldLaw(true, ASTERIA_WORLD_CHOICE), "ORBIT");
+  assert.equal(projectWorldLaw(true, ASTERIA_WORLD_CHOICE), "GRAVITY");
   assert.equal(projectWorldLaw(true, FERRUM_WORLD_ID), "CONVEYOR");
   assert.equal(projectWorldLaw(true, PYRA_WORLD_ID), "HEAT");
   assert.equal(projectWorldLaw(false, PYRA_WORLD_ID), "NONE");
@@ -37,21 +37,21 @@ test("each world has its own law and the Campaign keeps the original rules", () 
 });
 
 test("a sector is laid out the same way on every replay", () => {
-  for (const law of ["ORBIT", "CONVEYOR", "HEAT"] as const) {
+  for (const law of ["GRAVITY", "CONVEYOR", "HEAT"] as const) {
     assert.deepEqual(createWorldLaw(law, 4), createWorldLaw(law, 4));
   }
-  assert.notDeepEqual(createWorldLaw("ORBIT", 4).wells, createWorldLaw("ORBIT", 5).wells);
+  assert.notDeepEqual(createWorldLaw("GRAVITY", 4).wells, createWorldLaw("GRAVITY", 5).wells);
 });
 
 test("ASTERIA: wells never open on the starting point and settle bodies into orbit", () => {
   for (let sector = 1; sector <= 40; sector += 1) {
-    const law = createWorldLaw("ORBIT", sector);
+    const law = createWorldLaw("GRAVITY", sector);
     assert.ok(law.wells.length >= 1 && law.wells.length <= 3);
     for (const well of law.wells) {
       assert.ok(Math.hypot(well.x - 800, well.y - 480) > well.radius + 20, `sector ${sector}`);
     }
   }
-  const law = createWorldLaw("ORBIT", 1);
+  const law = createWorldLaw("GRAVITY", 1);
   const well = law.wells[0];
   let x = well.x + 140, y = well.y;
   let turned = 0;
@@ -73,7 +73,7 @@ test("ASTERIA: wells never open on the starting point and settle bodies into orb
 });
 
 test("ASTERIA: the pilot can always fly out of a well", () => {
-  const law = createWorldLaw("ORBIT", 1);
+  const law = createWorldLaw("GRAVITY", 1);
   const well = law.wells[0];
   for (let heading = 0; heading < 8; heading += 1) {
     const angle = heading * Math.PI / 4;
@@ -89,7 +89,7 @@ test("ASTERIA: the pilot can always fly out of a well", () => {
 });
 
 test("ASTERIA: letting go glides to a stop instead of drifting forever", () => {
-  const law = createWorldLaw("ORBIT", 1);
+  const law = createWorldLaw("GRAVITY", 1);
   law.wells = [];
   for (let i = 0; i < 60; i += 1) stepWorldLaw(law, at({ inputX: 2.8 }));
   let glide = 0;

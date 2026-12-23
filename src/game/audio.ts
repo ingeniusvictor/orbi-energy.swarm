@@ -3,6 +3,8 @@ import {
   getAudioMixMultiplier,
   type AudioMixLane,
 } from "./audioMixPolicy";
+import { createOrchestra, type Orchestra } from "./swarmOrchestra";
+import type { Ensemble, ScoreIntensity, ScoreWorld } from "./swarmScore";
 
 // Procedural Audio Engine for ORBI ENERGY SWARM
 // Generates deep synth waves and retro sound effects on the fly using Web Audio API
@@ -11,9 +13,6 @@ let audioCtx: AudioContext | null = null;
 let isMuted = false;
 let musicEnabled = true;
 let soundEffectsEnabled = true;
-let currentBgmNode: OscillatorNode | null = null;
-let bgmTimer: NodeJS.Timeout | null = null;
-let bgmSequenceActive = false;
 let tacticalPriorityUntil = 0;
 
 const isTacticalPriorityActive = (
@@ -605,108 +604,51 @@ export const playCriticalHitSound = () => {
 };
 
 
-// --- BACKGROUND BGM SEQUENCER ---
+// --- BACKGROUND MUSIC: THE SWARM IS THE ORCHESTRA (ES-14E) ---
+// Same entry points as before; the score lives in swarmScore.ts and its
+// synthesizers in swarmOrchestra.ts. Still generated here, with no audio files.
+
+let orchestra: Orchestra | null = null;
+let musicWorld: ScoreWorld = "CAMPAIGN";
+let musicEnsemble: Ensemble = {};
+let liteMusic = false;
+let musicDuckTimer: ReturnType<typeof setInterval> | null = null;
 
 export const stopBgm = () => {
-  bgmSequenceActive = false;
-  if (bgmTimer) {
-    clearInterval(bgmTimer);
-    bgmTimer = null;
-  }
-  if (currentBgmNode) {
-    try {
-      currentBgmNode.stop();
-    } catch (e) {}
-    currentBgmNode = null;
-  }
+  if (musicDuckTimer) clearInterval(musicDuckTimer);
+  musicDuckTimer = null;
+  orchestra?.stop();
+  orchestra = null;
 };
 
-export const startBgm = (intensity: "EXPLORATION" | "HIGH_INTENSITY" | "BOSS") => {
+export const startBgm = (intensity: ScoreIntensity) => {
   const ctx = initAudio();
   if (!ctx || isMuted || !musicEnabled) return;
-
-  stopBgm();
-  bgmSequenceActive = true;
-
-  let tempo = 150; // ms per step
-  let notes: number[] = [];
-
-  if (intensity === "EXPLORATION") {
-    // Soft deep minor pentatonic bassline
-    notes = [110,164.81,196,220,164.81,146.83,130.81,164.81,110,146.83,196,246.94,220,196,146.83,130.81]; // original 16-step synthwave exploration theme
-    tempo = 320;
-  } else if (intensity === "HIGH_INTENSITY") {
-    // Fast intense sci-fi arpeggio
-    notes = [146.83,220,293.66,261.63,196,261.63,349.23,293.66,146.83,196,293.66,392,261.63,220,196,174.61]; // energetic 16-step lead
-    tempo = 180;
-  } else {
-    // Dark Boss progression
-    notes = [87.31,87.31,103.83,98,87.31,110,103.83,123.47,87.31,98,103.83,110,130.81,123.47,98,87.31]; // 16-step dramatic boss ostinato
-    tempo = 200;
+  // Already playing: the band changes mood on the next bar, without a cut.
+  if (orchestra) {
+    orchestra.setScene(musicWorld, intensity);
+    return;
   }
-
-  let index = 0;
-
-  const playStep = () => {
-    if (!bgmSequenceActive || isMuted) return;
-    const now = ctx.currentTime;
-    
-    const osc = ctx.createOscillator();
-    const filter = ctx.createBiquadFilter();
-    const gainNode = ctx.createGain();
-
-    const note = notes[index % notes.length];
-    
-    osc.type = intensity === "BOSS" ? "sawtooth" : "triangle";
-    osc.frequency.setValueAtTime(note, now);
-
-    // Apply quick frequency slide for techno filter feel
-    filter.type = "lowpass";
-    filter.frequency.setValueAtTime(intensity === "BOSS" ? 400 : 800, now);
-    filter.frequency.exponentialRampToValueAtTime(100, now + tempo / 1000);
-
-    const baseVolume =
-      intensity === "BOSS"
-        ? 0.04
-        : intensity === "HIGH_INTENSITY"
-          ? 0.03
-          : 0.05;
-    const volume = laneGain(
-      ctx,
-      baseVolume,
-      "BGM",
-    );
-    gainNode.gain.setValueAtTime(volume, now);
-    gainNode.gain.exponentialRampToValueAtTime(0.0001, now + (tempo / 1000) * 0.95);
-
-    osc.connect(filter);
-    filter.connect(gainNode);
-    gainNode.connect(ctx.destination);
-
-    // Soft atmospheric harmonic punctuates every fourth step. Independent
-    // hand-coded oscillator: no external audio file, licensing or network call.
-    if (index % 4 === 0) {
-      const harmonic = ctx.createOscillator();
-      const harmonicGain = ctx.createGain();
-      harmonic.type = "sine";
-      harmonic.frequency.setValueAtTime(note * (intensity === "BOSS" ? 1.5 : 2), now);
-      harmonicGain.gain.setValueAtTime(volume * .22, now);
-      harmonicGain.gain.exponentialRampToValueAtTime(.0001, now + tempo/1000*.85);
-      harmonic.connect(harmonicGain);
-      harmonicGain.connect(ctx.destination);
-      harmonic.start(now);
-      harmonic.stop(now + tempo/1000);
-    }
-
-    osc.start(now);
-    osc.stop(now + tempo / 1000);
-
-    index++;
-  };
-
-  playStep();
-  bgmTimer = setInterval(playStep, tempo);
+  const band = createOrchestra(ctx, musicWorld, intensity, musicEnsemble, liteMusic);
+  orchestra = band;
+  // Boss warnings always win over the music.
+  musicDuckTimer = setInterval(() => band.setLevel(laneGain(ctx, 1, "BGM")), 120);
 };
+
+export const setMusicWorld = (world: ScoreWorld, intensity: ScoreIntensity): void => {
+  if (world === musicWorld) return;
+  musicWorld = world;
+  orchestra?.setScene(world, intensity);
+};
+
+/** Who is in the swarm decides which instruments play. */
+export const setMusicEnsemble = (ensemble: Ensemble): void => {
+  musicEnsemble = ensemble;
+  orchestra?.setEnsemble(ensemble);
+};
+
+/** Low quality trades the hall reverb for two echoes. Applies on next start. */
+export const setLiteMusic = (lite: boolean): void => { liteMusic = lite; };
 
 // --- BOSS SPECIAL PROCEDURAL AUDIO LAYERS (PART 2/2) ---
 
