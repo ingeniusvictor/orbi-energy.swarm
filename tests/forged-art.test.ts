@@ -127,6 +127,8 @@ test("the scene renders at the size it is shown", () => {
 test("battlefield messages speak one language and never pile up", () => {
   assert.equal(localizeCombatText("CRITICAL", "es"), "CRÍTICO");
   assert.equal(localizeCombatText("CRITICAL", "en"), "CRITICAL");
+  assert.equal(localizeCombatText("WARNING: GRAVITY WELL", "es"), "CUIDADO: POZO DE GRAVEDAD");
+  assert.equal(localizeCombatText("WARNING: GRAVITY WELL", "en"), "WARNING: GRAVITY WELL");
   assert.equal(localizeCombatText("HUNTER WAVE INCOMING", "es"), "OLEADA CAZADORA EN CAMINO");
   assert.equal(localizeCombatText("GAIA SYNC 3/9", "es"), "SINCRONÍA GAIA 3/9");
   assert.equal(localizeCombatText("NUCLEO EXPUESTO", "en"), "CORE EXPOSED");

@@ -100,6 +100,9 @@ export const localizeCombatText = (text: string, language: string): string => {
       : core[2].replace("SIN SLOT", "NO SLOT").replace("MÁX", "MAX");
     return language === "es" ? `NÚCLEO ${core[1]}${rest}` : `${core[1]} CORE${rest}`;
   }
+  // "WARNING: GRAVITY WELL" carries the name of a boss attack.
+  const warning = /^WARNING: (.+)$/.exec(text);
+  if (warning && language === "es") return `CUIDADO: ${BOSS_ES_UPPER.get(warning[1]) ?? warning[1]}`;
   const source = language === "es" ? 0 : 1;
   const target = language === "es" ? 1 : 0;
   for (const pair of language === "es" ? FROM_EN : FROM_ES) {
@@ -208,6 +211,9 @@ const BOSS_ES: Readonly<Record<string, string>> = {
   "PHASE 3: QUANTUM CORE": "FASE 3: NÚCLEO CUÁNTICO",
   "PHASE 3: SINGULARITY CROWN": "FASE 3: CORONA SINGULAR",
 };
+
+const BOSS_ES_UPPER = new Map(Object.entries(BOSS_ES)
+  .map(([en, es]) => [en.toUpperCase(), es.toUpperCase()] as const));
 
 export const localizeBossText = (text: string, language: string): string =>
   language === "es" ? BOSS_ES[text] ?? text : text;
