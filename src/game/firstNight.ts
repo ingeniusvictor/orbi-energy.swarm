@@ -47,8 +47,8 @@ export const createFirstNight = (startSwarm: number): FirstNightState => ({
 /** Three lights around ENERGY, near enough to be seen in the dark. */
 export const placeFirstLights = (x: number, y: number): { x: number; y: number }[] =>
   [-0.35, Math.PI + 0.35, Math.PI / 2].map((angle, index) => ({
-    x: Math.max(60, Math.min(WORLD_WIDTH - 60, x + Math.cos(angle) * (index === 2 ? 175 : 225))),
-    y: Math.max(60, Math.min(WORLD_HEIGHT - 60, y + Math.sin(angle) * (index === 2 ? 150 : 170))),
+    x: Math.max(60, Math.min(WORLD_WIDTH - 60, x + Math.cos(angle) * (index === 2 ? 200 : 340))),
+    y: Math.max(60, Math.min(WORLD_HEIGHT - 60, y + Math.sin(angle) * (index === 2 ? 185 : 190))),
   }));
 
 /** Returns the beat that just began, if any. */
