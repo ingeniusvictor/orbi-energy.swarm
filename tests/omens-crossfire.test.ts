@@ -36,7 +36,7 @@ const WARNINGS: readonly [string, Partial<Enemy>, number][] = [
   ["spear", { type: EnemyType.SLAG_SPEAR, slagSpearAttack: { stage: "WARN", remainingMs: 575, lockedX: 600, lockedY: 400, lockedAngle: 0, cycle: 0 } as never }, 1],
   ["skater", { type: EnemyType.EMBER_SKATER, emberSkaterAttack: { stage: "WARNING", remainingMs: 540, lockedX: 600, lockedY: 400, side: 1, cycle: 0 } as never }, 1],
   ["elite", { type: EnemyType.BLACKOUT_ELITE, chargeTimer: 42, vx: 6, vy: 0 }, 1],
-  ["rift", { type: EnemyType.RIFT_HUNTER, lockMs: RIFT_LOCK_MS / 2, lockAngle: 0 }, 1],
+  ["rift", { type: EnemyType.RIFT_HUNTER, lockMs: RIFT_LOCK_MS / 2, lockAngle: 0, speed: 1.8 }, 1],
 ];
 
 test("sixteen different enemies announce their attack in the same few shapes", () => {
