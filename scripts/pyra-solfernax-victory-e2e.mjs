@@ -161,7 +161,8 @@ await mkdir(out,{recursive:true});
 try{
  await serve();
  browser=await chromium.launch({headless:true,args:[
-   "--disable-dev-shm-usage","--use-gl=angle",
+   // Without a GPU, plain CPU raster is the cheap way to draw the 2D battle.
+   "--disable-dev-shm-usage","--disable-accelerated-2d-canvas","--use-gl=angle",
    "--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
  // Independent contexts, one per core: both must pass, and both report.
  const outcomes=await Promise.allSettled([
