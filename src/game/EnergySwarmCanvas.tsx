@@ -402,17 +402,9 @@ export function drawSwarmRoster(
     const recoilMod = isNear ? 1.0 : 0.5;
     ctx.translate(member.x + rx * recoilMod, member.y + ry * recoilMod);
 
-    // EV-F07: one cached, transparent E8 sprite at ≤28 world units.
-    // Loading/error/non-E8/fusions keep the original Canvas2D member, unchanged.
-    // No new entity, collision box, attack effect or game progression mutation.
-    if (drawEvo8Lot1Sprite(ctx, member, flashProfile.friendlyWhiteFlashStrength,
-      member.flashTicks ?? 0)) {
-      ctx.restore();
-      return;
-    }
-
     // ES-14C: the modelled ORBI of the cover. Everything below this block is
-    // the historical vector member, still used until the art has loaded.
+    // the historical member, still used until the art has loaded. It also covers
+    // E8: the Lote 1 SVGs are provisional and read thinner than a modelled E7.
     if (isForgedOrbiReady(member.energyId)) {
       const wings = getEvo8WingCount(member.level);
       if (wings > 0) drawEnergyFins(ctx, wings, member.color, time, idx);
@@ -433,6 +425,15 @@ export function drawSwarmRoster(
         ctx.textAlign = "center";
         ctx.fillText(`${getActiveLanguage() === "es" ? "N" : "L"}${member.level}`, 0, 20);
       }
+      ctx.restore();
+      return;
+    }
+
+    // EV-F07: one cached, transparent E8 sprite at ≤28 world units.
+    // Loading/error/non-E8/fusions keep the original Canvas2D member, unchanged.
+    // No new entity, collision box, attack effect or game progression mutation.
+    if (drawEvo8Lot1Sprite(ctx, member, flashProfile.friendlyWhiteFlashStrength,
+      member.flashTicks ?? 0)) {
       ctx.restore();
       return;
     }
