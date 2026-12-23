@@ -24,6 +24,13 @@ async function startServer() {
   for(let i=0;i<120;i++) {try{if((await fetch(url)).ok)return;}catch{} await sleep(250);}
   throw Error("Vite startup: " + logs.slice(-1400));
 }
+/** Keep a REAL press going until ENERGY answers. Fixed presses were too short on
+ * a busy software-GPU runner, which may simulate only a few ticks in that time.
+ * It never fails by itself: each caller still asserts its exact displacement. */
+const holdUntilRise=(page,from,units)=>page.waitForFunction(([y,n])=>Number(
+  document.querySelector('[data-testid="ux15-physical-qa"]')?.dataset.playerLocalY)<y-n-3,
+  [from,units],{timeout:9000}).catch(()=>{});
+
 async function shot(page,name) {
   const path=join(output,name+".png");
   await page.screenshot({path,animations:"disabled",fullPage:false});
@@ -584,6 +591,7 @@ async function runPhysicalRouteQa(name,width,height,touch){
       await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",
         touchPoints:[{x:startX+90,y:touchY-80}]});
       await page.waitForTimeout(650);
+      await holdUntilRise(page,startY,15);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       if(Number(await lab.getAttribute("data-player-local-y"))>=startY-15){
         const altX=bounds.x+bounds.width*.4,altY=bounds.y+bounds.height*.8;
@@ -593,12 +601,14 @@ async function runPhysicalRouteQa(name,width,height,touch){
         await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",
           touchPoints:[{x:altX+55,y:altY-65}]});
         await page.waitForTimeout(730);
+        await holdUntilRise(page,startY,15);
         await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       }
       await cdp.detach();
     }else{
       await page.keyboard.down("w");
       await page.waitForTimeout(520);
+      await holdUntilRise(page,startY,15);
       await page.keyboard.up("w");
     }
     await page.waitForFunction((y)=>Number(document.querySelector(
@@ -697,12 +707,6 @@ async function runDynamicRouteQa(name,width,height,touch){
     check(Number(await lab.getAttribute("data-c3b-active-shots"))<=24,
       name+": shot cap exceeded");
     const startY=Number(await lab.getAttribute("data-player-local-y"));
-    // Hold the REAL input until ENERGY answers, not for a fixed 550 ms: a busy
-    // software-GPU runner may simulate only a few ticks in that time. The
-    // displacement asserted below stays exactly the same.
-    const holdUntilRise=()=>page.waitForFunction(y=>Number(document.querySelector(
-      '[data-testid="ux15-physical-qa"]')?.dataset.playerLocalY)<y-15,
-      startY,{timeout:9000}).catch(()=>{});
     if(touch){
       await page.getByTestId("ux15-physical-canvas").scrollIntoViewIfNeeded();
       const bounds=await page.getByTestId("ux15-physical-canvas").boundingBox();
@@ -713,12 +717,14 @@ async function runDynamicRouteQa(name,width,height,touch){
       // Allow the actual touch pointer to become captured before dragging.
       await page.waitForTimeout(160);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:x+90,y:y-95}]});
-      await holdUntilRise();
+      await page.waitForTimeout(550);
+      await holdUntilRise(page,startY,15);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       await cdp.detach();
     }else{
       await page.keyboard.down("w");
-      await holdUntilRise();
+      await page.waitForTimeout(550);
+      await holdUntilRise(page,startY,15);
       await page.keyboard.up("w");
     }
     await page.waitForFunction(y=>Number(document.querySelector(
@@ -804,6 +810,7 @@ async function runRouteCombatBridgeQa(name,width,height,touch){
       await page.waitForTimeout(160);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:x+90,y:y-120}]});
       await page.waitForTimeout(650);
+      await holdUntilRise(page,initialY,12);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       // If the first native gesture was lost under concurrent Chromium GLB
       // rendering, repeat a second REAL touch movement; do not fake telemetry
@@ -814,12 +821,14 @@ async function runRouteCombatBridgeQa(name,width,height,touch){
         await page.waitForTimeout(160);
         await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:ax+45,y:ay-75}]});
         await page.waitForTimeout(750);
+        await holdUntilRise(page,initialY,12);
         await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       }
       await cdp.detach();
     }else{
       await page.keyboard.down("w");
       await page.waitForTimeout(650);
+      await holdUntilRise(page,initialY,12);
       await page.keyboard.up("w");
     }
     await page.waitForFunction(y=>Number(document.querySelector(
@@ -894,6 +903,7 @@ async function runCanonicalOrbiRouteQa(name,width,height,touch){
       await page.waitForTimeout(150);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:x+95,y:y-100}]});
       await page.waitForTimeout(650);
+      await holdUntilRise(page,startY,12);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       // A physical movement is still compulsory: retry the actual native
       // gesture when browser GLB compositing missed the initial touch-start.
@@ -903,12 +913,14 @@ async function runCanonicalOrbiRouteQa(name,width,height,touch){
         await page.waitForTimeout(180);
         await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:ax+45,y:ay-75}]});
         await page.waitForTimeout(750);
+        await holdUntilRise(page,startY,12);
         await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       }
       await cdp.detach();
     }else{
       await page.keyboard.down("w");
       await page.waitForTimeout(650);
+      await holdUntilRise(page,startY,12);
       await page.keyboard.up("w");
     }
     await page.waitForFunction(start=>Number(document.querySelector(
@@ -981,11 +993,13 @@ async function runRouteOrbiImpactQa(name,width,height,touch){
       await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x,y}]});
       await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:x+85,y:y-105}]});
       await page.waitForTimeout(650);
+      await holdUntilRise(page,beforeY,12);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       await cdp.detach();
     }else{
       await page.keyboard.down("w");
       await page.waitForTimeout(650);
+      await holdUntilRise(page,beforeY,12);
       await page.keyboard.up("w");
     }
     await page.waitForFunction(y=>Number(document.querySelector(
@@ -1075,6 +1089,7 @@ async function runRouteOverdriveQa(name,width,height,touch){
       await page.waitForTimeout(120);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:x+90,y:y-100}]});
       await page.waitForTimeout(650);
+      await holdUntilRise(page,initialY,12);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       // A real native second attempt is preferable to falsely accepting a
       // zero-displacement mobile gesture if a render frame was dropped.
@@ -1086,12 +1101,14 @@ async function runRouteOverdriveQa(name,width,height,touch){
         await page.waitForTimeout(140);
         await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:altX+45,y:altY-75}]});
         await page.waitForTimeout(750);
+        await holdUntilRise(page,initialY,12);
         await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       }
       await cdp.detach();
     }else{
       await page.keyboard.down("w");
       await page.waitForTimeout(550);
+      await holdUntilRise(page,initialY,12);
       await page.keyboard.up("w");
     }
     await page.waitForFunction(y=>Number(document.querySelector(
@@ -1179,6 +1196,7 @@ async function runRouteConvergenceQa(name,width,height,touch){
       await page.waitForTimeout(120);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:x+95,y:y-105}]});
       await page.waitForTimeout(650);
+      await holdUntilRise(page,initialY,12);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       if(Number(await lab.getAttribute("data-player-local-y"))>=initialY-12){
         const altX=bounds.x+bounds.width*.35,altY=bounds.y+bounds.height*.8;
@@ -1188,12 +1206,14 @@ async function runRouteConvergenceQa(name,width,height,touch){
         await page.waitForTimeout(140);
         await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:altX+45,y:altY-75}]});
         await page.waitForTimeout(750);
+        await holdUntilRise(page,initialY,12);
         await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       }
       await cdp.detach();
     }else{
       await page.keyboard.down("w");
       await page.waitForTimeout(550);
+      await holdUntilRise(page,initialY,12);
       await page.keyboard.up("w");
     }
     await page.waitForFunction(y=>Number(document.querySelector(
@@ -1275,6 +1295,7 @@ async function runRouteCampaignWave1Qa(name,width,height,touch){
       await page.waitForTimeout(140);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:x+55,y:y-95}]});
       await page.waitForTimeout(700);
+      await holdUntilRise(page,startY,12);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       if(Number(await lab.getAttribute("data-player-local-y"))>=startY-12){
         const ax=bounds.x+bounds.width*.45,ay=bounds.y+bounds.height*.75;
@@ -1282,12 +1303,14 @@ async function runRouteCampaignWave1Qa(name,width,height,touch){
         await page.waitForTimeout(160);
         await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:ax+45,y:ay-75}]});
         await page.waitForTimeout(750);
+        await holdUntilRise(page,startY,12);
         await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       }
       await cdp.detach();
     }else{
       await page.keyboard.down("w");
       await page.waitForTimeout(650);
+      await holdUntilRise(page,startY,12);
       await page.keyboard.up("w");
     }
     await page.waitForFunction(y=>Number(document.querySelector(
@@ -1371,6 +1394,7 @@ async function runPhysicalParasiteDriftQa(name,width,height,touch){
    await page.waitForTimeout(140);
    await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:x+55,y:y-100}]});
    await page.waitForTimeout(700);
+   await holdUntilRise(page,preY,12);
    await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
    if(Number(await lab.getAttribute("data-player-local-y"))>=preY-12){
     const ax=bounds.x+bounds.width*.45,ay=bounds.y+bounds.height*.75;
@@ -1378,12 +1402,14 @@ async function runPhysicalParasiteDriftQa(name,width,height,touch){
     await page.waitForTimeout(150);
     await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:ax+45,y:ay-85}]});
     await page.waitForTimeout(750);
+    await holdUntilRise(page,preY,12);
     await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
    }
    await cdp.detach();
   }else{
    await page.keyboard.down("w");
    await page.waitForTimeout(650);
+   await holdUntilRise(page,preY,12);
    await page.keyboard.up("w");
   }
   await page.waitForFunction(y=>Number(document.querySelector(
@@ -1461,6 +1487,7 @@ async function runPhysicalEliteQa(name,width,height,touch){
     await page.waitForTimeout(160);
     await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:x+45,y:y-65}]});
     await page.waitForTimeout(650);
+    await holdUntilRise(page,startY,12);
     await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
     if(Number(await lab.getAttribute("data-player-local-y"))>=startY-12){
       const xx=rect.x+rect.width*.45,yy=rect.y+rect.height*.75;
@@ -1468,12 +1495,14 @@ async function runPhysicalEliteQa(name,width,height,touch){
       await page.waitForTimeout(150);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:xx+45,y:yy-75}]});
       await page.waitForTimeout(750);
+      await holdUntilRise(page,startY,12);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
     }
     await cdp.detach();
   }else{
     await page.keyboard.down("w");
     await page.waitForTimeout(650);
+    await holdUntilRise(page,startY,12);
     await page.keyboard.up("w");
   }
   await page.waitForFunction(y=>Number(document.querySelector(
