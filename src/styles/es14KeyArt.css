@@ -19,7 +19,6 @@
 @media (min-height:700px) {
   .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode-art {flex:1 1 62%;}
   .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode-body {flex:0 1 auto;min-height:38%;}
-  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode--route .orbi-ux10c-mode-art {flex-basis:50%;}
 }
 .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode-start.orbi-es14-world {
   justify-content:flex-start;gap:9px;margin-top:0;padding:6px 12px;text-align:left;
@@ -43,6 +42,12 @@
 }
 @media (min-height:700px) {
   .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode-start.orbi-es14-world {min-height:64px;}
+}
+/* The route card lists three worlds: its text keeps full height and the art takes what is left. */
+@media (min-height:521px) {
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode--route .orbi-ux10c-mode-art {flex:1 1 0;}
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode--route .orbi-ux10c-mode-body {flex:0 0 auto;}
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode--route .orbi-ux10c-mode-body p {flex:0 0 auto;}
 }
 /* Phones in landscape: three worlds need the height more than the art does. */
 @media (orientation:landscape) and (max-height:520px) {
