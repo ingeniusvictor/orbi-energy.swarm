@@ -697,19 +697,28 @@ async function runDynamicRouteQa(name,width,height,touch){
     check(Number(await lab.getAttribute("data-c3b-active-shots"))<=24,
       name+": shot cap exceeded");
     const startY=Number(await lab.getAttribute("data-player-local-y"));
+    // Hold the REAL input until ENERGY answers, not for a fixed 550 ms: a busy
+    // software-GPU runner may simulate only a few ticks in that time. The
+    // displacement asserted below stays exactly the same.
+    const holdUntilRise=()=>page.waitForFunction(y=>Number(document.querySelector(
+      '[data-testid="ux15-physical-qa"]')?.dataset.playerLocalY)<y-15,
+      startY,{timeout:9000}).catch(()=>{});
     if(touch){
+      await page.getByTestId("ux15-physical-canvas").scrollIntoViewIfNeeded();
       const bounds=await page.getByTestId("ux15-physical-canvas").boundingBox();
       check(Boolean(bounds),name+": missing touch canvas");
       const cdp=await context.newCDPSession(page);
       const x=bounds.x+bounds.width*.5,y=bounds.y+bounds.height*.6;
       await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x,y}]});
+      // Allow the actual touch pointer to become captured before dragging.
+      await page.waitForTimeout(160);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:x+90,y:y-95}]});
-      await page.waitForTimeout(550);
+      await holdUntilRise();
       await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       await cdp.detach();
     }else{
       await page.keyboard.down("w");
-      await page.waitForTimeout(550);
+      await holdUntilRise();
       await page.keyboard.up("w");
     }
     await page.waitForFunction(y=>Number(document.querySelector(
