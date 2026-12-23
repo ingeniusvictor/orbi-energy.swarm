@@ -10,6 +10,7 @@
  *   npm run sim -- --mode=mortal                 bot can die (difficulty)
  *   npm run sim -- --until=16                    continue into Infinite
  *   npm run sim -- --world=INFINITE --until=21   direct Infinite start
+ *   npm run sim -- --tactical                    bot puts enemies in each other's line
  *
  * Needs Chromium through Playwright: `npm install --no-save playwright`.
  * ORBI_CHROME_PATH can point to an installed Chrome.
@@ -32,7 +33,8 @@ if (unknown.length) throw new Error(`Unknown world: ${unknown.join(", ")}`);
 const runs = Math.max(1, Number(args.runs ?? 3));
 const mortal = args.mode === "mortal";
 const until = Math.max(worlds.includes("INFINITE") ? 12 : 10, Number(args.until ?? 10));
-const formation = args.formation ?? "LINE";
+const tactical = args.tactical === "true";
+const formation = args.formation ?? (tactical ? "DELTA" : "LINE");
 const port = Number(args.port ?? 4310);
 const maxMinutes = Number(args.minutes ?? (until > 10 ? 60 : 20));
 
@@ -64,7 +66,7 @@ const CLOCK = () => {
 };
 
 /** Plain steering: dodge, chase energy, stay in range of bosses. */
-const BOT = ({ world, formation, mortal }) => {
+const BOT = ({ world, formation, mortal, tactical = false }) => {
   const sim = () => window.__ORBI_SIM__;
   window.__ORBI_SIM_SKIP_RENDER__ = true;
   window.__simManual();
@@ -134,6 +136,21 @@ const BOT = ({ world, formation, mortal }) => {
       }
       for (const shot of game.projectilesRef.current) {
         if (!shot.fromPlayer && shot.life > 0) push(shot.x, shot.y, 90, 3);
+      }
+      if (tactical) {
+        // Whoever is about to strike should have a comrade in the way.
+        const aim = game.collectOmens().filter((omen) => !omen.active)
+          .sort((a, b) => b.progress - a.progress)[0];
+        const shield = aim && game.enemiesRef.current
+          .filter((enemy) => !enemy.isDead && !enemy.isBoss && enemy.id !== aim.sourceId)
+          .sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y))[0];
+        if (shield && Math.hypot(shield.x - player.x, shield.y - player.y) < 330) {
+          const lx = shield.x - aim.x, ly = shield.y - aim.y, l = Math.hypot(lx, ly) || 1;
+          const dx = shield.x + lx / l * 105 - player.x, dy = shield.y + ly / l * 105 - player.y;
+          const d = Math.hypot(dx, dy) || 1;
+          if (d > 14) { ax += (dx / d) * 2; ay += (dy / d) * 2; }
+          if (Math.hypot(shield.x - player.x, shield.y - player.y) < 90) game.handleDashActivation();
+        }
       }
       // World laws: step off announced presses and vents, vent heat in time.
       const law = game.worldLawRef.current;
@@ -252,7 +269,7 @@ try {
     await page.goto(url, { waitUntil: "load" });
     await page.waitForFunction(() => window.__ORBI_SIM__);
     await page.waitForTimeout(300);
-    await page.evaluate(BOT, { world, formation, mortal });
+    await page.evaluate(BOT, { world, formation, mortal, tactical });
     await page.waitForTimeout(120);
     let outcome = "timeout";
     for (;;) {
@@ -286,6 +303,7 @@ try {
         upgrades: { ...game.activeRunUpgradesRef.current },
         raiders: { ...game.raiderTallyRef.current },
         lawsTamed: game.lawsTamedRef.current,
+        crossfire: { ...game.crossfireTallyRef.current },
         missions: log.missions,
         routes: log.gate ?? {},
         bossLeftArena: log.bossOut, minShield: log.minShield, sectors: log.sectors, enemies: log.enemies,
@@ -295,7 +313,7 @@ try {
     console.log(`${world.padEnd(9)} #${index + 1} ${outcome.padEnd(10)} ` +
       `${summary.seconds}s kills=${summary.kills} swarm=${summary.swarm} ` +
       `maxLevel=E${summary.maxLevel} raiders=${Object.values(summary.raiders).join("/")} ` +
-      `tamed=${summary.lawsTamed} missions=${Object.values(summary.missions ?? {}).filter((m) => m.endsWith("DONE")).length}/${Object.keys(summary.missions ?? {}).length}` +
+      `tamed=${summary.lawsTamed} crossfire=${summary.crossfire.hits}/${summary.crossfire.kills} missions=${Object.values(summary.missions ?? {}).filter((m) => m.endsWith("DONE")).length}/${Object.keys(summary.missions ?? {}).length}` +
       `${summary.bossLeftArena ? ` BOSS-LEFT-ARENA ${JSON.stringify(summary.bossLeftArena)}` : ""}` +
       `${errors.length ? ` errors=${errors.length}` : ""}`);
     await context.close();

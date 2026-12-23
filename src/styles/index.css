@@ -1647,6 +1647,13 @@ body {
   min-width: 0;
 }
 
+.orbi-boss-next-attack {
+  color: #fecdd3;
+  font-size: 0.86em;
+  letter-spacing: 0.04em;
+  opacity: 0.9;
+}
+
 .orbi-boss-counter-hint {
   color: rgba(203, 213, 225, 0.86);
   font-size: 0.52rem;

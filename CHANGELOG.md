@@ -14,6 +14,18 @@ channels remain explicit until their certification gates are satisfied.
 - Una energía afín carga casi el doble de rápido: MAGNE o QUANTUM, KINETRIX o MAGNE, TERMO o ATON.
 - Al terminar, la ley vuelve exactamente a donde estaba. Sin cargarla, nada cambia.
 
+### Presagio: un solo lenguaje para el peligro
+- Dieciséis enemigos y los siete ataques compartidos de los jefes se anuncian en el suelo igual: rojo, con la forma exacta del golpe y un relleno que se completa cuando cae.
+- El rayo, el barrido, el pulso y los carriles del Devorador ahora se ven mientras hacen daño; antes solo había partículas. En el barrido, la única zona segura es verde azulada.
+- El jefe dice también qué ataque viene luego.
+- El Cazador de Grieta se detiene y muestra su línea antes de saltar.
+- Nunca hay más de doce avisos: primero los que te van a tocar.
+
+### Fuego cruzado
+- Un enemigo empujado, atraído o arrastrado queda descolocado un segundo, con un aro dorado roto: en ese momento los ataques de sus compañeros también lo hieren.
+- Descolocan AERO, KINETRIX, MAGNE, las reacciones que empujan o atraen, la formación Delta, una ley domada y el Dash, que ahora aparta a quien atraviesas.
+- Da puntos y resonancia. Los jefes no se descolocan.
+
 ## Sin publicar — ES-15
 
 ### Misiones

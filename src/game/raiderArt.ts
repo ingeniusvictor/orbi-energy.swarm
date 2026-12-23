@@ -240,9 +240,9 @@ const drawEcho = (
     const reach = ECHO_DASH_SPEED * (ECHO_DASH_MS / 16.6) + 26;
     ctx.save();
     ctx.rotate(Math.atan2(state.dashY, state.dashX));
-    ctx.fillStyle = `rgba(255,47,125,${0.12 + charge * 0.2})`;
+    ctx.fillStyle = `rgba(255,72,92,${0.12 + charge * 0.2})`;
     ctx.fillRect(0, -26, reach, 52);
-    ctx.strokeStyle = "#ff5c9a";
+    ctx.strokeStyle = "#ff485c";
     ctx.lineWidth = 2;
     ctx.strokeRect(0, -26, reach, 52);
     ctx.fillStyle = "rgba(255,150,190,0.4)";

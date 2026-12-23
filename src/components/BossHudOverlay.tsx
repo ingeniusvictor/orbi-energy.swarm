@@ -22,6 +22,8 @@ interface BossHudOverlayProps {
   bossIntroTime: number | null;
   bossTransitionName: string | null;
   bossAttackName: string | null;
+  /** Only bosses that choose among several attacks announce the following one. */
+  bossNextAttackName?: string | null;
   bossShieldNodes: number;
   isCoreExposed: boolean;
   bossLabelsMode: BossLabelsMode;
@@ -54,6 +56,7 @@ export const BossHudOverlay: React.FC<BossHudOverlayProps> = ({
   bossIntroTime,
   bossTransitionName,
   bossAttackName,
+  bossNextAttackName = null,
   bossShieldNodes,
   isCoreExposed,
   bossLabelsMode,
@@ -209,6 +212,11 @@ export const BossHudOverlay: React.FC<BossHudOverlayProps> = ({
               {counterHint && (
                 <span className="orbi-boss-counter-hint">
                   {language === "es" ? "RESPUESTA" : "COUNTER"}: {counterHint}
+                </span>
+              )}
+              {bossNextAttackName && (
+                <span className="orbi-boss-next-attack">
+                  {es ? "LUEGO" : "THEN"}: {localizeBossText(bossNextAttackName, language)}
                 </span>
               )}
             </div>

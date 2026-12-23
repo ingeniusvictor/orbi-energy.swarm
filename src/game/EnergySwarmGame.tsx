@@ -298,6 +298,12 @@ import {
   stepCartographer, stepCorrupt, stepThief, THIEF_MIN_SWARM,
   type RaiderKind, type RaiderVisit,
 } from "./swarmRaiders";
+import {
+  canCatchCrossfire, CROSSFIRE_COOLDOWN_MS, CROSSFIRE_RESONANCE, CROSSFIRE_SCORE, displace,
+  DISPLACING_PUSH, isDisplaced, projectCrossfireDamage, projectDashShove,
+} from "./crossfire";
+import { drawDisplacedMarks, drawOmens } from "./omenArt";
+import { isInsideOmen, isRushing, projectBossOmens, projectEnemyOmens, rankOmens, RIFT_LOCK_MS, type Omen } from "./omens";
 import { LAW_AFFINITY, projectTamingGoal } from "./lawTaming";
 import { drawLawTaming, drawLawTamingHint, TAMED_GOLD } from "./lawTamingArt";
 import { drawHeatGauge, drawWorldLawFloor, drawWorldLawOverlay } from "./worldLawArt";
@@ -615,6 +621,7 @@ export const EnergySwarmGame: React.FC = () => {
   const [bossMaxHp, setBossMaxHp] = useState(1500);
   const [bossPhase, setBossPhase] = useState(1);
   const [bossAttackName, setBossAttackName] = useState<string | null>(null);
+  const [bossNextAttackName, setBossNextAttackName] = useState<string | null>(null);
   const [bossShieldNodes, setBossShieldNodes] = useState<number>(0);
   const [isCoreExposed, setIsCoreExposed] = useState(false);
   const [bossIntroTime, setBossIntroTime] = useState<number | null>(null);
@@ -740,6 +747,7 @@ export const EnergySwarmGame: React.FC = () => {
   const bossIntroTimeRef = useRef<number | null>(null); // introduction remaining time
   const bossAttackTimerRef = useRef<number>(200); // initial delay before first attack
   const bossCurrentAttackRef = useRef<string | null>(null); // active/charging attack ID
+  const bossNextAttackRef = useRef<string | null>(null);
   const bossAttackTelegraphRef = useRef<number>(0); // charging ticker
   const bossAttackDurationRef = useRef<number>(0); // active action ticker
   const bossAttackAngleRef = useRef<number>(0); // sweep/rotation angle
@@ -2091,6 +2099,7 @@ export const EnergySwarmGame: React.FC = () => {
     discoveredReactionsRef.current = new Set();
     worldLawRef.current = createWorldLaw("NONE", 1);
     lawsTamedRef.current = 0;
+    crossfireTallyRef.current = { hits: 0, kills: 0 };
     groundStrikesRef.current = [];
     gaiaMomentMsRef.current = 0;
     echoRecordRef.current = scoreAttackActivationRef.current ? null : loadEchoRecord();
@@ -2162,7 +2171,11 @@ export const EnergySwarmGame: React.FC = () => {
     setBossHp(BLACKOUT_DEVOURER_CANON.maxHealth);
     setBossMaxHp(BLACKOUT_DEVOURER_CANON.maxHealth);
     setBossPhase(1);
+    bossNextAttackRef.current = null;
+    setBossNextAttackName(null);
     setBossAttackName(null);
+    bossNextAttackRef.current = null;
+    setBossNextAttackName(null);
     setBossShieldNodes(0);
     setIsCoreExposed(false);
     setBossIntroTime(null);
@@ -2445,6 +2458,7 @@ export const EnergySwarmGame: React.FC = () => {
   const discoveredReactionsRef = useRef<Set<EnergyReactionId>>(new Set());
   const worldLawRef = useRef(createWorldLaw("NONE", 1));
   const groundStrikesRef = useRef<GroundStrike[]>([]);
+  const crossfireTallyRef = useRef({ hits: 0, kills: 0 });
   /** Laws tamed in this run: the hint beside each object stops after the first. */
   const lawsTamedRef = useRef(0);
   const raiderPlanRef = useRef<{ sector: number; clockMs: number; visits: RaiderVisit[] }>({
@@ -5034,44 +5048,16 @@ export const EnergySwarmGame: React.FC = () => {
       bossAttackTimerRef.current -=
         delta * bossAttackRateMultiplier;
       if (bossAttackTimerRef.current <= 0) {
-        const possibleAttacks = BLACKOUT_DEVOURER_CANON.attacks.filter(
-          (a) => a.minimumPhase <= (boss.bossPhase || 1) && !bossLastAttacksRef.current.includes(a.id)
-        );
-        if (possibleAttacks.length > 0) {
-          const totalWeight = possibleAttacks.reduce(
-            (sum, a) =>
-              sum +
-              getBossChassisAttackWeight(
-                boss.bossChassis,
-                a.id,
-                getInfiniteBossAttackWeight(
-                  boss.infiniteBossIdentity,
-                  a.id,
-                  a.weight,
-                ),
-              ),
-            0,
-          );
-          let roll = Math.random() * totalWeight;
-          let chosen = possibleAttacks[0];
-          for (let i = 0; i < possibleAttacks.length; i++) {
-            roll -= getBossChassisAttackWeight(
-              boss.bossChassis,
-              possibleAttacks[i].id,
-              getInfiniteBossAttackWeight(
-                boss.infiniteBossIdentity,
-                possibleAttacks[i].id,
-                possibleAttacks[i].weight,
-              ),
-            );
-            if (roll <= 0) {
-              chosen = possibleAttacks[i];
-              break;
-            }
-          }
-
+        const planned = BLACKOUT_DEVOURER_CANON.attacks.find((a) =>
+          a.id === bossNextAttackRef.current && a.minimumPhase <= (boss.bossPhase || 1));
+        const chosen = planned ?? pickBossAttack(boss, bossLastAttacksRef.current);
+        if (chosen) {
           bossCurrentAttackRef.current = chosen.id;
           setBossAttackName(chosen.displayName);
+          // ES-16B: the next one is decided now, so the HUD can tell the truth.
+          const following = pickBossAttack(boss, [...bossLastAttacksRef.current, chosen.id].slice(-2));
+          bossNextAttackRef.current = following?.id ?? null;
+          setBossNextAttackName(following?.displayName ?? null);
           bossAttackTelegraphRef.current = chosen.telegraphDuration;
           bossAttackDurationRef.current = chosen.id === "blackout_sweep" ? 5000 : (chosen.id === "rotating_eclipse_lanes" ? 6000 : 3000);
           bossAttackAngleRef.current = Math.atan2(playerPosRef.current.y - boss.y, playerPosRef.current.x - boss.x);
@@ -5140,6 +5126,45 @@ export const EnergySwarmGame: React.FC = () => {
         }
       }
     }
+  };
+
+  /** Weighted choice among the attacks of this phase, never repeating the last two. */
+  const pickBossAttack = (boss: Enemy, recent: readonly string[]) => {
+    const possibleAttacks = BLACKOUT_DEVOURER_CANON.attacks.filter(
+      (a) => a.minimumPhase <= (boss.bossPhase || 1) && !recent.includes(a.id)
+    );
+    const totalWeight = possibleAttacks.reduce(
+      (sum, a) =>
+        sum +
+        getBossChassisAttackWeight(
+          boss.bossChassis,
+          a.id,
+          getInfiniteBossAttackWeight(
+            boss.infiniteBossIdentity,
+            a.id,
+            a.weight,
+          ),
+        ),
+      0,
+    );
+    let roll = Math.random() * totalWeight;
+    let chosen = possibleAttacks[0];
+    for (let i = 0; i < possibleAttacks.length; i++) {
+      roll -= getBossChassisAttackWeight(
+        boss.bossChassis,
+        possibleAttacks[i].id,
+        getInfiniteBossAttackWeight(
+          boss.infiniteBossIdentity,
+          possibleAttacks[i].id,
+          possibleAttacks[i].weight,
+        ),
+      );
+      if (roll <= 0) {
+        chosen = possibleAttacks[i];
+        break;
+      }
+    }
+    return chosen;
   };
 
   const executeBossAttackTicks = (boss: Enemy, delta: number) => {
@@ -6314,6 +6339,9 @@ export const EnergySwarmGame: React.FC = () => {
       delta,
       dashStep?.activeDuringFrame === true,
     );
+    if (dashStep?.activeDuringFrame) {
+      shoveWithDash(preMotionX, preMotionY, dashState.activeUntilMs);
+    }
     updateWorldLaw(
       delta,
       playerPosRef.current.x - preMotionX,
@@ -6901,7 +6929,7 @@ export const EnergySwarmGame: React.FC = () => {
               projectilesRef.current.push({
                 id:Math.random().toString(),x:meteor.x,y:meteor.y,
                 vx:meteor.vx,vy:meteor.vy,damage:SERAPH_METEOR_DAMAGE,
-                color:"#fbbf24",size:8,fromPlayer:false,
+                color:"#fbbf24",size:8,fromPlayer:false,sourceEnemyId:enemy.id,
                 life:SERAPH_METEOR_LIFE_MS,maxLife:SERAPH_METEOR_LIFE_MS,
                 seraphMeteorCurveDirection:meteor.curveDirection,
                 seraphMeteorCurveRemainingMs:SERAPH_CURVE_MS,
@@ -6942,7 +6970,7 @@ export const EnergySwarmGame: React.FC = () => {
               projectilesRef.current.push({
                 id:Math.random().toString(),x:p.x,y:p.y,vx:p.vx,vy:p.vy,
                 damage:CINDERLING_CINDER_DAMAGE,color:"#facc15",size:4.2,
-                fromPlayer:false,life:CINDERLING_CINDER_LIFE_MS,
+                fromPlayer:false,sourceEnemyId:enemy.id,life:CINDERLING_CINDER_LIFE_MS,
                 maxLife:CINDERLING_CINDER_LIFE_MS,
               });
               hostileProjectileBudgetState.count++;
@@ -6975,7 +7003,7 @@ export const EnergySwarmGame: React.FC = () => {
             projectilesRef.current.push({
               id:Math.random().toString(),x:enemy.x,y:enemy.y,vx:0,vy:0,
               damage:DREDGER_TRAIL_DAMAGE,color:"#ea580c",size:16,
-              fromPlayer:false,life:DREDGER_TRAIL_LIFE_MS,
+              fromPlayer:false,sourceEnemyId:enemy.id,life:DREDGER_TRAIL_LIFE_MS,
               maxLife:DREDGER_TRAIL_LIFE_MS,
             });
             hostileProjectileBudgetState.count++;
@@ -7004,7 +7032,7 @@ export const EnergySwarmGame: React.FC = () => {
               vx:Math.cos(prior.lockedAngle)*SLAG_LANCE_SPEED,
               vy:Math.sin(prior.lockedAngle)*SLAG_LANCE_SPEED,
               damage:SLAG_LANCE_DAMAGE,color:"#fbbf24",size:7,
-              fromPlayer:false,life:SLAG_LANCE_LIFE_MS,
+              fromPlayer:false,sourceEnemyId:enemy.id,life:SLAG_LANCE_LIFE_MS,
               maxLife:SLAG_LANCE_LIFE_MS,
               slagSpearDistanceRemaining:SLAG_LANCE_DISTANCE,
             });
@@ -7033,7 +7061,7 @@ export const EnergySwarmGame: React.FC = () => {
               id:Math.random().toString(),
               x:previous.lockedX,y:previous.lockedY,vx:0,vy:0,
               damage:EMBER_PATCH_DAMAGE,color:"#fb923c",size:EMBER_PATCH_RADIUS,
-              fromPlayer:false,life:EMBER_PATCH_LIFE_MS,
+              fromPlayer:false,sourceEnemyId:enemy.id,life:EMBER_PATCH_LIFE_MS,
               maxLife:EMBER_PATCH_LIFE_MS,
             });
             hostileProjectileBudgetState.count++;
@@ -7103,7 +7131,7 @@ export const EnergySwarmGame: React.FC = () => {
             projectilesRef.current.push({
               id:Math.random().toString(),x:enemy.x,y:enemy.y,vx:0,vy:0,
               damage:ION_SAIL_TRAIL_DAMAGE,color:"#2dd4bf",size:6,
-              fromPlayer:false,life:ION_SAIL_TRAIL_LIFE_MS,
+              fromPlayer:false,sourceEnemyId:enemy.id,life:ION_SAIL_TRAIL_LIFE_MS,
               maxLife:ION_SAIL_TRAIL_LIFE_MS,
             });
             hostileProjectileBudgetState.count++;
@@ -7237,12 +7265,20 @@ export const EnergySwarmGame: React.FC = () => {
             enemy.chargeTimer = Math.max(0, (enemy.chargeTimer ?? 0) - delta);
             enemy.x += enemy.vx * (delta / 16.6);
             enemy.y += enemy.vy * (delta / 16.6);
+          } else if ((enemy.lockMs ?? 0) > 0) {
+            // ES-16B: it stops and shows its lane before leaping along it.
+            enemy.lockMs = Math.max(0, (enemy.lockMs ?? 0) - delta);
+            if (enemy.lockMs === 0) {
+              const dashScale = enemy.speed * 4.8;
+              enemy.vx = Math.cos(enemy.lockAngle ?? 0) * dashScale;
+              enemy.vy = Math.sin(enemy.lockAngle ?? 0) * dashScale;
+              enemy.chargeTimer = 420;
+              enemy.pulseCooldown = 150 + Math.random() * 70;
+            }
           } else if (enemy.pulseCooldown <= 0) {
-            const dashScale = enemy.speed * 4.8;
-            enemy.vx = (dx / dist) * dashScale;
-            enemy.vy = (dy / dist) * dashScale;
-            enemy.chargeTimer = 420;
-            enemy.pulseCooldown = 150 + Math.random() * 70;
+            enemy.lockMs = RIFT_LOCK_MS;
+            enemy.lockAngle = Math.atan2(dy, dx);
+            enemy.pulseCooldown = 1;
             addFloatingText("RIFT LOCK", enemy.x, enemy.y - 20, "#fb923c");
           } else {
             enemy.x += (dx / dist) * enemy.speed * 1.15 * (delta / 16.6);
@@ -7711,6 +7747,7 @@ export const EnergySwarmGame: React.FC = () => {
         }
       }
     }
+    resolveCrossfire();
     resolveGroundStrikes();
     updateFormationRepel();
     updateStragglers(delta, frameRuntimeProjection.enemyBudget);
@@ -8095,6 +8132,7 @@ export const EnergySwarmGame: React.FC = () => {
             color: "#f43f5e",
             size: enemy.isBoss ? 5 : 3.5,
             fromPlayer: false,
+            sourceEnemyId: enemy.id,
             life: 2500,
             maxLife: 2500
           };
@@ -8615,6 +8653,10 @@ export const EnergySwarmGame: React.FC = () => {
               enemy.size,
             );
 
+            if ((proj.pushMultiplier ?? 1) >= DISPLACING_PUSH && !proj.crossfire) {
+              displace(enemy, timeElapsedRef.current);
+            }
+
             // Signature-driven control effects. These reuse the collision
             // spatial index already built for this frame; no full enemy scan.
             if ((proj.slowDurationMs ?? 0) > 0) {
@@ -8644,6 +8686,7 @@ export const EnergySwarmGame: React.FC = () => {
                 const pullStrength = proj.magneticPullStrength ?? 0;
                 otherEnemy.x += (pullX / pullDistance) * pullStrength;
                 otherEnemy.y += (pullY / pullDistance) * pullStrength;
+                displace(otherEnemy, timeElapsedRef.current);
                 relocateSpatialIndexEntry(
                   enemyCollisionIndex,
                   order,
@@ -8688,6 +8731,7 @@ export const EnergySwarmGame: React.FC = () => {
                       const pushD = Math.hypot(pushX, pushY) || 1;
                       otherEnemy.x += (pushX / pushD) * energyReaction.push;
                       otherEnemy.y += (pushY / pushD) * energyReaction.push;
+                      displace(otherEnemy, timeElapsedRef.current);
                     }
                   }
 
@@ -8804,6 +8848,7 @@ export const EnergySwarmGame: React.FC = () => {
             // Check destruction of the directly-hit enemy
             if (enemy.health <= 0) {
               enemy.isDead = true;
+              if (proj.crossfire) crossfireTallyRef.current.kills += 1;
               runEnemiesDestroyedRef.current += 1;
               if (
                 enemy.milestoneKind === "MINIBOSS"
@@ -9767,6 +9812,9 @@ export const EnergySwarmGame: React.FC = () => {
         const grip = enemy.size > 20 ? 0.55 : 1;
         enemy.x += drift.x * grip * frames;
         enemy.y += drift.y * grip * frames;
+        if (law.taming.active && Math.abs(drift.x) + Math.abs(drift.y) > 2.2) {
+          displace(enemy, timeElapsedRef.current);
+        }
       }
       for (const resource of resourcesRef.current) {
         const drift = projectLawDrift(law, resource.x, resource.y, false);
@@ -9826,6 +9874,99 @@ export const EnergySwarmGame: React.FC = () => {
           break;
         case "TAME_ENDED": playShieldDeflectSound(); break;
         default: break;
+      }
+    }
+  };
+
+  // --- PRESAGIO AND CROSSFIRE (ES-16B) ---
+  /** Everything about to happen, boss included, in the shared language. */
+  const collectOmens = (): Omen[] => {
+    const omens: Omen[] = [];
+    for (const enemy of enemiesRef.current) {
+      omens.push(...projectEnemyOmens(enemy, playerPosRef.current));
+    }
+    const boss = bossRef.current;
+    if (boss && !boss.isDead && bossActiveRef.current) {
+      omens.push(...projectBossOmens({
+        attackId: bossCurrentAttackRef.current,
+        telegraphMs: bossAttackTelegraphRef.current,
+        telegraphTotalMs: BLACKOUT_DEVOURER_CANON.attacks.find(
+          (attack) => attack.id === bossCurrentAttackRef.current)?.telegraphDuration ?? 1200,
+        angle: bossAttackAngleRef.current, target: bossAttackTargetPosRef.current, boss,
+      }));
+    }
+    return omens;
+  };
+
+  /** The Dash throws aside whoever it crosses: the pilot's own way to displace. */
+  const shoveWithDash = (fromX: number, fromY: number, dashId: number) => {
+    const { x, y } = playerPosRef.current;
+    const travel = Math.hypot(x - fromX, y - fromY);
+    if (travel < 1) return;
+    const ux = (x - fromX) / travel, uy = (y - fromY) / travel;
+    for (const enemy of enemiesRef.current) {
+      if (enemy.isDead || enemy.isBoss || enemy.shovedByDash === dashId) continue;
+      const push = projectDashShove(enemy, x, y, ux, uy);
+      if (!push) continue;
+      enemy.shovedByDash = dashId;
+      enemy.x = Math.max(16, Math.min(WORLD_WIDTH - 16, enemy.x + push.x));
+      enemy.y = Math.max(16, Math.min(WORLD_HEIGHT - 16, enemy.y + push.y));
+      displace(enemy, timeElapsedRef.current);
+    }
+  };
+
+  /** Hands the victim an ordinary impact: death, loot and score stay in the pipeline. */
+  const strikeWithCrossfire = (victim: Enemy, hostileDamage: number) => {
+    const now = timeElapsedRef.current;
+    victim.crossfireReadyAtMs = now + CROSSFIRE_COOLDOWN_MS;
+    victim.crossfireHitAtMs = now;
+    crossfireTallyRef.current.hits += 1;
+    scoreRef.current += CROSSFIRE_SCORE;
+    combatResonanceRef.current = {
+      ...combatResonanceRef.current,
+      resonance: Math.min(100, combatResonanceRef.current.resonance + CROSSFIRE_RESONANCE),
+    };
+    addFloatingText(language === "es" ? "FUEGO CRUZADO" : "CROSSFIRE", victim.x, victim.y - victim.size - 16, TAMED_GOLD);
+    pushShockwave(shockwavesRef.current, victim.x, victim.y, TAMED_GOLD, 62, 300, 6);
+    return {
+      id: `crossfire-${victim.id}`, x: victim.x, y: victim.y, vx: 0.01, vy: 0.01,
+      damage: projectCrossfireDamage(victim, hostileDamage), color: TAMED_GOLD, size: 1,
+      fromPlayer: true, life: 1, maxLife: 1, pushMultiplier: 0, crossfire: true,
+    };
+  };
+
+  /** Enemy shots, charges and boss attacks also hurt whoever the pilot displaced. */
+  const resolveCrossfire = () => {
+    const now = timeElapsedRef.current;
+    const victims = enemiesRef.current.filter((enemy) => isDisplaced(enemy, now));
+    if (victims.length === 0) return;
+    for (const shot of projectilesRef.current) {
+      if (shot.fromPlayer || shot.life <= 0) continue;
+      const victim = victims.find((enemy) => enemy.id !== shot.sourceEnemyId &&
+        canCatchCrossfire(enemy, now) &&
+        Math.hypot(enemy.x - shot.x, enemy.y - shot.y) < enemy.size + shot.size + 3);
+      if (!victim) continue;
+      // The hostile shot itself becomes the impact, so budgets never grow.
+      Object.assign(shot, strikeWithCrossfire(victim, shot.damage), {
+        id: shot.id, slagSpearDistanceRemaining: undefined, seraphMeteorCurveDirection: undefined,
+      });
+    }
+    const room = () => projectilesRef.current.length < MAX_PROJECTILES;
+    for (const attacker of enemiesRef.current) {
+      if (attacker.isDead || attacker.isBoss || !isRushing(attacker)) continue;
+      for (const victim of victims) {
+        if (victim === attacker || !room() || !canCatchCrossfire(victim, now) ||
+            Math.hypot(victim.x - attacker.x, victim.y - attacker.y) > victim.size + attacker.size + 6) continue;
+        projectilesRef.current.push(strikeWithCrossfire(victim, 15));
+      }
+    }
+    if (!bossActiveRef.current) return;
+    for (const omen of collectOmens()) {
+      if (!omen.active || omen.soft || omen.shape === "SHELTER") continue;
+      for (const victim of victims) {
+        if (!room() || !canCatchCrossfire(victim, now) ||
+            !isInsideOmen(omen, victim.x, victim.y, victim.size)) continue;
+        projectilesRef.current.push(strikeWithCrossfire(victim, 18));
       }
     }
   };
@@ -9896,6 +10037,7 @@ export const EnergySwarmGame: React.FC = () => {
       const force = REPEL_FORCE * (1.25 - distance / (REPEL_RADIUS * 2));
       enemy.x = Math.max(16, Math.min(WORLD_WIDTH - 16, enemy.x + (dx / distance) * force));
       enemy.y = Math.max(16, Math.min(WORLD_HEIGHT - 16, enemy.y + (dy / distance) * force));
+      displace(enemy, now);
       // Never lethal here: kills always go through the impact pipeline.
       enemy.health = Math.max(1, enemy.health - REPEL_DAMAGE);
       enemy.flashTicks = 4;
@@ -10677,6 +10819,10 @@ export const EnergySwarmGame: React.FC = () => {
         nightView, resourcesRef.current, timeElapsedRef.current);
     }
 
+    // ES-16B: danger is written on the ground, before anything stands on it.
+    drawOmens(ctx, rankOmens(collectOmens(), playerPosRef.current), timeElapsedRef.current,
+      stats.qualityPreset === "LOW");
+
     // 2. Draw resources
     drawResources(ctx, resourcesRef.current, timeElapsedRef.current, playerPosRef.current, stats.coreLabelsMode);
 
@@ -10877,6 +11023,7 @@ export const EnergySwarmGame: React.FC = () => {
       runOrbiAcquiredRef.current,
       energyThrusterPoseRef.current.bankRadians,
     );
+    drawDisplacedMarks(ctx, enemiesRef.current, timeElapsedRef.current);
     drawRaiderGuides(ctx, enemiesRef.current, timeElapsedRef.current, {
       left: lawCamera.cameraX, top: lawCamera.cameraY,
       right: lawCamera.cameraX + lawCamera.viewportWidth / lawCamera.zoom,
@@ -11422,7 +11569,7 @@ export const EnergySwarmGame: React.FC = () => {
       activeFormationRef, bossRef, bossActiveRef, runEnemiesDestroyedRef,
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
-      worldLawRef, lawsTamedRef, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
+      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,
@@ -12156,6 +12303,7 @@ export const EnergySwarmGame: React.FC = () => {
                     bossIntroTime={bossIntroTime}
                     bossTransitionName={bossTransitionName}
                     bossAttackName={bossAttackName}
+                    bossNextAttackName={bossNextAttackName}
                     bossShieldNodes={bossShieldNodes}
                     isCoreExposed={isCoreExposed}
                     bossLabelsMode={stats.bossLabelsMode || "FULL"}

@@ -235,6 +235,15 @@ export interface Enemy {
   /** Last energy that struck this enemy, for energy reactions. */
   reactionMark?: { energyId: OrbiEnergyId; atMs: number };
   reactionReadyAtMs?: number;
+  /** ES-16B: pushed or pulled a moment ago, so enemy attacks also hurt it. */
+  displacedUntilMs?: number;
+  crossfireReadyAtMs?: number;
+  crossfireHitAtMs?: number;
+  /** The Dash that already threw it aside. */
+  shovedByDash?: number;
+  /** ES-16B: the Rift Hunter announces its dash. */
+  lockMs?: number;
+  lockAngle?: number;
   id: string;
   type: EnemyType;
   x: number;
@@ -334,6 +343,10 @@ export interface Projectile {
   color: string;
   size: number;
   fromPlayer: boolean;
+  /** Who fired it: its own shot never becomes crossfire against it. */
+  sourceEnemyId?: string;
+  /** ES-16B: an enemy attack that the pilot turned against another enemy. */
+  crossfire?: boolean;
   life: number;
   maxLife: number;
   /** Interceptible PYRA-02 lance remaining travel; only parent can split. */

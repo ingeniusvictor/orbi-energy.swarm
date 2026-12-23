@@ -26,6 +26,7 @@ import {
   createAdaptiveResolution, getAdaptiveCap, getDisplayDpr, sampleFrame,
 } from "./adaptiveResolution";
 import { projectLiveSiegeVolleyTelegraph } from "./liveSiegeVolleyIntegration";
+import { projectEnemyOmens } from "./omens";
 import { projectLiveCommandCorePresentation } from "./liveCommandCorePresentation";
 import {
   projectFlashAccessibility,
@@ -1207,8 +1208,11 @@ export function drawEnemiesList(
     }
 
     // DRAW WEAPONS CHARGING TELEGRAPHS (drawn behind the enemy body)
+    // ES-16B: whatever already speaks through an omen on the ground does not
+    // repeat itself here with another colour.
+    const announced = projectEnemyOmens(enemy, playerPos).length > 0;
     const siegeVolleyProjection =
-      enemy.type === EnemyType.SIEGE_PRISM &&
+      !announced && enemy.type === EnemyType.SIEGE_PRISM &&
       enemy.siegeVolleyTelegraph
         ? projectLiveSiegeVolleyTelegraph(
             enemy.siegeVolleyTelegraph,
@@ -1453,6 +1457,8 @@ export function drawEnemiesList(
           Math.sin(time*.009)*5,0,Math.PI*2);ctx.stroke();
         ctx.restore();
       }
+    } else if(announced){
+      // Drawn by omenArt.ts, under every fighter.
     } else if(enemy.type===EnemyType.FERRITE_FOREMAN&&enemy.ferriteForemanAttack){
       const a=enemy.ferriteForemanAttack;
       if(a.stage==="WARNING"||a.stage==="SHOCK"){

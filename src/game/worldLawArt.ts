@@ -115,7 +115,7 @@ const drawPressTarget = (
     ctx.fill();
   }
   ctx.globalAlpha = press.phase === "IDLE" ? 0.55 : 0.75 + 0.25 * Math.sin(time * 0.02);
-  ctx.strokeStyle = press.phase === "IDLE" || tamed ? "#fbbf24" : "#f87171";
+  ctx.strokeStyle = press.phase === "IDLE" || tamed ? "#fbbf24" : "#ff485c";
   ctx.lineWidth = press.phase === "IDLE" ? 2 : 3.5;
   const c = 20;
   ctx.beginPath();
@@ -149,7 +149,7 @@ const drawVentFloor = (
     ctx.arc(vent.x, vent.y, VENT_RADIUS, 0, Math.PI * 2);
     ctx.stroke();
     ctx.lineWidth = 4;
-    ctx.strokeStyle = vent.tamed ? "#ffd166" : "#ff5a1f";
+    ctx.strokeStyle = vent.tamed ? "#ffd166" : "#ff485c";
     ctx.beginPath();
     ctx.arc(vent.x, vent.y, VENT_RADIUS, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
     ctx.stroke();
