@@ -298,6 +298,8 @@ import {
   stepCartographer, stepCorrupt, stepThief, THIEF_MIN_SWARM,
   type RaiderKind, type RaiderVisit,
 } from "./swarmRaiders";
+import { LAW_AFFINITY, projectTamingGoal } from "./lawTaming";
+import { drawLawTaming, drawLawTamingHint, TAMED_GOLD } from "./lawTamingArt";
 import { drawHeatGauge, drawWorldLawFloor, drawWorldLawOverlay } from "./worldLawArt";
 import {
   createWorldLaw, findSlingshotWell, HEAT_BURN_DAMAGE, isInsideStrike,
@@ -2088,6 +2090,7 @@ export const EnergySwarmGame: React.FC = () => {
     shockwavesRef.current = [];
     discoveredReactionsRef.current = new Set();
     worldLawRef.current = createWorldLaw("NONE", 1);
+    lawsTamedRef.current = 0;
     groundStrikesRef.current = [];
     gaiaMomentMsRef.current = 0;
     echoRecordRef.current = scoreAttackActivationRef.current ? null : loadEchoRecord();
@@ -2442,6 +2445,8 @@ export const EnergySwarmGame: React.FC = () => {
   const discoveredReactionsRef = useRef<Set<EnergyReactionId>>(new Set());
   const worldLawRef = useRef(createWorldLaw("NONE", 1));
   const groundStrikesRef = useRef<GroundStrike[]>([]);
+  /** Laws tamed in this run: the hint beside each object stops after the first. */
+  const lawsTamedRef = useRef(0);
   const raiderPlanRef = useRef<{ sector: number; clockMs: number; visits: RaiderVisit[] }>({
     sector: 0, clockMs: 0, visits: [] });
   const gaiaMomentMsRef = useRef(0);
@@ -9745,6 +9750,10 @@ export const EnergySwarmGame: React.FC = () => {
     const step = stepWorldLaw(law, {
       deltaMs: delta, playerX: player.x, playerY: player.y, inputX, inputY, dashing,
       bossActive: bossActiveRef.current,
+      attuned: swarmRef.current.some((member) =>
+        member.energyId !== undefined && LAW_AFFINITY[lawId].includes(member.energyId)),
+      prey: law.law === "HEAT" && law.taming.active
+        ? enemiesRef.current.filter((enemy) => !enemy.isDead) : undefined,
     });
     player.x = Math.max(16, Math.min(WORLD_WIDTH - 16, player.x + step.shift.x));
     player.y = Math.max(16, Math.min(WORLD_HEIGHT - 16, player.y + step.shift.y));
@@ -9807,6 +9816,15 @@ export const EnergySwarmGame: React.FC = () => {
         case "HEAT_RELEASED":
           playEnergyOverloadSound();
           break;
+        case "TAMED":
+          lawsTamedRef.current += 1;
+          playOverdriveActivationSound();
+          touch("GAIN");
+          pushShockwave(shockwavesRef.current, player.x, player.y, TAMED_GOLD, 210, 620, 9);
+          addFloatingText(WORLD_LAW_TEXT[lawId as Exclude<typeof lawId, "NONE">].tamed[language],
+            player.x, player.y - 58, TAMED_GOLD);
+          break;
+        case "TAME_ENDED": playShieldDeflectSound(); break;
         default: break;
       }
     }
@@ -9819,8 +9837,9 @@ export const EnergySwarmGame: React.FC = () => {
     const player = playerPosRef.current;
     for (const strike of strikes) {
       const heat = strike.kind === "HEAT_RING" || strike.kind === "GAIA_BLOOM" ||
-        strike.kind === "MISSION_PULSE";
+        strike.kind === "MISSION_PULSE" || strike.kind === "WELL_BURST";
       const color = strike.kind === "PRESS" ? "#fbbf24" : strike.kind === "MISSION_PULSE" ? "#fde68a"
+        : strike.kind === "WELL_BURST" ? TAMED_GOLD
         : strike.kind === "GAIA_BLOOM" ? "#a3e635" : "#ff7a1f";
       pushShockwave(shockwavesRef.current, strike.x, strike.y, color,
         strike.halfWidth * (heat ? 1 : 1.5), heat ? 480 : 380, heat ? 14 : 8);
@@ -10632,6 +10651,13 @@ export const EnergySwarmGame: React.FC = () => {
       right: lawCamera.cameraX + lawCamera.viewportWidth / lawCamera.zoom + 20,
       bottom: lawCamera.cameraY + lawCamera.viewportHeight / lawCamera.zoom + 20,
     }, stats.qualityPreset === "LOW");
+    if (waveActiveRef.current || bossActiveRef.current) {
+      drawLawTaming(ctx, worldLawRef.current, playerPosRef.current, timeElapsedRef.current, {
+        left: lawCamera.cameraX - 20, top: lawCamera.cameraY - 20,
+        right: lawCamera.cameraX + lawCamera.viewportWidth / lawCamera.zoom + 20,
+        bottom: lawCamera.cameraY + lawCamera.viewportHeight / lawCamera.zoom + 20,
+      }, stats.qualityPreset === "LOW");
+    }
 
     drawSectorPortals(ctx, portalsRef.current, timeElapsedRef.current, language);
     const mission = missionRef.current;
@@ -10865,6 +10891,10 @@ export const EnergySwarmGame: React.FC = () => {
         viewportProfile.touchControlsRecommended);
     }
     drawWorldLawOverlay(ctx, worldLawRef.current, timeElapsedRef.current);
+    if (lawsTamedRef.current === 0 && waveActiveRef.current && !bossActiveRef.current) {
+      drawLawTamingHint(ctx, worldLawRef.current, playerPosRef.current, nightView, language,
+        viewportProfile.touchControlsRecommended);
+    }
     drawHeatGauge(ctx, worldLawRef.current,
       playerPosRef.current.x, playerPosRef.current.y, timeElapsedRef.current);
     drawOverloadMeter(
@@ -11392,7 +11422,7 @@ export const EnergySwarmGame: React.FC = () => {
       activeFormationRef, bossRef, bossActiveRef, runEnemiesDestroyedRef,
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
-      worldLawRef, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
+      worldLawRef, lawsTamedRef, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,

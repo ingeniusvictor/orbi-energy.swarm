@@ -5,6 +5,15 @@ All notable changes to ORBI Energy Swarm are recorded here.
 The project uses Semantic Versioning for repository release metadata. Pre-release
 channels remain explicit until their certification gates are satisfied.
 
+## Sin publicar — ES-16
+
+### Domar la ley del mundo
+- ASTERIA: orbitar un pozo lo pone de tu lado 6 segundos: atrapa enemigos a más del doble de distancia y al final colapsa sobre ellos.
+- FERRUM: viajar en una cinta la hace seguir tu paso; arrastra a quien se acerque y su prensa golpea donde vas, sin tocarte.
+- PYRA: la caldera se bebe tu calor y, una vez llena, la lava estalla bajo los enemigos cercanos.
+- Una energía afín carga casi el doble de rápido: MAGNE o QUANTUM, KINETRIX o MAGNE, TERMO o ATON.
+- Al terminar, la ley vuelve exactamente a donde estaba. Sin cargarla, nada cambia.
+
 ## Sin publicar — ES-15
 
 ### Misiones

@@ -14,6 +14,9 @@ import { WORLD_HEIGHT, WORLD_WIDTH } from "./constants";
 import {
   ASTERIA_WORLD_CHOICE, FERRUM_WORLD_ID, PYRA_WORLD_ID, type PlayableWorld,
 } from "./ferrumWorld";
+import {
+  CALDERA_REACH, createLawTaming, projectTamedDrift, stepLawTaming, type LawTaming,
+} from "./lawTaming";
 
 export type WorldLawId = "NONE" | "GRAVITY" | "CONVEYOR" | "HEAT";
 
@@ -24,10 +27,14 @@ export interface IndustrialPress {
   x: number; y: number; phase: PressPhase; remainingMs: number;
 }
 export type VentPhase = "WARN" | "ERUPT";
-export interface LavaVent { x: number; y: number; phase: VentPhase; remainingMs: number }
+export interface LavaVent {
+  x: number; y: number; phase: VentPhase; remainingMs: number;
+  /** Erupts under an enemy for the pilot, and never hurts ENERGY. */
+  tamed?: boolean;
+}
 
 export interface GroundStrike {
-  kind: "PRESS" | "VENT" | "HEAT_RING" | "GAIA_BLOOM" | "MISSION_PULSE";
+  kind: "PRESS" | "VENT" | "HEAT_RING" | "GAIA_BLOOM" | "MISSION_PULSE" | "WELL_BURST";
   x: number; y: number; halfWidth: number; halfHeight: number;
   /** Damage to one enemy: a floor plus a share of its maximum health. */
   damage: number; healthShare: number;
@@ -37,7 +44,8 @@ export interface GroundStrike {
 
 export type WorldLawSignal =
   | "BELT_WARNING" | "BELT_REVERSED" | "PRESS_WARNING" | "PRESS_SLAM"
-  | "VENT_WARNING" | "VENT_ERUPT" | "HOT" | "OVERHEAT_BURN" | "HEAT_RELEASED";
+  | "VENT_WARNING" | "VENT_ERUPT" | "HOT" | "OVERHEAT_BURN" | "HEAT_RELEASED"
+  | "TAMED" | "TAME_ENDED";
 
 export interface WorldLawState {
   readonly law: WorldLawId;
@@ -55,6 +63,8 @@ export interface WorldLawState {
   heat: number;
   hot: boolean;
   burnTimerMs: number;
+  /** ES-16A: the law can work for the pilot for a few seconds. */
+  taming: LawTaming;
 }
 
 export const WELL_RADIUS = 165;
@@ -108,7 +118,7 @@ export const createWorldLaw = (law: WorldLawId, sector: number): WorldLawState =
     law, sector, seed: Math.imul(sector + 1, 2_654_435_761) >>> 0,
     glideX: 0, glideY: 0, wells: [], belts: [], beltClockMs: 0, beltTravel: 0,
     presses: [], vents: [], ventTimerMs: VENT_INTERVAL_MS, heat: 0, hot: false,
-    burnTimerMs: 0,
+    burnTimerMs: 0, taming: createLawTaming(law, sector),
   };
   if (law === "GRAVITY") {
     const anchors = WELL_ANCHORS.map((anchor) => ({ anchor, order: next(state) }))
@@ -145,6 +155,8 @@ const STILL: LawDrift = Object.freeze({ x: 0, y: 0 });
 export const projectLawDrift = (
   state: WorldLawState, x: number, y: number, isPlayer: boolean,
 ): LawDrift => {
+  const tamed = projectTamedDrift(state, x, y, isPlayer);
+  if (tamed) return tamed;
   if (state.law === "GRAVITY") {
     for (const well of state.wells) {
       const dx = well.x - x;
@@ -221,6 +233,10 @@ export interface WorldLawInput {
   dashing: boolean;
   /** Presses and vents rest while a boss is on stage. */
   bossActive: boolean;
+  /** The swarm carries an energy that understands this law. */
+  attuned?: boolean;
+  /** Living enemies: only read while a tamed caldera chooses where to erupt. */
+  prey?: readonly LawDrift[];
 }
 
 export const stepWorldLaw = (state: WorldLawState, input: WorldLawInput): WorldLawStep => {
@@ -229,6 +245,8 @@ export const stepWorldLaw = (state: WorldLawState, input: WorldLawInput): WorldL
   const { deltaMs } = input;
   if (state.law === "NONE" || deltaMs <= 0) return { strikes, signals, shift: STILL };
   const frames = deltaMs / 16.6;
+  stepLawTaming(state, input, strikes, signals);
+  const tamed = state.taming.active !== null;
   const drift = projectLawDrift(state, input.playerX, input.playerY, true);
   let shiftX = input.dashing ? 0 : drift.x * frames;
   let shiftY = input.dashing ? 0 : drift.y * frames;
@@ -248,7 +266,9 @@ export const stepWorldLaw = (state: WorldLawState, input: WorldLawInput): WorldL
     }
   }
 
-  if (state.law === "CONVEYOR") {
+  // A tamed belt stops its own clock, so the law resumes exactly where it was.
+  if (state.law === "CONVEYOR" && tamed) state.beltTravel += BELT_SPEED * 2.2 * frames;
+  else if (state.law === "CONVEYOR") {
     const before = state.beltClockMs;
     state.beltClockMs += deltaMs;
     const warnAt = BELT_PERIOD_MS - BELT_WARNING_MS;
@@ -287,7 +307,11 @@ export const stepWorldLaw = (state: WorldLawState, input: WorldLawInput): WorldL
   if (state.law === "HEAT") {
     const speed = Math.hypot(input.inputX, input.inputY) / frames;
     const before = state.heat;
-    const rate = speed < 0.9 ? 21 : speed < 1.9 ? 4 : -9;
+    // Beside the caldera the heat has somewhere to go.
+    const { caldera } = state.taming;
+    const pouring = caldera !== null && !tamed && state.taming.restMs <= 0 &&
+      Math.hypot(caldera.x - input.playerX, caldera.y - input.playerY) < CALDERA_REACH;
+    const rate = pouring ? -34 : speed < 0.9 ? 21 : speed < 1.9 ? 4 : -9;
     state.heat = Math.max(0, Math.min(HEAT_MAX, state.heat + rate * (deltaMs / 1000)));
     if (input.dashing && state.heat >= HEAT_RELEASE_MIN) {
       const reach = 78 + state.heat * 1.05;
@@ -306,7 +330,7 @@ export const stepWorldLaw = (state: WorldLawState, input: WorldLawInput): WorldL
       signals.push("HOT");
     }
     if (state.heat < HEAT_HOT - 15) state.hot = false;
-    if (state.heat >= HEAT_MAX) {
+    if (state.heat >= HEAT_MAX && !tamed) {
       state.burnTimerMs += deltaMs;
       if (state.burnTimerMs >= HEAT_BURN_INTERVAL_MS) {
         state.burnTimerMs -= HEAT_BURN_INTERVAL_MS;
@@ -335,16 +359,16 @@ const stepVents = (
       strikes.push({
         kind: "VENT", x: ventNow.x, y: ventNow.y,
         halfWidth: VENT_RADIUS, halfHeight: VENT_RADIUS,
-        damage: 30, healthShare: 0.4, playerDamage: 11,
+        damage: 30, healthShare: 0.4, playerDamage: ventNow.tamed ? 0 : 11,
       });
-      if (Math.hypot(ventNow.x - input.playerX, ventNow.y - input.playerY) < VENT_RADIUS * 2.2) {
+      if (!ventNow.tamed && Math.hypot(ventNow.x - input.playerX, ventNow.y - input.playerY) < VENT_RADIUS * 2.2) {
         state.heat = Math.min(HEAT_MAX, state.heat + 22);
       }
     } else {
       state.vents.splice(index, 1);
     }
   }
-  if (state.sector < 2 || input.bossActive) return;
+  if (state.sector < 2 || input.bossActive || state.taming.active) return;
   state.ventTimerMs -= input.deltaMs;
   if (state.ventTimerMs > 0) return;
   state.ventTimerMs = VENT_INTERVAL_MS * (0.8 + next(state) * 0.4);
@@ -372,6 +396,9 @@ export const isInsideStrike = (
 type Bilingual = Readonly<Record<"es" | "en", string>>;
 export const WORLD_LAW_TEXT: Readonly<Record<Exclude<WorldLawId, "NONE">, {
   name: Bilingual; rule: Bilingual;
+  /** How to put the law on the pilot's side: written beside the object itself. */
+  tame: Bilingual;
+  tamed: Bilingual;
 }>> = {
   GRAVITY: {
     name: { es: "Ley de gravedad", en: "Law of gravity" },
@@ -379,6 +406,8 @@ export const WORLD_LAW_TEXT: Readonly<Record<Exclude<WorldLawId, "NONE">, {
       es: "Los pozos te hacen orbitar. Tus disparos que los cruzan pegan 35% más.",
       en: "Wells swing you into orbit. Your shots that cross them hit 35% harder.",
     },
+    tame: { es: "Orbita el pozo para domarlo", en: "Orbit the well to tame it" },
+    tamed: { es: "EL POZO CAZA PARA TI", en: "THE WELL HUNTS FOR YOU" },
   },
   CONVEYOR: {
     name: { es: "Ley de la cinta", en: "Law of the belt" },
@@ -386,6 +415,8 @@ export const WORLD_LAW_TEXT: Readonly<Record<Exclude<WorldLawId, "NONE">, {
       es: "Las cintas arrastran a todos. Lleva a los enemigos bajo las prensas.",
       en: "Belts drag everyone. Lead your enemies under the presses.",
     },
+    tame: { es: "Viaja en la cinta para domarla", en: "Ride the belt to tame it" },
+    tamed: { es: "LA CINTA SIGUE TU PASO", en: "THE BELT FOLLOWS YOU" },
   },
   HEAT: {
     name: { es: "Ley del calor", en: "Law of heat" },
@@ -393,5 +424,7 @@ export const WORLD_LAW_TEXT: Readonly<Record<Exclude<WorldLawId, "NONE">, {
       es: "Quieto acumulas calor: más daño, pero te quemas. El Dash lo suelta como un anillo.",
       en: "Standing still builds heat: more damage, then burns. Dash releases it as a ring.",
     },
+    tame: { es: "Dale tu calor a la caldera", en: "Pour your heat into the caldera" },
+    tamed: { es: "LA LAVA APUNTA POR TI", en: "THE LAVA AIMS FOR YOU" },
   },
 };

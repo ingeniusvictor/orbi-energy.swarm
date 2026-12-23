@@ -164,6 +164,15 @@ const BOT = ({ world, formation, mortal }) => {
         if (mission.kind === "CAGES" && d < 120) game.handleDashActivation();
         if (mission.kind === "SPARKS" && d < 170) game.handleDashActivation();
       }
+      // Tame the law of the world when it is on the way.
+      const tame = game.waveActiveRef.current
+        ? game.projectTamingGoal(law, player.x, player.y) : null;
+      if (tame) {
+        const dx = tame.x - player.x, dy = tame.y - player.y, d = Math.hypot(dx, dy) || 1;
+        const rest = law.law === "GRAVITY" ? 95 : 24;
+        const weight = goal ? (d < 260 ? 1.3 : 0) : 1.7;
+        if (d > rest) { ax += (dx / d) * weight; ay += (dy / d) * weight; }
+      }
       if (mission) (log.missions ??= {})[mission.key] = `${mission.kind}:${mission.outcome}`;
       // Between sectors, take a different gate each time.
       const gates = game.portalsRef.current.portals;
@@ -276,6 +285,7 @@ try {
         maxLevel: Math.max(0, ...swarm.map((member) => member.level)),
         upgrades: { ...game.activeRunUpgradesRef.current },
         raiders: { ...game.raiderTallyRef.current },
+        lawsTamed: game.lawsTamedRef.current,
         missions: log.missions,
         routes: log.gate ?? {},
         bossLeftArena: log.bossOut, minShield: log.minShield, sectors: log.sectors, enemies: log.enemies,
@@ -285,7 +295,7 @@ try {
     console.log(`${world.padEnd(9)} #${index + 1} ${outcome.padEnd(10)} ` +
       `${summary.seconds}s kills=${summary.kills} swarm=${summary.swarm} ` +
       `maxLevel=E${summary.maxLevel} raiders=${Object.values(summary.raiders).join("/")} ` +
-      `missions=${Object.values(summary.missions ?? {}).filter((m) => m.endsWith("DONE")).length}/${Object.keys(summary.missions ?? {}).length}` +
+      `tamed=${summary.lawsTamed} missions=${Object.values(summary.missions ?? {}).filter((m) => m.endsWith("DONE")).length}/${Object.keys(summary.missions ?? {}).length}` +
       `${summary.bossLeftArena ? ` BOSS-LEFT-ARENA ${JSON.stringify(summary.bossLeftArena)}` : ""}` +
       `${errors.length ? ` errors=${errors.length}` : ""}`);
     await context.close();

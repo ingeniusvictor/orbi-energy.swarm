@@ -1,5 +1,6 @@
 import { WORLD_WIDTH } from "./constants";
 import { drawGlow, getForgedArt } from "./forgedArt";
+import { TAMED_VENT_WARNING_MS } from "./lawTaming";
 import {
   BELT_PERIOD_MS, BELT_WARNING_MS, HEAT_HOT, HEAT_MAX, PRESS_HALF_HEIGHT,
   PRESS_HALF_WIDTH, PRESS_IDLE_MS, PRESS_SLAM_MS, PRESS_WARNING_MS, VENT_ERUPT_MS,
@@ -73,7 +74,7 @@ const drawBelt = (
     ctx.fillRect(left, top, width, height);
   }
   const untilTurn = BELT_PERIOD_MS - state.beltClockMs;
-  if (untilTurn < BELT_WARNING_MS) {
+  if (untilTurn < BELT_WARNING_MS && !state.taming.active) {
     // Rails flash and the arrows of the next direction slide in.
     const pulse = 0.35 + 0.35 * Math.sin(untilTurn * 0.024);
     ctx.fillStyle = `rgba(251,146,60,${pulse})`;
@@ -95,14 +96,17 @@ const drawBelt = (
   ctx.restore();
 };
 
-const drawPressTarget = (ctx: CanvasRenderingContext2D, press: IndustrialPress, time: number) => {
+const drawPressTarget = (
+  ctx: CanvasRenderingContext2D, press: IndustrialPress, time: number, tamed: boolean,
+) => {
   const warning = press.phase === "WARN" ? 1 - press.remainingMs / PRESS_WARNING_MS : 0;
   const { x, y } = press;
   const w = PRESS_HALF_WIDTH;
   const h = PRESS_HALF_HEIGHT;
   ctx.save();
   if (press.phase === "WARN") {
-    ctx.fillStyle = `rgba(239,68,68,${0.14 + warning * 0.22})`;
+    ctx.fillStyle = tamed ? `rgba(255,209,102,${0.16 + warning * 0.2})`
+      : `rgba(239,68,68,${0.14 + warning * 0.22})`;
     ctx.fillRect(x - w, y - h, w * 2, h * 2);
     ctx.fillStyle = "rgba(2,6,23,0.55)";
     const k = 0.35 + warning * 0.65;
@@ -111,7 +115,7 @@ const drawPressTarget = (ctx: CanvasRenderingContext2D, press: IndustrialPress, 
     ctx.fill();
   }
   ctx.globalAlpha = press.phase === "IDLE" ? 0.55 : 0.75 + 0.25 * Math.sin(time * 0.02);
-  ctx.strokeStyle = press.phase === "IDLE" ? "#fbbf24" : "#f87171";
+  ctx.strokeStyle = press.phase === "IDLE" || tamed ? "#fbbf24" : "#f87171";
   ctx.lineWidth = press.phase === "IDLE" ? 2 : 3.5;
   const c = 20;
   ctx.beginPath();
@@ -127,7 +131,7 @@ const drawPressTarget = (ctx: CanvasRenderingContext2D, press: IndustrialPress, 
 const drawVentFloor = (
   ctx: CanvasRenderingContext2D, art: HTMLImageElement | null, vent: LavaVent, time: number,
 ) => {
-  const progress = vent.phase === "WARN" ? 1 - vent.remainingMs / VENT_WARNING_MS : 1;
+  const progress = vent.phase === "WARN" ? 1 - vent.remainingMs / (vent.tamed ? TAMED_VENT_WARNING_MS : VENT_WARNING_MS) : 1;
   const size = VENT_RADIUS * 2 * (0.55 + 0.45 * Math.min(1, progress * 1.6));
   ctx.save();
   if (art) {
@@ -145,7 +149,7 @@ const drawVentFloor = (
     ctx.arc(vent.x, vent.y, VENT_RADIUS, 0, Math.PI * 2);
     ctx.stroke();
     ctx.lineWidth = 4;
-    ctx.strokeStyle = "#ff5a1f";
+    ctx.strokeStyle = vent.tamed ? "#ffd166" : "#ff5a1f";
     ctx.beginPath();
     ctx.arc(vent.x, vent.y, VENT_RADIUS, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
     ctx.stroke();
@@ -163,7 +167,8 @@ export const drawWorldLawFloor = (
   const art = getForgedArt("laws");
   if (state.law === "CONVEYOR") {
     for (const belt of state.belts) drawBelt(ctx, art, belt, state, view);
-    for (const press of state.presses) drawPressTarget(ctx, press, time);
+    state.presses.forEach((press, index) =>
+      drawPressTarget(ctx, press, time, state.taming.active?.index === index));
     return;
   }
   if (state.law === "HEAT") {
