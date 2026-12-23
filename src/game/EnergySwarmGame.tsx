@@ -9818,7 +9818,7 @@ export const EnergySwarmGame: React.FC = () => {
           break;
         case "TAMED":
           lawsTamedRef.current += 1;
-          playOverdriveActivationSound();
+          playEnergyOverloadSound();
           touch("GAIN");
           pushShockwave(shockwavesRef.current, player.x, player.y, TAMED_GOLD, 210, 620, 9);
           addFloatingText(WORLD_LAW_TEXT[lawId as Exclude<typeof lawId, "NONE">].tamed[language],
