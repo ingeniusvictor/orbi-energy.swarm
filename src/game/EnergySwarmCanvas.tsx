@@ -12,6 +12,7 @@ import { prewarmEvo8Lot1Sprites, disposeEvo8Lot1Sprites, drawEvo8Lot1Sprite } fr
 import { prewarmPremiumEnemySprites, disposePremiumEnemySprites, drawPremiumEnemyBody } from "./premiumEnemySprites";
 import { drawForgedEnemy, isForgedEnemyReady } from "./forgedEnemies";
 import { drawForgedEnergy } from "./forgedEnergy";
+import { drawRaider } from "./raiderArt";
 import { drawForgedOrbi, drawForgedOrbiCore, isForgedOrbiReady } from "./forgedOrbis";
 import { drawGlow, prewarmForgedArt } from "./forgedArt";
 import { projectWorldEnemyMotion, drawWorldEnemyMotionFeedback } from "./worldEnemyMotion";
@@ -1078,6 +1079,10 @@ export function drawEnemiesList(
 
     ctx.save();
     ctx.translate(enemy.x, enemy.y);
+    if (drawRaider(ctx, enemy, time, playerPos)) {
+      ctx.restore();
+      return;
+    }
     // Three-world visual identity; existing warning zones stay world-aligned.
     const worldMotion = projectWorldEnemyMotion(enemy, time);
     if (worldMotion) drawWorldEnemyMotionFeedback(ctx, enemy.size, worldMotion);

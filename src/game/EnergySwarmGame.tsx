@@ -265,6 +265,13 @@ import { drawAsteriaAtmosphere, drawForgedSpace, prewarmWorldArt, type BackdropV
 import { drawGlow } from "./forgedArt";
 import { drawCombatTexts, localizeCombatText, pushCombatText } from "./combatText";
 import { describeThreatIntel, describeWaveIntro } from "./briefingText";
+import { drawRaiderGuides } from "./raiderArt";
+import {
+  cartographerDamageMultiplier, CORRUPT_PURIFY_RANGE, createCartographer, createCorrupt,
+  createThief, kneelCorrupt, planRaiderVisits, projectHolograms, purifiedLevel,
+  stepCartographer, stepCorrupt, stepThief, THIEF_MIN_SWARM,
+  type RaiderKind, type RaiderVisit,
+} from "./swarmRaiders";
 import { drawHeatGauge, drawWorldLawFloor, drawWorldLawOverlay } from "./worldLawArt";
 import {
   createWorldLaw, findSlingshotWell, HEAT_BURN_DAMAGE, isInsideStrike,
@@ -2047,6 +2054,9 @@ export const EnergySwarmGame: React.FC = () => {
     discoveredReactionsRef.current = new Set();
     worldLawRef.current = createWorldLaw("NONE", 1);
     groundStrikesRef.current = [];
+    raiderPlanRef.current = { sector: 0, clockMs: 0, visits: [] };
+    stolenOrbiRef.current = [];
+    raiderTallyRef.current = { stolen: 0, rescued: 0, escaped: 0, purified: 0, mapsBroken: 0 };
 
     if (requestedScoreAttackActivation) {
       runtimeProgressionRef.current =
@@ -2377,6 +2387,11 @@ export const EnergySwarmGame: React.FC = () => {
   const discoveredReactionsRef = useRef<Set<EnergyReactionId>>(new Set());
   const worldLawRef = useRef(createWorldLaw("NONE", 1));
   const groundStrikesRef = useRef<GroundStrike[]>([]);
+  const raiderPlanRef = useRef<{ sector: number; clockMs: number; visits: RaiderVisit[] }>({
+    sector: 0, clockMs: 0, visits: [] });
+  const raiderTallyRef = useRef({ stolen: 0, rescued: 0, escaped: 0, purified: 0, mapsBroken: 0 });
+  /** ORBI a thief got away with: they come back corrupted next sector. */
+  const stolenOrbiRef = useRef<OrbiMember[]>([]);
   // Direct Infinite start, kept across restarts until another mode is chosen.
   const directInfiniteStartRef = useRef(false);
   const pendingUpgradePicksRef = useRef(0);
@@ -2900,6 +2915,7 @@ export const EnergySwarmGame: React.FC = () => {
     bossRematchGateRef.current =
       createRuntimeBossRematchGateState();
     activeBossRematchProfileRef.current = null;
+    returnEveryCaptive();
     enemiesRef.current = [];
     projectilesRef.current = [];
     hazardZonesRef.current = [];
@@ -4125,6 +4141,7 @@ export const EnergySwarmGame: React.FC = () => {
     architectEncounterSlotRef.current = revokeBlackoutArchitectDormantEncounter();
     clearArchitectQaDiagnostic();
     architectEngineIdentityOwnerRef.current?.revoke();
+    returnEveryCaptive();
     enemiesRef.current = [];
     enemyFormationDirectorRef.current =
       createLiveEnemyFormationDirectorState();
@@ -6330,7 +6347,7 @@ export const EnergySwarmGame: React.FC = () => {
             getX: (enemy) => enemy.x,
             getY: (enemy) => enemy.y,
             getRadius: (enemy) => enemy.size,
-            include: (enemy) => !enemy.isDead,
+            include: (enemy) => !enemy.isDead && enemy.corrupt?.phase !== "KNEEL",
           },
         );
         shootFromSwarm(member, targetingEnemyIndex);
@@ -6563,6 +6580,8 @@ export const EnergySwarmGame: React.FC = () => {
       }
     }
 
+    updateRaiderVisits(delta);
+
     // 6. Enemies logic & Shoot mechanics
     const hostileProjectileBudgetState = {
       count: 0,
@@ -6714,7 +6733,9 @@ export const EnergySwarmGame: React.FC = () => {
         const dy = ty - enemy.y;
         const dist = Math.sqrt(dx * dx + dy * dy) || 1;
 
-        if(enemy.type===EnemyType.CALDERA_SERAPH&&enemy.calderaSeraphAttack){
+        if (enemy.thief || enemy.corrupt || enemy.cartographer) {
+          updateRaider(enemy, delta, isSlowed, hostileProjectileBudgetState);
+        } else if(enemy.type===EnemyType.CALDERA_SERAPH&&enemy.calderaSeraphAttack){
           const previous=enemy.calderaSeraphAttack;
           const step=stepCalderaSeraph(previous,enemy,playerPosRef.current,
             enemy.speed,delta);
@@ -7958,7 +7979,8 @@ export const EnergySwarmGame: React.FC = () => {
   const getEnemyScoreReward = (enemy: Enemy) => {
     const baseReward = enemy.isBoss
       ? 1500
-      : enemy.type === EnemyType.SPAN_WARDEN || enemy.type === EnemyType.FERRITE_FOREMAN
+      : enemy.type === EnemyType.SPAN_WARDEN || enemy.type === EnemyType.FERRITE_FOREMAN ||
+          enemy.type === EnemyType.FORMATION_CARTOGRAPHER
         ? 360
       : enemy.type === EnemyType.BLACKOUT_ELITE
         ? 250
@@ -7978,6 +8000,7 @@ export const EnergySwarmGame: React.FC = () => {
     enemy.type === EnemyType.BLACKOUT_ELITE ||
     enemy.type === EnemyType.SPAN_WARDEN ||
     enemy.type === EnemyType.FERRITE_FOREMAN ||
+    enemy.type === EnemyType.FORMATION_CARTOGRAPHER ||
     Boolean(enemy.evolvedVariantId) ||
     enemy.milestoneKind === "MINIBOSS";
 
@@ -7992,6 +8015,7 @@ export const EnergySwarmGame: React.FC = () => {
         }
       }
     }
+    if (enemy.thief?.captive) rescueCaptive(enemy);
     const commandLinkBreakIntent = enemy.enemyFormation
       ? resolveLiveCommandLinkBreakIntent(enemy.enemyFormation)
       : null;
@@ -8038,7 +8062,8 @@ export const EnergySwarmGame: React.FC = () => {
         getX: (enemy) => enemy.x,
         getY: (enemy) => enemy.y,
         getRadius: (enemy) => enemy.size,
-        include: (enemy) => !enemy.isDead,
+        // A kneeling ORBI is asking for help: nothing may hit it.
+        include: (enemy) => !enemy.isDead && enemy.corrupt?.phase !== "KNEEL",
       },
     );
     collisionEnemyIndexRef.current =
@@ -8273,6 +8298,13 @@ export const EnergySwarmGame: React.FC = () => {
               }
             }
 
+            if (enemy.cartographer) {
+              const guard = cartographerDamageMultiplier(enemy.cartographer);
+              damageToApply *= guard;
+              if (guard < 1) isShieldBlock = true;
+              if (guard > 1 && !proj.convergenceTargetId) isCrit = true;
+            }
+
             // Native ORBI impact resolver respects the ally's temporal
             // Oxide plating without changing formation, loot or projectiles.
             if(!enemy.isBoss && enemy.oxideArmoredUntilMs!==undefined &&
@@ -8341,6 +8373,7 @@ export const EnergySwarmGame: React.FC = () => {
             const commandLinkPulseSourceHealthBeforeDirectHit = enemy.health;
             enemy.health -= damageToApply;
             enemy.flashTicks = 4; // Trigger flash
+            spareCorrupted(enemy);
 
             if (enemy.isBoss) {
               setBossHp(Math.max(0, enemy.health));
@@ -8495,6 +8528,7 @@ export const EnergySwarmGame: React.FC = () => {
                   const commandLinkPulseSourceHealthBeforeSplashHit = otherEnemy.health;
                   otherEnemy.health -= splashDamage;
                   otherEnemy.flashTicks = 4;
+                  spareCorrupted(otherEnemy);
                   if (energyReaction && !otherEnemy.isBoss) {
                     if (energyReaction.slowMs > 0) {
                       otherEnemy.slowTimer = Math.max(
@@ -8828,6 +8862,270 @@ export const EnergySwarmGame: React.FC = () => {
       return true;
     }
     return false;
+  };
+
+  // --- SWARM RAIDERS (ES-14D) ---
+  const say = (es: string, en: string) => (language === "es" ? es : en);
+
+  const updateRaiderVisits = (delta: number) => {
+    if (!waveActiveRef.current || bossActiveRef.current ||
+        scoreAttackActivationRef.current) return;
+    let plan = raiderPlanRef.current;
+    if (plan.sector !== currentWaveRef.current) {
+      plan = raiderPlanRef.current = {
+        sector: currentWaveRef.current, clockMs: 0,
+        visits: planRaiderVisits(currentWaveRef.current, stolenOrbiRef.current.length > 0),
+      };
+    }
+    plan.clockMs += delta;
+    while (plan.visits.length > 0) {
+      const due = plan.visits.findIndex((visit) => visit.atMs <= plan.clockMs);
+      if (due < 0) return;
+      const [visit] = plan.visits.splice(due, 1);
+      spawnRaider(visit.kind);
+    }
+  };
+
+  const spawnRaider = (kind: RaiderKind) => {
+    if (enemiesRef.current.length >= MAX_ENEMIES) return;
+    if (kind === "THIEF" && swarmRef.current.length < THIEF_MIN_SWARM) return;
+    const pressure = getCurrentCombatPressure();
+    const player = playerPosRef.current;
+    // Always from the open side, so it is seen arriving.
+    const side = player.x > WORLD_WIDTH / 2 ? Math.PI : 0;
+    const angle = side + (Math.random() - 0.5) * 1.3;
+    const x = Math.max(40, Math.min(WORLD_WIDTH - 40, player.x + Math.cos(angle) * 470));
+    const y = Math.max(40, Math.min(WORLD_HEIGHT - 40, player.y + Math.sin(angle) * 300));
+    const base = {
+      THIEF: { type: EnemyType.ENERGY_THIEF, health: 104, speed: 1.75, size: 17, color: "#c6ff3d" },
+      CORRUPT: { type: EnemyType.CORRUPTED_ORBI, health: 74, speed: 1.15, size: 14, color: "#ff2f7d" },
+      CARTOGRAPHER: { type: EnemyType.FORMATION_CARTOGRAPHER, health: 125, speed: 0.95, size: 22, color: "#59efff" },
+    }[kind];
+    const health = base.health * pressure.enemyHealthMultiplier;
+    const enemy: Enemy = {
+      id: Math.random().toString(), type: base.type, x, y, vx: 0, vy: 0,
+      health, maxHealth: health, speed: base.speed, size: base.size, color: base.color,
+      shootCooldown: 999999, pulseCooldown: 999999, contactDamageCooldown: 0,
+      isDead: false, isBoss: false, flashTicks: 0,
+    };
+    if (kind === "THIEF") enemy.thief = createThief();
+    if (kind === "CARTOGRAPHER") enemy.cartographer = createCartographer();
+    if (kind === "CORRUPT") {
+      const origin = stolenOrbiRef.current.shift() ?? null;
+      const topLevel = Math.max(1, ...swarmRef.current.map((member) => member.level));
+      const energyId = origin?.energyId ??
+        ORBI_COLLECTIBLE_ENERGY_IDS[Math.floor(Math.random() * ORBI_COLLECTIBLE_ENERGY_IDS.length)];
+      enemy.corrupt = createCorrupt(energyId, origin?.level ?? Math.max(1, topLevel - 1),
+        origin, Math.random() < 0.5 ? 1 : -1);
+    }
+    enemiesRef.current.push(enemy);
+    pushShockwave(shockwavesRef.current, x, y, base.color, 120, 700, 7);
+    playEliteChargeSound();
+    postDialogue("COMPANION", kind === "THIEF"
+      ? say("¡Un Ladrón de energía! Viene por uno de los nuestros.", "An Energy Thief! It is coming for one of ours.")
+      : kind === "CARTOGRAPHER"
+        ? say("Un Cartógrafo está copiando tu formación. Cámbiala para romper su escudo.",
+          "A Cartographer is copying your formation. Change it to break its shield.")
+        : enemy.corrupt?.origin
+          ? say(`¡Es ${enemy.corrupt.origin.name}! Lo corrompieron. Derríbalo y acércate para purificarlo.`,
+            `It is ${enemy.corrupt.origin.name}! They corrupted it. Bring it down and move close to purify it.`)
+          : say("Un ORBI corrupto. Derríbalo y acércate: todavía se puede salvar.",
+            "A corrupted ORBI. Bring it down and move close: it can still be saved."));
+  };
+
+  const updateRaider = (
+    enemy: Enemy, delta: number, slowed: boolean, budget: { count: number },
+  ) => {
+    const player = playerPosRef.current;
+    if (enemy.thief) {
+      const members = swarmRef.current;
+      const step = stepThief(enemy.thief, enemy, player,
+        members.filter((member) => member.energyId !== "GAIA"), delta, slowed);
+      enemy.x = step.x;
+      enemy.y = step.y;
+      if (step.latched) playDroneChargeSound();
+      if (step.grabbed) {
+        const at = members.findIndex((member) => member.id === step.grabbed);
+        if (at >= 0) {
+          const [captive] = members.splice(at, 1);
+          enemy.thief.captive = captive;
+          raiderTallyRef.current.stolen += 1;
+          playDamageSound();
+          screenShakeRef.current = Math.max(screenShakeRef.current, 10);
+          pushShockwave(shockwavesRef.current, enemy.x, enemy.y, captive.color, 90, 520, 7);
+          addFloatingText(say(`SE LLEVAN A ${captive.name}`, `${captive.name} WAS TAKEN`),
+            player.x, player.y - 52, "#c6ff3d");
+        }
+      }
+      if (step.escaped) {
+        enemy.isDead = true;
+        pushShockwave(shockwavesRef.current, enemy.x, enemy.y, "#c6ff3d", 150, 700, 10);
+        if (enemy.thief.captive) {
+          stolenOrbiRef.current.push(enemy.thief.captive);
+          raiderTallyRef.current.escaped += 1;
+          postDialogue("COMPANION", say(
+            `Se escapó con ${enemy.thief.captive.name}. Volverá corrupto: habrá que purificarlo.`,
+            `It escaped with ${enemy.thief.captive.name}. It will return corrupted, and we will purify it.`));
+          enemy.thief.captive = null;
+        }
+      }
+      return;
+    }
+    if (enemy.cartographer) {
+      const state = enemy.cartographer;
+      const step = stepCartographer(state, enemy, player,
+        activeFormationRef.current, delta, enemy.speed);
+      enemy.x = step.x;
+      enemy.y = step.y;
+      if (step.copied) playDisruptorChargeSound();
+      if (step.broken) {
+        raiderTallyRef.current.mapsBroken += 1;
+        playCriticalHitSound();
+        screenShakeRef.current = Math.max(screenShakeRef.current, 9);
+        pushShockwave(shockwavesRef.current, enemy.x, enemy.y, "#fde047", 130, 560, 10);
+        triggerExplosion(particlesRef.current,
+          getQualityConfig(stats.qualityPreset).maxParticles,
+          ParticleType.FUSION, enemy.x, enemy.y, "#59efff", 18, 3);
+      }
+      if (step.volley) {
+        const limit = getCurrentCombatPressure().projectileBudget ?? MAX_PROJECTILES;
+        for (const from of projectHolograms(state, enemy, player, timeElapsedRef.current)) {
+          if (projectilesRef.current.length >= MAX_PROJECTILES || budget.count >= limit) break;
+          const angle = Math.atan2(player.y - from.y, player.x - from.x);
+          projectilesRef.current.push({
+            id: Math.random().toString(), x: from.x, y: from.y,
+            vx: Math.cos(angle) * 2.6, vy: Math.sin(angle) * 2.6,
+            damage: 7, color: "#59efff", size: 4.5, fromPlayer: false,
+            life: 2_600, maxLife: 2_600,
+          });
+          budget.count += 1;
+        }
+        playEnemyShootSound();
+      }
+      return;
+    }
+    const corrupt = enemy.corrupt;
+    if (!corrupt) return;
+    const step = stepCorrupt(corrupt, enemy, player, delta, enemy.speed * (slowed ? 0.5 : 1));
+    enemy.x = step.x;
+    enemy.y = step.y;
+    if (step.fire && projectilesRef.current.length < MAX_PROJECTILES) {
+      const angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+      projectilesRef.current.push({
+        id: Math.random().toString(), x: enemy.x, y: enemy.y,
+        vx: Math.cos(angle) * 2.5, vy: Math.sin(angle) * 2.5,
+        damage: 6 + corrupt.level, color: "#ff2f7d", size: 5.5, fromPlayer: false,
+        life: 2_400, maxLife: 2_400,
+      });
+      budget.count += 1;
+      playEnemyShootSound();
+    }
+    if (step.relapsed) {
+      enemy.health = enemy.maxHealth * 0.6;
+      addFloatingText(say("SE LEVANTA", "IT RISES AGAIN"), enemy.x, enemy.y - 30, "#ff5c9a");
+    }
+    if (step.faded) {
+      enemy.isDead = true;
+      spawnResource(enemy.x, enemy.y, "ENERGY");
+    }
+    if (step.purified) purifyCorrupted(enemy);
+  };
+
+  /** Defeat never kills a corrupted ORBI: it kneels and waits for help. */
+  const spareCorrupted = (enemy: Enemy) => {
+    if (!enemy.corrupt || enemy.health > 0) return;
+    enemy.health = 1;
+    if (enemy.corrupt.phase === "KNEEL") return;
+    kneelCorrupt(enemy.corrupt);
+    playShieldDeflectSound();
+    pushShockwave(shockwavesRef.current, enemy.x, enemy.y, "#f0abfc",
+      CORRUPT_PURIFY_RANGE, 620, 8);
+  };
+
+  const joinSwarm = (member: OrbiMember, x: number, y: number) => {
+    member.x = x;
+    member.y = y;
+    member.shootCooldown = 20;
+    member.flashTicks = 8;
+    swarmRef.current.push(member);
+    updateRunMaxSwarmSize();
+  };
+
+  const purifyCorrupted = (enemy: Enemy) => {
+    const corrupt = enemy.corrupt;
+    if (!corrupt) return;
+    enemy.isDead = true;
+    raiderTallyRef.current.purified += 1;
+    const energy = getCollectibleEnergyDefinition(corrupt.energyId);
+    const level = purifiedLevel(corrupt);
+    const room = swarmRef.current.length <
+      getSwarmDoctrineCapacity(swarmDoctrineRef.current) - (gaiaMemberRef.current ? 0 : 1);
+    if (corrupt.origin || room) {
+      const stage = getEvo8VisualStage(level);
+      const member: OrbiMember = corrupt.origin ?? {
+        id: Math.random().toString(), type: OrbiType.BEAM,
+        name: `${energy.displayName}-${swarmRef.current.length + 1}`,
+        x: enemy.x, y: enemy.y, targetX: enemy.x, targetY: enemy.y,
+        color: energy.color, size: 6, shootCooldown: 40,
+        affinity: energy.affinity, combatRole: energy.combatRole, energyId: energy.id,
+        attackSignature: energy.attackSignature, personality: "Bold",
+        evolutionStage: 1, level: 1, xp: 0, matchingCoresAtLevel: 0,
+      };
+      member.level = level;
+      member.evolutionStage = stage;
+      member.matchingCoresAtLevel = 0;
+      member.xp = acquisitionsForLevel(level) - 1;
+      member.size = Math.min(10.5, 5 + (stage - 1) * 1.5 + (level - 1) * 0.15);
+      joinSwarm(member, enemy.x, enemy.y);
+      swarmDoctrineRef.current = corrupt.origin
+        ? registerSwarmDoctrineLevel(swarmDoctrineRef.current, member.id, level)
+        : registerSwarmDoctrineMember(swarmDoctrineRef.current, member.id, level);
+      trackGaiaEnergyAcquisition(energy.id);
+      runOrbiAcquiredRef.current += 1;
+    } else {
+      addSwarmMember(undefined, undefined, energy.id, 3);
+    }
+    scoreRef.current += 400;
+    restoreShield(15);
+    combatResonanceRef.current = {
+      ...combatResonanceRef.current,
+      resonance: Math.min(100, combatResonanceRef.current.resonance + 20),
+    };
+    playVictorySound();
+    pushShockwave(shockwavesRef.current, enemy.x, enemy.y, energy.color, 210, 900, 14);
+    triggerExplosion(particlesRef.current,
+      getQualityConfig(stats.qualityPreset).maxParticles,
+      ParticleType.SWARM_RECRUIT, enemy.x, enemy.y, energy.color, 30, 3.8);
+    addFloatingText(`${energy.displayName} E${level} ${say("PURIFICADO", "PURIFIED")}`,
+      enemy.x, enemy.y - 40, "#bbf7d0");
+    postDialogue("COMPANION", say(
+      `${energy.displayName} vuelve a ser libre y pelea a tu lado en nivel E${level}.`,
+      `${energy.displayName} is free again and fights beside you at level E${level}.`));
+  };
+
+  const rescueCaptive = (enemy: Enemy) => {
+    const captive = enemy.thief?.captive;
+    if (!enemy.thief || !captive) return;
+    enemy.thief.captive = null;
+    raiderTallyRef.current.rescued += 1;
+    joinSwarm(captive, enemy.x, enemy.y);
+    scoreRef.current += 250;
+    restoreShield(8);
+    playRecruitSound();
+    pushShockwave(shockwavesRef.current, enemy.x, enemy.y, captive.color, 150, 640, 10);
+    addFloatingText(`${captive.name} ${say("RESCATADO", "RESCUED")}`,
+      enemy.x, enemy.y - 34, "#bbf7d0");
+  };
+
+  /** Scene changes never cost an ORBI. */
+  const returnEveryCaptive = () => {
+    for (const enemy of enemiesRef.current) {
+      if (enemy.thief?.captive) {
+        joinSwarm(enemy.thief.captive, playerPosRef.current.x, playerPosRef.current.y);
+        enemy.thief.captive = null;
+      }
+      if (enemy.corrupt?.origin) stolenOrbiRef.current.push(enemy.corrupt.origin);
+    }
   };
 
   // --- WORLD LAWS (ES-14D) ---
@@ -9903,6 +10201,11 @@ export const EnergySwarmGame: React.FC = () => {
       runOrbiAcquiredRef.current,
       energyThrusterPoseRef.current.bankRadians,
     );
+    drawRaiderGuides(ctx, enemiesRef.current, timeElapsedRef.current, {
+      left: lawCamera.cameraX, top: lawCamera.cameraY,
+      right: lawCamera.cameraX + lawCamera.viewportWidth / lawCamera.zoom,
+      bottom: lawCamera.cameraY + lawCamera.viewportHeight / lawCamera.zoom,
+    });
     drawWorldLawOverlay(ctx, worldLawRef.current, timeElapsedRef.current);
     drawHeatGauge(ctx, worldLawRef.current,
       playerPosRef.current.x, playerPosRef.current.y, timeElapsedRef.current);
@@ -10422,7 +10725,7 @@ export const EnergySwarmGame: React.FC = () => {
       activeFormationRef, bossRef, bossActiveRef, runEnemiesDestroyedRef,
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
-      worldLawRef, handleDashActivation,
+      worldLawRef, handleDashActivation, spawnRaider, stolenOrbiRef, raiderTallyRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,
       setActiveThreatIntel, triggerFormationChange, handleOverdriveActivation,

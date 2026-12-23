@@ -412,6 +412,74 @@ def mirror_warden():
     poly(ring(12, .82), -.16, .2, P["hull"], .09); poly(ring(6, .60), .18, .34, mir, .06); eye(.28, z=.46)
 
 
+def energy_thief():
+    """A mechanical magpie: hooded, all claws, with the cage it hides loot in."""
+    paint("#241b3a", "#54467e", "#e0b040", "#c6ff3d", "#fbffe0")
+    # cage on its back, open to show the stolen ORBI drawn underneath
+    for i in range(9):
+        a = TAU * i / 9
+        limb([(-.78 + .62 * math.cos(a), .62 * math.sin(a), -.18), (-.78 + .5 * math.cos(a), .5 * math.sin(a), .22), (-.78, 0, .44)], .035, P["trim"], False)
+    torus(.62, .06, (-.78, 0, -.16), mat=P["trim"])
+    # swept wings
+    wing = [(.30, .22), (-.05, .62), (-.55, 1.22), (-1.25, 1.62), (-.92, 1.12), (-1.12, 1.02), (-.62, .70), (-.40, .30)]
+    for pts in (wing, mirror(wing)):
+        poly(pts, .0, .13, P["hull"], .05); poly(scale(pts, .74, -.38, .74 if pts is wing else -.74), .12, .2, P["plate"], .04)
+        edge([pts[i] for i in ((1, 2, 3) if pts is wing else (6, 5, 4))], .16, .024, closed=False)
+    # hooded head
+    poly([(1.05, 0), (.62, .40), (.02, .46), (-.28, .28), (-.28, -.28), (.02, -.46), (.62, -.40)], .12, .40, P["hull"], .09)
+    poly([(.92, 0), (.58, .28), (.1, .32), (-.05, 0), (.1, -.32), (.58, -.28)], .38, .52, P["plate"], .06)
+    poly([(1.42, 0), (.92, .12), (.92, -.12)], .16, .30, P["trim"], .03)
+    for y in (-.17, .17):
+        ball(.11, (.60, y, .52), P["neon"], (1.5, .8, .6), 20)
+    # grabbing claws
+    for s in (-1, 1):
+        limb([(.35, .40 * s, .1), (.92, .86 * s, .26), (1.46, .56 * s, .06)], .07)
+        for k in (-.32, .06, .44):
+            a = -.9 * s + k
+            limb([(1.46, .56 * s, .06), (1.46 + .32 * math.cos(a * .5), .56 * s + .32 * math.sin(a), .02)], .035, P["trim"], False)
+
+
+def cartographer():
+    """A living astrolabe: rings, ticks and three map plates around one eye."""
+    paint("#26304e", "#8593bd", "#e4bd62", "#59efff", "#eaffff")
+    torus(1.42, .075, (0, 0, .05), mat=P["trim"]); torus(1.28, .03, (0, 0, .08), mat=P["neon"])
+    for i in range(36):
+        a = TAU * i / 36
+        k = .17 if i % 3 == 0 else .09
+        box((k, .035, .06), (*at(a, 1.42 - .11 - k / 2), .08), (0, 0, a), P["trim"])
+    torus(1.0, .05, (0, 0, .16), (.34, .16, 0), P["plate"]); torus(.86, .035, (0, 0, .18), (-.30, .26, 0), P["neon"])
+    for i in range(3):
+        a = TAU * i / 3 + .35
+        x, y = at(a, 1.30)
+        c, s = math.cos(a), math.sin(a)
+        quad = [(x + c * u - s * v, y + s * u + c * v) for u, v in ((-.20, -.42), (.24, -.36), (.24, .36), (-.20, .42))]
+        poly(quad, .14, .26, P["hull"], .05); poly(scale(quad, .78, x, y), .25, .29, P["dim"], .02)
+        for v in (-.2, 0, .2):
+            tube([(x + c * -.08 - s * v, y + s * -.08 + c * v, .31), (x + c * .12 - s * v, y + s * .12 + c * v, .31)], .014, P["hot"])
+    limb([(0, 0, .36), (1.12, 0, .30)], .035, P["trim"], False)
+    poly([(1.36, 0), (1.02, .13), (1.10, 0), (1.02, -.13)], .27, .33, P["hot"], .01)
+    poly([(-.86, 0), (-.40, .10), (-.40, -.10)], .27, .33, P["trim"], .01)
+    poly(ring(8, .62), .06, .32, P["hull"], .08); poly(ring(8, .48), .3, .40, P["plate"], .05)
+    eye(.27, 0, 0, .50)
+
+
+def corruption_shell():
+    """Black crystal that grows around a captive ORBI. The centre stays open."""
+    import random
+    rng = random.Random(11)
+    paint("#120a1c", "#2c1838", "#4a2a5c", "#ff2f7d", "#ffd0e4", .22)
+    glass = metal("glass", "#1a0d26", .16, .35)
+    for i in range(17):
+        a = TAU * i / 17 + rng.uniform(-.09, .09)
+        r = rng.uniform(1.02, 1.12); long = rng.uniform(.45, 1.0) if i % 2 else rng.uniform(.28, .5)
+        w = rng.uniform(.13, .22)
+        base = at(a, r - .22)
+        o = cyl(w, long + .3, (*at(a, r + long / 2 - .1), rng.uniform(-.05, .2)), (0, math.pi / 2 - rng.uniform(.0, .28), a), rng.choice([glass, P["plate"]]), 5, r2=.01)
+        if i % 3 == 0:
+            tube([(*base, .24), (*at(a + .08, r + .1), .28), (*at(a - .03, r + long * .7), .12)], .022, P["neon"], taper=lambda t: 1 - .8 * t)
+    torus(.98, .11, (0, 0, .0), mat=glass, n=17); edge(ring(17, .95, .1, .90), .12, .02)
+
+
 def worm():
     paint("#3a2358", "#7a55b8", "#cdb6f2", "#b56bff")
     b = [(1.18, 0), (.75, .52), (.2, .80), (-.92, .58), (-1.1, 0), (-.92, -.58), (.2, -.80), (.75, -.52)]
@@ -499,6 +567,7 @@ ART = {
     "SHADE_GEAR": shade_gear, "M9_WELDER": m9_welder, "FOUNDRY_CLAW": foundry_claw, "OXIDE_MODULATOR": oxide_modulator, "FERRITE_FOREMAN": ferrite_foreman,
     "EMBER_SKATER": ember_skater, "SLAG_SPEAR": slag_spear, "LAVA_DREDGER": lava_dredger, "CINDERLING": cinderling, "CALDERA_SERAPH": caldera_seraph,
     "RIFT_HUNTER": rift_hunter, "SWARM_REAVER": swarm_reaver, "VOID_ANCHOR": void_anchor, "MINE_WEAVER": mine_weaver, "MIRROR_WARDEN": mirror_warden,
+    "ENERGY_THIEF": energy_thief, "FORMATION_CARTOGRAPHER": cartographer, "CORRUPTION_SHELL": corruption_shell,
     "BOSS_WORM": worm, "BOSS_TITAN": titan, "BOSS_ARCHON": archon, "BOSS_OMEGA": omega, "BOSS_SOLFERNAX": solfernax,
     "SOLFERNAX_RING_OUTER": lambda: solfernax_ring(1.62, 8, .075), "SOLFERNAX_RING_INNER": lambda: solfernax_ring(1.24, 8, .05),
 }

@@ -84,7 +84,15 @@ const BOT = ({ world, formation, mortal }) => {
       if (!game.loopActiveRef.current || game.isPausedRef.current ||
           game.isUpgradeSelectionOpenRef.current) return;
       const player = game.playerPosRef.current;
-      game.activeFormationRef.current = formation;
+      // A pilot answers a Cartographer by changing formation.
+      log.formation ??= formation;
+      for (const enemy of game.enemiesRef.current) {
+        if (enemy.cartographer?.phase === "MIRROR" &&
+            enemy.cartographer.copied === log.formation) {
+          log.formation = log.formation === "LINE" ? "CIRCLE" : "LINE";
+        }
+      }
+      game.activeFormationRef.current = log.formation;
       if (!mortal) game.invincibilityTimerRef.current = 500;
       let ax = (800 - player.x) * 0.0016, ay = (480 - player.y) * 0.0016;
       const push = (x, y, radius, power) => {
@@ -118,6 +126,10 @@ const BOT = ({ world, formation, mortal }) => {
               by: Math.round(by), x: Math.round(enemy.x), y: Math.round(enemy.y),
             });
           }
+        } else if (enemy.corrupt?.phase === "KNEEL" || enemy.thief?.captive) {
+          // Help the kneeling ORBI and run after the thief.
+          const dx = enemy.x - player.x, dy = enemy.y - player.y, d = Math.hypot(dx, dy) || 1;
+          if (d > 60) { ax += (dx / d) * 2.4; ay += (dy / d) * 2.4; }
         } else push(enemy.x, enemy.y, 120, 3);
       }
       for (const shot of game.projectilesRef.current) {
@@ -235,13 +247,14 @@ try {
         swarm: swarm.length,
         maxLevel: Math.max(0, ...swarm.map((member) => member.level)),
         upgrades: { ...game.activeRunUpgradesRef.current },
+        raiders: { ...game.raiderTallyRef.current },
         bossLeftArena: log.bossOut, minShield: log.minShield, sectors: log.sectors, enemies: log.enemies,
       };
     });
     results.push({ world, run: index + 1, outcome, errors, ...summary });
     console.log(`${world.padEnd(9)} #${index + 1} ${outcome.padEnd(10)} ` +
       `${summary.seconds}s kills=${summary.kills} swarm=${summary.swarm} ` +
-      `maxLevel=E${summary.maxLevel}` +
+      `maxLevel=E${summary.maxLevel} raiders=${Object.values(summary.raiders).join("/")}` +
       `${summary.bossLeftArena ? ` BOSS-LEFT-ARENA ${JSON.stringify(summary.bossLeftArena)}` : ""}` +
       `${errors.length ? ` errors=${errors.length}` : ""}`);
     await context.close();

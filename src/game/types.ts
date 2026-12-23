@@ -14,6 +14,7 @@ import type { CalderaSeraphAttack } from "./pyraCalderaSeraph";
 import type { SolfernaxAttack } from "./pyraSolfernax";
 import type { SkySpecterAttack,BeaconPrismAttack,IonSailAttack } from "./asteriaOriginalFoes";
 import type { SiegeVolleyTelegraphState } from "./siegeVolleyTelegraph";
+import type { CartographerState, CorruptState, ThiefState } from "./swarmRaiders";
 import type { BlackoutArchitectEngineIdentityTag } from "./blackoutArchitectEngineIdentityLifecycle";
 
 export enum BiomeType {
@@ -185,6 +186,9 @@ export enum EnemyType {
   VOID_ANCHOR = "VOID_ANCHOR",
   MINE_WEAVER = "MINE_WEAVER",
   MIRROR_WARDEN = "MIRROR_WARDEN",
+  ENERGY_THIEF = "ENERGY_THIEF",
+  CORRUPTED_ORBI = "CORRUPTED_ORBI",
+  FORMATION_CARTOGRAPHER = "FORMATION_CARTOGRAPHER",
   BOSS_DEVOURER = "BOSS_DEVOURER",
   BOSS_TITAN = "BOSS_TITAN",
   BOSS_WORM = "BOSS_WORM",
@@ -220,6 +224,10 @@ export type BossChassisId = "DEVOURER" | "TITAN_CORE" | "WORM_SEGMENTS" | "ASTER
 export type BossEncounterStage = "PRIMARY" | "RAID_ESCALATION";
 
 export interface Enemy {
+  /** ES-14D visitors: see swarmRaiders.ts. */
+  thief?: ThiefState;
+  corrupt?: CorruptState;
+  cartographer?: CartographerState;
   /** Last energy that struck this enemy, for energy reactions. */
   reactionMark?: { energyId: OrbiEnergyId; atMs: number };
   reactionReadyAtMs?: number;
