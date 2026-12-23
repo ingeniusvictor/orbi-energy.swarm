@@ -8,6 +8,8 @@ import { useGameTranslation, formatNumber } from "../i18n";
 import RecentRunArchivePanel from "./RecentRunArchivePanel";
 import RunStoryPanel from "./RunStoryPanel";
 import type { ShareRun } from "../game/shareCard";
+import type { ExpeditionState } from "../game/expedition";
+import { ExpeditionHeading } from "./ExpeditionHeading";
 
 interface ResultScreenProps {
   presentationMode: ScoreAttackLiveEngineStartMode;
@@ -47,6 +49,7 @@ interface ResultScreenProps {
   // The picture of the run and the echo it leaves behind
   shareRun?: ShareRun | null;
   echoSector?: number | null;
+  expedition?: ExpeditionState | null;
 }
 
 export const ResultScreen: React.FC<ResultScreenProps> = ({
@@ -80,7 +83,8 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
   phaseReached = 1,
   firstVictoryUnlocked = false,
   shareRun = null,
-  echoSector = null
+  echoSector = null,
+  expedition = null
 }) => {
   const { language, t } = useGameTranslation();
 
@@ -202,7 +206,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
         <div className="space-y-3">
         {/* GLOWING ICON HEADER */}
         <div className="space-y-1.5">
-          {victory ? (
+          {expedition ? <ExpeditionHeading expedition={expedition} language={language} /> : victory ? (
             <>
               <div className="[@media(max-height:500px)]:hidden w-14 h-14 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center mx-auto shadow-[0_0_20px_rgba(16,185,129,0.3)] text-emerald-400 animate-bounce">
                 <Flame size={28} className="animate-pulse" />

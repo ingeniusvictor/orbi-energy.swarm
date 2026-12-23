@@ -68,6 +68,7 @@ const MAX_TEMPORARY_BUILD_STACK = 99;
 const RUN_ARCHIVE_OUTCOMES = new Set<RunArchiveOutcome>([
   "DEFEAT",
   "CAMPAIGN_CLEARED",
+  "RETURNED",
 ]);
 const RUN_ARCHIVE_AFFINITIES = new Set<RunArchiveAffinity>([
   "solar",

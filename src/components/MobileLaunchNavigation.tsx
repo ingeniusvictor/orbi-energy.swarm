@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { PremiumNativeNavigation } from "./PremiumNativeNavigation";
 import {
   ArrowLeft, Atom, BookOpen, ChevronRight, Compass, Cpu, Gauge,
-  Gamepad2, Globe, Info, LockKeyhole, Play, Settings, Shield,
+  Gamepad2, Globe, Info, LockKeyhole, Map as MapIcon, Play, Settings, Shield,
   Sparkles, Zap,
 } from "lucide-react";
 
@@ -22,6 +22,7 @@ interface Props {
   onOpen: (tab: MobileLaunchTab, section?: MobileLaunchSection) => void;
   onPlay: () => void;
   onScoreAttack: () => void;
+  onExpedition: () => void;
   onWorldRoute: () => void;
   onFerrumRoute: () => void;
   onPyraRoute: () => void;
@@ -39,7 +40,7 @@ interface Props {
 
 export const MobileLaunchNavigation: React.FC<Props> = ({
   layer, section, tab, language, onLanguage, onEnter, onBack,
-  onOpen, onPlay, onScoreAttack, onWorldRoute, onFerrumRoute, onPyraRoute, hasInfiniteRecord, onInfinite,
+  onOpen, onPlay, onScoreAttack, onExpedition, onWorldRoute, onFerrumRoute, onPyraRoute, hasInfiniteRecord, onInfinite,
   audioMuted, musicEnabled, soundEffectsEnabled, onAudioToggle, onMusicToggle, onEffectsToggle,
   nanoCredits = 0, purifiedEnergy = 0,
 }) => {
@@ -47,7 +48,7 @@ export const MobileLaunchNavigation: React.FC<Props> = ({
   // Portrait fallback uses a text-free world illustration, never Spanish
   // buttons and logos baked into a WebP beneath real English controls.
   const worldImage = 'url("' + import.meta.env.BASE_URL + 'ux09/orbi-command-world.svg")';
-  const [selectedMode, setSelectedMode] = useState<"CAMPAIGN" | "SCORE_ATTACK" | "WORLD_ROUTE" | "INFINITE">("CAMPAIGN");
+  const [selectedMode, setSelectedMode] = useState<"CAMPAIGN" | "EXPEDITION" | "SCORE_ATTACK" | "WORLD_ROUTE" | "INFINITE">("CAMPAIGN");
   const [landscape, setLandscape] = useState(() =>
     typeof window !== "undefined" && window.matchMedia("(orientation: landscape)").matches
   );
@@ -78,6 +79,11 @@ export const MobileLaunchNavigation: React.FC<Props> = ({
       Icon: Sparkles, action: onPlay, locked: false, accent: "gold",
     },
     {
+      id: "EXPEDITION" as const, name: es ? "EXPEDICIÓN" : "EXPEDITION", subtitle: es ? "UNOS 10 MINUTOS" : "ABOUT 10 MINUTES",
+      description: es ? "Cinco paradas en un mapa que eliges tú. Trae la carga a casa o arriésgala por más." : "Five stops on a map you choose. Bring the cargo home or risk it for more.",
+      Icon: MapIcon, action: onExpedition, locked: false, accent: "gold",
+    },
+    {
       id: "SCORE_ATTACK" as const, name: "SCORE ATTACK", subtitle: es ? "RETO CONTRARRELOJ" : "TIME ATTACK",
       description: es ? "Pon a prueba tus habilidades y consigue la mayor puntuación en el menor tiempo posible." : "Race the clock and earn your highest possible score.",
       Icon: Gauge, action: onScoreAttack, locked: false, accent: "cyan",
@@ -100,7 +106,7 @@ export const MobileLaunchNavigation: React.FC<Props> = ({
   if (artLayer) return (
     <PremiumNativeNavigation layer={layer} section={section} tab={tab} language={language}
       onLanguage={onLanguage} onEnter={onEnter} onBack={onBack} onOpen={onOpen}
-      onPlay={onPlay} onScoreAttack={onScoreAttack} onWorldRoute={onWorldRoute}
+      onPlay={onPlay} onScoreAttack={onScoreAttack} onExpedition={onExpedition} onWorldRoute={onWorldRoute}
       onFerrumRoute={onFerrumRoute} onPyraRoute={onPyraRoute} hasInfiniteRecord={hasInfiniteRecord} onInfinite={onInfinite}
       audioMuted={audioMuted} musicEnabled={musicEnabled} soundEffectsEnabled={soundEffectsEnabled}
       onAudioToggle={onAudioToggle} onMusicToggle={onMusicToggle} onEffectsToggle={onEffectsToggle}
@@ -201,7 +207,7 @@ export const MobileLaunchNavigation: React.FC<Props> = ({
                           <LockKeyhole size={18}/>{hasInfiniteRecord ? (es ? "DESDE CAMPAÑA" : "FROM CAMPAIGN") : (es ? "BLOQUEADO" : "LOCKED")}
                         </div>
                       ) : (
-                        <button data-testid={mode.id === "CAMPAIGN" ? "orbi-mobile-campaign" : mode.id === "WORLD_ROUTE" ? "orbi-mobile-world-route" : "orbi-mobile-score-attack"}
+                        <button data-testid={mode.id === "CAMPAIGN" ? "orbi-mobile-campaign" : mode.id === "EXPEDITION" ? "orbi-mobile-expedition" : mode.id === "WORLD_ROUTE" ? "orbi-mobile-world-route" : "orbi-mobile-score-attack"}
                           className="orbi-ux09-mode-action" onClick={mode.action}>
                           {es ? "INICIAR" : "START"} <ChevronRight size={18}/>
                         </button>

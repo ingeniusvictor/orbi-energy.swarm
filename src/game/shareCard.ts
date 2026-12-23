@@ -10,6 +10,8 @@ import { FormationType, type OrbiEnergyId } from "./types";
 export interface ShareOrb { energyId: OrbiEnergyId; level: number; stage: number; color: string }
 export interface ShareRun {
   victory: boolean;
+  /** ES-16D: left the expedition by choice, with the cargo. */
+  cameHome?: boolean;
   newRecord: boolean;
   score: number;
   sector: number;
@@ -153,8 +155,9 @@ export const renderShareCard = async (
   const es = language === "es";
   ctx.textAlign = "left";
   if (logo) ctx.drawImage(logo, 52, 44, 316, 80);
-  ctx.fillStyle = run.victory ? "#6ee7b7" : "#fda4af";
+  ctx.fillStyle = run.victory || run.cameHome ? "#6ee7b7" : "#fda4af";
   fit(ctx, run.victory ? (es ? "Red purificada" : "Grid purified")
+    : run.cameHome ? (es ? "Volví a casa con la carga" : "I came home with the cargo")
     : (es ? "Mi enjambre resistió hasta aquí" : "My swarm held until here"), 60, 206, 700, 27, 430);
   ctx.fillStyle = "#ffffff";
   fit(ctx, `Sector ${run.sector}`, 58, 296, 900, 92, 430);

@@ -7,7 +7,7 @@ import { FormationType } from "../game/types";
 import {
   ArrowLeft, Atom, BookOpen, ChevronRight, Compass, Cpu, Gamepad2,
   Globe, Info, Infinity as InfinityIcon, LockKeyhole, Play, Settings, Shield, Sparkles, Zap,
-  Gauge, Orbit, Radio, Target, Move,
+  Gauge, Map as MapIcon, Orbit, Radio, Target, Move,
 } from "lucide-react";
 import type { MobileLaunchLayer, MobileLaunchSection, MobileLaunchTab } from "./MobileLaunchNavigation";
 
@@ -27,6 +27,7 @@ interface Props {
   onOpen: (tab: MobileLaunchTab, section?: MobileLaunchSection) => void;
   onPlay: () => void;
   onScoreAttack: () => void;
+  onExpedition: () => void;
   onWorldRoute: () => void;
   onFerrumRoute: () => void;
   onPyraRoute: () => void;
@@ -63,6 +64,10 @@ const formations = [
 
 const modes = [
   { key: "campaign", Icon: Sparkles, es: "CAMPAÑA", en: "CAMPAIGN", descEs: "Explora sectores, recluta energías y protege a ENERGY de Blackout.", descEn: "Explore sectors, recruit energies and protect ENERGY against Blackout.", testId: "orbi-mobile-campaign", lock: false },
+  { key: "expedition", Icon: MapIcon, es: "EXPEDICIÓN", en: "EXPEDITION",
+    descEs: "Cinco paradas en un mapa que eliges tú. Trae la carga a casa o arriésgala por más.",
+    descEn: "Five stops on a map you choose. Bring the cargo home or risk it for more.",
+    testId: "orbi-mobile-expedition", lock: false },
   { key: "score", Icon: Gauge, es: "SCORE ATTACK", en: "SCORE ATTACK", descEs: "Desafío contrarreloj: consigue la mejor puntuación.", descEn: "Race the clock and set a new high score.", testId: "orbi-mobile-score-attack", lock: false },
   { key: "route", Icon: Compass, es: "TRAVESÍA DE MUNDOS", en: "WORLD TRAVERSAL",
     descEs: "Cada mundo tiene sus criaturas, su paisaje y su propio jefe.",
@@ -74,7 +79,7 @@ const modes = [
 /** ES-14C: key art composed from the game's own renders (art/blender/keyart.py).
  * The vector scene stays underneath while an image loads. */
 const MODE_ART = {
-  campaign: "mode-campaign", score: "mode-score", route: "mode-worlds", infinite: "mode-infinite",
+  campaign: "mode-campaign", expedition: "mode-expedition", score: "mode-score", route: "mode-worlds", infinite: "mode-infinite",
 } as const;
 const HUB_ART = {
   modes: "mode-campaign", hangar: "hub-hangar", tactics: "hub-tactics",
@@ -86,7 +91,7 @@ const worldArt = (world: "asteria" | "ferrum" | "pyra") =>
 
 export const PremiumNativeNavigation: React.FC<Props> = ({
   layer, section, tab, language, onLanguage, onEnter, onBack, onOpen,
-  onPlay, onScoreAttack, onWorldRoute, onFerrumRoute, onPyraRoute, nanoCredits = 0, purifiedEnergy = 0, hasInfiniteRecord, onInfinite,
+  onPlay, onScoreAttack, onExpedition, onWorldRoute, onFerrumRoute, onPyraRoute, nanoCredits = 0, purifiedEnergy = 0, hasInfiniteRecord, onInfinite,
   audioMuted, musicEnabled, soundEffectsEnabled, onAudioToggle, onMusicToggle, onEffectsToggle,
 }) => {
   const es = language === "es";
@@ -210,6 +215,7 @@ export const PremiumNativeNavigation: React.FC<Props> = ({
                       ? <InfinityIcon size={20} strokeWidth={1.8}/> : <mode.Icon size={20} strokeWidth={1.8}/>}</span>
                     <span className="orbi-ux11f-mode-progress">
                       {mode.key === "campaign" ? "EVO8 · ORBI" :
+                        mode.key === "expedition" ? (es ? "UNOS 10 MIN" : "ABOUT 10 MIN") :
                         mode.key === "score" ? `${SCORE_ATTACK_DURATION_MS / 1000}s · SCORE` :
                         mode.key === "route" ? (es ? "3 MUNDOS · 3 JEFES" : "3 WORLDS · 3 BOSSES") :
                         hasInfiniteRecord ? (es ? "ACCESO DIRECTO" : "DIRECT ACCESS") :
@@ -220,6 +226,7 @@ export const PremiumNativeNavigation: React.FC<Props> = ({
                     <span className="orbi-ux10c-overline orbi-ux11f-mode-eyebrow">
                       <span className="orbi-ux11f-edition-dot" />
                       {mode.key === "campaign" ? (es ? "MISIÓN PRINCIPAL" : "MAIN MISSION") :
+                        mode.key === "expedition" ? (es ? "PARTIDA CORTA" : "SHORT RUN") :
                         mode.key === "score" ? (es ? "DESAFÍO CRONOMETRADO" : "TIMED CHALLENGE") :
                         mode.key === "route" ? (es ? "ELIGE TU DESTINO" : "CHOOSE YOUR DESTINATION") :
                         hasInfiniteRecord ? (es ? "MAESTRÍA" : "MASTERY") :
@@ -232,6 +239,11 @@ export const PremiumNativeNavigation: React.FC<Props> = ({
                     {mode.key === "infinite" && hasInfiniteRecord ? (
                       <button type="button" data-testid="orbi-infinite-start" className="orbi-ux10c-mode-start"
                         onClick={onInfinite} onFocus={() => setSelectedMode("infinite")}>
+                        <Play size={15} fill="currentColor" />{es ? "INICIAR" : "START"}<ChevronRight size={16}/>
+                      </button>
+                    ) : mode.key === "expedition" ? (
+                      <button type="button" data-testid={mode.testId} className="orbi-ux10c-mode-start"
+                        onClick={onExpedition} onFocus={() => setSelectedMode("expedition")}>
                         <Play size={15} fill="currentColor" />{es ? "INICIAR" : "START"}<ChevronRight size={16}/>
                       </button>
                     ) : mode.lock ? (

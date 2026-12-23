@@ -11,6 +11,7 @@
  *   npm run sim -- --until=16                    continue into Infinite
  *   npm run sim -- --world=INFINITE --until=21   direct Infinite start
  *   npm run sim -- --anatomy=CORE:HYDRO           seats an energy as soon as it is owned
+ *   npm run sim -- --world=EXPEDITION --home=3   five-stop trip; --home goes back at that stop
  *   npm run sim -- --tactical                    bot puts enemies in each other's line
  *
  * Needs Chromium through Playwright: `npm install --no-save playwright`.
@@ -26,7 +27,7 @@ const args = Object.fromEntries(process.argv.slice(2).map((raw) => {
   return [key, value];
 }));
 const CAMPAIGNS = ["CAMPAIGN", "ASTERIA", "FERRUM", "PYRA"];
-const WORLDS = [...CAMPAIGNS, "INFINITE"];
+const WORLDS = [...CAMPAIGNS, "INFINITE", "EXPEDITION"];
 const worlds = !args.world || args.world === "ALL"
   ? CAMPAIGNS : args.world.toUpperCase().split(",");
 const unknown = worlds.filter((world) => !WORLDS.includes(world));
@@ -37,6 +38,7 @@ const until = Math.max(worlds.includes("INFINITE") ? 12 : 10, Number(args.until 
 const anatomy = (args.anatomy ?? "").split(",").filter(Boolean).map((item) => item.split(":"));
 const tactical = args.tactical === "true";
 const formation = args.formation ?? (tactical ? "DELTA" : "LINE");
+const home = Number(args.home ?? 0);
 const port = Number(args.port ?? 4310);
 const maxMinutes = Number(args.minutes ?? (until > 10 ? 60 : 20));
 
@@ -78,6 +80,7 @@ const BOT = ({ world, formation, mortal, tactical = false, anatomy = [] }) => {
     FERRUM: sim().startFerrumWorldRouteGame,
     PYRA: sim().startPyraWorldRouteGame,
     INFINITE: sim().startInfiniteGame,
+    EXPEDITION: sim().startExpeditionGame,
   })[world]();
   const log = { sectors: [], enemies: {}, seen: new Set(), sector: 0, bossOut: false,
     minShield: {} };
@@ -86,7 +89,7 @@ const BOT = ({ world, formation, mortal, tactical = false, anatomy = [] }) => {
     const game = sim();
     for (let n = 0; n < decisions; n += 1) {
       if (!game.loopActiveRef.current || game.isPausedRef.current ||
-          game.isUpgradeSelectionOpenRef.current) return;
+          game.isUpgradeSelectionOpenRef.current || game.readsExpeditionMap()) return;
       const player = game.playerPosRef.current;
       // A pilot answers a Cartographer by changing formation.
       log.formation ??= formation;
@@ -289,8 +292,19 @@ try {
       await page.evaluate(() => window.__simPlay(40));
       // Yield to React so state-driven screens (upgrades, results) can mount.
       await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
-      const state = await page.evaluate(() => {
+      const state = await page.evaluate((home) => {
         const game = window.__ORBI_SIM__;
+        // At the map: go home when asked to, otherwise any road that is open.
+        if (game.readsExpeditionMap() && !game.isUpgradeSelectionOpenRef.current && !game.isGameOver) {
+          const trip = game.expeditionRef.current, stop = trip.path.length;
+          if (home && stop >= home) game.returnFromExpedition();
+          else {
+            const here = stop ? trip.map[stop - 1][trip.path[stop - 1]].links : trip.map[0].map((_, lane) => lane);
+            const node = trip.map[stop][here[Math.floor(Math.random() * here.length)]];
+            game.travelTo(node.lane);
+            (window.__simLog.stops ??= []).push(`${node.world.split("_")[0]}:${node.route}:${node.mission}`);
+          }
+        }
         if (game.activeThreatIntel) game.setActiveThreatIntel(null);
         if (game.isUpgradeSelectionOpenRef.current) game.selectUpgradeByIndex(0);
         if (game.isPausedRef.current && !game.isGameOver) game.setPausedState(false);
@@ -300,9 +314,11 @@ try {
           sector: game.currentWaveRef.current,
           infinite: game.runtimeProgressionRef.current.mode === "INFINITE",
           minutes: game.timeElapsedRef.current / 60000,
+          trip: game.expeditionRef.current?.outcome,
         };
-      });
-      if (state.over) { outcome = state.victory ? "victory" : `death@${state.sector}`; break; }
+      }, home);
+      if (state.over) { outcome = state.victory ? "victory"
+        : state.trip === "RETURNED" ? "returned" : `death@${state.sector}`; break; }
       if (state.infinite && state.sector > until) { outcome = "victory"; break; }
       if (state.minutes > maxMinutes) break;
     }
@@ -318,7 +334,8 @@ try {
         lawsTamed: game.lawsTamedRef.current,
         crossfire: { ...game.crossfireTallyRef.current },
         anatomy: { ...game.anatomyRef.current.places }, bossSeconds: log.bossSeconds,
-        missions: log.missions,
+        missions: log.missions, stops: log.stops,
+        safe: game.expeditionRef.current?.secured,
         routes: log.gate ?? {},
         bossLeftArena: log.bossOut, minShield: log.minShield, sectors: log.sectors, enemies: log.enemies,
       };

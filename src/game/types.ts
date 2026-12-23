@@ -475,7 +475,8 @@ export enum QualityPreset {
 
 export type RunArchiveOutcome =
   | "DEFEAT"
-  | "CAMPAIGN_CLEARED";
+  | "CAMPAIGN_CLEARED"
+  | "RETURNED";
 
 export type RunArchiveAffinity =
   | OrbiAffinity

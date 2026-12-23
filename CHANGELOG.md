@@ -7,6 +7,13 @@ channels remain explicit until their certification gates are satisfied.
 
 ## Sin publicar — ES-16
 
+### Expedición: un viaje de unos diez minutos
+- Modo nuevo: cinco paradas de dos sectores en un mapa que se ve entero desde el principio. Cada parada muestra su mundo, su ley, la amenaza y su premio, la misión y la carga, y eso es exactamente lo que se juega.
+- El primer sector de cada parada es para aprender y domar la ley; el segundo pide la misión, y cumplirla da media carga más. En la quinta espera el jefe de ese mundo.
+- En el campamento de la tercera parada la mitad de la carga queda a salvo en el momento, aunque se cierre el juego. Desde ahí se puede volver con todo o seguir: caer salva una quinta parte de lo que iba en riesgo, vencer al jefe lo multiplica por 1,5.
+- Cada viaje dibuja un mapa distinto. Campaña, Travesía de Mundos, Score Attack e Infinito no cambian.
+- El registro de vuelo y la tarjeta para compartir distinguen volver a casa de una derrota.
+
 ### Domar la ley del mundo
 - ASTERIA: orbitar un pozo lo pone de tu lado 6 segundos: atrapa enemigos a más del doble de distancia y al final colapsa sobre ellos.
 - FERRUM: viajar en una cinta la hace seguir tu paso; arrastra a quien se acerque y su prensa golpea donde vas, sin tocarte.

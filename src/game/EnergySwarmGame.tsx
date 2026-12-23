@@ -289,6 +289,11 @@ import {
   closeMission, createMission, holdsSectorOpen, huntsReactor, MISSIONS_PER_UPGRADE, planMission,
   MISSION_TEXT, projectMissionGoal, projectMissionProgress, REACTOR_RADIUS, stepMission, type MissionState,
 } from "./sectorMissions";
+import {
+  chooseNode, closesStop, createExpedition, EXPEDITION_STOPS, missionOfSector, settleExpedition,
+  stopOfSector, unloadStop, type ExpeditionState,
+} from "./expedition";
+import { ExpeditionMap } from "../components/ExpeditionMap";
 import { drawMission, drawMissionGuide, drawMissionNight, drawMissionWords } from "./missionArt";
 import { createSwarmFeelings, feelAlone, feelTogether } from "./orbiFeelings";
 import { drawRaiderGuides } from "./raiderArt";
@@ -643,11 +648,18 @@ export const EnergySwarmGame: React.FC = () => {
   const asteriaLiveCursorRef = useRef(createRouteCursor("asteria-campaign-qa"));
   const worldRouteRunActiveRef = useRef(false);
   const worldRouteThemeRef = useRef<PlayableWorld>(ASTERIA_WORLD_CHOICE);
+  /** ES-16D: the trip in course; every other mode leaves it empty. */
+  const expeditionRef = useRef<ExpeditionState | null>(null);
+  const [, refreshExpedition] = useState(0);
+  const readsExpeditionMap = () => expeditionRef.current?.choosing === true &&
+    expeditionRef.current.outcome === "TRAVELLING";
   const introLawId = projectWorldLaw(worldRouteRunActiveRef.current, worldRouteThemeRef.current);
   const waveIntroLaw = introLawId === "NONE" ? null : WORLD_LAW_TEXT[introLawId];
-  const introMissionKind = waveIntroConfig ? planMission(!worldRouteRunActiveRef.current ? "CAMPAIGN"
+  const introMissionKind = !waveIntroConfig ? null
+    : expeditionRef.current ? missionOfSector(expeditionRef.current, currentWave)
+    : planMission(!worldRouteRunActiveRef.current ? "CAMPAIGN"
     : isFerrum(true, worldRouteThemeRef.current) ? "FERRUM"
-    : isPyra(true, worldRouteThemeRef.current) ? "PYRA" : "ASTERIA", currentWave, false) : null;
+    : isPyra(true, worldRouteThemeRef.current) ? "PYRA" : "ASTERIA", currentWave, false);
   const waveIntroMission = introMissionKind ? MISSION_TEXT[introMissionKind] : null;
   const performanceDiagnosticsEnabledRef = useRef(false);
   const performanceDiagnosticsStateRef =
@@ -1229,7 +1241,7 @@ export const EnergySwarmGame: React.FC = () => {
     const fresh = loadGameStats();
     updateRunMaxSwarmSize();
     const bestSwarmSize = runMaxSwarmSizeRef.current;
-    const bestWaveReached = currentWaveRef.current;
+    const bestWaveReached = lastSectorFought();
     const memories = Object.entries(upgradesLevel).map(
       ([k, v]) => `${k}:${v}`,
     );
@@ -1265,7 +1277,9 @@ export const EnergySwarmGame: React.FC = () => {
       completedAt: new Date(completedAtMs).toISOString(),
       outcome: workingLedger.campaignVictoryCommitted
         ? "CAMPAIGN_CLEARED"
-        : "DEFEAT",
+        : expeditionRef.current?.outcome === "RETURNED"
+          ? "RETURNED"
+          : "DEFEAT",
       score: currentScore,
       campaignWaveReached: Math.min(
         bestWaveReached,
@@ -1719,6 +1733,9 @@ export const EnergySwarmGame: React.FC = () => {
         return;
       }
 
+      // The map answers its own keys.
+      if (readsExpeditionMap()) return;
+
       if (isUpgradeSelectionOpenRef.current) {
         e.preventDefault();
         if (key === "1") {
@@ -1826,7 +1843,7 @@ export const EnergySwarmGame: React.FC = () => {
           isPlaying,
           isPaused: isPausedRef.current,
           isGameOver,
-          isModalSuspended: isUpgradeSelectionOpenRef.current,
+          isModalSuspended: isUpgradeSelectionOpenRef.current || readsExpeditionMap(),
         },
         signal,
       );
@@ -2272,6 +2289,7 @@ export const EnergySwarmGame: React.FC = () => {
   const startGameWithMode = (
     mode: ScoreAttackLiveEngineStartMode,
     worldRoute: boolean = worldRouteRunActiveRef.current || (mode === "CAMPAIGN" && asteriaLiveQaRequested),
+    expedition = false,
   ) => {
     const activation = resolveScoreAttackLiveEngineActivation(mode);
     if (mode === "SCORE_ATTACK" && !activation) return false;
@@ -2280,7 +2298,9 @@ export const EnergySwarmGame: React.FC = () => {
     worldRouteRunActiveRef.current = mode === "CAMPAIGN" && worldRoute;
     if (mode !== "CAMPAIGN") directInfiniteStartRef.current = false;
     runOriginRef.current = {
-      route: worldRouteRunActiveRef.current, theme: worldRouteThemeRef.current };
+      route: worldRouteRunActiveRef.current, theme: worldRouteThemeRef.current, expedition };
+    expeditionRef.current = expedition
+      ? createExpedition(Math.floor(Math.random() * 4_294_967_296)) : null;
     if(isAsteria(worldRouteRunActiveRef.current,worldRouteThemeRef.current)) preloadAsteriaPremiumWorld();
     prewarmWorldArt(worldRouteRunActiveRef.current,worldRouteThemeRef.current);
     setWorldRouteSelected(worldRouteRunActiveRef.current);
@@ -2290,11 +2310,24 @@ export const EnergySwarmGame: React.FC = () => {
     return true;
   };
 
+  const exitToMenu = () => {
+    stopBgm();
+    setIsPhotoMode(false);
+    setPhotoHintVisible(false);
+    setIsPlaying(false);
+    setPresentationMode("CAMPAIGN");
+    worldRouteRunActiveRef.current = false;
+    setWorldRouteSelected(false);
+    expeditionRef.current = null;
+    setPausedState(false);
+  };
+
   /** Same mode and world the player originally chose. */
   const restartRun = () => {
     worldRouteRunActiveRef.current = runOriginRef.current.route;
     worldRouteThemeRef.current = runOriginRef.current.theme;
-    void startGameWithMode(presentationMode);
+    if (runOriginRef.current.expedition) startExpeditionGame();
+    else void startGameWithMode(presentationMode);
   };
 
   const startInfiniteGame = () => {
@@ -2313,6 +2346,10 @@ export const EnergySwarmGame: React.FC = () => {
     directInfiniteStartRef.current = false;
     worldRouteThemeRef.current=ASTERIA_WORLD_CHOICE;
     void startGameWithMode("CAMPAIGN", true);
+  };
+  const startExpeditionGame = () => {
+    directInfiniteStartRef.current = false;
+    void startGameWithMode("CAMPAIGN", true, true);
   };
   const startFerrumWorldRouteGame = () => {
     directInfiniteStartRef.current = false;
@@ -2333,7 +2370,7 @@ export const EnergySwarmGame: React.FC = () => {
 
   // --- TOGGLE PAUSE ---
   const togglePause = () => {
-    if (!isPlaying || isGameOver) return;
+    if (!isPlaying || isGameOver || readsExpeditionMap()) return;
     
     if (isPausedRef.current) {
       playUnpauseSound();
@@ -2498,8 +2535,8 @@ export const EnergySwarmGame: React.FC = () => {
   const pendingUpgradePicksRef = useRef(0);
   const stragglerMsRef = useRef(0);
   /** World the run was started in; Infinite travel must not leak into restarts. */
-  const runOriginRef = useRef<{ route: boolean; theme: PlayableWorld }>({
-    route: false, theme: ASTERIA_WORLD_CHOICE });
+  const runOriginRef = useRef<{ route: boolean; theme: PlayableWorld; expedition: boolean }>({
+    route: false, theme: ASTERIA_WORLD_CHOICE, expedition: false });
   const personalities = ["Curious", "Bold", "Cynical", "Joyful", "Silent", "Anxious", "Enthusiastic", "Calm", "Fiery", "Stoic"];
 
   const getNextEnergyIdFromBag = (): OrbiEnergyId => {
@@ -2905,13 +2942,19 @@ export const EnergySwarmGame: React.FC = () => {
     setIsGameOver(true);
     setVictory(won);
     stopBgm();
+    const trip = expeditionRef.current;
+    if (trip) bankCargo(settleExpedition(trip, won ? "COMPLETE" : "LOST"));
+    const cameHome = trip?.outcome === "RETURNED";
 
     runEndTimeRef.current = Date.now();
     if (bossActiveRef.current && bossSessionEndTimeRef.current === 0) {
       bossSessionEndTimeRef.current = Date.now();
     }
 
-    if (won) {
+    if (cameHome) {
+      playVictorySound();
+      postDialogue("COMPANION", say("De vuelta en casa, con toda la carga.", "Back home with the whole cargo."));
+    } else if (won) {
       playVictorySound();
       postDialogue("COMPANION", "¡RESONANCIA PURIFICADA! El Devorador de la red ha sido desmantelado.");
     } else {
@@ -2926,7 +2969,7 @@ export const EnergySwarmGame: React.FC = () => {
 
     setScore(scoreRef.current);
     setRunStory(composeRunStory(won));
-    if (!won) {
+    if (!won && !cameHome) {
       const lost = [...swarmRef.current,
         ...enemiesRef.current.flatMap((enemy) => enemy.thief?.captive ?? [])];
       const record = createEchoRecord(lost, (getFormationMostUsed() as FormationType) in FORMATIONS
@@ -2946,19 +2989,23 @@ export const EnergySwarmGame: React.FC = () => {
   const enterInfiniteWorld = (sector: number) => {
     if (scoreAttackActivationRef.current) return;
     const world = getInfiniteWorld(sector);
+    // Two sectors per world: the next one loads while this one is played.
+    for (const next of [world, getInfiniteWorld(sector + 2)]) {
+      prewarmWorldArt(next !== "RIFT", next);
+    }
+    arriveInWorld(world, `infinite-${sector}-${world.toLowerCase()}`);
+  };
+
+  /** The run goes on in another world: scenery, natives, law and boss. */
+  const arriveInWorld = (world: ReturnType<typeof getInfiniteWorld>, routeKey: string) => {
     const current = worldRouteRunActiveRef.current ? worldRouteThemeRef.current : "RIFT";
     if (world !== "RIFT") worldRouteThemeRef.current = world;
     worldRouteRunActiveRef.current = world !== "RIFT";
     if (isAsteria(worldRouteRunActiveRef.current, worldRouteThemeRef.current)) {
       preloadAsteriaPremiumWorld();
     }
-    // Two sectors per world: the next one loads while this one is played.
-    for (const next of [world, getInfiniteWorld(sector + 2)]) {
-      prewarmWorldArt(next !== "RIFT", next);
-    }
     if (world === current) return;
-    asteriaLiveCursorRef.current = createRouteCursor(
-      `infinite-${sector}-${world.toLowerCase()}`);
+    asteriaLiveCursorRef.current = createRouteCursor(routeKey);
     const { x, y } = playerPosRef.current;
     const name = INFINITE_WORLD_NAMES[world][language === "es" ? "es" : "en"];
     pushShockwave(shockwavesRef.current, x, y, "#c4b5fd", 420, 1100, 12);
@@ -2966,6 +3013,56 @@ export const EnergySwarmGame: React.FC = () => {
     postDialogue("COMPANION", language === "es"
       ? `Cruzando a ${name}. Sus criaturas ya saben que estamos aquí.`
       : `Crossing into ${name}. Its creatures already know we are here.`);
+  };
+
+  /** Cargo that is home stays home, even if the app closes right now. */
+  const bankCargo = (credits: number) => {
+    if (credits <= 0) return;
+    nanoCreditsRef.current += credits;
+    runNanoCreditsEarnedRef.current += credits;
+    setNanoCredits(nanoCreditsRef.current);
+    updateStatsAndSave({ ...loadGameStats(), totalNanoCredits: nanoCreditsRef.current });
+  };
+
+  /** The stop is behind: its cargo goes to the hold and the map opens. */
+  const closeExpeditionStop = (trip: ExpeditionState, sector: number) => {
+    const mission = missionRef.current;
+    const safe = unloadStop(trip, mission?.key === `C${sector}` && mission.outcome === "DONE");
+    bankCargo(safe);
+    refreshExpedition((version) => version + 1);
+  };
+
+  /** Going home from the map happens before the next sector is fought. */
+  const lastSectorFought = () => currentWaveRef.current -
+    (expeditionRef.current?.outcome === "RETURNED" ? 1 : 0);
+
+  const travelTo = (lane: number) => {
+    const trip = expeditionRef.current;
+    const node = trip && chooseNode(trip, lane);
+    if (!trip || !node) return;
+    const { x, y } = playerPosRef.current;
+    const offer = PORTAL_OFFERS[node.route];
+    prewarmWorldArt(true, node.world);
+    arriveInWorld(node.world, `expedition-${trip.seed}-${node.stop}`);
+    routeRef.current = { kind: node.route, sector: currentWaveRef.current, hordeMs: 0 };
+    if (node.route === "CALM") restoreShield(40);
+    if (!node.boss) addFloatingText(offer.name[language], x, y - 34, offer.color);
+    playEnergyOverloadSound();
+    touch("GAIN");
+    // Choosing was the rest: straight to the fight.
+    waveBreakTimerRef.current = 2_200;
+    setWaveBreakTimeLeft(3);
+    lastTimeRef.current = performance.now();
+    refreshExpedition((version) => version + 1);
+  };
+
+  const completeExpedition = () => triggerGameOver(true);
+
+  const returnFromExpedition = () => {
+    const trip = expeditionRef.current;
+    if (!trip) return;
+    bankCargo(settleExpedition(trip, "RETURNED"));
+    triggerGameOver(false);
   };
 
   /** Direct Infinite: a veteran swarm and two upgrades, no campaign replay. */
@@ -5444,6 +5541,13 @@ export const EnergySwarmGame: React.FC = () => {
     }
     if (!loopActiveRef.current) return;
 
+    // ES-16D: reading the map holds the run just like the upgrade cards.
+    if (readsExpeditionMap()) {
+      lastTimeRef.current = timestamp;
+      frameHealthRef.current = resetFrameHealthState(frameHealthRef.current);
+      requestAnimationFrame(gameLoop);
+      return;
+    }
     if (isPausedRef.current || isUpgradeSelectionOpenRef.current) {
       lastTimeRef.current = timestamp;
       frameHealthRef.current = resetFrameHealthState(
@@ -6052,7 +6156,9 @@ export const EnergySwarmGame: React.FC = () => {
         return;
       }
 
-      enterInfiniteAfterCampaignVictory();
+      // An expedition ends at home; every other victory flies on.
+      if (expeditionRef.current) completeExpedition();
+      else enterInfiniteAfterCampaignVictory();
     }
   };
 
@@ -9114,10 +9220,12 @@ export const EnergySwarmGame: React.FC = () => {
     const formation = activeFormationRef.current;
     return {
       victory: won,
+      cameHome: expeditionRef.current?.outcome === "RETURNED",
       newRecord: scoreRef.current > (statsRef.current?.highScore ?? 0),
       score: scoreRef.current,
-      sector: currentWaveRef.current,
-      worldName: scene === "RIFT" ? (language === "es" ? "Enjambre infinito" : "Infinite Swarm")
+      sector: lastSectorFought(),
+      worldName: expeditionRef.current ? (language === "es" ? "Expedición" : "Expedition")
+        : scene === "RIFT" ? (language === "es" ? "Enjambre infinito" : "Infinite Swarm")
         : scene === "CAMPAIGN" ? (language === "es" ? "Campaña" : "Campaign") : scene,
       formation,
       formationName: getFormationBrief(formation, language).name,
@@ -9407,7 +9515,8 @@ export const EnergySwarmGame: React.FC = () => {
     const player = playerPosRef.current;
     if (missionRef.current?.key !== key) {
       if (infinite) settleMission();
-      const kind = planMission(currentScene(), sector, infinite);
+      const kind = expeditionRef.current ? missionOfSector(expeditionRef.current, sector)
+        : planMission(currentScene(), sector, infinite);
       missionRef.current = kind ? createMission(kind, sector, key, player) : null;
       missionOvertimeMsRef.current = 0;
       if (kind) playRecruitSound();
@@ -9557,6 +9666,12 @@ export const EnergySwarmGame: React.FC = () => {
     if (scoreAttackActivationRef.current) return;
     const sector = currentWaveRef.current;
     const route = routeRef.current;
+    const trip = expeditionRef.current;
+    if (trip && !closesStop(sector - 1)) {
+      // A stop has two sectors: its threat stays and pays at the end.
+      if (route) route.sector = sector;
+      return;
+    }
     if (route && route.sector < sector) {
       routeRef.current = null;
       const { x, y } = playerPosRef.current;
@@ -9573,6 +9688,10 @@ export const EnergySwarmGame: React.FC = () => {
           triggerUpgradeSelection();
         }
       }
+    }
+    if (trip) {
+      closeExpeditionStop(trip, sector - 1);
+      return;
     }
     const nextIsBoss = runtimeProgressionRef.current.mode !== "INFINITE" &&
       sector === BOSS_WAVE_NUMBER;
@@ -11708,6 +11827,7 @@ export const EnergySwarmGame: React.FC = () => {
       activeFormationRef, bossRef, bossActiveRef, runEnemiesDestroyedRef,
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
+      expeditionRef, startExpeditionGame, travelTo, returnFromExpedition, readsExpeditionMap,
       worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
@@ -11829,6 +11949,7 @@ export const EnergySwarmGame: React.FC = () => {
           onStartFerrumRoute={startFerrumWorldRouteGame}
           onStartPyraRoute={startPyraWorldRouteGame}
           onStartInfinite={startInfiniteGame}
+          onStartExpedition={startExpeditionGame}
           onStartScoreAttack={() => {
             void startGameWithMode("SCORE_ATTACK");
           }}
@@ -11869,16 +11990,7 @@ export const EnergySwarmGame: React.FC = () => {
           onResume={togglePause}
           onRestart={restartRun}
           onEnterPhotoMode={enterPhotoMode}
-          onExitToMenu={() => {
-            stopBgm();
-            setIsPhotoMode(false);
-            setPhotoHintVisible(false);
-            setIsPlaying(false);
-            setPresentationMode("CAMPAIGN");
-            worldRouteRunActiveRef.current = false;
-            setWorldRouteSelected(false);
-            setPausedState(false);
-          }}
+          onExitToMenu={exitToMenu}
           audioMuted={audioMuted}
           musicEnabled={stats.musicEnabled !== false}
           soundEffectsEnabled={stats.soundEffectsEnabled !== false}
@@ -11930,7 +12042,7 @@ export const EnergySwarmGame: React.FC = () => {
           score={score}
           highScore={highScore}
           scoreAttackBestScore={stats.scoreAttackBestScore}
-          waveReached={currentWave}
+          waveReached={lastSectorFought()}
           maxSwarmSize={runMaxSwarmSizeRef.current}
           enemiesDestroyed={runEnemiesDestroyedRef.current}
           nanoCreditsGained={runNanoCreditsEarnedRef.current}
@@ -11946,6 +12058,7 @@ export const EnergySwarmGame: React.FC = () => {
             setPresentationMode("CAMPAIGN");
             worldRouteRunActiveRef.current = false;
             setWorldRouteSelected(false);
+            expeditionRef.current = null;
           }}
           activeRunUpgrades={activeRunUpgrades}
           strongestAffinity={getStrongestAffinity()}
@@ -11961,8 +12074,14 @@ export const EnergySwarmGame: React.FC = () => {
           phaseReached={bossMaxPhaseReachedRef.current}
           shareRun={runStory}
           echoSector={echoSector}
+          expedition={expeditionRef.current}
           firstVictoryUnlocked={victory && !(stats.bossVictories && stats.bossVictories > 0)}
         />
+      )}
+
+      {isPlaying && !isGameOver && !isUpgradeSelectionOpen && readsExpeditionMap() && expeditionRef.current && (
+        <ExpeditionMap expedition={expeditionRef.current} language={language}
+          onTravel={travelTo} onReturn={returnFromExpedition} onLeave={exitToMenu} />
       )}
 
       {/* MID-RUN UPGRADE CARD SELECTION SELECTOR POPUP OVERLAY */}
@@ -11977,14 +12096,16 @@ export const EnergySwarmGame: React.FC = () => {
       )}
 
       {/* CINEMATIC WAVE INTRODUCTION BANNER OVERLAY */}
-      {waveIntroConfig && waveIntroText && !isPhotoMode && !isPaused && (
+      {waveIntroConfig && waveIntroText && !isPhotoMode && !isPaused && !readsExpeditionMap() && (
         <div className="orbi-wave-intro fixed inset-0 flex items-center justify-center z-40 pointer-events-none select-none" aria-live="polite">
           <div className="orbi-wave-intro-card bg-slate-950/85 border border-slate-900 rounded-xl p-6 shadow-[0_0_50px_rgba(0,0,0,0.85)] max-w-lg w-full text-center space-y-4 animate-scaleUp backdrop-blur-md">
             <span 
               className="text-[10px] font-black tracking-[0.25em] block font-mono uppercase"
               style={{ color: waveIntroConfig.introColor }}
             >
-              --- SECTOR {currentWave.toString().padStart(2, '0')}{language === "es" ? "" : " INCOMING"} ---
+              {expeditionRef.current
+                ? `${language === "es" ? "PARADA" : "STOP"} ${stopOfSector(currentWave)} ${language === "es" ? "DE" : "OF"} ${EXPEDITION_STOPS} · SECTOR ${currentWave.toString().padStart(2, "0")}`
+                : <>--- SECTOR {currentWave.toString().padStart(2, '0')}{language === "es" ? "" : " INCOMING"} ---</>}
             </span>
             <div className="space-y-1">
               <h2 className="text-2xl md:text-3xl font-black tracking-tight text-white uppercase font-sans">

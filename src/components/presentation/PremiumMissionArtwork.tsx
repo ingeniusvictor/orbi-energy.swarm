@@ -5,12 +5,12 @@ import React, { useId } from "react";
  * ENERGY is gold; FOTON is a separate green solar-panel companion. */
 export type PremiumScene =
   | "modes" | "hangar" | "tactics" | "codex" | "controls" | "settings" | "about"
-  | "campaign" | "score" | "infinite" | "route";
+  | "campaign" | "score" | "infinite" | "expedition" | "route";
 
 const COLORS: Record<PremiumScene,string> = {
   modes:"#f8d27b", hangar:"#68e5f1", tactics:"#9fc4ff",
   codex:"#7af5a2", controls:"#71e7ef", settings:"#b7a5fc", about:"#7dc9f5",
-  campaign:"#facd75", score:"#64eff5", infinite:"#b18af8", route:"#43f1df",
+  campaign:"#facd75", score:"#64eff5", infinite:"#b18af8", route:"#43f1df", expedition:"#fde047",
 };
 const SPARKS = [
   [31,40],[75,92],[105,32],[132,193],[165,53],[205,24],[237,186],
@@ -24,7 +24,7 @@ export const PremiumMissionArtwork = React.memo(function PremiumMissionArtwork({
   const shade="ux11f-shade-"+id;
   const glow="ux11f-glow-"+id;
   const accent=COLORS[scene];
-  const mode=scene==="campaign"||scene==="score"||scene==="infinite"||scene==="route";
+  const mode=scene==="campaign"||scene==="score"||scene==="infinite"||scene==="route"||scene==="expedition";
   return (
     <svg viewBox="0 0 520 240" preserveAspectRatio="xMidYMid slice"
       className={"orbi-ux11f-scene orbi-ux11f-scene--"+scene}
@@ -156,7 +156,7 @@ export const PremiumMissionArtwork = React.memo(function PremiumMissionArtwork({
           <path d="M-116 0H-93 M93 0H116 M0 -116V-93 M0 93V116" stroke="#d3faff" strokeWidth="2"/>
         </g>
       )}
-      {scene==="route"&&(
+      {(scene==="route"||scene==="expedition")&&(
         <g className="orbi-ux15-world-route-art">
           {/* Original 2.5D orbital canyon, no text, no borrowed Star Fox art. */}
           <path d="M0 166Q65 118 113 159T237 149T366 152T520 121V240H0Z"
