@@ -1,3 +1,4 @@
+import { paintAsteriaGrade } from "./asteriaPremiumRenderer";
 import { drawGlow, getForgedArt, isForgedArtArriving, prewarmForgedArt, type ForgedArtId } from "./forgedArt";
 import { BiomeType } from "./types";
 
@@ -144,6 +145,28 @@ export const drawForgedFerrum = (
   return true;
 };
 
+let asteriaVeil: HTMLCanvasElement | null = null;
+/** Readability grade, haze and vignette in one picture: one veil a frame instead of four. */
+const getAsteriaVeil = (): HTMLCanvasElement | null => {
+  if (asteriaVeil) return asteriaVeil;
+  const canvas = document.createElement("canvas");
+  canvas.width = 400;
+  canvas.height = HEIGHT / 2;
+  const paint = canvas.getContext("2d");
+  if (!paint) return null;
+  paint.scale(0.5, 0.5);
+  paintAsteriaGrade(paint, 800);
+  const haze = paint.createLinearGradient(0, 0, 0, HEIGHT);
+  haze.addColorStop(0, "rgba(18,30,72,0.34)");
+  haze.addColorStop(0.55, "rgba(22,28,66,0.46)");
+  haze.addColorStop(1, "rgba(10,14,40,0.55)");
+  paint.fillStyle = haze;
+  paint.fillRect(0, 0, 800, HEIGHT);
+  drawVignette(paint, 800, HEIGHT, "3,5,16", 0.55);
+  asteriaVeil = canvas;
+  return canvas;
+};
+
 /**
  * ASTERIA keeps its approved panoramas. Haze and floating motes push that
  * very detailed art behind the actors, which used to get lost in it.
@@ -152,19 +175,14 @@ export const drawAsteriaAtmosphere = (
   ctx: CanvasRenderingContext2D, width: number, view: BackdropView,
 ): void => {
   ctx.save();
-  const haze = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-  haze.addColorStop(0, "rgba(18,30,72,0.34)");
-  haze.addColorStop(0.55, "rgba(22,28,66,0.46)");
-  haze.addColorStop(1, "rgba(10,14,40,0.55)");
-  ctx.fillStyle = haze;
-  ctx.fillRect(0, 0, width, HEIGHT);
+  const veil = getAsteriaVeil();
+  if (veil) ctx.drawImage(veil, 0, 0, width, HEIGHT);
   for (let i = 0; i < 26; i += 1) {
     const seed = hash(i + 907);
     const x = wrap((seed % 3989) + view.time * (0.006 + (i % 5) * 0.002) - unit(view.panX) * 260, width + 40) - 20;
     const y = wrap((seed >>> 10) % 977 + Math.sin(view.time * 0.0006 + i) * 18 - unit(view.panY) * 90, HEIGHT);
     drawGlow(ctx, x, y, 3 + (i % 4) * 1.6, i % 3 ? "#8fe3ff" : "#ffe7a3", 0.3 + 0.2 * Math.sin(view.time * 0.002 + i));
   }
-  drawVignette(ctx, width, HEIGHT, "3,5,16", 0.55);
   ctx.restore();
 };
 

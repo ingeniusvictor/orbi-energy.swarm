@@ -1,4 +1,5 @@
 import { drawGlow } from "./forgedArt";
+import { drawNebula } from "./thirdElementArt";
 import { getCollectibleEnergyDefinition } from "./orbiEnergyCanon";
 import {
   activeIn, ANATOMY_TEXT, BUBBLE_ARM_MS, CORONA_REACH, DAZZLE_REACH, DROP_MS, DROP_REACH,
@@ -24,26 +25,17 @@ const drawRibbon = (
   const points = [...state.nodes, { x: player.x, y: player.y, ageMs: 0, lifeMs: 1 }];
   const joined = (index: number) =>
     Math.hypot(points[index].x - points[index - 1].x, points[index].y - points[index - 1].y) <= 90;
-  // The body of the ribbon goes in a few long strokes: segment by segment the
-  // transparencies pile up at every joint and it reads as a string of beads.
-  const span = Math.max(1, Math.ceil((points.length - 1) / 4));
-  ctx.lineJoin = "round";
-  ctx.lineCap = "butt";
+  // The body is gas, not a band: one small nebula per step, each with its own turn.
+  const thin = energy === "MAGNE" || energy === "AERO" ? 0.45 : 0.8;
+  state.nodes.forEach((node, index) => {
+    const life = Math.max(0, 1 - node.ageMs / node.lifeMs);
+    if (life <= 0) return;
+    const size = (energy === "TERMO" ? 74 : 92) * (1.25 - 0.25 * life);
+    if (!lite) drawNebula(ctx, index % 3 ? "loose" : "torn", color, node.x, node.y, size,
+      index * 2.4 + time * 0.0004 * (index % 2 ? 1 : -1), thin * life);
+    drawGlow(ctx, node.x, node.y, 36, color, 0.34 * thin * life);
+  });
   ctx.strokeStyle = color;
-  ctx.lineWidth = energy === "TERMO" ? 26 : 34;
-  for (let start = 1; start < points.length; start += span) {
-    const end = Math.min(points.length - 1, start + span - 1);
-    const middle = points[Math.min(end, start + (span >> 1)) - 1];
-    ctx.globalAlpha = (energy === "MAGNE" || energy === "AERO" ? 0.13 : 0.28) *
-      Math.max(0, 1 - middle.ageMs / middle.lifeMs);
-    ctx.beginPath();
-    ctx.moveTo(points[start - 1].x, points[start - 1].y);
-    for (let index = start; index <= end; index += 1) {
-      if (joined(index)) ctx.lineTo(points[index].x, points[index].y);
-      else ctx.moveTo(points[index].x, points[index].y);
-    }
-    ctx.stroke();
-  }
   ctx.lineCap = "round";
   for (let index = 1; index < points.length; index += 1) {
     const from = points[index - 1], to = points[index];
@@ -53,13 +45,20 @@ const drawRibbon = (
     const side = Math.atan2(to.y - from.y, to.x - from.x) + Math.PI / 2;
     ctx.globalAlpha = 0.85 * life;
     ctx.lineWidth = 2.4;
-    if (energy === "MAGNE" || energy === "HYDRO") {
+    const next = points[index + 1];
+    if ((energy === "MAGNE" || energy === "HYDRO") && next && joined(index + 1)) {
+      // Two field lines, bent from middle to middle: no corner is ever drawn.
+      const turn = Math.atan2(next.y - from.y, next.x - from.x) + Math.PI / 2;
+      ctx.globalAlpha = 0.5 * life;
+      ctx.lineWidth = 1.6;
       for (const offset of [-13, 13]) {
-        const wave = energy === "HYDRO" ? Math.sin(time * 0.008 + index) * 3 : 0;
-        const ox = Math.cos(side) * (offset + wave), oy = Math.sin(side) * (offset + wave);
+        const wave = offset + Math.sin(time * 0.006 + index * 0.9) * 3;
+        const ox = Math.cos(turn) * wave, oy = Math.sin(turn) * wave;
         ctx.beginPath();
-        ctx.moveTo(from.x + ox, from.y + oy);
-        ctx.lineTo(to.x + ox, to.y + oy);
+        ctx.moveTo((from.x + to.x) / 2 + Math.cos(side) * wave, (from.y + to.y) / 2 + Math.sin(side) * wave);
+        const after = Math.atan2(next.y - to.y, next.x - to.x) + Math.PI / 2;
+        ctx.quadraticCurveTo(to.x + ox, to.y + oy,
+          (to.x + next.x) / 2 + Math.cos(after) * wave, (to.y + next.y) / 2 + Math.sin(after) * wave);
         ctx.stroke();
       }
     }

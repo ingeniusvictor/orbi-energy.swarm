@@ -53,7 +53,13 @@ test("shipped art exists, matches its atlas grid and stays light", () => {
     assert.ok(existsSync(new URL(`../public/${file}`, import.meta.url)), file);
     bytes += statSync(new URL(`../public/${file}`, import.meta.url)).size;
   }
-  assert.ok(bytes < 2.8 * 1024 * 1024, `${bytes} bytes`);
+  // ES-20A: the budget is what a player downloads to fight. It was 2.8 MB of art
+  // plus a 2.4 MB model; ENERGY's poses replaced the model, so both count here.
+  const engine = read("src/game/EnergySwarmCanvas.tsx");
+  const model = /^import \{[^}]*\} from "\.\/fotonGameplay3DRenderer"/m.test(engine)
+    ? statSync(new URL("../public/assets/orbi-foton.glb", import.meta.url)).size : 0;
+  assert.equal(model, 0, "the live model only comes in as an understudy");
+  assert.ok(bytes + model < 3 * 1024 * 1024, `${bytes + model} bytes`);
   assert.deepEqual(webpSize(FORGED_ART_FILES.energy), [256, 256]);
   assert.deepEqual(webpSize(FORGED_ART_FILES.orbis), [800, 1600]);
   assert.deepEqual(webpSize(FORGED_ART_FILES.foes), [1120, 1344]);

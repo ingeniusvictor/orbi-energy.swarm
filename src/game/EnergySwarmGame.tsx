@@ -265,6 +265,7 @@ import {
 } from "./infiniteWorldDirector";
 import { drawAsteriaAtmosphere, drawForgedSpace, drawQuietStars, forgedSkyId, prewarmWorldArt, type BackdropView } from "./forgedWorlds";
 import { drawGlow } from "./forgedArt";
+import { setSoftGlow } from "./softGlow";
 import { drawCombatTexts, localizeBossText, localizeCombatText, pushCombatText } from "./combatText";
 import { describeThreatIntel, describeWaveIntro } from "./briefingText";
 import { drawGaiaMoment, GAIA_MOMENT_MS, GAIA_TIME_SCALE } from "./gaiaMoment";
@@ -11315,6 +11316,7 @@ export const EnergySwarmGame: React.FC = () => {
 
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+    setSoftGlow(ctx, stats.qualityPreset !== "ULTRA");
 
     // C13: genuine DEV-only READ-ONLY browser targeting evidence. Reading the
     // current authenticated owner, actual world geometry and camera never
@@ -11384,7 +11386,7 @@ export const EnergySwarmGame: React.FC = () => {
         canvas.dataset.ux15World=FERRUM_WORLD_ID;
       }else{
         const asteriaPremiumReady = drawAsteriaPremiumWorld(
-          ctx, asteriaLiveCursorRef.current, backdropFrame.width);
+          ctx, asteriaLiveCursorRef.current, backdropFrame.width, false);
         if (asteriaPremiumReady) {
           drawAsteriaAtmosphere(ctx, backdropFrame.width, backdropView);
         }

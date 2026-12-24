@@ -15,7 +15,7 @@ import { drawForgedDevourer, drawForgedEnemy, isForgedEnemyReady } from "./forge
 import { drawForgedEnergy } from "./forgedEnergy";
 import { drawRaider } from "./raiderArt";
 import { drawForgedOrbi, drawForgedOrbiCore, isForgedOrbiReady } from "./forgedOrbis";
-import { drawGlow, prewarmForgedArt } from "./forgedArt";
+import { drawGlow, orElse, prewarmForgedArt } from "./forgedArt";
 import { projectWorldEnemyMotion, drawWorldEnemyMotionFeedback } from "./worldEnemyMotion";
 import { 
   OrbiMember, Enemy, Projectile, Resource, BiomeType, 
@@ -43,7 +43,9 @@ import {
   getFotonGameplay3DFrame,
   prewarmFotonGameplay3D,
   reportFotonGameplay3DCompositionFailure,
-} from "./fotonGameplay3DRenderer";
+} from "./energyLive3D";
+import type { FotonGameplay3DFrameRequest } from "./fotonGameplay3DRenderer";
+import { drawEnergyPose } from "./energyPoses";
 
 interface EnergySwarmCanvasProps {
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
@@ -135,7 +137,8 @@ export const EnergySwarmCanvas: React.FC<EnergySwarmCanvasProps> = ({
   }, [canvasRef, maxDpr, logicalWidth, logicalHeight]);
 
   React.useEffect(() => {
-    prewarmFotonGameplay3D(qualityPreset);
+    // ES-20A: the live renderer only comes in if ENERGY's poses cannot be loaded.
+    orElse("energyPoses", () => prewarmFotonGameplay3D(qualityPreset));
     prewarmEvo8Lot1Sprites(import.meta.env.BASE_URL);
     prewarmPremiumEnemySprites(import.meta.env.BASE_URL);
     prewarmForgedArt(["orbis", "foes", "bosses", "planets"]);
@@ -229,7 +232,12 @@ export function drawFoton(
         )
       : 0;
 
-  const glbFrame = getFotonGameplay3DFrame({
+  if (drawEnergyPose(ctx, {
+    x, y, time, paused: isPaused, lookX: threatDirection.x, lookY: threatDirection.y,
+    bankRadians: movementBankRadians, damageHighlightStrength, size: FOTON_GAMEPLAY_COMPOSITE_SIZE,
+  })) return;
+
+  const request: FotonGameplay3DFrameRequest = {
     nowMs: time,
     qualityPreset,
     paused: isPaused,
@@ -238,7 +246,8 @@ export function drawFoton(
     orbiCount,
     shieldRatio,
     goldenCoreActive: hasGoldenCore,
-  });
+  };
+  const glbFrame = getFotonGameplay3DFrame(request);
 
   if (glbFrame) {
     ctx.save();

@@ -180,6 +180,8 @@ export function drawAsteriaPremiumWorld(
   ctx: CanvasRenderingContext2D,
   cursor: RouteCursor,
   logicalWidth: number,
+  /** ES-20A: false when the caller lays every veil in one go. */
+  graded = true,
 ): boolean {
   if (cursor.worldId !== ASTERIA_WORLD_ID || !Number.isFinite(logicalWidth) ||
       logicalWidth < 800 || logicalWidth > 2400) return false;
@@ -206,8 +208,16 @@ export function drawAsteriaPremiumWorld(
     ctx.globalAlpha = 1;
   }
 
-  // A subtle combat readability grade: do not obscure energy identity,
-  // attacks, telegraphs, drops or the player with opaque foreground.
+  if (graded) paintAsteriaGrade(ctx, logicalWidth);
+  ctx.restore();
+  return true;
+}
+
+/**
+ * A subtle combat readability grade: do not obscure energy identity,
+ * attacks, telegraphs, drops or the player with opaque foreground.
+ */
+export function paintAsteriaGrade(ctx: CanvasRenderingContext2D, logicalWidth: number): void {
   ctx.fillStyle = "rgba(2, 12, 31, 0.23)";
   ctx.fillRect(0, 0, logicalWidth, 480);
   const centerClear = ctx.createLinearGradient(0, 100, 0, 420);
@@ -216,6 +226,4 @@ export function drawAsteriaPremiumWorld(
   centerClear.addColorStop(1, "rgba(2, 11, 25, 0.07)");
   ctx.fillStyle = centerClear;
   ctx.fillRect(0, 100, logicalWidth, 320);
-  ctx.restore();
-  return true;
 }

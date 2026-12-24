@@ -91,3 +91,6 @@
 @media (prefers-reduced-motion:reduce) {
   .orbi-ux11d-energy-preview,.orbi-ux11d-ability-deck {animation:none;}
 }
+/* ES-20A: ENERGY itself waits for its 3D model, and the technical label is only for tests. */
+.orbi-ux11d-fallback img {height:88%;width:auto;object-fit:contain;filter:drop-shadow(0 0 18px rgba(247,192,75,.45));}
+.orbi-ux11d-preview-marker {clip-path:inset(50%);width:1px;height:1px;overflow:hidden;padding:0;border:0;}

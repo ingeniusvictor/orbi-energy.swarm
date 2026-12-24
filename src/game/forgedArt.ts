@@ -5,6 +5,7 @@
  */
 const FILES = {
   energy: "assets/forged/energy.webp",
+  energyPoses: "assets/forged/energy-poses.webp",
   laws: "assets/forged/laws.webp",
   clouds: "assets/forged/clouds.webp",
   missions: "assets/forged/missions.webp",
@@ -31,7 +32,7 @@ const FILES = {
 export type ForgedArtId = keyof typeof FILES;
 export const FORGED_ART_FILES: Readonly<Record<ForgedArtId, string>> = FILES;
 
-interface ArtEntry { image: HTMLImageElement; ready: boolean; failed: boolean }
+interface ArtEntry { image: HTMLImageElement; ready: boolean; failed: boolean; onFailure: (() => void)[] }
 const cache = new Map<ForgedArtId, ArtEntry>();
 
 /** The decoded image, or null while it loads, if it failed, or outside a browser. */
@@ -40,11 +41,12 @@ export const getForgedArt = (id: ForgedArtId): HTMLImageElement | null => {
   if (known) return known.ready ? known.image : null;
   if (typeof Image === "undefined") return null;
   const image = new Image();
-  const entry: ArtEntry = { image, ready: false, failed: false };
+  const entry: ArtEntry = { image, ready: false, failed: false, onFailure: [] };
+  const fail = () => { entry.failed = true; entry.onFailure.splice(0).forEach((act) => act()); };
   cache.set(id, entry);
   image.decoding = "async";
-  image.onload = () => { entry.ready = image.naturalWidth > 0; entry.failed = !entry.ready; };
-  image.onerror = () => { entry.failed = true; };
+  image.onload = () => { entry.ready = image.naturalWidth > 0; if (!entry.ready) fail(); };
+  image.onerror = fail;
   image.src = `${import.meta.env.BASE_URL}${FILES[id]}`;
   return null;
 };
@@ -53,6 +55,14 @@ export const getForgedArt = (id: ForgedArtId): HTMLImageElement | null => {
 export const isForgedArtArriving = (ids: readonly ForgedArtId[]): boolean =>
   ids.some((id) => cache.get(id)?.ready === false) &&
   !ids.some((id) => cache.get(id)?.failed);
+
+/** Loads one sheet and acts only if it cannot be had. */
+export const orElse = (id: ForgedArtId, act: () => void): void => {
+  getForgedArt(id);
+  const entry = cache.get(id);
+  if (!entry || entry.failed) act();
+  else if (!entry.ready) entry.onFailure.push(act);
+};
 
 export const prewarmForgedArt = (ids: readonly ForgedArtId[]): void => {
   for (const id of ids) getForgedArt(id);

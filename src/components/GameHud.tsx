@@ -1,5 +1,5 @@
 import React from "react";
-import { EnergyStatus3D } from "./presentation/EnergyStatus3D";
+import { EnergyStatus3D } from "./presentation/EnergyPortrait";
 import { Shield, Award, Users, Volume2, VolumeX, Pause, Play, Zap, Music2, Maximize2, Minimize2, Target, Package, X, Coins, Radar, Activity, ChevronsRight } from "lucide-react";
 import { useGameTranslation, formatNumber } from "../i18n";
 import { getCampaignObjective } from "../game/campaignGuide";
