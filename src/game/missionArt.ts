@@ -1,3 +1,4 @@
+import { clearOfRadar } from "./hudClearance";
 import { drawGlow, getForgedArt, getTintedCell } from "./forgedArt";
 import { drawForgedOrbi } from "./forgedOrbis";
 import { drawOrbiFace } from "./orbiFeelings";
@@ -295,7 +296,7 @@ const FACE = "Inter, system-ui, sans-serif";
 /** The order itself: large for a moment, then a small panel in the corner. */
 export const drawMissionWords = (
   ctx: CanvasRenderingContext2D, state: MissionState, view: View, language: Language,
-  compact: boolean, overtime: boolean, banner: boolean,
+  compact: boolean, overtime: boolean, banner: boolean, radar = 0,
 ): void => {
   const text = MISSION_TEXT[state.kind];
   const size = compact ? 1.22 : 1;
@@ -304,7 +305,11 @@ export const drawMissionWords = (
     ctx.globalAlpha = Math.min(1, state.ageMs / 260, (MISSION_BANNER_MS - state.ageMs) / 500);
     ctx.textAlign = "center";
     const x = (view.left + view.right) / 2;
-    const y = view.top + (view.bottom - view.top) * (compact ? 0.31 : 0.16);
+    ctx.font = `600 ${13.5 * size}px ${FACE}`;
+    const how = ctx.measureText(text.how[language]).width;
+    ctx.font = `900 ${24 * size}px ${FACE}`;
+    const y = clearOfRadar(view, radar, x, view.top + (view.bottom - view.top) * (compact ? 0.31 : 0.16),
+      Math.max(how, ctx.measureText(text.title[language]).width) / 2, 24 * size, 30 * size);
     outlined(ctx, text.title[language], x, y, `900 ${24 * size}px ${FACE}`, "#ffffff", 7);
     outlined(ctx, text.how[language], x, y + 23 * size, `600 ${13.5 * size}px ${FACE}`, "#fde68a", 5);
     ctx.globalAlpha = 1;

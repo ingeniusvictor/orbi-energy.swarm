@@ -9,6 +9,7 @@ import {
 } from "./types";
 import { projectWorldEnemyDeathAccent } from "./worldEnemyMotion";
 
+import { radarReach } from "./hudClearance";
 import { projectBackdropFrame, projectPanoramicCanvasViewport } from "./panoramicCanvasViewport";
 import { createRouteCursor, projectRouteDistance } from "./worldRouteCore";
 import {
@@ -64,6 +65,7 @@ import { drawWorldRouteQaScene } from "./worldRoutePreviewRenderer";
 import {
   drawAsteriaPremiumWorld,
   getAsteriaPremiumScene,
+  isAsteriaPremiumArriving,
   preloadAsteriaPremiumWorld,
 } from "./asteriaPremiumRenderer";
 import { projectImmersiveBattlefieldMode } from "./immersiveBattlefieldPolicy";
@@ -261,7 +263,7 @@ import {
   INFINITE_WORLD_NAMES, getInfiniteNativeWorld, getInfiniteWorld, getNativeTypeCap,
   grantsInfiniteUpgrade, selectInfiniteWorldBoss,
 } from "./infiniteWorldDirector";
-import { drawAsteriaAtmosphere, drawForgedSpace, forgedSkyId, prewarmWorldArt, type BackdropView } from "./forgedWorlds";
+import { drawAsteriaAtmosphere, drawForgedSpace, drawQuietStars, forgedSkyId, prewarmWorldArt, type BackdropView } from "./forgedWorlds";
 import { drawGlow } from "./forgedArt";
 import { drawCombatTexts, localizeCombatText, pushCombatText } from "./combatText";
 import { describeThreatIntel, describeWaveIntro } from "./briefingText";
@@ -10861,7 +10863,10 @@ export const EnergySwarmGame: React.FC = () => {
           drawAsteriaAtmosphere(ctx, backdropFrame.width, backdropView);
         }
         if (!asteriaPremiumReady) {
-          drawWorldRouteQaScene(ctx, asteriaLiveCursorRef.current,
+          // The drawn stand-in is only for a panorama that never came.
+          if (isAsteriaPremiumArriving(asteriaLiveCursorRef.current)) {
+            drawQuietStars(ctx, backdropFrame.width, backdropView, "#0b1c33");
+          } else drawWorldRouteQaScene(ctx, asteriaLiveCursorRef.current,
             { manualX: 0, y: 240 }, backdropFrame.width, false);
         }
         canvas.dataset.ux15Visual = asteriaPremiumReady ? "premium-webp" : "fallback-canvas";
@@ -11315,9 +11320,10 @@ export const EnergySwarmGame: React.FC = () => {
       drawMissionGuide(ctx, mission, playerPosRef.current, nightView, timeElapsedRef.current,
         viewportProfile.touchControlsRecommended ? (nightView.right - nightView.left) * 0.14 : 0);
     }
+    const radar = radarReach(statsRef.current?.minimapMode || stats.minimapMode || "COMPACT") / lawCamera.zoom;
     if (firstNightRef.current) {
       drawFirstNightWords(ctx, firstNightRef.current, nightView, language,
-        viewportProfile.touchControlsRecommended);
+        viewportProfile.touchControlsRecommended, radar);
     }
     if (anatomyNoticesRef.current[0]) {
       drawAnatomyNotice(ctx, anatomyNoticesRef.current[0], nightView, language,
@@ -11328,7 +11334,7 @@ export const EnergySwarmGame: React.FC = () => {
       playerPosRef.current, timeElapsedRef.current)) relicFallRef.current = null;
     if (lawsTamedRef.current === 0 && waveActiveRef.current && !bossActiveRef.current) {
       drawLawTamingHint(ctx, worldLawRef.current, playerPosRef.current, nightView, language,
-        viewportProfile.touchControlsRecommended);
+        viewportProfile.touchControlsRecommended, radar);
     }
     drawHeatGauge(ctx, worldLawRef.current,
       playerPosRef.current.x, playerPosRef.current.y, timeElapsedRef.current);
@@ -11679,7 +11685,8 @@ export const EnergySwarmGame: React.FC = () => {
         bottom: cameraStateRef.current.viewportHeight,
       }, language, viewportProfile.touchControlsRecommended, missionOvertimeMsRef.current > 0,
       // On large screens the sector card already carries the order.
-      viewportProfile.touchControlsRecommended || runtimeProgressionRef.current.mode === "INFINITE");
+      viewportProfile.touchControlsRecommended || runtimeProgressionRef.current.mode === "INFINITE",
+      radarReach(statsRef.current?.minimapMode || stats.minimapMode || "COMPACT"));
     }
 
     // 12. Draw a tactical minimap (radar overlay) in the top-right corner if mode is not OFF

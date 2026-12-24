@@ -80,6 +80,10 @@ export function getAsteriaPremiumAssetStatus(
  * the background after the last cropped pixel, even though ENERGY continued
  * moving right. A continuous, overlapped strip never reverses.
  */
+/** The panorama of this segment was asked for and is still on its way. */
+export const isAsteriaPremiumArriving = (cursor: RouteCursor): boolean =>
+  cache.get(getAsteriaPremiumScene(cursor.segmentOrdinal).file)?.status === "loading";
+
 export const ASTERIA_PREMIUM_PARALLAX = 0.12;
 export const ASTERIA_PREMIUM_BLEND_SLICES = 16;
 export interface AsteriaPanoramaStrip {

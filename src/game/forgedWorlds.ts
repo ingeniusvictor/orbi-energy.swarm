@@ -96,6 +96,14 @@ const drawArrivingSky = (
   art: readonly ForgedArtId[], glow: string,
 ): boolean => {
   if (!isForgedArtArriving(art)) return false;
+  drawQuietStars(ctx, width, view, glow);
+  return true;
+};
+
+/** Calm space, in place of a world that has not come in yet. */
+export const drawQuietStars = (
+  ctx: CanvasRenderingContext2D, width: number, view: BackdropView, glow: string,
+): void => {
   ctx.save();
   const sky = ctx.createLinearGradient(0, 0, 0, HEIGHT);
   sky.addColorStop(0, "#050814");
@@ -109,7 +117,6 @@ const drawArrivingSky = (
     ctx.fillRect((seed * 197.3) % width, (seed * 83.7) % HEIGHT, size, size);
   }
   ctx.restore();
-  return true;
 };
 
 export const drawForgedFerrum = (

@@ -1,3 +1,4 @@
+import { clearOfRadar } from "./hudClearance";
 import { WORLD_HEIGHT, WORLD_WIDTH } from "./constants";
 import { drawGlow } from "./forgedArt";
 
@@ -119,13 +120,12 @@ export const drawFirstNightShade = (
 export const drawFirstNightWords = (
   ctx: CanvasRenderingContext2D, state: FirstNightState,
   view: { left: number; top: number; right: number; bottom: number },
-  language: "es" | "en", touch: boolean,
+  language: "es" | "en", touch: boolean, radar = 0,
 ): void => {
   if (state.beat === "OVER") return;
   const fade = Math.min(1, state.beatMs / 420) *
     (state.beat === "DAWN" ? Math.min(1, (DAWN_MS - state.beatMs) / 500) : 1);
   const x = (view.left + view.right) / 2;
-  const y = view.top + (view.bottom - view.top) * 0.2;
   ctx.save();
   ctx.globalAlpha = Math.max(0, fade);
   ctx.textAlign = "center";
@@ -137,6 +137,8 @@ export const drawFirstNightWords = (
   const room = (view.right - view.left) * 0.94;
   const fit = Math.min(1, room / Math.max(1, ctx.measureText(STORY[state.beat][language]).width));
   ctx.font = `800 ${(24 * fit).toFixed(1)}px Inter, system-ui, sans-serif`;
+  const y = clearOfRadar(view, radar, x, view.top + (view.bottom - view.top) * 0.2,
+    ctx.measureText(STORY[state.beat][language]).width / 2, 24, 32);
   ctx.strokeText(STORY[state.beat][language], x, y);
   ctx.fillStyle = "#f8fafc";
   ctx.fillText(STORY[state.beat][language], x, y);

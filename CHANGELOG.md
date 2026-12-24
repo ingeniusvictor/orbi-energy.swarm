@@ -25,6 +25,10 @@ channels remain explicit until their certification gates are satisfied.
 - Los mundos se cargan al abrir Modos de juego. Mientras llegan se ven estrellas, no la antigua ciudad con grúas.
 - La frase inicial de la primera partida se ajusta al ancho de la ventana.
 
+### Textos a la vista
+- En ventanas angostas, las frases del centro bajan cuando iban a quedar detrás del radar.
+- ASTERIA también muestra estrellas mientras llega su paisaje, en vez del dibujo provisional.
+
 ### Imagen que se borraba
 - Con el juego detenido (pausa, elección de mejora o modo foto) la pelea podía desaparecer y dejar el fondo vacío si en ese momento cambiaba la resolución del dibujo. Ahora la imagen se conserva. La comprobación automática que debía detectarlo aceptaba una pantalla vacía; ya no.
 

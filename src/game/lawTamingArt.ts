@@ -1,3 +1,4 @@
+import { clearOfRadar } from "./hudClearance";
 import { WORLD_WIDTH } from "./constants";
 import { drawGlow, getForgedArt } from "./forgedArt";
 import {
@@ -147,7 +148,7 @@ export const TAME_HINT_REACH = 360;
 /** Until the law is tamed once, the object itself says how. */
 export const drawLawTamingHint = (
   ctx: CanvasRenderingContext2D, state: WorldLawState,
-  player: { x: number; y: number }, view: LawView, language: "es" | "en", compact: boolean,
+  player: { x: number; y: number }, view: LawView, language: "es" | "en", compact: boolean, radar = 0,
 ): void => {
   if (state.law === "NONE") return;
   const goal = projectTamingGoal(state, player.x, player.y);
@@ -155,7 +156,6 @@ export const drawLawTamingHint = (
   const near = findTamingSubject(state, player.x, player.y) >= 0;
   const size = (compact ? 17 : 14) + (near ? 1 : 0);
   const lift = state.law === "CONVEYOR" ? 62 : state.law === "GRAVITY" ? 70 : 106;
-  const y = Math.max(view.top + 86, goal.y - lift);
   const x = Math.max(view.left + 130, Math.min(view.right - 130, goal.x));
   ctx.save();
   ctx.globalAlpha = near ? 1 : 0.8;
@@ -165,6 +165,8 @@ export const drawLawTamingHint = (
   ctx.lineWidth = 5;
   ctx.strokeStyle = "rgba(3,7,18,0.85)";
   const text = WORLD_LAW_TEXT[state.law].tame[language];
+  const y = clearOfRadar(view, radar, x, Math.max(view.top + 86, goal.y - lift),
+    ctx.measureText(text).width / 2, size);
   ctx.strokeText(text, x, y);
   ctx.fillStyle = TAMED_GOLD;
   ctx.fillText(text, x, y);
