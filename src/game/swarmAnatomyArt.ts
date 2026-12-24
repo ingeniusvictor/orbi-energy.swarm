@@ -261,5 +261,5 @@ export const writeSwarmNotice = (
 export const drawAnatomyNotice = (
   ctx: CanvasRenderingContext2D, notice: AnatomyNotice, view: View, language: "es" | "en", compact: boolean,
 ): void => writeSwarmNotice(ctx, view, compact, notice.ageMs, NOTICE_MS,
-  `${notice.energy} · ${PLACE_TEXT[notice.place].name[language].toUpperCase()}`,
+  `${notice.energy}: ${PLACE_TEXT[notice.place].name[language].toLowerCase()}`,
   ANATOMY_TEXT[notice.place][notice.energy][language], anatomyColor(notice.energy));

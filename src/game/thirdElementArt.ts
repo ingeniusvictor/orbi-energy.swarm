@@ -1,3 +1,4 @@
+import { calmText } from "./combatText";
 import { ENERGY_REACTIONS } from "./energyReactions";
 import { drawGlow, getForgedArt, getTintedCell } from "./forgedArt";
 import { drawForgedOrbi } from "./forgedOrbis";
@@ -205,29 +206,15 @@ const PAINT: Readonly<Record<ThirdElementId, Painter>> = {
   },
   AURORA: (ctx, item, color, share, time, lite) => {
     const alpha = Math.min(1, share * 6, fadeOut(share) * 4);
-    ctx.globalCompositeOperation = "lighter";
+    // ES-20C: curtains of the same gas as every nebula, stretched and drifting past each other.
     for (let veil = 0; veil < (lite ? 2 : 4); veil += 1) {
-      const top = item.y - 120 + veil * 66;
-      const light = ctx.createLinearGradient(0, top - 58, 0, top + 58);
-      const tone = veil % 2 ? "94,234,212" : "165,180,252";
-      light.addColorStop(0, `rgba(${tone},0)`);
-      light.addColorStop(0.7, `rgba(${tone},0.42)`);
-      light.addColorStop(1, `rgba(${tone},0)`);
-      ctx.fillStyle = light;
-      ctx.globalAlpha = alpha * 0.85;
-      ctx.beginPath();
-      const wide = 270 - Math.abs(veil - 1.5) * 34;
-      // A curtain that is widest in the middle and closes at both ends.
-      for (let step = 0; step <= 32; step += 1) {
-        const along = step <= 16 ? step / 16 : (32 - step) / 16;
-        const wave = Math.sin(along * 9 + time * 0.0022 + veil * 1.7) * 17;
-        const tall = 54 * Math.sin(along * Math.PI) ** 0.7 * (step <= 16 ? -1 : 1);
-        ctx.lineTo(item.x - wide + along * wide * 2, top + tall + wave);
-      }
-      ctx.closePath();
-      ctx.fill();
+      const drift = Math.sin(time * 0.0007 + veil * 1.9);
+      ctx.save();
+      ctx.translate(item.x + drift * 46, item.y - 96 + veil * (lite ? 120 : 62));
+      ctx.scale(1.9 - Math.abs(veil - 1.5) * 0.18, 0.78 + 0.1 * drift);
+      drawNebula(ctx, veil % 2 ? "loose" : "torn", veil % 2 ? "#5eead4" : "#a5b4fc", 0, 0, 330, veil * 0.7 + drift * 0.12, alpha);
+      ctx.restore();
     }
-    ctx.globalCompositeOperation = "source-over";
     drawGlow(ctx, item.x, item.y, 210, color, 0.3 * alpha);
   },
   METEOR_RAIN: (ctx, item, color, _share, time) => {
@@ -309,9 +296,9 @@ export const drawThirdNotice = (
   const es = language === "es";
   const reaction = ENERGY_REACTIONS.find(({ id }) => id === chain.from)!.name[language];
   writeSwarmNotice(ctx, view, compact, ageMs, THIRD_NOTICE_MS,
-    found ? `${reaction} + ${chain.with} · ${chain.name[language].toUpperCase()}`
-      : es ? "LA NEBULOSA ESPERA UNA TERCERA ENERGÍA" : "THE NEBULA AWAITS A THIRD ENERGY",
-    found ? chain.effect[language]
+    found ? chain.name[language]
+      : es ? "La nebulosa espera una tercera energía" : "The nebula awaits a third energy",
+    found ? `${calmText(reaction)} + ${chain.with}. ${chain.effect[language]}`
       : es ? `Pasa por ella con ${chain.with} antes de que se apague` : `Cross it with ${chain.with} before it fades`,
     found ? chain.color : "#e0e7ff");
 };

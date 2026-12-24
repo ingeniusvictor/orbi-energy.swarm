@@ -32,6 +32,42 @@ export const stepShockwaves = (waves: Shockwave[], deltaMs: number): void => {
   waves.length = kept;
 };
 
+const WAVE_CELL = 192;
+/** How far into its picture the front of the wave stands. */
+const WAVE_FRONT = 0.9;
+const waveSprites = new Map<string, HTMLCanvasElement>();
+
+/** One wave of light in one colour, painted once: a bright front that dissolves inwards. */
+const waveSprite = (color: string): HTMLCanvasElement | null => {
+  const known = waveSprites.get(color);
+  if (known) return known;
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = WAVE_CELL;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  const half = WAVE_CELL / 2;
+  const ring = (stops: readonly (readonly [number, number])[], tone: string) => {
+    const light = ctx.createRadialGradient(half, half, 0, half, half, half);
+    for (const [at, strength] of stops) light.addColorStop(at, `rgba(0,0,0,${strength})`);
+    ctx.globalCompositeOperation = "source-over";
+    const layer = document.createElement("canvas");
+    layer.width = layer.height = WAVE_CELL;
+    const paint = layer.getContext("2d")!;
+    paint.fillStyle = tone;
+    paint.fillRect(0, 0, WAVE_CELL, WAVE_CELL);
+    paint.globalCompositeOperation = "destination-in";
+    paint.fillStyle = light;
+    paint.fillRect(0, 0, WAVE_CELL, WAVE_CELL);
+    ctx.drawImage(layer, 0, 0);
+  };
+  ring([[0, 0.05], [0.5, 0.07], [0.78, 0.24], [0.87, 0.7], [WAVE_FRONT, 0.95], [0.94, 0.4], [1, 0]], color);
+  ring([[0.85, 0], [WAVE_FRONT, 0.85], [0.93, 0]], "#ffffff");
+  if (waveSprites.size >= 40) waveSprites.clear();
+  waveSprites.set(color, canvas);
+  return canvas;
+};
+
 export const drawShockwaves = (
   ctx: CanvasRenderingContext2D, waves: readonly Shockwave[],
 ): void => {
@@ -43,14 +79,19 @@ export const drawShockwaves = (
     const t = wave.ageMs / wave.lifeMs;
     const eased = 1 - (1 - t) * (1 - t) * (1 - t);
     const radius = Math.max(1, wave.maxRadius * eased);
-    ctx.globalAlpha = (1 - t) * 0.16;
-    ctx.fillStyle = wave.color;
-    ctx.beginPath();
-    ctx.arc(wave.x, wave.y, radius, 0, Math.PI * 2);
-    ctx.fill();
+    const sprite = waveSprite(wave.color);
+    if (sprite) {
+      const reach = radius / WAVE_FRONT;
+      // The wider the wave, the thinner its light.
+      ctx.globalAlpha = (1 - t) * Math.min(1, 0.5 + wave.width * 0.07) * Math.min(1, 150 / radius);
+      ctx.drawImage(sprite, wave.x - reach, wave.y - reach, reach * 2, reach * 2);
+      continue;
+    }
     ctx.globalAlpha = (1 - t) * 0.9;
     ctx.strokeStyle = wave.color;
     ctx.lineWidth = Math.max(0.6, wave.width * (1 - t));
+    ctx.beginPath();
+    ctx.arc(wave.x, wave.y, radius, 0, Math.PI * 2);
     ctx.stroke();
   }
   ctx.restore();

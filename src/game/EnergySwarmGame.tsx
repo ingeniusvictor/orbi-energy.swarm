@@ -11683,7 +11683,7 @@ export const EnergySwarmGame: React.FC = () => {
     // The GAIA scene plays behind ENERGY and its swarm, in front of the world.
     if (gaiaMomentMsRef.current > 0) {
       drawGaiaMoment(ctx, gaiaMomentMsRef.current, playerPosRef.current.x, playerPosRef.current.y,
-        timeElapsedRef.current, language === "es" ? "GAIA DESPIERTA" : "GAIA AWAKENS",
+        timeElapsedRef.current, language === "es" ? "GAIA despierta" : "GAIA awakens",
         flashProfile.mode === "REDUCED", lawCamera.cameraY);
     }
     // 6. Draw swarm shooters

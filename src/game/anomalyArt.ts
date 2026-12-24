@@ -74,7 +74,7 @@ export const drawAnomaly = (
   } else if (state.id === "KINETIC" && state.stillMs > KINETIC_PATIENCE_MS + 250) {
     const beat = 0.6 + 0.4 * Math.sin(time * 0.012);
     drawGlow(ctx, x, y, 60, color, 0.35 * beat);
-    word(ctx, language === "es" ? "MUÉVETE" : "MOVE", x, y - 48, color, compact, beat);
+    word(ctx, language === "es" ? "Muévete" : "Move", x, y - 48, color, compact, beat);
   } else if (state.id === "ALTERNATING" && ALTERNATE_MS - state.clockMs < ALTERNATE_WARNING_MS) {
     const left = (ALTERNATE_MS - state.clockMs) / ALTERNATE_WARNING_MS;
     ctx.strokeStyle = color;
@@ -108,7 +108,7 @@ export const drawAnomalyNotice = (
   if (!state.id || state.ageMs >= ANOMALY_NOTICE_MS) return;
   const { name, rule, color } = ANOMALY_BY_ID.get(state.id)!;
   writeSwarmNotice(ctx, view, compact, state.ageMs, ANOMALY_NOTICE_MS,
-    `${language === "es" ? "ANOMALÍA" : "ANOMALY"} · ${name[language].toUpperCase()}`, rule[language], color);
+    `${language === "es" ? "Anomalía" : "Anomaly"}: ${name[language].charAt(0).toLowerCase()}${name[language].slice(1)}`, rule[language], color);
 };
 
 /** One line that stays in the corner, so nobody forgets which rule is different. */

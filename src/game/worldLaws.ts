@@ -429,7 +429,7 @@ export const WORLD_LAW_TEXT: Readonly<Record<Exclude<WorldLawId, "NONE">, {
       en: "Black holes swing you into orbit. Your shots that cross them hit 35% harder.",
     },
     tame: { es: "Orbita el agujero negro para domarlo", en: "Orbit the black hole to tame it" },
-    tamed: { es: "EL AGUJERO NEGRO CAZA PARA TI", en: "THE BLACK HOLE HUNTS FOR YOU" },
+    tamed: { es: "El agujero negro caza para ti", en: "The black hole hunts for you" },
   },
   CONVEYOR: {
     name: { es: "Ley de la corriente", en: "Law of the current" },
@@ -438,7 +438,7 @@ export const WORLD_LAW_TEXT: Readonly<Record<Exclude<WorldLawId, "NONE">, {
       en: "Plasma drags everyone. Lead your enemies under the meteors.",
     },
     tame: { es: "Viaja en la corriente para domarla", en: "Ride the current to tame it" },
-    tamed: { es: "LA CORRIENTE SIGUE TU PASO", en: "THE CURRENT FOLLOWS YOU" },
+    tamed: { es: "La corriente sigue tu paso", en: "The current follows you" },
   },
   HEAT: {
     name: { es: "Ley del calor", en: "Law of heat" },
@@ -447,6 +447,6 @@ export const WORLD_LAW_TEXT: Readonly<Record<Exclude<WorldLawId, "NONE">, {
       en: "Standing still builds heat: more damage, then burns. Dash releases it as a ring.",
     },
     tame: { es: "Dale tu calor al corazón de magma", en: "Pour your heat into the magma heart" },
-    tamed: { es: "LA LAVA APUNTA POR TI", en: "THE LAVA AIMS FOR YOU" },
+    tamed: { es: "La lava apunta por ti", en: "The lava aims for you" },
   },
 };

@@ -19,11 +19,11 @@ export type Calling = "LIGHT" | "BREAK" | "STRIKE" | "FETCH" | "COVER";
 export const CALLINGS: Readonly<Record<Calling, {
   verb: Bilingual; energies: readonly OrbiEnergyId[]; color: string;
 }>> = {
-  LIGHT: { verb: { es: "ENCENDER", en: "LIGHT IT" }, energies: ["FOTON", "H2NOVA"], color: "#fde68a" },
-  BREAK: { verb: { es: "ROMPER", en: "BREAK IT" }, energies: ["KINETRIX", "TERMO"], color: "#fdba74" },
-  STRIKE: { verb: { es: "ATACAR", en: "STRIKE" }, energies: ["ATON", "KINETRIX", "TERMO"], color: "#fda4af" },
-  FETCH: { verb: { es: "TRAER", en: "BRING IT" }, energies: ["MAGNE", "AERO"], color: "#c4b5fd" },
-  COVER: { verb: { es: "CUBRIR", en: "COVER" }, energies: ["HYDRO", "QUANTUM"], color: "#7dd3fc" },
+  LIGHT: { verb: { es: "Encender", en: "Light it" }, energies: ["FOTON", "H2NOVA"], color: "#fde68a" },
+  BREAK: { verb: { es: "Romper", en: "Break it" }, energies: ["KINETRIX", "TERMO"], color: "#fdba74" },
+  STRIKE: { verb: { es: "Atacar", en: "Strike" }, energies: ["ATON", "KINETRIX", "TERMO"], color: "#fda4af" },
+  FETCH: { verb: { es: "Traer", en: "Bring it" }, energies: ["MAGNE", "AERO"], color: "#c4b5fd" },
+  COVER: { verb: { es: "Cubrir", en: "Cover" }, energies: ["HYDRO", "QUANTUM"], color: "#7dd3fc" },
 };
 
 export const SIGNAL_LIFE_MS = 6_000;

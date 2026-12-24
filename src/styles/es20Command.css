@@ -392,7 +392,8 @@
 .orbi-touch-abilities > .orbi-touch-skill > span { position: absolute; inset: 0; display: grid; place-items: center; font: 900 21px/1 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #ffffff; }
 .orbi-touch-abilities > .orbi-touch-skill[data-active="true"], .orbi-touch-abilities > .orbi-touch-skill[data-channeling="true"] { box-shadow: 0 0 34px 6px color-mix(in srgb, var(--tone) 75%, transparent); }
 .orbi-game-root[data-immersive-landscape="true"] .orbi-touch-formation-current span { display: none; }
-.orbi-game-root[data-immersive-landscape="true"] .orbi-touch-formation-current strong { font: 800 13px/1.12 Inter, system-ui, sans-serif; letter-spacing: 0; text-transform: none; white-space: normal; overflow: visible; text-overflow: clip; text-wrap: balance; color: #ffe2a0; text-shadow: 0 0 5px #02030f, 0 0 9px #02030f; }
+.orbi-game-root[data-immersive-landscape="true"] .orbi-touch-formation-current { overflow: visible; padding: 0; }
+.orbi-game-root[data-immersive-landscape="true"] .orbi-touch-formation-current strong { font: 800 12px/1.12 Inter, system-ui, sans-serif; letter-spacing: 0; text-transform: none; white-space: normal; overflow: visible; text-overflow: clip; text-wrap: balance; color: #ffe2a0; text-shadow: 0 0 5px #02030f, 0 0 9px #02030f; }
 .orbi-game-root[data-immersive-landscape="true"] .orbi-touch-formation-carousel { opacity: 0.95; }
 @media (orientation: landscape) and (max-height: 520px) {
   .orbi-touch-abilities { grid-template-columns: repeat(2, 62px); width: 140px; gap: 17px 8px; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 76px); }

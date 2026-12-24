@@ -297,8 +297,8 @@ export const drawPlantNotice = (
   const { name, rule, color, trio } = notice.plant;
   const es = language === "es";
   writeSwarmNotice(ctx, view, compact, notice.ageMs, PLANT_NOTICE_MS,
-    notice.kind === "LIT" ? `${es ? "CENTRAL" : "POWER PLANT"} · ${name[language].toUpperCase()}`
-      : `${es ? "YA PUEDES ENCENDER" : "YOU CAN NOW LIGHT"} · ${name[language].toUpperCase()}`,
+    notice.kind === "LIT" ? name[language]
+      : `${es ? "Ya puedes encender" : "You can now light"}: ${name[language]}`,
     notice.kind === "LIT" ? rule[language]
-      : `${trio.join(" + ")} — ${es ? "Pausa › Enjambre" : "Pause › Swarm"}`, color);
+      : `${trio.join(" + ")}, ${es ? "en Pausa › Enjambre" : "in Pause › Swarm"}`, color);
 };

@@ -29,7 +29,7 @@ const body = (ctx: CanvasRenderingContext2D, cell: keyof typeof RAIDER_CELLS, si
 };
 
 const label = (ctx: CanvasRenderingContext2D, text: string, y: number, color: string) => {
-  ctx.font = "800 10px system-ui, sans-serif";
+  ctx.font = "800 10px Inter, system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.lineWidth = 3.5;
   ctx.lineJoin = "round";
@@ -102,7 +102,7 @@ const drawThief = (ctx: CanvasRenderingContext2D, enemy: Enemy, time: number) =>
   if (state.phase === "FLEE") {
     const left = state.timerMs / THIEF_FLEE_MS;
     arc(ctx, size * 1.9, left, left < 0.3 ? "#f87171" : "#c6ff3d", 3);
-    label(ctx, `${say("RESCÁTALO", "RESCUE IT")} ${Math.ceil(state.timerMs / 1000)}`, -size * 2.3, "#ecfccb");
+    label(ctx, `${say("Rescátalo", "Rescue it")} ${Math.ceil(state.timerMs / 1000)}`, -size * 2.3, "#ecfccb");
   }
   healthBar(ctx, enemy, size * 2.15, "#c6ff3d");
 };
@@ -155,7 +155,7 @@ const drawCorrupt = (ctx: CanvasRenderingContext2D, enemy: Enemy, time: number) 
   if (kneeling) {
     arc(ctx, enemy.size * 1.9, progress > 0 ? progress : state.timerMs / CORRUPT_KNEEL_MS,
       progress > 0 ? "#bbf7d0" : "#94a3b8", 3.4);
-    label(ctx, say("ACÉRCATE Y PURIFÍCALO", "MOVE CLOSE TO PURIFY"), -enemy.size * 2.6, "#dcfce7");
+    label(ctx, say("Acércate y purifícalo", "Move close to purify"), -enemy.size * 2.6, "#dcfce7");
   } else {
     healthBar(ctx, enemy, enemy.size * 2, "#ff5c9a");
   }
@@ -216,14 +216,14 @@ const drawCartographer = (
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    label(ctx, say("CAMBIA DE FORMACIÓN", "CHANGE FORMATION"), -size * 2.35, "#cffafe");
+    label(ctx, say("Cambia de formación", "Change formation"), -size * 2.35, "#cffafe");
   } else if (state.phase === "SURVEY") {
     arc(ctx, size * 1.9, 1 - state.timerMs / CARTOGRAPHER_SURVEY_MS, "#59efff", 3);
-    label(ctx, say("COPIANDO TU FORMACIÓN", "COPYING YOUR FORMATION"), -size * 2.35, "#cffafe");
+    label(ctx, say("Copiando tu formación", "Copying your formation"), -size * 2.35, "#cffafe");
   } else {
     arc(ctx, size * 1.9, state.timerMs / CARTOGRAPHER_BROKEN_MS, "#fde047", 3);
     drawGlow(ctx, 0, 0, size * 1.5, "#fde047", 0.6);
-    label(ctx, say("MAPA ROTO", "MAP BROKEN"), -size * 2.35, "#fef9c3");
+    label(ctx, say("Mapa roto", "Map broken"), -size * 2.35, "#fef9c3");
   }
   healthBar(ctx, enemy, size * 2.2, broken ? "#fde047" : "#59efff");
 };
@@ -278,7 +278,7 @@ const drawEcho = (
   ctx.restore();
   if (state.phase === "REEL") {
     arc(ctx, size * 1.7, state.timerMs / ECHO_REEL_MS, "#fde047", 3);
-    label(ctx, say("EXPUESTO", "EXPOSED"), -size * 2.1, "#fef9c3");
+    label(ctx, say("Expuesto", "Exposed"), -size * 2.1, "#fef9c3");
   } else {
     label(ctx, say(`TU ECO DEL SECTOR ${state.record.sector}`, `YOUR ECHO FROM SECTOR ${state.record.sector}`),
       -size * 2.1, "#fecdd3");

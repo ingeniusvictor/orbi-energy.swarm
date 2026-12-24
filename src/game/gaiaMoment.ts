@@ -86,7 +86,7 @@ export const drawGaiaMoment = (
   }
   const words = Math.min(1, progress * 3) * (1 - Math.max(0, bloom - 0.55) / 0.45);
   ctx.globalAlpha = Math.max(0, words);
-  ctx.font = "900 34px system-ui, sans-serif";
+  ctx.font = "900 34px Inter, system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.lineJoin = "round";
   ctx.lineWidth = 8;

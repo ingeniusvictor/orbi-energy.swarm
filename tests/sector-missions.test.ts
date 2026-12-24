@@ -143,9 +143,9 @@ test("ES-19A: the line under the mission follows what the pilot is doing", () =>
   const at = (x: number, y: number) => projectMissionHint(state, x, y);
   assert.match(at(star.x + 60, star.y)?.text.es ?? "", /No te alejes/);
   assert.equal(at(star.x + 60, star.y)?.working, true);
-  assert.equal(at(star.x + 200, star.y)?.cue?.es, "ENTRA AQUÍ");
+  assert.equal(at(star.x + 200, star.y)?.cue?.es, "Entra aquí");
   star.progress = 0.4;
-  assert.equal(at(star.x + 150, star.y)?.cue?.es, "VUELVE");
+  assert.equal(at(star.x + 150, star.y)?.cue?.es, "Vuelve");
   assert.equal(at(star.x + 60, star.y)?.cue?.es, "40 %");
   for (const kind of KINDS) {
     const mission = createMission(kind, 5, "k", { x: 800, y: 480 });

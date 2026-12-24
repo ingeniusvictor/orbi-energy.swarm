@@ -252,8 +252,8 @@ export const drawSectorPortals = (
       ctx.stroke();
     }
     ctx.globalAlpha = Math.max(0, open * 2 - 1);
-    words(ctx, offer.reward[language], PORTAL_RADIUS * 1.42 + 14, "900 14px system-ui, sans-serif", "#ffffff");
-    words(ctx, offer.threat[language], PORTAL_RADIUS * 1.42 + 30, "700 12px system-ui, sans-serif", offer.color);
+    words(ctx, offer.reward[language], PORTAL_RADIUS * 1.42 + 14, "900 14px Inter, system-ui, sans-serif", "#ffffff");
+    words(ctx, offer.threat[language], PORTAL_RADIUS * 1.42 + 30, "700 12px Inter, system-ui, sans-serif", offer.color);
     ctx.restore();
   });
   ctx.restore();

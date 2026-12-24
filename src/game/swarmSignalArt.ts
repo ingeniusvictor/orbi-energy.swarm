@@ -75,8 +75,8 @@ export const drawSignalNotice = (
 ): void => {
   const es = language === "es";
   writeSwarmNotice(ctx, view, compact, ageMs, SIGNAL_NOTICE_MS,
-    es ? touch ? "TOCA EL ESPACIO Y TUS ORBI IRÁN" : "CLIC DERECHO Y TUS ORBI IRÁN"
-      : touch ? "TAP SPACE AND YOUR ORBI WILL GO" : "RIGHT-CLICK AND YOUR ORBI WILL GO",
+    es ? touch ? "Toca el espacio y tus ORBI irán" : "Clic derecho y tus ORBI irán"
+      : touch ? "Tap space and your ORBI will go" : "Right-click and your ORBI will go",
     es ? "Un enemigo, una estrella, unos cristales: cada energía sabe qué hacer ahí"
       : "A foe, a star, some crystals: each energy knows what to do there", "#fde68a");
 };
