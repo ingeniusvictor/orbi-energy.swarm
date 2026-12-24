@@ -280,20 +280,6 @@
 }
 .orbi-game-root[data-immersive-landscape="true"] .orbi-touch-formation-current span { color: rgba(251,191,36,.48); }
 .orbi-game-root[data-immersive-landscape="true"] .orbi-touch-formation-current strong { color: rgba(253,230,138,.8); }
-/* Threats still require a readable telegraph; compress decorative boss copy. */
-.orbi-game-root[data-immersive-landscape="true"] .orbi-boss-hud {
-  top: max(2px, env(safe-area-inset-top));
-  left: 50%;
-  right: auto;
-  transform: translateX(-50%);
-  max-width: min(420px, 60vw);
-  gap: 2px;
-}
-.orbi-game-root[data-immersive-landscape="true"] .orbi-boss-kicker,
-.orbi-game-root[data-immersive-landscape="true"] .orbi-boss-subtitle { display: none; }
-.orbi-game-root[data-immersive-landscape="true"] .orbi-boss-title { font-size: 11px; }
-.orbi-game-root[data-immersive-landscape="true"] .orbi-boss-heading { gap: 1px; }
-.orbi-game-root[data-immersive-landscape="true"] .orbi-boss-integrity { font-size: 9px; }
 @media (max-height: 390px) and (orientation: landscape) {
   .orbi-game-root[data-immersive-landscape="true"] .orbi-game-hud { height: 42px; flex-basis: 42px; }
   .orbi-game-root[data-immersive-landscape="true"] .orbi-immersive-vitals { font-size: 10px; }

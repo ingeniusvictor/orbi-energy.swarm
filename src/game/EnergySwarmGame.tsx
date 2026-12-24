@@ -269,7 +269,7 @@ import { FoePortrait, foePortraitTone } from "../components/command/FoePortrait"
 import { drawGlow } from "./forgedArt";
 import { setSoftGlow } from "./softGlow";
 import { COMPANION } from "./companionVoice";
-import { COMBAT_FONT, drawCombatTexts, localizeBossText, localizeCombatText, pushCombatText } from "./combatText";
+import { COMBAT_FONT, drawCombatTexts, isBossAnnouncement, localizeBossText, localizeCombatText, pushCombatText } from "./combatText";
 import { describeThreatIntel, describeWaveIntro } from "./briefingText";
 import { drawGaiaMoment, GAIA_MOMENT_MS, GAIA_TIME_SCALE } from "./gaiaMoment";
 import { pulseHaptic, type HapticCue } from "./haptics";
@@ -928,6 +928,7 @@ export const EnergySwarmGame: React.FC = () => {
   const floatingTextsRef = useRef<Array<{ id: string; text: string; x: number; y: number; color: string; life: number; maxLife: number; vy: number }>>([]);
 
   const addFloatingText = (text: string, x: number, y: number, color: string) => {
+    if (bossActiveRef.current && statsRef.current?.bossLabelsMode !== "OFF" && isBossAnnouncement(text)) return;
     const said = localizeCombatText(text, language);
     const pilot = playerPosRef.current;
     // ES-20C: what concerns ENERGY rises over its swarm instead of covering its faces.

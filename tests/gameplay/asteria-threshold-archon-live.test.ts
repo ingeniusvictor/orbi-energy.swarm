@@ -147,7 +147,7 @@ test("WBE-01F: real boss instance uses the existing core, collision, HUD, reward
   assert.match(game,/setWaveIntroConfig\(archonWaveIntro && cfg/);
   assert.match(game,/displayName: "Threshold Archon"/);
   assert.match(canvas,/ARCHON_BEACON_OFFSETS/);
-  assert.match(hud,/bossChassis === "ASTERIA_ARCHON"/);
+  assert.match(hud,/bossChassis==="ASTERIA_ARCHON"/);
   assert.match(descriptorSrc,/id: BLACKOUT_DEVOURER_CANON.id/);
   assert.match(director,/BOSS_WAVE_NUMBER = 10/);
   assert.doesNotMatch(descriptorSrc,/ARCHON_ENCOUNTER_ID|BOSS_ARCHON/);

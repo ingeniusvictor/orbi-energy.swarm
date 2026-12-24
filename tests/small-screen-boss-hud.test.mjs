@@ -13,9 +13,9 @@ test("boss HUD is extracted from the game monolith", () => {
   assert.doesNotMatch(game, /MAJOR COLLAPSE DETECTED/);
 
   assert.match(hud, /BLACKOUT_DEVOURER_CANON/);
-  assert.match(hud, /PHASE \{bossPhase\}/);
+  assert.match(hud, /Phase \{bossPhase\}/);
   assert.match(hud, /bossShieldNodes/);
-  assert.match(hud, /CORE EXPOSED/);
+  assert.match(hud, /Core open: strike/);
 });
 
 test("boss label accessibility modes remain supported", () => {
@@ -30,7 +30,7 @@ test("boss label accessibility modes remain supported", () => {
 test("small screens compact non-critical boss telemetry first", () => {
   const css = read("src/styles/index.css");
   assert.match(css, /\.orbi-boss-hud/);
-  assert.match(css, /\.orbi-boss-kicker,\s*\.orbi-boss-subtitle\s*\{\s*display:\s*none/);
+  assert.match(css, /max-height: 620px\) \{\s*\.orbi-boss-hud[\s\S]*\.orbi-boss-next-attack \{ display: none/);
   assert.match(css, /\.orbi-boss-alert--critical/);
   assert.match(css, /orientation:\s*landscape/);
   assert.match(css, /max-height:\s*620px/);

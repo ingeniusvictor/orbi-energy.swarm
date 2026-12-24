@@ -5,32 +5,32 @@ const BOSS_COUNTER_HINTS: Record<
   Record<BossHintLanguage, string>
 > = {
   devourer_beam: {
-    es: "Muévete perpendicular al barrido y evita seguir su eje.",
-    en: "Move perpendicular to the sweep and leave its firing axis.",
+    es: "Muévete de lado, lejos del rayo",
+    en: "Move sideways, away from the beam",
   },
   gravity_well: {
-    es: "Sal del campo marcado antes del colapso y recompón la formación.",
-    en: "Escape the marked field before collapse, then rebuild formation.",
+    es: "Sal del campo antes de que se cierre",
+    en: "Leave the field before it closes",
   },
   orbital_shards: {
-    es: "Mantén movilidad lateral y usa defensa si el espacio se cierra.",
-    en: "Keep lateral movement and use defense when space gets tight.",
+    es: "Sigue moviéndote de lado",
+    en: "Keep moving sideways",
   },
   blackout_sweep: {
-    es: "Busca el carril seguro y entra antes de que cierre el barrido.",
-    en: "Find the safe lane and enter it before the sweep closes.",
+    es: "Busca el pasillo libre",
+    en: "Find the free lane",
   },
   singularity_pulse: {
-    es: "Abre distancia del núcleo antes de la descarga concéntrica.",
-    en: "Create distance from the core before the concentric discharge.",
+    es: "Aléjate del núcleo",
+    en: "Get away from the core",
   },
   rotating_eclipse_lanes: {
-    es: "Lee la rotación y avanza con el carril seguro, no contra él.",
-    en: "Read the rotation and travel with the safe lane, not against it.",
+    es: "Gira junto con el pasillo libre",
+    en: "Turn along with the free lane",
   },
   devourer_charge: {
-    es: "Esquiva lateralmente cuando fije el vector de carga.",
-    en: "Dodge laterally once the charge vector locks.",
+    es: "Hazte a un lado cuando fije su rumbo",
+    en: "Step aside once it locks its course",
   },
 };
 

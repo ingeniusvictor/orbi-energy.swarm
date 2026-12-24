@@ -6,7 +6,7 @@ import {
   SAMPLE_FRAMES, sampleFrame,
 } from "../src/game/adaptiveResolution";
 import {
-  calmText, localizeBossText, localizeCombatText, MAX_COMBAT_TEXTS, pushCombatText, type CombatText,
+  calmText, isBossAnnouncement, localizeBossText, localizeCombatText, MAX_COMBAT_TEXTS, pushCombatText, type CombatText,
 } from "../src/game/combatText";
 import { drawGlow, FORGED_ART_FILES, getForgedArt } from "../src/game/forgedArt";
 import { drawForgedEnemy, FORGED_BOSS_ORDER, FORGED_FOE_ORDER } from "../src/game/forgedEnemies";
@@ -151,6 +151,8 @@ test("battlefield messages speak one language and never pile up", () => {
   assert.equal(calmText("Vela iónica"), "Vela iónica");
   assert.equal(localizeBossText("Threshold Archon", "es"), "Arconte del Umbral");
   assert.equal(localizeBossText("Threshold Archon", "en"), "Threshold Archon");
+
+  assert.ok(isBossAnnouncement("WARNING: GRAVITY WELL") && isBossAnnouncement("PISTON ARMS") && !isBossAnnouncement("NUCLEO EXPUESTO"));
 
   const texts: CombatText[] = [];
   for (let i = 0; i < 20; i += 1) pushCombatText(texts, "BLOQUEO", 100 + i, 100, "#fff");

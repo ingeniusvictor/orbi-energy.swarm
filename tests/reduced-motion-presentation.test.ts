@@ -28,7 +28,7 @@ test("existing premium and boss reduced-motion foundations remain present", () =
   );
   assert.match(
     css,
-    /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.orbi-boss-kicker,[\s\S]*\.orbi-boss-alert-pulse,[\s\S]*\.orbi-boss-alert--critical[\s\S]*animation: none !important/,
+    /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.orbi-boss-alert--critical[\s\S]*animation: none !important/,
   );
   assert.match(
     css,

@@ -319,13 +319,15 @@ export const drawMissionWords = (
   const width = (hint ? 252 : 214) * size, height = (hint ? 62 : 46) * size;
   const x = view.left + 12, y = view.top + 12;
   ctx.globalAlpha = Math.min(1, (state.ageMs - 700) / 300);
-  ctx.fillStyle = "rgba(3,7,18,0.74)";
-  ctx.strokeStyle = overtime ? "#f87171" : "rgba(125,211,252,0.5)";
-  ctx.lineWidth = 1.5;
+  // ES-20C: words over a shade that fades into space, not a boxed panel.
+  const shade = ctx.createLinearGradient(x - 14, 0, x + width * 1.12, 0);
+  shade.addColorStop(0, "rgba(3,5,20,0.8)");
+  shade.addColorStop(0.62, "rgba(3,5,20,0.56)");
+  shade.addColorStop(1, "rgba(3,5,20,0)");
+  ctx.fillStyle = shade;
   ctx.beginPath();
-  ctx.roundRect(x, y, width, height, 9);
+  ctx.roundRect(x - 14, y - 4, width * 1.12 + 14, height + 8, 14);
   ctx.fill();
-  ctx.stroke();
   ctx.textAlign = "left";
   ctx.fillStyle = "#f8fafc";
   ctx.font = `800 ${12.5 * size}px ${FACE}`;

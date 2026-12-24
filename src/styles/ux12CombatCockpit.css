@@ -60,6 +60,8 @@
   .orbi-touch-abilities {width:146px;}
   .orbi-game-root[data-immersive-landscape="true"] .orbi-brand-footer {opacity:.68;}
 }
+/* On a computer the abilities stand where the logo would: it gives way unless there is room for both. */
+@media (max-width:1700px){ .orbi-game-root[data-web-immersive="true"] .orbi-brand-footer {display:none;} }
 @media (prefers-reduced-motion:reduce){
   .orbi-touch-skill {transition:none!important;animation:none!important;}
 }

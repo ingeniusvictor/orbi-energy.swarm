@@ -83,7 +83,7 @@ const FROM_ES = byLength(1);
 
 /** Names keep their capitals; everything else is spoken. */
 const NAMES: ReadonlySet<string> = new Set(["FOTON", "HYDRO", "AERO", "TERMO", "MAGNE", "ATON", "KINETRIX", "H2NOVA", "QUANTUM",
-  "GAIA", "ENERGY", "ORBI", "ASTERIA", "FERRUM", "PYRA", "OK"]);
+  "GAIA", "ENERGY", "ORBI", "ASTERIA", "FERRUM", "PYRA", "II", "III"]);
 const PROPER: Readonly<Record<string, string>> = { BLACKOUT: "Blackout", SOLFERNAX: "Solfernax", OMEGA: "Omega", INFINITO: "Infinito" };
 /** Lines that deserve better than a change of case: the enemy is in sight, so its name is not needed. */
 const SPOKEN: Readonly<Record<string, string>> = {
@@ -204,6 +204,7 @@ export const drawCombatTexts = (
   ctx.shadowBlur = 0;
   ctx.textAlign = "center";
   ctx.lineJoin = "round";
+  const placed: { x: number; y: number; half: number }[] = [];
   for (const item of texts) {
     const age = 1 - Math.max(0, item.life) / item.maxLife;
     const pop = age < 0.1 ? 0.7 + age * 3 : 1;
@@ -211,7 +212,15 @@ export const drawCombatTexts = (
     ctx.font = `800 ${(item.text.length > 9 ? 10 : 8.5) * pop}px ${COMBAT_FONT}`;
     ctx.lineWidth = 2.6;
     ctx.strokeStyle = "rgba(3,6,18,0.82)";
-    const y = Math.max(item.y, minY);
+    // Older words keep their place; newer ones step up until nobody is covered.
+    let y = Math.max(item.y, minY);
+    const half = item.text.length * 2.9;
+    for (let tries = 0; tries < placed.length; tries += 1) {
+      const under = placed.find((one) => Math.abs(one.y - y) < LINE_HEIGHT - 1 && Math.abs(one.x - item.x) < one.half + half);
+      if (!under) break;
+      y = under.y - LINE_HEIGHT;
+    }
+    placed.push({ x: item.x, y, half });
     ctx.strokeText(item.text, item.x, y);
     ctx.fillStyle = item.color;
     ctx.fillText(item.text, item.x, y);
@@ -221,7 +230,7 @@ export const drawCombatTexts = (
 
 const BOSS_ES: Readonly<Record<string, string>> = {
   "Solfernax": "Solfernax",
-  "Omega Foundry": "Factoría Omega",
+  "Omega Foundry": "Fundición Omega",
   "Threshold Archon": "Arconte del Umbral",
   "Quantum Titan": "Titán Cuántico",
   "Rift Worm": "Gusano de la Grieta",
@@ -282,3 +291,8 @@ const MUTANTS: Readonly<Record<string, readonly [es: string, en: string]>> = {
 };
 export const mutantName = (id: string, language: string): string =>
   MUTANTS[id]?.[language === "es" ? 0 : 1] ?? calmText(id.replace(/_/g, " "));
+
+/** The name of an attack is already written under the boss: there is no need to say it twice. */
+const ANNOUNCED: ReadonlySet<string> = new Set(["RESPIRADEROS", "COMPUERTAS", "COLAPSO ANUNCIADO", "TELESCOPIC SWEEP", "THREE BEACONS",
+  "RING OVERLOAD", "PISTON ARMS", "GEARS INBOUND", "CONVEYORS"]);
+export const isBossAnnouncement = (text: string): boolean => ANNOUNCED.has(text) || /^(?:WARNING:|PREPARING) /.test(text);

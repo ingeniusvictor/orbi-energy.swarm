@@ -1072,6 +1072,7 @@ const SPAN_WARDEN_SHOT_ANGLE=0.56;
 function drawEnemyHealthBar(ctx: CanvasRenderingContext2D, enemy: Enemy) {
   const barW = enemy.size * 1.8;
   const barH = 3;
+  if (enemy.isBoss) return; // Its bar lives at the top of the screen.
   const pct = Math.max(0, enemy.health / enemy.maxHealth);
   ctx.save();
   ctx.shadowBlur = 0;

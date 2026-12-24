@@ -59,7 +59,6 @@ test("ANDROID UX01 keeps operable translucent controls and clear pressed/focus s
   assert.match(styles,/height: 42px/);
   assert.match(styles,/safe-area-inset-left/);
   assert.match(styles,/safe-area-inset-right/);
-  assert.match(styles,/orbi-boss-hud/);
 });
 
 test("ANDROID UX01 native orientation + immersive bars with user swipe escape",()=>{
