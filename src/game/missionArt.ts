@@ -8,6 +8,7 @@ import {
   projectMissionCount, projectMissionGoal, projectMissionHint, projectMissionProgress, REACTOR_REPAIR_REACH,
   TOWER_REACH, ZONE_REACH, type MissionPoint, type MissionState,
 } from "./sectorMissions";
+import { CARGO } from "./liveCargo";
 import type { OrbiEnergyId } from "./types";
 
 /** Cells of public/assets/forged/missions.webp, packed by art/blender/pack_celestial.py. */
@@ -199,9 +200,10 @@ export const drawMission = (
     for (const crystal of state.nodes) {
       if (crystal.done || !active) continue;
       const lift = Math.sin(time * 0.005 + crystal.x) * 3;
-      drawGlow(ctx, crystal.x, crystal.y + lift, crystal.carried ? 38 : 66, "#4fc3ff", 0.75);
+      const tone = crystal.cargo ? CARGO[crystal.cargo].color : "#4fc3ff";
+      drawGlow(ctx, crystal.x, crystal.y + lift, crystal.carried ? 42 : 70, tone, 0.85);
       const size = crystal.carried ? 48 : 84;
-      prop(ctx, "fragment", crystal.x, crystal.y + lift, size, Math.sin(time * 0.0011 + crystal.x) * 0.5);
+      prop(ctx, "fragment", crystal.x, crystal.y + lift, size, Math.sin(time * 0.0011 + crystal.x) * 0.5, 1, crystal.cargo ? tone : "");
     }
   } else if (kind === "REACTOR") {
     const health = state.integrity / 100;

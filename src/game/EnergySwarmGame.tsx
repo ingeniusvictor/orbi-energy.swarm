@@ -316,6 +316,10 @@ import {
   type SummitRecord, type SummitState,
 } from "./bossSummit";
 import { SummitClimb } from "../components/SummitClimb";
+import {
+  burstCargo, CARGO, CARGO_MERCY, cargoPace, cargoPower, createCargoHold, stepCargo, tellCargo, type CargoKind,
+} from "./liveCargo";
+import { drawCargo, drawCargoNotice } from "./liveCargoArt";
 import { drawLoan, drawLoanCharge, drawLoanTag } from "./bossSummitArt";
 import { CIRCUIT_NOTICE_MS, drawCircuit, drawCircuitNotice } from "./swarmCircuitArt";
 import { drawThirdElement, drawThirdNotice, THIRD_NOTICE_MS, type ThirdNotice } from "./thirdElementArt";
@@ -2249,6 +2253,7 @@ export const EnergySwarmGame: React.FC = () => {
     thirdRef.current = createThirdElement();
     circuitRef.current = createCircuit();
     circuitNoticeRef.current = null;
+    cargoHoldRef.current = createCargoHold();
     signalRef.current = createSignal();
     logbookRef.current = loadLogbook();
     runFindingsRef.current = [];
@@ -2704,6 +2709,8 @@ export const EnergySwarmGame: React.FC = () => {
   const thirdRef = useRef(createThirdElement());
   /** ES-21B: who is wired to whom, as the formation seats them. */
   const circuitRef = useRef(createCircuit());
+  /** ES-21D: what the fragments on the pilot's back are doing. */
+  const cargoHoldRef = useRef(createCargoHold());
   const circuitNoticeRef = useRef<{ wire: Wire; ageMs: number } | null>(null);
   const signalRef = useRef(createSignal());
   const anomalyRef = useRef(createAnomaly());
@@ -6700,7 +6707,7 @@ export const EnergySwarmGame: React.FC = () => {
       restoreShield(commandEffects.shieldRegenPerSecond * (delta / 1000));
     }
     const pSpeed = pSpeedBase * commandEffects.moveSpeedMultiplier * disruptRecoveryRef.current *
-      (isConvergenceChanneling(convergenceRef.current) ? .70 : 1);
+      (isConvergenceChanneling(convergenceRef.current) ? .70 : 1) * cargoPace(cargoAboard());
 
     if (hasKeyboardMovement) {
       lastInputTypeRef.current = "KEYBOARD";
@@ -6787,8 +6794,9 @@ export const EnergySwarmGame: React.FC = () => {
       playerPosRef.current.y - preMotionY,
       dashStep?.activeDuringFrame === true,
     );
-    updateMission(delta, dashStep?.activeDuringFrame === true);
     const walkedX = playerPosRef.current.x - preMotionX, walkedY = playerPosRef.current.y - preMotionY;
+    updateMission(delta, dashStep?.activeDuringFrame === true, walkedX, walkedY);
+    updateCargo(delta);
     updateAnatomy(delta, walkedX, walkedY, dashStep?.activeDuringFrame === true);
     updatePlant(delta, walkedX, walkedY, dashStep?.activeDuringFrame === true);
     updateThirdElement(delta);
@@ -8363,7 +8371,7 @@ export const EnergySwarmGame: React.FC = () => {
     const criticalDamage = Math.max(1.6, profile.criticalDamageMultiplier);
     const baseDamage = 4 * formationEffects.damageMultiplier *
       upgradeEffects.damageMultiplier * evo8Scale.damageMultiplier *
-      biomeEffects.damageMultiplier * projectHeatDamage(worldLawRef.current);
+      biomeEffects.damageMultiplier * projectHeatDamage(worldLawRef.current) * cargoPower(cargoAboard());
     const primaryDamage =
       baseDamage *
       profile.damageMultiplier *
@@ -9825,7 +9833,30 @@ export const EnergySwarmGame: React.FC = () => {
       playerPosRef.current.x, playerPosRef.current.y - 58, "#94a3b8");
   };
 
-  const updateMission = (delta: number, dashing: boolean) => {
+  // --- LIVE CARGO (ES-21D) ---
+  const cargoAboard = () => {
+    const mission = missionRef.current;
+    return mission?.kind === "HAUL" && mission.outcome === "ACTIVE"
+      ? mission.nodes.filter((item) => item.carried && item.cargo) as { x: number; y: number; cargo: CargoKind }[] : [];
+  };
+
+  const updateCargo = (delta: number) => {
+    const hold = cargoHoldRef.current;
+    const step = stepCargo(hold, {
+      deltaMs: waveActiveRef.current ? delta : 0, carried: cargoAboard(), pilot: playerPosRef.current,
+      foes: enemiesRef.current, items: resourcesRef.current,
+    });
+    if (step.bolted) playShieldDeflectSound();
+    for (const { foe, damage } of step.impacts) pushSwarmImpact("cargo", foe, damage, CARGO.STORM.color);
+    if (step.harm > 0 && shieldRef.current > CARGO_MERCY) {
+      // A price, never a blow: it breaks no chain, drops nothing and cannot end the run.
+      shieldRef.current = Math.max(CARGO_MERCY, shieldRef.current - step.harm);
+      setShield(shieldRef.current);
+      addFloatingText(`-${step.harm.toLocaleString(language)}`, playerPosRef.current.x, playerPosRef.current.y - 38, "#fca5a5");
+    }
+  };
+
+  const updateMission = (delta: number, dashing: boolean, movedX: number, movedY: number) => {
     const wasHit = missionHitRef.current;
     missionHitRef.current = false;
     if (scoreAttackActivationRef.current || bossActiveRef.current || !waveActiveRef.current) return;
@@ -9844,7 +9875,7 @@ export const EnergySwarmGame: React.FC = () => {
     const mission = missionRef.current;
     if (!mission || mission.outcome !== "ACTIVE") return;
     const events = stepMission(mission, {
-      deltaMs: delta, x: player.x, y: player.y, dashing, wasHit, enemies: enemiesRef.current,
+      deltaMs: delta, x: player.x, y: player.y, dashing, movedX, movedY, wasHit, enemies: enemiesRef.current,
       helpers: signalHelpersRef.current, helperShare: HELPER_SHARE,
     });
     const particleLimit = getQualityConfig(stats.qualityPreset).maxParticles;
@@ -9867,7 +9898,23 @@ export const EnergySwarmGame: React.FC = () => {
             for (const side of [-1, 1]) spawnResource(event.x + side * 26, event.y, "NANO");
           }
           break;
-        case "PICKED": playCrystalSound(); touch("GAIN"); break;
+        case "PICKED":
+          playCrystalSound();
+          touch("GAIN");
+          if (event.cargo) tellCargo(cargoHoldRef.current, event.cargo);
+          break;
+        case "THROWN": {
+          if (!event.cargo) break;
+          const { color } = CARGO[event.cargo];
+          const burst = burstCargo(cargoHoldRef.current, event.cargo, event, enemiesRef.current);
+          for (const { foe, damage } of burst.impacts) pushSwarmImpact("cargo", foe, damage, color);
+          pushShockwave(shockwavesRef.current, event.x, event.y, color, 240, 560, 10);
+          screenShakeRef.current = Math.max(screenShakeRef.current, 9);
+          playHeavyImpactSound();
+          touch("IMPACT");
+          if (event.delivered) addFloatingText(language === "es" ? "Directo al portal" : "Straight into the portal", event.x, event.y - 60, "#86efac");
+          break;
+        }
         case "DROPPED":
           playDamageSound();
           addFloatingText(language === "es" ? "CRISTAL PERDIDO" : "CRYSTAL DROPPED",
@@ -11742,6 +11789,7 @@ export const EnergySwarmGame: React.FC = () => {
     if (mission && showsMission) {
       drawMissionNight(ctx, mission, nightView);
       drawMission(ctx, mission, playerPosRef.current, timeElapsedRef.current);
+      drawCargo(ctx, cargoHoldRef.current, cargoAboard(), playerPosRef.current, timeElapsedRef.current, stats.qualityPreset === "LOW");
     }
     if (firstNightRef.current) {
       drawFirstNightShade(ctx, firstNightRef.current, playerPosRef.current.x, playerPosRef.current.y,
@@ -11996,6 +12044,8 @@ export const EnergySwarmGame: React.FC = () => {
       // Nothing is announced.
     } else if (anomalyRef.current.id && anomalyRef.current.ageMs < ANOMALY_NOTICE_MS) {
       drawAnomalyNotice(ctx, anomalyRef.current, wordView, language, smallScreen);
+    } else if (cargoHoldRef.current.notice) {
+      drawCargoNotice(ctx, cargoHoldRef.current, wordView, language, smallScreen);
     } else if (plantNoticesRef.current[0]) {
       drawPlantNotice(ctx, plantNoticesRef.current[0], wordView, language,
         smallScreen);
@@ -12561,7 +12611,7 @@ export const EnergySwarmGame: React.FC = () => {
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
       triggerUpgradeSelection, relicFallRef, logbookRef, runFindingsRef, trailPointsRef, expeditionRef, startExpeditionGame, startDailyGame, dailyRef, dailyDrawRef, upgradeChoices, travelTo, defendFromMap, returnFromExpedition, readsExpeditionMap,
-      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, summitRef, startSummitGame, takeLoan, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
+      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, cargoHoldRef, summitRef, startSummitGame, takeLoan, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,

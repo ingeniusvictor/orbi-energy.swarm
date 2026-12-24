@@ -1,4 +1,5 @@
 import { WORLD_HEIGHT, WORLD_WIDTH } from "./constants";
+import { CARGO, cargoOf, THROW_DISTANCE, type CargoKind } from "./liveCargo";
 
 /**
  * ES-15A — every sector asks for something different. Missions run inside the
@@ -33,7 +34,7 @@ export const MISSION_TEXT: Readonly<Record<MissionKind, MissionText>> = {
   },
   HAUL: {
     title: { es: "Recupera la energía perdida", en: "Recover the lost energy" },
-    how: { es: "Lleva los fragmentos al portal; un golpe te quita uno", en: "Carry fragments to the portal; a hit drops one" },
+    how: { es: "Cada fragmento ayuda y estorba: llévalos al portal", en: "Each fragment helps and hinders: carry them to the portal" },
   },
   LIGHT: {
     title: { es: "No salgas de la luz", en: "Stay inside the light" },
@@ -105,6 +106,8 @@ export interface MissionNode extends MissionPoint {
   vx: number;
   vy: number;
   carried: boolean;
+  /** ES-21D: what this fragment does while it is carried. */
+  cargo?: CargoKind;
 }
 export interface MissionState {
   readonly kind: MissionKind;
@@ -124,10 +127,13 @@ export interface MissionState {
   underAttack: boolean;
   /** The star or cage where only its ORBI are working right now. */
   helped?: MissionNode | null;
+  /** ES-21D: the Dash throws once, when it starts. */
+  wasDashing?: boolean;
 }
 
 export type MissionEvent =
-  | { type: "NODE_DONE" | "PICKED" | "DROPPED" | "COLD" | "UNDER_ATTACK"; x: number; y: number }
+  | { type: "NODE_DONE" | "DROPPED" | "COLD" | "UNDER_ATTACK"; x: number; y: number }
+  | { type: "PICKED" | "THROWN"; x: number; y: number; cargo?: CargoKind; delivered?: boolean }
   | { type: "PULSE"; x: number; y: number; radius: number }
   | { type: "COMPLETE" | "FAILED"; x: number; y: number };
 
@@ -136,6 +142,9 @@ export interface MissionInput {
   x: number;
   y: number;
   dashing: boolean;
+  /** Where ENERGY moved in this step: a throw follows it. */
+  movedX?: number;
+  movedY?: number;
   wasHit: boolean;
   enemies: readonly { x: number; y: number; size: number; isDead: boolean; isBoss?: boolean }[];
   /** ES-19C: ORBI sent by signal to work at a star or a cage, slower than ENERGY. */
@@ -173,6 +182,7 @@ export const createMission = (
   if (kind === "ZONES") state.nodes = scatter(3, sector + 2, 340, 210);
   if (kind === "HAUL") {
     state.nodes = scatter(5, sector, 560, 330);
+    state.nodes.forEach((item, index) => { item.cargo = cargoOf(sector, index); });
     state.anchor = { x: clampX(player.x), y: clampY(player.y + 40) };
   }
   if (kind === "LIGHT" || kind === "ESCORT") {
@@ -272,9 +282,11 @@ export const projectMissionHint = (state: MissionState, x: number, y: number): M
       return hint(say("Sigue la flecha hasta una chispa", "Follow the arrow to a spark"));
     case "HAUL": {
       const carried = state.nodes.filter((item) => item.carried).length;
-      if (goal === state.anchor) return hint(say("Llévalos al portal verde", "Take them to the green portal"), say("Entrega aquí", "Deliver here"), true);
-      if (carried > 0) return hint(say(`Llevas ${carried}: busca otro o entrégalos en el portal`, `Carrying ${carried}: find another or deliver them`), say("Tómalo", "Take it"));
-      return hint(say("Toca un fragmento azul para llevártelo", "Touch a blue fragment to carry it"), say("Tómalo", "Take it"));
+      if (goal === state.anchor) return hint(say("Al portal verde. El Dash lanza el último", "To the green portal. The Dash throws one"), say("Entrega aquí", "Deliver here"), true);
+      const { cargo } = goal as Partial<MissionNode>;
+      const cue = cargo ? CARGO[cargo].short : say("Tómalo", "Take it");
+      if (carried > 0) return hint(say(`Llevas ${carried}. El Dash lanza el último`, `Carrying ${carried}. The Dash throws the last one`), cue);
+      return hint(say("Toca un fragmento para llevártelo", "Touch a fragment to carry it"), cue);
     }
     case "LIGHT":
       if (gap > LIGHT_RADIUS) return hint(say("¡Vuelve a la luz! Afuera pierdes escudo", "Back to the light! Outside you lose shield"), say("Vuelve", "Come back"));
@@ -407,6 +419,21 @@ export const stepMission = (state: MissionState, input: MissionInput): MissionEv
       events.push({ type: "DROPPED", x: lost.x, y: lost.y });
       carried = carried.filter((item) => item !== lost);
     }
+    // The Dash throws the last one ahead: a weapon, a relief, or a delivery if it lands in the portal.
+    const throws = input.dashing && !state.wasDashing && !input.wasHit;
+    state.wasDashing = input.dashing;
+    const moved = Math.hypot(input.movedX ?? 0, input.movedY ?? 0);
+    if (throws && carried.length > 0 && moved > 0.01) {
+      const thrown = carried[carried.length - 1];
+      thrown.carried = false;
+      thrown.clockMs = 1_500;
+      thrown.x = clampX(x + (input.movedX ?? 0) / moved * THROW_DISTANCE);
+      thrown.y = clampY(y + (input.movedY ?? 0) / moved * THROW_DISTANCE);
+      carried = carried.filter((item) => item !== thrown);
+      const delivered = far(state.anchor, thrown.x, thrown.y) <= PAD_REACH;
+      events.push({ type: "THROWN", x: thrown.x, y: thrown.y, cargo: thrown.cargo, delivered });
+      if (delivered) { thrown.x = state.anchor.x; thrown.y = state.anchor.y; finish(thrown); }
+    }
     const atPad = far(state.anchor, x, y) <= PAD_REACH;
     for (const item of state.nodes) {
       if (item.done) continue;
@@ -427,7 +454,7 @@ export const stepMission = (state: MissionState, input: MissionInput): MissionEv
       if (item.clockMs === 0 && far(item, x, y) <= CRYSTAL_REACH) {
         item.carried = true;
         item.progress = 0.5;
-        events.push({ type: "PICKED", x: item.x, y: item.y });
+        events.push({ type: "PICKED", x: item.x, y: item.y, cargo: item.cargo });
       } else if (!item.carried) item.progress = 0;
     }
   } else if (state.kind === "REACTOR") {
