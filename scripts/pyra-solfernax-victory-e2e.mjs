@@ -38,7 +38,7 @@ async function run(name,width,height,mobile){
  let sawIntro=false,sawFullHealth=false,sawDeath=false,sawCinematic=false;
  let first=null,final=null,maximumDamage=0,maximumShots=0,minimumHp=5280;
  let initialVictoryCount=null,maxVictoryCount=0;
- let stalledSamples=0,lastShots=0;
+ let stalledSamples=0,lastShots=0,stepped=false;
  const snapshots=[];
  try{
    // This proves combat, not graphics: Low quality keeps the software-rendered
@@ -62,7 +62,17 @@ async function run(name,width,height,mobile){
    assert.equal(await page.getByTestId("ux15-route-qa").count(),0,
      "a LAB route is not the real Campaign");
    for(let tick=0;tick<520;tick++){
-     await page.clock.runFor(500);
+     // Phase I aims three vents at the pilot: a short step leaves it between two
+     // of them, as the HUD asks. Phases II and III are safe in the centre.
+     const aimed=final?.stage==="WARNING"&&final.phase===1&&!stepped;
+     stepped=final?.stage==="WARNING";
+     if(aimed){
+       const side=final.playerX>800?"a":"d";
+       await page.keyboard.down(side);
+       await page.clock.runFor(250);
+       await page.keyboard.up(side);
+     }
+     await page.clock.runFor(aimed?250:500);
      // ES-18C: the boss waits behind its pact; this proof is of the plain duel.
      const plain=page.getByTestId("orbi-contract-none");
      if(await plain.isVisible())await plain.click();

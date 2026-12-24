@@ -218,7 +218,7 @@ const RUN: Readonly<Record<PlantId, Runner>> = {
     step.strikes.push(strike(x, y, 150, tank * 0.6 * power, 0.012 * tank));
     state.charge = 0;
   },
-  NUCLEAR: (state, { deltaMs, x, y }, step, power, dashStarted) => {
+  NUCLEAR: (state, { deltaMs, x, y, shield, shieldMax }, step, power, dashStarted) => {
     if (state.criticalMs <= 0) {
       if (state.charge < 1) { state.charge = Math.max(0, state.charge - deltaMs * 0.00003); return; }
       state.criticalMs = CRITICAL_MS;
@@ -226,7 +226,8 @@ const RUN: Readonly<Record<PlantId, Runner>> = {
     state.criticalMs -= deltaMs;
     if (dashStarted) step.strikes.push(strike(x, y, 235, 34 * power, 0.5));
     else if (state.criticalMs <= 0) {
-      step.leak = 7;
+      // It stings, but never finishes off who has not learnt the rule yet.
+      if (shield > shieldMax * 0.35) step.leak = 7;
       step.strikes.push(strike(x, y, 130, 14 * power, 0.2));
     } else return;
     state.charge = 0;

@@ -110,6 +110,9 @@ test("Nuclear: hits heat it, the Dash vents it, and neglect burns ENERGY", () =>
   const leak = neglected.run(4_200);
   assert.equal(leak.leak, 7);
   assert.ok(leak.strikes[0].halfWidth < 235);
+  // A pilot already in danger is spared: the reactor never finishes anyone off.
+  for (let hit = 0; hit < 60; hit += 1) plantOnHit(neglected.state, foe(0, 0), 5);
+  assert.equal(neglected.run(4_200, { shield: 30 }).leak, 0);
 });
 
 test("Combined cycle: five fall and a galaxy travels, dragging whoever it meets", () => {
