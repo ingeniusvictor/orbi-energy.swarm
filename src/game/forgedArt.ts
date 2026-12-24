@@ -50,6 +50,36 @@ export const prewarmForgedArt = (ids: readonly ForgedArtId[]): void => {
   for (const id of ids) getForgedArt(id);
 };
 
+const tints = new Map<string, HTMLCanvasElement>();
+
+/** One cell of an atlas in another colour, painted once and kept. */
+export const getTintedCell = (
+  id: ForgedArtId, cell: readonly [number, number, number, number], color: string, strength = 1,
+): HTMLCanvasElement | null => {
+  const key = `${id}/${cell.join()}/${color}/${strength}`;
+  const known = tints.get(key);
+  if (known) return known;
+  const art = getForgedArt(id);
+  if (!art || typeof document === "undefined") return null;
+  const [sx, sy, sw, sh] = cell;
+  const canvas = document.createElement("canvas");
+  canvas.width = sw;
+  canvas.height = sh;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.drawImage(art, sx, sy, sw, sh, 0, 0, sw, sh);
+  ctx.globalCompositeOperation = "color";
+  ctx.globalAlpha = strength;
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, sw, sh);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.drawImage(art, sx, sy, sw, sh, 0, 0, sw, sh);
+  if (tints.size > 24) tints.clear();
+  tints.set(key, canvas);
+  return canvas;
+};
+
 const GLOW_SIZE = 64;
 const MAX_GLOWS = 96;
 const glows = new Map<string, HTMLCanvasElement>();

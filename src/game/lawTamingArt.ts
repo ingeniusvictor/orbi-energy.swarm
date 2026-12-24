@@ -68,15 +68,12 @@ const drawCaldera = (
   const ready = restMs <= 0;
   const filled = awake ? 1 : charge[0] ?? 0;
   const art = getForgedArt("laws");
-  const size = 176;
-  ctx.fillStyle = "rgba(6,3,2,0.5)";
-  ctx.beginPath();
-  ctx.ellipse(caldera.x, caldera.y + 8, 84, 62, 0, 0, Math.PI * 2);
-  ctx.fill();
+  const size = 158 + filled * 10;
   if (art) {
-    const [sx, sy, sw, sh] = LAW_CELLS.vent;
+    const [sx, sy, sw, sh] = LAW_CELLS.magma;
+    const bob = Math.sin(time * 0.0016) * 3;
     ctx.globalAlpha = ready || awake ? 1 : 0.6;
-    ctx.drawImage(art, sx, sy, sw, sh, caldera.x - size / 2, caldera.y - size * 0.42, size, size * 0.83);
+    ctx.drawImage(art, sx, sy, sw, sh, caldera.x - size / 2, caldera.y - size / 2 + bob, size, size);
     ctx.globalAlpha = 1;
   }
   const breathe = 0.5 + 0.5 * Math.sin(time * 0.004);
@@ -118,18 +115,22 @@ export const drawLawTaming = (
       const mine = active?.index === index;
       const ratio = mine ? left : charge[index] ?? 0;
       if (ratio <= 0.03) return;
-      // The rails fill with gold from ENERGY outwards.
+      // Both banks light up in gold from ENERGY outwards; the current itself turns gold in worldLawArt.
       const half = (to - from) * ratio;
-      ctx.fillStyle = TAMED_GOLD;
-      ctx.globalAlpha = mine ? 0.95 : 0.8;
       const a = Math.max(from, player.x - half);
       const b = Math.min(to, player.x + half);
-      ctx.fillRect(a, belt.y - belt.half - 6, b - a, 5);
-      ctx.fillRect(a, belt.y + belt.half + 1, b - a, 5);
-      if (!mine) return;
-      // The belt already moves its own arrows; gold only says whose they are.
-      ctx.globalAlpha = 0.2 + 0.06 * Math.sin(time * 0.01);
-      ctx.fillRect(from, belt.y - belt.half, to - from, belt.half * 2);
+      ctx.strokeStyle = TAMED_GOLD;
+      ctx.lineCap = "round";
+      for (const [width, alpha] of [[9, 0.22], [3, mine ? 0.95 : 0.8]] as const) {
+        ctx.lineWidth = width;
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        for (const y of [belt.y - belt.half - 4, belt.y + belt.half + 4]) {
+          ctx.moveTo(a, y);
+          ctx.lineTo(b, y);
+        }
+        ctx.stroke();
+      }
     });
   }
   if (state.law === "HEAT") {

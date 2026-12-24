@@ -16,31 +16,31 @@ type Bilingual = Readonly<Record<"es" | "en", string>>;
 export interface MissionText { title: Bilingual; how: Bilingual }
 export const MISSION_TEXT: Readonly<Record<MissionKind, MissionText>> = {
   TOWERS: {
-    title: { es: "Enciende las tres torres", en: "Light the three towers" },
-    how: { es: "Quédate junto a cada una hasta cargarla", en: "Stay next to each one until it charges" },
+    title: { es: "Enciende las tres estrellas", en: "Light the three stars" },
+    how: { es: "Quédate junto a cada una hasta que despierte", en: "Stay next to each one until it wakes up" },
   },
   SPARKS: {
     title: { es: "Atrapa las chispas fugitivas", en: "Catch the runaway sparks" },
     how: { es: "Se cansan: persíguelas o usa el Dash", en: "They get tired: chase them or Dash" },
   },
   CAGES: {
-    title: { es: "Libera a los ORBI presos", en: "Free the caged ORBI" },
-    how: { es: "Dash para romper la jaula, o quédate a su lado", en: "Dash into a cage, or stay by it" },
+    title: { es: "Libera a los ORBI presos", en: "Free the captive ORBI" },
+    how: { es: "Dash para romper la materia oscura, o quédate a su lado", en: "Dash through the dark matter, or stay by it" },
   },
   REACTOR: {
-    title: { es: "Protege el reactor", en: "Protect the reactor" },
-    how: { es: "Aleja a los que lo ataquen; contigo cerca se repara", en: "Clear its attackers; it repairs near you" },
+    title: { es: "Protege el sol naciente", en: "Protect the newborn sun" },
+    how: { es: "Aleja a los que lo ataquen; contigo cerca se recupera", en: "Clear its attackers; it recovers near you" },
   },
   HAUL: {
     title: { es: "Recupera la energía perdida", en: "Recover the lost energy" },
-    how: { es: "Lleva los cristales a la base; un golpe te quita uno", en: "Carry crystals to the pad; a hit drops one" },
+    how: { es: "Lleva los fragmentos al portal; un golpe te quita uno", en: "Carry fragments to the portal; a hit drops one" },
   },
   LIGHT: {
     title: { es: "No salgas de la luz", en: "Stay inside the light" },
     how: { es: "El claro se mueve y afuera hace frío", en: "The clearing moves, and outside it is cold" },
   },
   ESCORT: {
-    title: { es: "Escolta la cápsula de luz", en: "Escort the light capsule" },
+    title: { es: "Escolta el arca de luz", en: "Escort the ark of light" },
     how: { es: "Avanza contigo cerca y sin enemigos encima", en: "It moves when you are near and it is clear" },
   },
   ZONES: {

@@ -1,5 +1,5 @@
 import { WORLD_HEIGHT, WORLD_WIDTH } from "./constants";
-import { drawGlow, getForgedArt } from "./forgedArt";
+import { drawGlow, getForgedArt, getTintedCell } from "./forgedArt";
 import { LAW_CELLS } from "./worldLawArt";
 
 /**
@@ -202,28 +202,23 @@ export const drawSectorPortals = (
     ctx.translate(portal.x, portal.y + Math.sin(time * 0.0025 + index * 2) * 3);
     ctx.scale(grow, grow);
     drawGlow(ctx, 0, 0, PORTAL_RADIUS * 2.3, offer.color, 0.55);
-    ctx.fillStyle = "rgba(4,8,22,0.85)";
-    ctx.beginPath();
-    ctx.arc(0, 0, PORTAL_RADIUS * 0.86, 0, Math.PI * 2);
-    ctx.fill();
     if (art) {
+      // A wormhole in the colour of what waits behind it.
+      const mouth = getTintedCell("laws", LAW_CELLS.wormhole, offer.color, 0.85);
+      const half = PORTAL_RADIUS * 1.62;
       ctx.save();
+      ctx.rotate(-time * 0.0011);
+      if (mouth) ctx.drawImage(mouth, -half, -half, half * 2, half * 2);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = "rgba(4,8,22,0.85)";
       ctx.beginPath();
       ctx.arc(0, 0, PORTAL_RADIUS * 0.86, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.rotate(-time * 0.0016);
-      ctx.globalAlpha = 0.6;
-      const [sx, sy, sw, sh] = LAW_CELLS.disc;
-      ctx.drawImage(art, sx, sy, sw, sh, -PORTAL_RADIUS, -PORTAL_RADIUS, PORTAL_RADIUS * 2, PORTAL_RADIUS * 2);
-      ctx.restore();
+      ctx.fill();
     }
-    drawGlow(ctx, 0, 0, PORTAL_RADIUS * 1.05, offer.color, 0.9);
+    drawGlow(ctx, 0, 0, PORTAL_RADIUS * 0.8, "#050a1c", 0.95);
     drawIcon(ctx, portal.kind, offer.color);
-    if (art) {
-      const [sx, sy, sw, sh] = LAW_CELLS.portal;
-      const half = PORTAL_RADIUS * 1.42;
-      ctx.drawImage(art, sx, sy, sw, sh, -half, -half, half * 2, half * 2);
-    } else {
+    if (!art) {
       ctx.strokeStyle = offer.color;
       ctx.lineWidth = 5;
       ctx.beginPath();

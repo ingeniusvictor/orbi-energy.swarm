@@ -34,9 +34,9 @@ const THREAT = (node: ExpeditionNode, language: "es" | "en") => node.route === "
   ? (language === "es" ? "Camino tranquilo" : "Quiet road") : PORTAL_OFFERS[node.route].threat[language];
 /** One word, so the whole map can be read at a glance on a phone. */
 const MISSION_WORD: Readonly<Record<MissionKind, Readonly<Record<"es" | "en", string>>>> = {
-  TOWERS: { es: "Torres", en: "Towers" }, SPARKS: { es: "Chispas", en: "Sparks" },
-  CAGES: { es: "Rescate", en: "Rescue" }, REACTOR: { es: "Reactor", en: "Reactor" },
-  HAUL: { es: "Cristales", en: "Crystals" }, LIGHT: { es: "Luz", en: "Light" },
+  TOWERS: { es: "Estrellas", en: "Stars" }, SPARKS: { es: "Chispas", en: "Sparks" },
+  CAGES: { es: "Rescate", en: "Rescue" }, REACTOR: { es: "Sol", en: "Sun" },
+  HAUL: { es: "Fragmentos", en: "Fragments" }, LIGHT: { es: "Luz", en: "Light" },
   ESCORT: { es: "Escolta", en: "Escort" }, ZONES: { es: "Pulso final", en: "Final pulse" },
 };
 const THREAT_WORD: Readonly<Record<PortalKind, Readonly<Record<"es" | "en", string>>>> = {

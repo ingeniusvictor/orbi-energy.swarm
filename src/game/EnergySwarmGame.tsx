@@ -3580,7 +3580,7 @@ export const EnergySwarmGame: React.FC = () => {
             postDialogue("COMPANION",pyraBoss
               ? "¡ALERTA PYRA! Solfernax despierta en el núcleo magmático. Respeta los corredores térmicos anunciados."
               : ferrumBoss
-              ? "¡ALERTA FERRUM! La Factoría Omega camina hacia el sector con sus pistones y cintas activos."
+              ? "¡ALERTA FERRUM! La Factoría Omega camina hacia el sector con sus pistones y corrientes activos."
               : asteriaBoss
                 ? "¡ALERTA ASTERIA! El Arconte del Umbral despierta entre sus anillos orbitales."
                 : "¡ALERTA MÁXIMA! Firma del Blackout Devourer detectada en el sector.");
@@ -3684,7 +3684,7 @@ export const EnergySwarmGame: React.FC = () => {
           ...cfg,name:"Omega Foundry",displayName:"Omega Foundry",
           subtitle:"FERRUM // Walking Assembly Sovereign",
           description:"Fábrica caminante con pistones extensibles, engranajes y reactor superior.",
-          tacticalAdvice:"Evita los pistones; destruye engranajes y cruza entre las cintas.",
+          tacticalAdvice:"Evita los pistones; destruye engranajes y cruza entre las corrientes.",
           introColor:"#fb923c",
         } : solfernaxWaveIntro && cfg ? {
           ...cfg,name:"Solfernax",displayName:"Solfernax",
@@ -4544,7 +4544,7 @@ export const EnergySwarmGame: React.FC = () => {
           : archonEncounter
             ? "¡ARCONTE DEL UMBRAL! Tres fases orbitales. Esquiva las líneas anunciadas y concentra ORBI en su núcleo expuesto."
             : omegaEncounter
-              ? "¡FACTORÍA OMEGA! Pistones, producción de engranajes y barridos de cintas; ataca el reactor al abrirse."
+              ? "¡FACTORÍA OMEGA! Pistones, producción de engranajes y barridos de plasma; ataca el reactor al abrirse."
               : "¡ALERTA! Concentración de energía Blackout masiva en el sector central. ¡El Devorador está entrando!",
     );
 
@@ -4788,7 +4788,7 @@ export const EnergySwarmGame: React.FC = () => {
         boss.bossPhase=phase;setBossPhase(phase);
         bossMaxPhaseReachedRef.current=Math.max(bossMaxPhaseReachedRef.current,phase);
         phaseTransitionTimerRef.current=1550;
-        setBossTransitionName(phase===2?"FASE II: CADENA DE ENSAMBLAJE":"FASE III: REACTOR Y CINTAS");
+        setBossTransitionName(phase===2?"FASE II: CADENA DE ENSAMBLAJE":"FASE III: REACTOR Y CORRIENTES");
         setBossAttackName(null);setIsCoreExposed(false);
         playBossPhaseTransitionSound();
         addFloatingText(phase===2?"GEAR PRODUCTION":"REACTOR SWEEP",boss.x,boss.y-85,"#fb923c");
@@ -9554,7 +9554,7 @@ export const EnergySwarmGame: React.FC = () => {
           break;
         case "UNDER_ATTACK":
           playDroneChargeSound();
-          addFloatingText(language === "es" ? "ATACAN EL REACTOR" : "REACTOR UNDER ATTACK",
+          addFloatingText(language === "es" ? "ATACAN EL SOL" : "SUN UNDER ATTACK",
             event.x, event.y - 104, "#fca5a5");
           break;
         case "PULSE":
@@ -9572,7 +9572,7 @@ export const EnergySwarmGame: React.FC = () => {
           touch("LOSS");
           screenShakeRef.current = Math.max(screenShakeRef.current, 14);
           pushShockwave(shockwavesRef.current, event.x, event.y, "#f87171", 360, 800, 14);
-          addFloatingText(language === "es" ? "REACTOR PERDIDO" : "REACTOR LOST",
+          addFloatingText(language === "es" ? "EL SOL SE APAGÓ" : "THE SUN WENT OUT",
             event.x, event.y - 104, "#f87171");
           break;
         case "COMPLETE": rewardMission(mission, event.x, event.y); break;

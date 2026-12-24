@@ -70,6 +70,6 @@ boss.putalpha(mask.resize((200, 200), Image.LANCZOS))
 paste(base, boss, *stops[4], 128, (251, 146, 60))
 
 paste(base, art("energy"), 384, 318, 212, (96, 165, 250))
-cargo = art("missions").crop((768, 0, 1024, 256))
+cargo = art("missions").crop((256, 256, 512, 512))
 paste(base, cargo, 384, 446, 96, (253, 224, 71))
 base.convert("RGB").resize((W, H), Image.LANCZOS).save(f"{SRC}/menu/mode-expedition.webp", quality=84, method=6)

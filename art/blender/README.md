@@ -9,24 +9,37 @@ Requiere un Python con los módulos `bpy` (Blender), `opencv-python-headless` y 
 |---|---|
 | `orbis.py` + `pack_orbis.py` | Los 10 ORBI en 4 etapas, más su núcleo con emblema |
 | `enemies.py` | 25 enemigos y 6 jefes vistos desde arriba |
-| `ferrum.py` | Las 3 capas de FERRUM |
-| `pyra.py` | Las 3 capas de PYRA y sus 6 monumentos |
+| `orbital.py` | Lo que comparten los mundos vistos desde el espacio |
+| `ferrum_orbital.py` | Las 3 capas de FERRUM: una fundición en órbita |
+| `pyra_orbital.py` | Las 3 capas de PYRA, un planeta de fuego roto, y sus 6 monumentos flotantes |
 | `energy.py` + `pack_energy.py` | ENERGY desde su propio GLB, de respaldo si no hay 3D |
-| `laws.py` + `pack_laws.py` | Pozos, cintas, prensas, grietas y el marco de los portales |
-| `missions.py` + `pack_missions.py` | Torre, reactor, cápsula, jaula, cristal y base de las misiones |
+| `celestial.py` | Cuerpos celestes: misiones, leyes de los mundos y las 14 mejoras |
+| `blackhole.c` + `cosmos2d.py` | Agujeros negros trazados con su gravedad, galaxia, agujero de gusano, plasma |
+| `pack_celestial.py` | Une todo lo anterior en los archivos que carga el juego |
 | `energy_echo.py` | El Eco: ENERGY corrompido, desde su propio GLB |
-| `keyart.py` | Portadas de los menús |
+| `keyart.py`, `world_covers.py`, `expedition_art.py` | Portadas de los menús |
 | `space.py`, `nebula.py` | Planetas y un cielo por bioma |
 | `pack_world.py` | Brillo, sombra de contacto y atlas finales |
 
 ```
 python3 orbis.py RAW/orbis && python3 pack_orbis.py RAW/orbis public/assets/forged/orbis.webp
 python3 enemies.py RAW/foes ALL 40
-python3 ferrum.py RAW/worlds far .75 36        # también mid y near
-python3 pyra.py RAW/worlds landmark:CORE_CALDERA .7 36
+gcc -O3 -march=native -ffast-math -o blackhole blackhole.c -lm
+./blackhole 512 13 17 COLD > RAW/cel/hole_cold.f && ./blackhole 512 16 17 HOT > RAW/cel/hole_hot.f
+python3 cosmos2d.py RAW/cel && python3 celestial.py RAW/cel ALL 44
+python3 ferrum_orbital.py RAW/orb far .75 32   # también mid y near
+python3 pyra_orbital.py RAW/orb far .75 32     # también mid, near y landmark:CORE_CALDERA 1 40
+python3 pack_celestial.py RAW/cel RAW/orb public/assets/forged
+python3 world_covers.py && python3 expedition_art.py   # desde la raíz del repositorio
 python3 space.py RAW/space 48 && python3 nebula.py RAW/space
-python3 pack_world.py RAW/worlds RAW/foes RAW/space RAW/orbis public/assets/forged
+python3 pack_world.py RAW/foes RAW/space RAW/orbis public/assets/forged
 ```
+
+## Regla de estilo
+
+Todo pasa en el espacio profundo: mundos, estrellas, agujeros negros, naves,
+materia oscura. Nada lleva base, pedestal ni sombra en el suelo, porque no hay
+suelo. Una pieza nueva debe reconocerse por su silueta a 60 píxeles.
 
 Al agregar un enemigo hay que sumarlo a `ART` en `enemies.py`, a `FOE_ORDER`
 en `pack_world.py` y a `FORGED_FOE_ORDER` en `src/game/forgedEnemies.ts`, en el

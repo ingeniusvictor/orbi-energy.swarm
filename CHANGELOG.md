@@ -5,6 +5,16 @@ All notable changes to ORBI Energy Swarm are recorded here.
 The project uses Semantic Versioning for repository release metadata. Pre-release
 channels remain explicit until their certification gates are satisfied.
 
+## Sin publicar — ES-17
+
+### Todo pasa en el espacio
+- Las torres de las misiones, que parecían piezas de ajedrez, son ahora estrellas apagadas que despiertan cuando te quedas a su lado. El reactor es un sol naciente rodeado de anillos, la cápsula es un arca que gira hacia donde va, la jaula es una prisión de materia oscura, los cristales son fragmentos de estrella y la base es un agujero de gusano.
+- FERRUM: las cintas transportadoras son corrientes de plasma entre anillos magnéticos, y las prensas son meteoritos de hierro que caen desde lejos y se rompen al chocar. Las reglas, los tiempos y las zonas de peligro no cambian.
+- ASTERIA: los pozos son agujeros negros, dibujados siguiendo cómo la gravedad dobla la luz a su alrededor.
+- PYRA: la caldera es un corazón de magma y las erupciones salen de una herida en el espacio.
+- FERRUM se ve ahora como una fundición en órbita y PYRA como un planeta de fuego roto, con sus seis monumentos flotando.
+- Los portales entre sectores son agujeros de gusano del color de lo que espera detrás.
+
 ## Sin publicar — ES-16
 
 ### Expedición: un viaje de unos diez minutos

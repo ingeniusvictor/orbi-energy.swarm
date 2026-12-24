@@ -1,4 +1,4 @@
-import { drawGlow, getForgedArt } from "./forgedArt";
+import { drawGlow, getForgedArt, getTintedCell } from "./forgedArt";
 import { drawForgedOrbi } from "./forgedOrbis";
 import { drawOrbiFace } from "./orbiFeelings";
 import { getCollectibleEnergyDefinition } from "./orbiEnergyCanon";
@@ -9,10 +9,10 @@ import {
 } from "./sectorMissions";
 import type { OrbiEnergyId } from "./types";
 
-/** Cells of public/assets/forged/missions.webp, packed by art/blender/pack_missions.py. */
+/** Cells of public/assets/forged/missions.webp, packed by art/blender/pack_celestial.py. */
 export const MISSION_CELLS = {
-  tower_off: [0, 0], tower_on: [1, 0], reactor: [2, 0], capsule: [3, 0],
-  cage: [0, 1], crystal: [1, 1], pad: [2, 1],
+  star_off: [0, 0], star_on: [1, 0], sun: [2, 0], ark: [3, 0],
+  prison: [0, 1], fragment: [1, 1], wormhole: [2, 1], corona: [3, 1],
 } as const;
 const CELL = 256;
 type Language = "es" | "en";
@@ -26,19 +26,41 @@ const still = (energyId: OrbiEnergyId) => ({
 
 const prop = (
   ctx: CanvasRenderingContext2D, cell: keyof typeof MISSION_CELLS, x: number, y: number, size: number,
+  turn = 0, alpha = 1, tint = "",
 ): boolean => {
   const art = getForgedArt("missions");
   if (!art) return false;
   const [column, row] = MISSION_CELLS[cell];
-  ctx.drawImage(art, column * CELL, row * CELL, CELL, CELL, x - size / 2, y - size / 2, size, size);
+  const dyed = tint ? getTintedCell("missions", [column * CELL, row * CELL, CELL, CELL], tint) : null;
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.translate(x, y);
+  if (turn) ctx.rotate(turn);
+  if (dyed) ctx.drawImage(dyed, -size / 2, -size / 2, size, size);
+  else ctx.drawImage(art, column * CELL, row * CELL, CELL, CELL, -size / 2, -size / 2, size, size);
+  ctx.restore();
   return true;
 };
 
-const shadow = (ctx: CanvasRenderingContext2D, x: number, y: number, radius: number) => {
-  ctx.fillStyle = "rgba(2,5,16,0.45)";
-  ctx.beginPath();
-  ctx.ellipse(x, y, radius, radius * 0.5, 0, 0, Math.PI * 2);
-  ctx.fill();
+/** Rays that turn slowly in both directions, so a star never looks still. */
+const corona = (
+  ctx: CanvasRenderingContext2D, x: number, y: number, size: number, time: number, alpha: number, tint = "",
+) => {
+  prop(ctx, "corona", x, y, size, time * 0.00022, alpha, tint);
+  prop(ctx, "corona", x, y, size * 0.86, -time * 0.00031, alpha * 0.8, tint);
+};
+
+/** The ark turns towards the next stretch of its way instead of snapping to it. */
+const headings = new WeakMap<MissionState, { angle: number; at: number }>();
+const headingOf = (state: MissionState, time: number): number => {
+  const next = state.path[Math.min(state.leg + 1, state.path.length - 1)] ?? state.anchor;
+  const goal = Math.atan2(next.y - state.anchor.y, next.x - state.anchor.x);
+  const known = headings.get(state);
+  if (!known) { headings.set(state, { angle: goal, at: time }); return goal; }
+  const turn = Math.atan2(Math.sin(goal - known.angle), Math.cos(goal - known.angle));
+  known.angle += turn * Math.min(1, Math.max(0, time - known.at) * 0.004);
+  known.at = time;
+  return known.angle;
 };
 
 /** The circle where ENERGY has to be, with how much is left to charge. */
@@ -74,7 +96,6 @@ const reachRing = (
 
 const drawSpark = (ctx: CanvasRenderingContext2D, x: number, y: number, tired: boolean, time: number, index: number) => {
   const hop = tired ? 0 : Math.abs(Math.sin(time * 0.012 + index)) * 7;
-  shadow(ctx, x, y + 15, 12);
   drawGlow(ctx, x, y - hop, 46, tired ? "#7dd3fc" : "#fde047", 0.95);
   ctx.save();
   ctx.translate(x, y - hop);
@@ -116,7 +137,7 @@ const drawPath = (ctx: CanvasRenderingContext2D, state: MissionState, time: numb
   ctx.restore();
 };
 
-/** Everything that stands on the floor, under enemies and ENERGY. */
+/** Everything that floats under enemies and ENERGY. Nothing here has a floor. */
 export const drawMission = (
   ctx: CanvasRenderingContext2D, state: MissionState, player: MissionPoint, time: number,
 ): void => {
@@ -125,10 +146,15 @@ export const drawMission = (
   if (kind === "TOWERS") {
     for (const tower of state.nodes) {
       if (!tower.done && active) reachRing(ctx, tower.x, tower.y, TOWER_REACH, tower.progress, "#7dd3fc", time);
-      shadow(ctx, tower.x, tower.y + 20, 44);
-      if (tower.done) drawGlow(ctx, tower.x, tower.y - 26, 150, "#fde68a", 0.6 + 0.12 * Math.sin(time * 0.004));
-      prop(ctx, tower.done ? "tower_on" : "tower_off", tower.x, tower.y - 16, 128);
-      if (tower.done) drawGlow(ctx, tower.x, tower.y - 42, 40, "#fff7d6", 0.9);
+      const born = tower.done ? 1 : Math.min(1, tower.progress);
+      const bob = Math.sin(time * 0.0014 + tower.x) * 3;
+      if (born > 0) {
+        drawGlow(ctx, tower.x, tower.y + bob, 60 + born * 96, "#ffc861", born * (0.55 + 0.1 * Math.sin(time * 0.004)));
+        corona(ctx, tower.x, tower.y + bob, 120 + born * 130, time, born * 0.8);
+      }
+      // The cold star wakes up from inside as it charges.
+      if (!tower.done) prop(ctx, "star_off", tower.x, tower.y + bob, 134);
+      if (born > 0) prop(ctx, "star_on", tower.x, tower.y + bob, 134, 0, tower.done ? 1 : born * 0.85);
     }
   } else if (kind === "ZONES") {
     const current = state.nodes.findIndex((item) => !item.done);
@@ -145,13 +171,13 @@ export const drawMission = (
     state.nodes.forEach((cage, index) => {
       if (cage.done) return;
       if (active) reachRing(ctx, cage.x, cage.y, CAGE_REACH, cage.progress, "#f472b6", time);
-      shadow(ctx, cage.x, cage.y + 14, 40);
-      drawGlow(ctx, cage.x, cage.y, 74, "#ff3d9a", 0.4);
-      prop(ctx, "cage", cage.x, cage.y - 8, 122);
-      // The prisoner, and then the front bars over it.
+      const pull = 1 + Math.sin(time * 0.003 + index) * 0.03;
+      drawGlow(ctx, cage.x, cage.y, 84, "#8a2be2", 0.55);
+      prop(ctx, "prison", cage.x, cage.y, 148 * pull, time * 0.0005);
+      // The prisoner, and then a second ring of dark matter over it.
       const captive = still(CAPTIVES[index % CAPTIVES.length]);
       ctx.save();
-      ctx.translate(cage.x, cage.y - 6 + Math.sin(time * 0.005 + index) * 2);
+      ctx.translate(cage.x, cage.y + Math.sin(time * 0.005 + index) * 2);
       ctx.scale(1.55, 1.55);
       drawGlow(ctx, 0, 0, 24, captive.color, 0.6);
       drawForgedOrbi(ctx, captive, index, time, 0);
@@ -159,9 +185,7 @@ export const drawMission = (
       drawOrbiFace(ctx, { ...captive, x: cage.x, y: cage.y },
         { mood: close ? "AWE" : "SAD", open: 1 }, player, index, time);
       ctx.restore();
-      ctx.globalAlpha = 0.3;
-      prop(ctx, "cage", cage.x, cage.y - 8, 122);
-      ctx.globalAlpha = 1;
+      prop(ctx, "prison", cage.x, cage.y, 104 * pull, -time * 0.0009, 0.7);
     });
   } else if (kind === "SPARKS") {
     state.nodes.forEach((spark, index) => {
@@ -170,53 +194,59 @@ export const drawMission = (
   } else if (kind === "HAUL") {
     if (active) reachRing(ctx, anchor.x, anchor.y, PAD_REACH, 0, "#86efac", time);
     drawGlow(ctx, anchor.x, anchor.y, 110, "#86efac", 0.35);
-    prop(ctx, "pad", anchor.x, anchor.y, 164);
+    prop(ctx, "wormhole", anchor.x, anchor.y, 190, -time * 0.0009);
     for (const crystal of state.nodes) {
       if (crystal.done || !active) continue;
       const lift = Math.sin(time * 0.005 + crystal.x) * 3;
-      if (!crystal.carried) shadow(ctx, crystal.x, crystal.y + 18, 20);
-      drawGlow(ctx, crystal.x, crystal.y + lift, crystal.carried ? 38 : 62, "#38bdf8", 0.75);
-      const size = crystal.carried ? 40 : 66;
-      prop(ctx, "crystal", crystal.x, crystal.y + lift - 4, size);
+      drawGlow(ctx, crystal.x, crystal.y + lift, crystal.carried ? 38 : 66, "#4fc3ff", 0.75);
+      const size = crystal.carried ? 48 : 84;
+      prop(ctx, "fragment", crystal.x, crystal.y + lift, size, Math.sin(time * 0.0011 + crystal.x) * 0.5);
     }
   } else if (kind === "REACTOR") {
     const health = state.integrity / 100;
     const failed = state.outcome === "FAILED";
     const color = failed ? "#64748b" : health > 0.5 ? "#7dd3fc" : health > 0.25 ? "#fbbf24" : "#f87171";
     if (active) reachRing(ctx, anchor.x, anchor.y, REACTOR_REPAIR_REACH, 0, color, time);
-    shadow(ctx, anchor.x, anchor.y + 26, 78);
-    if (failed) ctx.globalAlpha = 0.45;
-    else drawGlow(ctx, anchor.x, anchor.y - 10, 150, color, 0.55 + (state.underAttack ? 0.3 * Math.sin(time * 0.02) : 0));
-    prop(ctx, "reactor", anchor.x, anchor.y - 6, 176);
-    ctx.globalAlpha = 1;
+    if (!failed) {
+      drawGlow(ctx, anchor.x, anchor.y, 150, color, 0.55 + (state.underAttack ? 0.3 * Math.sin(time * 0.02) : 0));
+      corona(ctx, anchor.x, anchor.y, 250, time, 0.35 + health * 0.45, color);
+    }
+    prop(ctx, "sun", anchor.x, anchor.y, 178, 0, failed ? 0.45 : 1, failed ? "#475569" : health <= 0.5 ? color : "");
     if (active) {
       ctx.save();
       ctx.lineCap = "round";
       ctx.lineWidth = 9;
       ctx.strokeStyle = "rgba(3,7,18,0.8)";
       ctx.beginPath();
-      ctx.arc(anchor.x, anchor.y - 4, 92, Math.PI * 0.75, Math.PI * 2.25);
+      ctx.arc(anchor.x, anchor.y, 98, Math.PI * 0.75, Math.PI * 2.25);
       ctx.stroke();
       ctx.lineWidth = 5;
       ctx.strokeStyle = color;
       ctx.beginPath();
-      ctx.arc(anchor.x, anchor.y - 4, 92, Math.PI * 0.75, Math.PI * (0.75 + 1.5 * health));
+      ctx.arc(anchor.x, anchor.y, 98, Math.PI * 0.75, Math.PI * (0.75 + 1.5 * health));
       ctx.stroke();
       ctx.restore();
     }
   } else if (kind === "ESCORT") {
     const end = state.path[state.path.length - 1];
     drawGlow(ctx, end.x, end.y, 100, "#86efac", 0.4);
-    prop(ctx, "pad", end.x, end.y, 158);
+    prop(ctx, "wormhole", end.x, end.y, 184, -time * 0.0009);
     if (active) {
       drawPath(ctx, state, time);
       reachRing(ctx, anchor.x, anchor.y, ESCORT_REACH, 0,
         state.halted === "BLOCKED" ? "#f87171" : state.halted === "FAR" ? "#94a3b8" : "#fde68a", time);
     }
     const hover = Math.sin(time * 0.005) * 3;
-    shadow(ctx, anchor.x, anchor.y + 26, 34);
-    drawGlow(ctx, anchor.x, anchor.y + hover, 110, "#fde68a", 0.7);
-    prop(ctx, "capsule", anchor.x, anchor.y - 6 + hover, 104);
+    const heading = headingOf(state, time);
+    const flying = active && state.halted === "NONE";
+    drawGlow(ctx, anchor.x, anchor.y + hover, 104, "#fde68a", 0.55);
+    // Engines: long while it advances, a small flame while it waits.
+    for (let puff = 1; puff <= (flying ? 6 : 2); puff += 1) {
+      const back = 44 + puff * 13;
+      drawGlow(ctx, anchor.x - Math.cos(heading) * back, anchor.y + hover - Math.sin(heading) * back,
+        (flying ? 30 : 18) - puff * 2.6, puff < 3 ? "#d9f6ff" : "#4fb4ff", 0.85 - puff * 0.11);
+    }
+    prop(ctx, "ark", anchor.x, anchor.y + hover, 132, heading);
   } else if (active) {
     // LIGHT: a clearing of day that wanders through the night.
     const cold = Math.min(1, state.coldMs / LIGHT_GRACE_MS);

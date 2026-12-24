@@ -1,19 +1,19 @@
 """Turns raw renders into the WebP files the game loads.
 
-usage: pack_world.py RAW_WORLDS RAW_ENEMIES RAW_SPACE RAW_ORBIS OUT
+usage: pack_world.py RAW_ENEMIES RAW_SPACE RAW_ORBIS OUT [foes] [space]
+FERRUM and PYRA are packed by pack_celestial.py.
 """
 import sys
 import cv2
 import numpy as np
 from pack_orbis import bloom, KINDS
 
-WORLDS, FOES, SPACE, ORBIS, OUT = sys.argv[1:6]
+FOES, SPACE, ORBIS, OUT = sys.argv[1:5]
 FOE_ORDER = ["CRAWLER", "PARASITE", "DRONE", "SPLITTER", "SIEGE_PRISM", "RAILCUTTER", "SKY_SPECTER", "BEACON_PRISM", "ION_SAIL", "SPAN_WARDEN",
              "SHADE_GEAR", "M9_WELDER", "FOUNDRY_CLAW", "OXIDE_MODULATOR", "FERRITE_FOREMAN", "EMBER_SKATER", "SLAG_SPEAR", "LAVA_DREDGER", "CINDERLING", "CALDERA_SERAPH",
              "RIFT_HUNTER", "SWARM_REAVER", "VOID_ANCHOR", "MINE_WEAVER", "MIRROR_WARDEN",
              "ENERGY_THIEF", "FORMATION_CARTOGRAPHER", "CORRUPTION_SHELL", "RUN_ECHO"]
 BOSS_ORDER = ["BOSS_WORM", "BOSS_TITAN", "BOSS_ARCHON", "BOSS_OMEGA", "BOSS_SOLFERNAX", "SOLFERNAX_RING_OUTER", "SOLFERNAX_RING_INNER", "BOSS_DEVOURER"]
-SCENES = ["OBSIDIAN_GATE", "EMBER_ESCARPMENT", "LAVA_CAUSEWAY", "PRESSURE_FISSURE", "MAGMA_SANCTUM", "CORE_CALDERA"]
 PLANETS = ["ocean", "gas", "moon", "ember", "violet", "ice"]
 BIOMES = ["solar-plains", "deep-water", "cyber-void", "acid-swamp", "magma-chamber", "quantum-nexus"]
 
@@ -65,24 +65,10 @@ def sheet(names, cols, cell, folder, k, strength):
     return out
 
 
-if "foes" in sys.argv[6:] or len(sys.argv) == 6:
+if "foes" in sys.argv[5:] or len(sys.argv) == 5:
     save("foes", sheet(FOE_ORDER, 5, 224, FOES, 1, .75), 88)
     save("bosses", sheet(BOSS_ORDER, 4, 512, FOES, 2, .75), 86)
-if "worlds" in sys.argv[6:] or len(sys.argv) == 6:
-    for w in ("ferrum", "pyra"):
-        far = load(f"{WORLDS}/{w}_far.png")[..., :3]
-        # Distance blur: what is far must not compete with what shoots.
-        # Darkness is baked here so the game does not repaint the whole screen.
-        far = (far.astype(np.float32) * .78).astype(np.uint8)
-        save(f"{w}-far", cv2.GaussianBlur(cv2.copyMakeBorder(far, 0, 0, 16, 16, cv2.BORDER_WRAP), (0, 0), 1.3)[:, 16:-16], 90)
-        save(f"{w}-mid", grade(load(f"{WORLDS}/{w}_mid.png"), .64, .92), 88)
-        save(f"{w}-near", grade(load(f"{WORLDS}/{w}_near.png"), .68, .95), 88)
-    marks = np.zeros((1008, 2268, 4), np.uint8)
-    for i, n in enumerate(SCENES):
-        marks[i // 3 * 504:i // 3 * 504 + 504, i % 3 * 756:i % 3 * 756 + 756] = cv2.resize(
-            grade(load(f"{WORLDS}/pyra_{n}.png"), .62, .9), (756, 504), interpolation=cv2.INTER_AREA)
-    save("pyra-landmarks", marks, 86)
-if "space" in sys.argv[6:] or len(sys.argv) == 6:
+if "space" in sys.argv[5:] or len(sys.argv) == 5:
     for b in BIOMES:
         save(f"space-{b}", cv2.resize(load(f"{SPACE}/space-{b.replace('-', '_')}.png")[..., :3], (1440, 864), interpolation=cv2.INTER_AREA), 88)
     planets = np.zeros((960, 1440, 4), np.uint8)

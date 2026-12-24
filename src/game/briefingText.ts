@@ -41,8 +41,8 @@ const WORLD_BOSSES: Readonly<Record<string, { name: Pair; subtitle: Pair; advice
     name: pair("Fundición Omega", "Omega Foundry"),
     subtitle: pair("FERRUM // La fábrica que camina", "FERRUM // Walking Assembly Sovereign"),
     advice: pair(
-      "Evita los pistones, destruye los engranajes y cruza entre las cintas.",
-      "Avoid the pistons, destroy the gears and cross between the conveyors."),
+      "Evita los pistones, destruye los engranajes y cruza entre las corrientes.",
+      "Avoid the pistons, destroy the gears and cross between the currents."),
   },
   Solfernax: {
     name: pair("Solfernax", "Solfernax"),

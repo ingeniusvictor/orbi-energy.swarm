@@ -425,20 +425,20 @@ export const WORLD_LAW_TEXT: Readonly<Record<Exclude<WorldLawId, "NONE">, {
   GRAVITY: {
     name: { es: "Ley de gravedad", en: "Law of gravity" },
     rule: {
-      es: "Los pozos te hacen orbitar. Tus disparos que los cruzan pegan 35% más.",
-      en: "Wells swing you into orbit. Your shots that cross them hit 35% harder.",
+      es: "Los agujeros negros te hacen orbitar. Tus disparos que los cruzan pegan 35% más.",
+      en: "Black holes swing you into orbit. Your shots that cross them hit 35% harder.",
     },
-    tame: { es: "Orbita el pozo para domarlo", en: "Orbit the well to tame it" },
-    tamed: { es: "EL POZO CAZA PARA TI", en: "THE WELL HUNTS FOR YOU" },
+    tame: { es: "Orbita el agujero negro para domarlo", en: "Orbit the black hole to tame it" },
+    tamed: { es: "EL AGUJERO NEGRO CAZA PARA TI", en: "THE BLACK HOLE HUNTS FOR YOU" },
   },
   CONVEYOR: {
-    name: { es: "Ley de la cinta", en: "Law of the belt" },
+    name: { es: "Ley de la corriente", en: "Law of the current" },
     rule: {
-      es: "Las cintas arrastran a todos. Lleva a los enemigos bajo las prensas.",
-      en: "Belts drag everyone. Lead your enemies under the presses.",
+      es: "El plasma arrastra a todos. Lleva a los enemigos bajo los meteoritos.",
+      en: "Plasma drags everyone. Lead your enemies under the meteors.",
     },
-    tame: { es: "Viaja en la cinta para domarla", en: "Ride the belt to tame it" },
-    tamed: { es: "LA CINTA SIGUE TU PASO", en: "THE BELT FOLLOWS YOU" },
+    tame: { es: "Viaja en la corriente para domarla", en: "Ride the current to tame it" },
+    tamed: { es: "LA CORRIENTE SIGUE TU PASO", en: "THE CURRENT FOLLOWS YOU" },
   },
   HEAT: {
     name: { es: "Ley del calor", en: "Law of heat" },
@@ -446,7 +446,7 @@ export const WORLD_LAW_TEXT: Readonly<Record<Exclude<WorldLawId, "NONE">, {
       es: "Quieto acumulas calor: más daño, pero te quemas. El Dash lo suelta como un anillo.",
       en: "Standing still builds heat: more damage, then burns. Dash releases it as a ring.",
     },
-    tame: { es: "Dale tu calor a la caldera", en: "Pour your heat into the caldera" },
+    tame: { es: "Dale tu calor al corazón de magma", en: "Pour your heat into the magma heart" },
     tamed: { es: "LA LAVA APUNTA POR TI", en: "THE LAVA AIMS FOR YOU" },
   },
 };

@@ -97,15 +97,15 @@ export const drawForgedFerrum = (
   if (!far || !mid || !near) return false;
   ctx.save();
   drawLayer(ctx, far, width, travel, 0.08, view);
-  drawLayer(ctx, mid, width, travel, 0.3, view, 0.2);
-  // Furnace breathing behind the deck.
-  const breath = 0.16 + Math.sin(view.time * 0.0011) * 0.05;
-  const heat = ctx.createLinearGradient(0, 250, 0, 430);
+  drawLayer(ctx, mid, width, travel, 0.3, view, 0.04);
+  // Light of the iron planet, breathing from below.
+  const breath = 0.13 + Math.sin(view.time * 0.0011) * 0.04;
+  const heat = ctx.createLinearGradient(0, 230, 0, HEIGHT);
   heat.addColorStop(0, "rgba(255,120,40,0)");
   heat.addColorStop(1, `rgba(255,120,40,${breath.toFixed(3)})`);
   ctx.fillStyle = heat;
-  ctx.fillRect(0, 250, width, 180);
-  drawLayer(ctx, near, width, travel, 0.72, view, 0.74);
+  ctx.fillRect(0, 230, width, HEIGHT - 230);
+  drawLayer(ctx, near, width, travel, 0.72, view, 0.66);
   drawEmbers(ctx, width, travel, view.time, 18, ["#ffb347", "#ff7a2e", "#ffd98a"], 16);
   drawVignette(ctx, width, HEIGHT, "3,5,16", 0.6);
   ctx.restore();
@@ -183,12 +183,14 @@ export const drawForgedPyra = (
     const h = 292, w = h * (LANDMARK_CELL_W / LANDMARK_CELL_H);
     ctx.drawImage(landmarks, (scene % 3) * LANDMARK_CELL_W, Math.floor(scene / 3) * LANDMARK_CELL_H,
       LANDMARK_CELL_W, LANDMARK_CELL_H,
-      cell * LANDMARK_PERIOD - drift + 270, 404 - h + lift, w, h);
+      cell * LANDMARK_PERIOD - drift + 270,
+      // It floats: slowly, and each one at its own moment.
+      372 - h + lift + Math.sin(view.time * 0.0005 + cell * 2.1) * 7, w, h);
   }
-  drawLayer(ctx, mid, width, travel, 0.32, view, 0.2);
-  drawLayer(ctx, near, width, travel, 0.72, view, 0.74);
-  // Light rising from the lava river.
-  const beat = 0.3 + Math.sin(view.time * 0.0014) * 0.07;
+  drawLayer(ctx, mid, width, travel, 0.32, view, 0.04);
+  drawLayer(ctx, near, width, travel, 0.72, view, 0.66);
+  // Light rising from the burning planet.
+  const beat = 0.2 + Math.sin(view.time * 0.0014) * 0.05;
   ctx.globalCompositeOperation = "lighter";
   const heat = ctx.createLinearGradient(0, 270, 0, HEIGHT);
   heat.addColorStop(0, "rgba(255,90,20,0)");

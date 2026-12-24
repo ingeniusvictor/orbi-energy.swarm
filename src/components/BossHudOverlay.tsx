@@ -92,7 +92,7 @@ export const BossHudOverlay: React.FC<BossHudOverlayProps> = ({
       :bossAttackName===OMEGA_ATTACK_NAMES[2]
         ?(language==="es"?"Destruye los engranajes: máximo cuatro simultáneos.":"Destroy assembled gears: at most four at once.")
         :bossAttackName===OMEGA_ATTACK_NAMES[3]
-          ?(language==="es"?"Permanece entre las cintas y ataca el reactor abierto.":"Stay between belts and attack the open reactor.")
+          ?(language==="es"?"Permanece entre las corrientes y ataca el reactor abierto.":"Stay between currents and attack the open reactor.")
           :null:null;
   const pyraHint=bossChassis==="PYRA_SOLFERNAX" && bossAttackName
     ?bossAttackName===SOLFERNAX_ATTACK_NAMES[1]
