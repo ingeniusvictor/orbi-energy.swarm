@@ -155,11 +155,11 @@ export const en: TranslationSchema = {
     maxLevel: "MAX LEVEL",
     stack: "Level",
     categories: {
-      OFFENSE: "OFFENSE",
-      DEFENSE: "DEFENSE",
-      SWARM: "SWARM",
-      TACTICAL: "TACTICAL",
-      FUSION: "FUSION"
+      OFFENSE: "Attack",
+      DEFENSE: "Defense",
+      SWARM: "Swarm",
+      TACTICAL: "Tactics",
+      FUSION: "Fusion"
     },
     items: {
       solar_overcharge: {
@@ -524,14 +524,14 @@ export const en: TranslationSchema = {
     discoveredAttacks: "DISCOVERED ATTACKS",
     counterLabel: "Counter advice:",
     phaseNames: {
-      1: "PHASE 1: DEVOURER INGRESS",
-      2: "PHASE 2: COLLAPSE ENGINE",
-      3: "PHASE 3: SINGULARITY CROWN"
+      1: "Phase 1: the arrival",
+      2: "Phase 2: the collapse engine",
+      3: "Phase 3: the crown of singularity"
     },
     phaseDescs: {
-      1: "The Devourer enters the grid center, sweeping space with its Devourer Beam and throwing Shards.",
-      2: "Enters an invulnerable state protected by orbiting Shield Nodes. Weak point CORE is exposed once nodes are purged.",
-      3: "Highly chaotic final state. Launches rotating eclipse lanes, gravity charges, and rapid core charges."
+      1: "It enters the middle of the sector, sweeps space with its beam and throws shards.",
+      2: "It cannot be hurt while its shield nodes turn. Destroy them and the core is exposed.",
+      3: "Everything at once: turning eclipse lanes, gravity wells and charges."
     }
   }
 };

@@ -12563,7 +12563,7 @@ export const EnergySwarmGame: React.FC = () => {
 
       {/* MID-RUN UPGRADE CARD SELECTION SELECTOR POPUP OVERLAY */}
       {contractOffer && !isGameOver && (
-        <BossContractScreen bossName={contractOffer.bossName} color={contractOffer.color}
+        <BossContractScreen bossName={contractOffer.bossName} foe={getBossChassisProfile(contractOffer.chassis).enemyType} color={contractOffer.color}
           clauses={contractOffer.clauses} language={language} onSign={signBossContract} />
       )}
 

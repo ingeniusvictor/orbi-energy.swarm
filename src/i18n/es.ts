@@ -155,11 +155,11 @@ export const es: TranslationSchema = {
     maxLevel: "NIVEL MÁXIMO",
     stack: "Nivel",
     categories: {
-      OFFENSE: "OFENSIVA",
-      DEFENSE: "DEFENSA",
-      SWARM: "ENJAMBRE",
-      TACTICAL: "TÁCTICA",
-      FUSION: "FUSIÓN"
+      OFFENSE: "Ataque",
+      DEFENSE: "Defensa",
+      SWARM: "Enjambre",
+      TACTICAL: "Táctica",
+      FUSION: "Fusión"
     },
     items: {
       solar_overcharge: {

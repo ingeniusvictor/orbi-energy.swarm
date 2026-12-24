@@ -1,8 +1,11 @@
 import React, { useEffect, useRef } from "react";
 import { CONTRACT_CREDITS, CONTRACT_DAMAGE, type AttackGlyph, type ContractClause } from "../game/bossContract";
+import type { EnemyType } from "../game/types";
+import { FoePortrait } from "./command/FoePortrait";
 
 interface BossContractProps {
   bossName: string;
+  foe: EnemyType;
   color: string;
   clauses: readonly ContractClause[];
   language: "es" | "en";
@@ -34,7 +37,7 @@ const Glyph: React.FC<{ kind: AttackGlyph }> = ({ kind }) => (
 );
 
 /** ES-18C: the eclipse of the boss and three seals; breaking one feeds another. */
-export const BossContract: React.FC<BossContractProps> = ({ bossName, color, clauses, language, onSign }) => {
+export const BossContract: React.FC<BossContractProps> = ({ bossName, foe, color, clauses, language, onSign }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const es = language === "es";
   useEffect(() => { dialogRef.current?.focus(); }, []);
@@ -44,9 +47,9 @@ export const BossContract: React.FC<BossContractProps> = ({ bossName, color, cla
     <div id="orbi-contract" ref={dialogRef} role="dialog" aria-modal="true" tabIndex={-1}
       aria-labelledby="orbi-contract-title" aria-describedby="orbi-contract-text"
       style={{ "--boss": color } as React.CSSProperties}>
-      <div className="orbi-contract-eclipse" aria-hidden="true" />
+      <div className="orbi-contract-eclipse" aria-hidden="true"><FoePortrait type={foe} /></div>
       <header>
-        <h2 id="orbi-contract-title">{es ? `Un pacto antes de enfrentar a ${bossName}` : `A pact before facing ${bossName}`}</h2>
+        <h2 id="orbi-contract-title">{bossName}<span>{es ? "Un pacto antes de pelear" : "A pact before the fight"}</span></h2>
         <p id="orbi-contract-text">
           {es ? "Bórrale un ataque. A cambio, otro pega más fuerte." : "Erase one of its attacks. In return, another hits harder."}
           {" "}<b>{es ? `Si ganas: +${CONTRACT_CREDITS} Nano Créditos` : `If you win: +${CONTRACT_CREDITS} Nano Credits`}</b>

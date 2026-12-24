@@ -8,6 +8,7 @@ import { t } from "../../i18n";
 import { FormationDiagram } from "../FormationDiagram";
 import type { MobileLaunchSection, MobileLaunchTab } from "../MobileLaunchNavigation";
 import { FoePortrait } from "./FoePortrait";
+import { getBossCounterHint } from "../../game/bossTelegraphGuide";
 import { forgedImage, forgedUrl } from "./forgedUrl";
 import { OrbiMini } from "./OrbiMini";
 import { ControlsGuide } from "./ControlsGuide";
@@ -209,7 +210,7 @@ const Blackout: React.FC<{ stats: GameStats; language: Language }> = ({ stats, l
         <ul>{DEVOURER_ATTACKS.filter((id) => attacks.includes(id)).map((id) => (
           <li key={id} data-known="true">
             <strong>{t(`threatIntel.entries.${id}.name`)}</strong>
-            <span>{t(`threatIntel.entries.${id}.counter`)}</span>
+            <span>{getBossCounterHint(id, language)}</span>
           </li>
         ))}</ul>
       </section>

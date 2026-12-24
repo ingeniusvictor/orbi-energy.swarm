@@ -181,7 +181,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   const dashStatus = dashActive
     ? (language === "es" ? "IMPULSO" : "BOOST")
     : !dashCanActivate
-      ? (language === "es" ? `RECARGA ${dashSeconds}s` : `RECHARGE ${dashSeconds}s`)
+      ? (language === "es" ? `RECARGA ${Math.max(1, dashSeconds)}s` : `RECHARGE ${Math.max(1, dashSeconds)}s`)
       : (language === "es" ? "LISTO" : "READY");
   const dashAriaLabel = language === "es"
     ? `Dash de propulsión: ${dashStatus}. Desplazamiento rápido sin invulnerabilidad. Tecla E, usa la dirección actual o la última.`
