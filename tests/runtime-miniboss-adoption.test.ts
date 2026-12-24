@@ -299,7 +299,7 @@ test("Blackout Warden receives a persistent Canvas aura and label", () => {
     drawing,
     /enemy\.milestoneKind === "MINIBOSS"/,
   );
-  assert.match(drawing, /BLACKOUT WARDEN/);
+  assert.match(drawing, /localizeBossText\("Blackout Warden", getActiveLanguage\(\)\)/);
   assert.match(drawing, /#fbbf24/);
 });
 

@@ -268,7 +268,8 @@ import { BattleTactics } from "../components/command/BattleTactics";
 import { FoePortrait, foePortraitTone } from "../components/command/FoePortrait";
 import { drawGlow } from "./forgedArt";
 import { setSoftGlow } from "./softGlow";
-import { drawCombatTexts, localizeBossText, localizeCombatText, pushCombatText } from "./combatText";
+import { COMPANION } from "./companionVoice";
+import { COMBAT_FONT, drawCombatTexts, localizeBossText, localizeCombatText, pushCombatText } from "./combatText";
 import { describeThreatIntel, describeWaveIntro } from "./briefingText";
 import { drawGaiaMoment, GAIA_MOMENT_MS, GAIA_TIME_SCALE } from "./gaiaMoment";
 import { pulseHaptic, type HapticCue } from "./haptics";
@@ -927,8 +928,11 @@ export const EnergySwarmGame: React.FC = () => {
   const floatingTextsRef = useRef<Array<{ id: string; text: string; x: number; y: number; color: string; life: number; maxLife: number; vy: number }>>([]);
 
   const addFloatingText = (text: string, x: number, y: number, color: string) => {
-    pushCombatText(floatingTextsRef.current,
-      localizeCombatText(text, language), x, y, color);
+    const said = localizeCombatText(text, language);
+    const pilot = playerPosRef.current;
+    // ES-20C: what concerns ENERGY rises over its swarm instead of covering its faces.
+    const overSwarm = said.length > 9 && x === pilot.x && swarmRef.current.length > 3;
+    pushCombatText(floatingTextsRef.current, said, x, overSwarm ? Math.min(y, pilot.y - 78) : y, color);
   };
 
   // Historical 10-frame @ 60 Hz HUD cadence, now time-based for 60/90/120 Hz parity.
@@ -1017,7 +1021,7 @@ export const EnergySwarmGame: React.FC = () => {
       setShield(shieldRef.current);
     }
 
-    postDialogue("COMPANION", "La Red ha adoptado una nueva configuración.");
+    postDialogue("COMPANION", COMPANION.upgraded());
     setUpgradeSelectionOpen(false);
     if (pendingUpgradePicksRef.current > 0) {
       pendingUpgradePicksRef.current -= 1;
@@ -1091,10 +1095,7 @@ export const EnergySwarmGame: React.FC = () => {
     );
 
     if (choices.length === 0) {
-      postDialogue(
-        "SYSTEM",
-        "No quedan mejoras de intermisión disponibles para esta partida."
-      );
+      postDialogue("COMPANION", COMPANION.noUpgrades());
       setUpgradeChoices([]);
       setUpgradeSelectionOpen(false);
       return;
@@ -1191,7 +1192,7 @@ export const EnergySwarmGame: React.FC = () => {
     });
 
     // Companion greets player
-    postDialogue("COMPANION", "Estación LUX-8 sincronizada. ENERGY listo para cosechar.");
+    postDialogue("COMPANION", COMPANION.ready());
   }, [postDialogue]);
 
   // --- SYNC STATS STATE TO REF AND PERSISTENCE HELPER ---
@@ -1989,7 +1990,6 @@ export const EnergySwarmGame: React.FC = () => {
     formationCooldownRef.current = finalCooldown;
 
     // Spawn gorgeous visual rings
-    const cfg = FORMATIONS[nextForm];
     triggerExplosion(
       particlesRef.current,
       getQualityConfig(stats.qualityPreset).maxParticles,
@@ -2003,7 +2003,7 @@ export const EnergySwarmGame: React.FC = () => {
     // Floating text feedback (Section 5)
     addFloatingText(`FORMATION: ${getFormationBrief(nextForm, language).name.toUpperCase()}`, playerPosRef.current.x, playerPosRef.current.y - 25, "#c084fc");
 
-    postDialogue("SYSTEM", `Vectores alienados: ${cfg.name}`);
+    postDialogue("COMPANION", COMPANION.formation(getFormationBrief(nextForm, language).name));
   };
 
   // --- GAME START TRIGGER ---
@@ -2368,7 +2368,7 @@ export const EnergySwarmGame: React.FC = () => {
     activeFormationRef.current = FormationType.LINE;
     setActiveFormation(FormationType.LINE);
 
-    postDialogue("COMPANION", "Sincronización activada. Núcleo ENERGY operando a resonancia base.");
+    postDialogue("COMPANION", COMPANION.start());
 
     setLiteMusic((statsRef.current?.qualityPreset ?? stats.qualityPreset) === "LOW");
     syncSwarmMusic(true);
@@ -2724,10 +2724,7 @@ export const EnergySwarmGame: React.FC = () => {
         swarmRef.current.length >=
         getSwarmDoctrineCapacity(swarmDoctrineRef.current)
       ) {
-        postDialogue(
-          "SYSTEM",
-          "GAIA LISTA, PERO SIN SLOT: eleva un Orbi veterano para completar la síntesis física.",
-        );
+        postDialogue("COMPANION", COMPANION.gaiaNeedsRoom());
         return;
       }
       isNewGaia = true;
@@ -2804,14 +2801,9 @@ export const EnergySwarmGame: React.FC = () => {
       playerPosRef.current.y - 52,
       gaiaDefinition.color,
     );
-    postDialogue(
-      "SYSTEM",
-      isNewGaia
-        ? "GAIA DESPERTADA: las nueve energías coleccionables han entrado en síntesis. Unidad atacante/defensora enlazada."
-        : update.state.gaiaLevel > previousGaiaLevel
-          ? `GAIA EVOLUCIONA A E${update.state.gaiaLevel}: síntesis de nueve energías.`
-          : `GAIA guarda una esencia adicional: ciclo ${update.state.completedCycles}. Nivel actual E${update.state.gaiaLevel} (máximo E8).`,
-    );
+    postDialogue("COMPANION", isNewGaia ? COMPANION.gaiaAwake()
+        : update.state.gaiaLevel > previousGaiaLevel ? COMPANION.gaiaLevel(update.state.gaiaLevel)
+        : COMPANION.gaiaStores(update.state.completedCycles, 29));
   };
 
   // --- ADD ORBI FOLLOWER TO ACTIVE SWARM ---
@@ -2902,10 +2894,7 @@ export const EnergySwarmGame: React.FC = () => {
       }
       const capacityAfter = getSwarmDoctrineCapacity(swarmDoctrineRef.current);
       if (capacityAfter > capacityBefore) {
-        postDialogue(
-          "SYSTEM",
-          `DOCTRINA EVO8: ${targetOrbi.name} E${targetOrbi.level} habilita slot ${capacityAfter}/30.`,
-        );
+        postDialogue("COMPANION", COMPANION.moreRoom(energyDefinition.displayName, capacityAfter));
       }
 
       addFloatingText(
@@ -2920,10 +2909,7 @@ export const EnergySwarmGame: React.FC = () => {
           playerPosRef.current.x, playerPosRef.current.y - 38,
           targetOrbi.color,
         );
-        postDialogue(
-          "SYSTEM",
-          `${targetOrbi.name} asciende E${oldLevel} → E${targetOrbi.level}${evolved ? " · nueva forma" : ""}.`,
-        );
+        postDialogue("COMPANION", COMPANION.grew(energyDefinition.displayName, targetOrbi.level, evolved));
       }
       playRecruitSound();
       screenShakeRef.current = update.levelUp ? 14 : 5;
@@ -3005,11 +2991,7 @@ export const EnergySwarmGame: React.FC = () => {
       3.5
     );
 
-    const displayRole = combatRole.toUpperCase();
-    postDialogue(
-      "SYSTEM",
-      "+1 ORBI " + energyDefinition.displayName + " // " + energyDefinition.energyLabel.toUpperCase() + " [" + displayRole + "]",
-    );
+    postDialogue("COMPANION", COMPANION.joined(energyDefinition.displayName));
 
     // A full meter may have been waiting for this exact third compatible source.
     tryTriggerAffinityFusion();
@@ -3068,7 +3050,7 @@ export const EnergySwarmGame: React.FC = () => {
         15
       );
 
-      postDialogue("COMPANION", `Tecnología instalada con éxito: ${upgradeId.replace("_", " ")}.`);
+      postDialogue("COMPANION", COMPANION.installed());
     }
   };
 
@@ -3100,10 +3082,10 @@ export const EnergySwarmGame: React.FC = () => {
       postDialogue("COMPANION", say("De vuelta en casa, con toda la carga.", "Back home with the whole cargo."));
     } else if (won) {
       playVictorySound();
-      postDialogue("COMPANION", "¡RESONANCIA PURIFICADA! El Devorador de la red ha sido desmantelado.");
+      postDialogue("COMPANION", COMPANION.won());
     } else {
       playGameOverSound();
-      postDialogue("SYSTEM", "ENIGM-CORE CRASHED. Sincronización del enjambre perdida.");
+      postDialogue("COMPANION", COMPANION.lost());
     }
 
     if (scoreAttackAttemptActive) {
@@ -3305,14 +3287,8 @@ export const EnergySwarmGame: React.FC = () => {
     );
 
     playVictorySound();
-    postDialogue(
-      "COMPANION",
-      "¡RESONANCIA PURIFICADA! El Devorador ha caído, pero la red continúa expandiéndose.",
-    );
-    postDialogue(
-      "SYSTEM",
-      `CAMPAÑA COMPLETADA. ENLACE INFINITO ABIERTO: SECTOR ${infiniteSector} · OLEADA ${infiniteWave}/${handoff.descriptor.waveCount}.`,
-    );
+    postDialogue("COMPANION", COMPANION.onwards());
+    postDialogue("COMPANION", COMPANION.infinite(infiniteSector, infiniteWave, handoff.descriptor.waveCount));
     startBgm("HIGH_INTENSITY");
   };
 
@@ -3373,10 +3349,7 @@ export const EnergySwarmGame: React.FC = () => {
         25,
         3.5
       );
-      postDialogue(
-        "COMPANION",
-        "¡Núcleo silvestre " + energyDefinition.displayName + " liberado! " + energyDefinition.energyLabel + " [" + orbiCombatRole.toUpperCase() + "].",
-      );
+      postDialogue("COMPANION", COMPANION.freed(energyDefinition.displayName));
     }
 
     resourcesRef.current.push({
@@ -3459,10 +3432,7 @@ export const EnergySwarmGame: React.FC = () => {
       playerPosRef.current.y - 42,
       applied.fusedMember.color,
     );
-    postDialogue(
-      "COMPANION",
-      `${applied.fusedMember.name} ONLINE // 3→1 AFFINITY FUSION`,
-    );
+    postDialogue("COMPANION", COMPANION.fused(applied.fusedMember.name.split("-")[0]));
     return true;
   };
 
@@ -3540,10 +3510,7 @@ export const EnergySwarmGame: React.FC = () => {
             `BOSS MILESTONE INBOUND // ${familyProfile.displayName.toUpperCase()}`,
           );
           playBossChargeSound();
-          postDialogue(
-            "SYSTEM",
-            `MILESTONE BOSS LOCKED: ${bossRematchProfile.milestoneId}. ${familyProfile.displayName} inbound.`,
-          );
+          postDialogue("COMPANION", COMPANION.bossReturns(familyProfile.displayName));
           addFloatingText(
             `⚠ ${familyProfile.displayName.toUpperCase()} INBOUND`,
             playerPosRef.current.x,
@@ -3645,8 +3612,6 @@ export const EnergySwarmGame: React.FC = () => {
         if (completedRuntime.mode === "INFINITE") {
           const completedSector =
             getRuntimeSector(completedRuntime);
-          const completedWave =
-            getRuntimeWaveNumber(completedRuntime);
           const nextRuntime =
             advanceInfiniteRuntimeState(completedRuntime);
           const nextDescriptor =
@@ -3669,10 +3634,7 @@ export const EnergySwarmGame: React.FC = () => {
           setWaveName(
             `INFINITE LINK // SECTOR ${nextSector} · WAVE ${nextWave}/${nextDescriptor.waveCount}`,
           );
-          postDialogue(
-            "COMPANION",
-            `Sector ${completedSector} · oleada ${completedWave} purificada. Preparando Sector ${nextSector} · oleada ${nextWave}/${nextDescriptor.waveCount}.`,
-          );
+          postDialogue("COMPANION", COMPANION.nextInfinite(nextSector, nextWave, nextDescriptor.waveCount));
 
           if (
             nextSector !== completedSector &&
@@ -3725,20 +3687,11 @@ export const EnergySwarmGame: React.FC = () => {
               : asteriaBoss
                 ? "BOSS WARNING: THRESHOLD ARCHON APPROACHING"
                 : "BOSS WARNING: DEVOURER APPROACHING");
-            postDialogue("COMPANION",pyraBoss
-              ? "¡ALERTA PYRA! Solfernax despierta en el núcleo magmático. Respeta los corredores térmicos anunciados."
-              : ferrumBoss
-              ? "¡ALERTA FERRUM! La Factoría Omega camina hacia el sector con sus pistones y corrientes activos."
-              : asteriaBoss
-                ? "¡ALERTA ASTERIA! El Arconte del Umbral despierta entre sus anillos orbitales."
-                : "¡ALERTA MÁXIMA! Firma del Blackout Devourer detectada en el sector.");
+            postDialogue("COMPANION", COMPANION.bossNear(pyraBoss ? "PYRA" : ferrumBoss ? "FERRUM" : asteriaBoss ? "ASTERIA" : null));
             startBgm("BOSS");
           } else {
             setWaveName("PREPARATION BREAK");
-            postDialogue(
-              "COMPANION",
-              `Oleada completada. Prepárate para el Sector ${currentWaveRef.current}.`,
-            );
+            postDialogue("COMPANION", COMPANION.nextSector(currentWaveRef.current));
             
             // Rotate Biome procedurally on new campaign wave.
             const bIdx =
@@ -3803,9 +3756,8 @@ export const EnergySwarmGame: React.FC = () => {
           : solfernaxWaveIntro ? "Solfernax" : descriptor.display.name;
         setWaveName(activeWaveName);
 
-        postDialogue("SYSTEM", getActiveLanguage() === "es"
-          ? `OLEADA ${currentWaveRef.current} ACTIVA: ${cfg ? describeWaveIntro({ ...cfg, displayName: activeWaveName }, "es").title : activeWaveName}`
-          : `WAVE ${currentWaveRef.current} ACTIVE: ${activeWaveName}`);
+        postDialogue("COMPANION", COMPANION.sector(currentWaveRef.current, cfg
+          ? describeWaveIntro({ ...cfg, displayName: activeWaveName }, getActiveLanguage()).title : localizeBossText(activeWaveName, getActiveLanguage())));
 
         // Set up hazards if applicable
         if (descriptor.modifiers.includes("BLACKOUT_HAZARD_ZONES")) {
@@ -3908,10 +3860,7 @@ export const EnergySwarmGame: React.FC = () => {
         setWaveName(
           "MINIBOSS INBOUND // BLACKOUT WARDEN",
         );
-        postDialogue(
-          "SYSTEM",
-          `MILESTONE THREAT LOCKED: ${minibossProfile.milestoneId}. Blackout Warden inbound.`,
-        );
+        postDialogue("COMPANION", COMPANION.warden());
         addFloatingText(
           "⚠ BLACKOUT WARDEN INBOUND",
           playerPosRef.current.x,
@@ -4481,10 +4430,7 @@ export const EnergySwarmGame: React.FC = () => {
         30,
         2.2,
       );
-      postDialogue(
-        "COMPANION",
-        "¡BLACKOUT WARDEN EN CAMPO! Rompe su carga frontal y castiga los flancos.",
-      );
+      postDialogue("COMPANION", COMPANION.warden());
     }
 
     waveBudgetSpawnedRef.current += 1;
@@ -4744,21 +4690,9 @@ export const EnergySwarmGame: React.FC = () => {
     startBgm("HIGH_INTENSITY");
     playBossArrivalSound();
     feelTogether(feelingsRef.current, "AWE", timeElapsedRef.current, 2_800);
-    postDialogue(
-      "COMPANION",
-      stage === "RAID_ESCALATION"
-        ? `¡RAID ESCALATION! ${chassisProfile.displayName} ha entrado. Destruye ${chassisProfile.weakpoints.count} ${chassisProfile.weakpoints.hudLabel.toLowerCase()} y abre el núcleo.`
-        : isRematch
-          ? (familyProfile?.introDialogue ??
-              `¡${chassisProfile.displayName.toUpperCase()} vuelve más fuerte! Reconoce sus avisos y castiga el núcleo expuesto.`)
-          : solfernaxEncounter
-            ? "¡SOLFERNAX! Respiraderos, compuertas y colapso controlado. Aprovecha el núcleo enfriado tras cada ataque."
-          : archonEncounter
-            ? "¡ARCONTE DEL UMBRAL! Tres fases orbitales. Esquiva las líneas anunciadas y concentra ORBI en su núcleo expuesto."
-            : omegaEncounter
-              ? "¡FACTORÍA OMEGA! Pistones, producción de engranajes y barridos de plasma; ataca el reactor al abrirse."
-              : "¡ALERTA! Concentración de energía Blackout masiva en el sector central. ¡El Devorador está entrando!",
-    );
+    postDialogue("COMPANION", stage === "RAID_ESCALATION" ? COMPANION.raid(chassisProfile.displayName, chassisProfile.weakpoints.count)
+        : isRematch ? COMPANION.bossReturns(familyProfile?.displayName ?? chassisProfile.displayName)
+        : COMPANION.bossEnters(solfernaxEncounter ? "SOLFERNAX" : archonEncounter ? "ARCHON" : omegaEncounter ? "OMEGA" : "DEVOURER"));
 
     if (stage === "RAID_ESCALATION") {
       spawnBossShieldNodes(boss);
@@ -4776,10 +4710,7 @@ export const EnergySwarmGame: React.FC = () => {
     const activeChassis = getBossChassisProfile(
       bossRef.current?.bossChassis ?? "DEVOURER",
     );
-    postDialogue(
-      "COMPANION",
-      `¡ANOMALÍA ESTABILIZADA! Entrando en combate activo contra ${activeChassis.displayName}.`,
-    );
+    postDialogue("COMPANION", COMPANION.fight(activeChassis.displayName));
   };
 
   const spawnBossShieldNodes = (boss: Enemy) => {
@@ -4817,14 +4748,7 @@ export const EnergySwarmGame: React.FC = () => {
     }
     setBossShieldNodes(weakpoints.count);
     playEliteChargeSound();
-    postDialogue(
-      "COMPANION",
-      chassis.id === "WORM_SEGMENTS"
-        ? "¡SEIS SEGMENTOS DEL RIFT WORM ACTIVOS! Rompe la cadena de cabeza a cola."
-        : chassis.id === "TITAN_CORE"
-          ? "¡CUATRO SEGMENTOS DEL TITAN ACTIVOS! Destrúyelos para abrir el núcleo cuántico."
-          : "¡EL DEVORADOR HA ACTIVADO ESCUDOS SEGMENTADOS! Destruye los tres nodos satélite.",
-    );
+    postDialogue("COMPANION", COMPANION.guardsUp(chassis.id));
   };
 
   const spawnBossMinion = (type: EnemyType, x: number, y: number) => {
@@ -4902,7 +4826,7 @@ export const EnergySwarmGame: React.FC = () => {
         bossIntroTimeRef.current = null;
         setBossIntroTime(null);
         playHeavyImpactSound();
-        postDialogue("COMPANION", `¡ANOMALÍA ESTABILIZADA! Firma de ${chassisProfile.displayName} confirmada.`);
+        postDialogue("COMPANION", COMPANION.fight(chassisProfile.displayName));
       }
       return;
     }
@@ -5338,7 +5262,7 @@ export const EnergySwarmGame: React.FC = () => {
         addFloatingText("HUNTER WAVE INCOMING", boss.x, boss.y - 58, "#fbbf24");
         if (!shownThreatIntelsRef.current.includes("hunter_wave")) {
           shownThreatIntelsRef.current.push("hunter_wave");
-          postDialogue("COMPANION", "¡OLEADA CAZADORA! El Devorador despliega refuerzos. Divide el fuego antes de volver al núcleo.");
+          postDialogue("COMPANION", COMPANION.hunters());
         }
       }
     }
@@ -5422,10 +5346,7 @@ export const EnergySwarmGame: React.FC = () => {
 
           if (!shownThreatIntelsRef.current.includes(chosen.id)) {
             shownThreatIntelsRef.current.push(chosen.id);
-            const activeBossName = boss.infiniteBossIdentity
-              ? getInfiniteBossFamilyProfile(boss.infiniteBossIdentity).displayName
-              : getBossChassisProfile(boss.bossChassis ?? "DEVOURER").displayName;
-            postDialogue("COMPANION", `¡CUIDADO! ${activeBossName} iniciando ${chosen.displayName.toUpperCase()}. ${chosen.description} Moverse de inmediato.`);
+            postDialogue("COMPANION", COMPANION.bossAttack(chosen.displayName));
             addFloatingText(`WARNING: ${chosen.displayName.toUpperCase()}`, boss.x, boss.y - 45, chosen.warningColor || "#f43f5e");
           } else {
             addFloatingText(`PREPARING ${chosen.displayName.toUpperCase()}`, boss.x, boss.y - 45, chosen.warningColor || "#f43f5e");
@@ -5999,10 +5920,7 @@ export const EnergySwarmGame: React.FC = () => {
     ) {
       frameHealthRecommendationShownRef.current =
         frameHealth.completedWindow.recommendedPreset;
-      postDialogue(
-        "SYSTEM",
-        `PERFORMANCE PRESSURE: prueba el preset ${frameHealth.completedWindow.recommendedPreset} para una sesión más estable.`,
-      );
+      postDialogue("COMPANION", COMPANION.slower(frameHealth.completedWindow.recommendedPreset));
     }
 
     // Decay and apply Hit-Stop physical freezing
@@ -6313,10 +6231,7 @@ export const EnergySwarmGame: React.FC = () => {
           const raidChassis = getBossChassisProfile(
             rematchProfile.raidEscalation.chassis,
           );
-          postDialogue(
-            "COMPANION",
-            `¡PRIMERA FIRMA DERROTADA! La masa de raid sigue activa: ${raidChassis.displayName} entrando.`,
-          );
+          postDialogue("COMPANION", COMPANION.firstDown(raidChassis.displayName));
           spawnBoss(rematchProfile, "RAID_ESCALATION");
           return;
         }
@@ -6353,11 +6268,7 @@ export const EnergySwarmGame: React.FC = () => {
           playerPosRef.current.y - 54,
           defeatedFamily?.color ?? defeatedChassis.color,
         );
-        postDialogue(
-          "COMPANION",
-          defeatedFamily?.defeatDialogue ??
-            `¡${defeatedChassis.displayName.toUpperCase()} NEUTRALIZADO! Raid milestone estabilizado.`,
-        );
+        postDialogue("COMPANION", COMPANION.bossDown(defeatedFamily?.displayName ?? defeatedChassis.displayName));
         return;
       }
 
@@ -8709,14 +8620,7 @@ export const EnergySwarmGame: React.FC = () => {
               shieldNodesRef.current.splice(s, 1);
               bossShieldNodesDestroyedRef.current += 1;
               setBossShieldNodes(shieldNodesRef.current.length);
-              postDialogue(
-                "COMPANION",
-                activeChassis.id === "WORM_SEGMENTS"
-                  ? "¡Segmento del Rift Worm destruido! La cadena pierde protección."
-                  : activeChassis.id === "TITAN_CORE"
-                    ? "¡Segmento del Titan destruido! Continúa abriendo el núcleo."
-                    : "¡Nodo de escudo destruido! El núcleo del Devorador está más expuesto.",
-              );
+              postDialogue("COMPANION", COMPANION.guardDown(activeChassis.id));
               
               // If all nodes are destroyed, trigger core exposed vulnerability window!
               if (shieldNodesRef.current.length === 0) {
@@ -8724,14 +8628,7 @@ export const EnergySwarmGame: React.FC = () => {
                 coreExposedTimerRef.current = activeChassis.weakpoints.exposureDurationMs;
                 setIsCoreExposed(true);
                 playEliteChargeSound();
-                postDialogue(
-                  "COMPANION",
-                  activeChassis.id === "WORM_SEGMENTS"
-                    ? "¡CADENA DESTRUIDA! ¡EL CORAZÓN DEL RIFT WORM ESTÁ EXPUESTO!"
-                    : activeChassis.id === "TITAN_CORE"
-                      ? "¡TODOS LOS SEGMENTOS CAÍDOS! ¡NÚCLEO CUÁNTICO EXPUESTO!"
-                      : "¡TODOS LOS NODOS CAÍDOS! ¡EL NÚCLEO ESTÁ EXPUESTO! ¡FUEGO TOTAL!",
-                );
+                postDialogue("COMPANION", COMPANION.coreOpen(activeChassis.id));
               }
             }
             break;
@@ -9185,20 +9082,7 @@ export const EnergySwarmGame: React.FC = () => {
                       architectEngineIdentityOwnerRef.current?.revoke();
                       bossDefeatedSequenceActiveRef.current = true;
                       bossDefeatedSequenceTimerRef.current = 5000;
-                      postDialogue(
-                        "COMPANION",
-                        rematch
-                          ? "¡REMATCH DEL DEVORADOR COLAPSANDO! Mantén sincronía mientras sellamos esta recurrencia."
-                          : otherEnemy.type===EnemyType.BOSS_ARCHON
-                      ? "¡EL ARCONTE HA CAÍDO! Los anillos de ASTERIA colapsan y el corredor queda liberado."
-                      : enemy.type===EnemyType.BOSS_ARCHON
-                      ? "¡EL ARCONTE HA CAÍDO! Los anillos de ASTERIA colapsan y el corredor queda liberado."
-                      : otherEnemy.type===EnemyType.BOSS_SOLFERNAX || enemy.type===EnemyType.BOSS_SOLFERNAX
-                      ? "¡SOLFERNAX DERROTADO! La caldera se estabiliza y el núcleo magmático recupera su equilibrio."
-                      : otherEnemy.type===EnemyType.BOSS_OMEGA || enemy.type===EnemyType.BOSS_OMEGA
-                      ? "¡FACTORÍA OMEGA DERROTADA! Las cadenas mecánicas se detienen y el reactor se apaga."
-                      : "¡SISTEMAS DEL DEVORADOR CRÍTICAS! Reacción en cadena termodinámica detectada. ¡Sincronizando pulso de purga final!",
-                      );
+                      postDialogue("COMPANION", COMPANION.bossFalls(otherEnemy.isBoss ? otherEnemy.type : enemy.type, Boolean(rematch)));
                     } else {
                       // Only spawn drops & splits if not a minion (Section 2.4 - sin recompensa duplicada)
                       if (!otherEnemy.isMinion) {
@@ -9286,16 +9170,7 @@ export const EnergySwarmGame: React.FC = () => {
                 architectEngineIdentityOwnerRef.current?.revoke();
                 bossDefeatedSequenceActiveRef.current = true;
                 bossDefeatedSequenceTimerRef.current = 5000;
-                postDialogue(
-                  "COMPANION",
-                  rematch
-                    ? "¡REMATCH DEL DEVORADOR COLAPSANDO! Mantén sincronía mientras sellamos esta recurrencia."
-                    : enemy.type===EnemyType.BOSS_SOLFERNAX
-                      ? "¡SOLFERNAX DERROTADO! El anillo se enfría y el núcleo magmático queda liberado."
-                    : enemy.type===EnemyType.BOSS_OMEGA
-                      ? "¡FACTORÍA OMEGA DERROTADA! Las cadenas mecánicas se detienen y el reactor se apaga."
-                      : "¡SISTEMAS DEL DEVORADOR CRÍTICAS! Reacción en cadena termodinámica detectada. ¡Sincronizando pulso de purga final!",
-                );
+                postDialogue("COMPANION", COMPANION.bossFalls(enemy.type, Boolean(rematch)));
               } else {
                 // Only spawn resource or splits if NOT a minion (Section 2.4)
                 if (!enemy.isMinion) {
@@ -11064,7 +10939,7 @@ export const EnergySwarmGame: React.FC = () => {
     invincibilityTimerRef.current = PLAYER_HIT_COOLDOWN;
     playerFlashRef.current = 60; // flash frames
 
-    postDialogue("COMPANION", "¡CUIDADO! Impacto directo en el núcleo Foton. Integridad crítica.");
+    postDialogue("COMPANION", COMPANION.hit());
 
     // Check Core Collapse GameOver
     if (shieldRef.current <= 0) {
@@ -11288,7 +11163,7 @@ export const EnergySwarmGame: React.FC = () => {
 
     // Add high-tech text indicator
     ctx.fillStyle = "rgba(6, 182, 212, 0.65)";
-    ctx.font = "bold 7px monospace";
+    ctx.font = `700 7px ${COMBAT_FONT}`;
     ctx.textAlign = "left";
     if (mode === "FULL") ctx.fillText("RADAR", rx + 5, ry + size - 5);
 
@@ -12069,24 +11944,20 @@ export const EnergySwarmGame: React.FC = () => {
           0.3;
       ctx.save();
       ctx.textAlign = "center";
-      ctx.font = "bold 11px monospace";
-      ctx.fillStyle =
-        `rgba(251, 191, 36, ${pulse})`;
-      ctx.shadowColor = "#fbbf24";
-      ctx.shadowBlur = 12;
-      ctx.fillText(
-        "⚠ BLACKOUT WARDEN INBOUND",
-        cameraStateRef.current.viewportWidth / 2,
-        54,
-      );
-      ctx.font = "bold 8px monospace";
-      ctx.fillStyle =
-        "rgba(253, 230, 138, 0.9)";
-      ctx.fillText(
-        "MILESTONE THREAT // PREPARE FLANK ATTACK",
-        cameraStateRef.current.viewportWidth / 2,
-        69,
-      );
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(3, 6, 18, 0.7)";
+      const middle = cameraStateRef.current.viewportWidth / 2;
+      const warden = localizeCombatText("⚠ BLACKOUT WARDEN INBOUND", language);
+      const advice = language === "es" ? "Su frente está blindado: ve por los lados" : "Its front is armored: go for the sides";
+      ctx.font = `900 17px ${COMBAT_FONT}`;
+      ctx.strokeText(warden, middle, 56);
+      ctx.fillStyle = `rgba(251, 191, 36, ${pulse})`;
+      ctx.fillText(warden, middle, 56);
+      ctx.font = `600 10px ${COMBAT_FONT}`;
+      ctx.strokeText(advice, middle, 71);
+      ctx.fillStyle = "rgba(255, 240, 200, 0.95)";
+      ctx.fillText(advice, middle, 71);
       ctx.restore();
     }
 
@@ -12587,7 +12458,7 @@ export const EnergySwarmGame: React.FC = () => {
               nano_catalyst: 0,
               mitosis_relic: 0
             });
-            postDialogue("SYSTEM", "Archivos permanentes purgados y reiniciados.");
+            postDialogue("COMPANION", COMPANION.fresh());
           }}
           onToggleMute={toggleMute}
           onToggleMusic={toggleMusic}

@@ -1,3 +1,4 @@
+import { COMBAT_FONT, localizeBossText, localizeCombatText, mutantName } from "./combatText";
 import React from "react";
 import {SOLFERNAX_VENT_RANGE,SOLFERNAX_VENT_OFFSETS,
  SOLFERNAX_GATE_OFFSETS,SOLFERNAX_GATE_RANGE,
@@ -447,7 +448,7 @@ export function drawSwarmRoster(
       }
       if (showLevels && member.level > 1) {
         ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
-        ctx.font = "bold 7px monospace";
+        ctx.font = `700 7.5px ${COMBAT_FONT}`;
         ctx.textAlign = "center";
         ctx.fillText(`${getActiveLanguage() === "es" ? "N" : "L"}${member.level}`, 0, 20);
       }
@@ -747,7 +748,7 @@ export function drawSwarmRoster(
       const lang = getActiveLanguage();
       const levelPrefix = lang === "es" ? "N" : "L";
       ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
-      ctx.font = "bold 6px monospace";
+      ctx.font = `700 7px ${COMBAT_FONT}`;
       ctx.textAlign = "center";
       ctx.fillText(`${levelPrefix}${member.level}`, 0, r + 7.5);
     }
@@ -1051,14 +1052,10 @@ export function drawResources(
       }
 
       if (drawLabelText && labelOpacity > 0.05) {
-        const lang = getActiveLanguage();
-        const identity = res.orbiEnergyId ?? affinity.toUpperCase();
-        const displayLabel =
-          lang === "es"
-            ? identity + " SALVAJE"
-            : "WILD " + identity;
+        // Its name is enough: the ring already says it is waiting.
+        const displayLabel = res.orbiEnergyId ?? affinity.toUpperCase();
         ctx.fillStyle = `rgba(255, 255, 255, ${labelOpacity * 0.95})`;
-        ctx.font = "bold 7px monospace";
+        ctx.font = `700 7.5px ${COMBAT_FONT}`;
         ctx.textAlign = "center";
         ctx.fillText(displayLabel, 0, -res.size * 2.2);
       }
@@ -1126,10 +1123,10 @@ export function drawEnemiesList(
       ctx.stroke();
 
       ctx.fillStyle = "#fde68a";
-      ctx.font = "bold 7px monospace";
+      ctx.font = `700 7.5px ${COMBAT_FONT}`;
       ctx.textAlign = "center";
       ctx.fillText(
-        "BLACKOUT WARDEN",
+        localizeBossText("Blackout Warden", getActiveLanguage()),
         0,
         -enemy.size * 1.75,
       );
@@ -1157,10 +1154,10 @@ export function drawEnemiesList(
 
       ctx.setLineDash([]);
       ctx.fillStyle = "rgba(165, 243, 252, 0.92)";
-      ctx.font = "bold 6px monospace";
+      ctx.font = `700 7px ${COMBAT_FONT}`;
       ctx.textAlign = "center";
       ctx.fillText(
-        enemy.evolvedVariantId.replace(/_/g, " "),
+        mutantName(enemy.evolvedVariantId, getActiveLanguage()),
         0,
         -enemy.size * 1.65,
       );
@@ -1287,10 +1284,10 @@ export function drawEnemiesList(
       ctx.stroke();
 
       ctx.fillStyle = "rgba(253, 242, 248, 0.96)";
-      ctx.font = "bold 7px monospace";
+      ctx.font = `700 7.5px ${COMBAT_FONT}`;
       ctx.textAlign = "center";
       ctx.fillText(
-        "SIEGE VOLLEY",
+        localizeCombatText("SIEGE VOLLEY", getActiveLanguage()),
         targetDx,
         targetDy - 28,
       );
@@ -1896,8 +1893,8 @@ export function drawEnemiesList(
           }
         }
         ctx.shadowBlur=0;ctx.fillStyle="#fff7ed";
-        ctx.font="bold 9px monospace";ctx.textAlign="center";
-        ctx.fillText("SOLFERNAX // PHASE "+phase,0,s*1.16);
+        ctx.font=`800 9px ${COMBAT_FONT}`;ctx.textAlign="center";
+        ctx.fillText((getActiveLanguage()==="es"?"Fase ":"Phase ")+phase,0,s*1.16);
         ctx.restore();break;
       }
       case EnemyType.CALDERA_SERAPH: {
@@ -2785,9 +2782,9 @@ export function drawEnemiesList(
         ctx.beginPath();ctx.arc(0,-s*.66,s*.4,0,Math.PI*2);ctx.fill();
         ctx.strokeStyle=exposed?"#fef9c3":"#fdba74";ctx.lineWidth=3;
         ctx.beginPath();ctx.arc(0,-s*.66,s*.28,0,Math.PI*2);ctx.stroke();
-        ctx.fillStyle="#e2e8f0";ctx.font="bold 9px monospace";
+        ctx.fillStyle="#e2e8f0";ctx.font=`800 9px ${COMBAT_FONT}`;
         ctx.textAlign="center";
-        ctx.fillText(`OMEGA // PHASE ${a?.phase??1}`,0,s*.44);
+        ctx.fillText((getActiveLanguage()==="es"?"Fase ":"Phase ")+(a?.phase??1),0,s*.44);
         ctx.restore();break;
       }
       case EnemyType.BOSS_ARCHON: {
@@ -2842,9 +2839,9 @@ export function drawEnemiesList(
         ctx.lineWidth=2.3;
         ctx.beginPath();ctx.arc(0,0,s*.28,0,Math.PI*2);ctx.stroke();
         if(a){
-          ctx.fillStyle="#e2e8f0";ctx.font="bold 8px monospace";
+          ctx.fillStyle="#e2e8f0";ctx.font=`800 8px ${COMBAT_FONT}`;
           ctx.textAlign="center";
-          ctx.fillText("ARCHON // PHASE "+a.phase,0,-s*1.35);
+          ctx.fillText((getActiveLanguage()==="es"?"Fase ":"Phase ")+a.phase,0,-s*1.35);
         }
         ctx.restore();break;
       }

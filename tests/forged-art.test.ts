@@ -6,7 +6,7 @@ import {
   SAMPLE_FRAMES, sampleFrame,
 } from "../src/game/adaptiveResolution";
 import {
-  localizeBossText, localizeCombatText, MAX_COMBAT_TEXTS, pushCombatText, type CombatText,
+  calmText, localizeBossText, localizeCombatText, MAX_COMBAT_TEXTS, pushCombatText, type CombatText,
 } from "../src/game/combatText";
 import { drawGlow, FORGED_ART_FILES, getForgedArt } from "../src/game/forgedArt";
 import { drawForgedEnemy, FORGED_BOSS_ORDER, FORGED_FOE_ORDER } from "../src/game/forgedEnemies";
@@ -131,15 +131,24 @@ test("the scene renders at the size it is shown", () => {
 });
 
 test("battlefield messages speak one language and never pile up", () => {
-  assert.equal(localizeCombatText("CRITICAL", "es"), "CRÍTICO");
-  assert.equal(localizeCombatText("CRITICAL", "en"), "CRITICAL");
-  assert.equal(localizeCombatText("WARNING: GRAVITY WELL", "es"), "CUIDADO: POZO DE GRAVEDAD");
-  assert.equal(localizeCombatText("WARNING: GRAVITY WELL", "en"), "WARNING: GRAVITY WELL");
-  assert.equal(localizeCombatText("HUNTER WAVE INCOMING", "es"), "OLEADA CAZADORA EN CAMINO");
-  assert.equal(localizeCombatText("GAIA SYNC 3/9", "es"), "SINCRONÍA GAIA 3/9");
-  assert.equal(localizeCombatText("NUCLEO EXPUESTO", "en"), "CORE EXPOSED");
-  assert.equal(localizeCombatText("TERMO CORE · 2/3", "es"), "NÚCLEO TERMO · 2/3");
-  assert.equal(localizeCombatText("CORE TERMO · SIN SLOT", "en"), "TERMO CORE · NO SLOT");
+  assert.equal(localizeCombatText("CRITICAL", "es"), "Crítico");
+  assert.equal(localizeCombatText("CRITICAL", "en"), "Critical");
+  assert.equal(localizeCombatText("WARNING: GRAVITY WELL", "es"), "Pozo de gravedad");
+  assert.equal(localizeCombatText("WARNING: GRAVITY WELL", "en"), "Gravity well");
+  assert.equal(localizeCombatText("HUNTER WAVE INCOMING", "es"), "Oleada cazadora en camino");
+  assert.equal(localizeCombatText("GAIA SYNC 3/9", "es"), "GAIA: 3 de 9");
+  assert.equal(localizeCombatText("NUCLEO EXPUESTO", "en"), "Core open: strike");
+  assert.equal(localizeCombatText("TERMO CORE · 2/3", "es"), "TERMO 2/3");
+  assert.equal(localizeCombatText("CORE TERMO · SIN SLOT", "en"), "TERMO: no room");
+  assert.equal(localizeCombatText("MAGNE-8 E2", "es"), "MAGNE sube al nivel 2");
+  assert.equal(localizeCombatText("RECRUITED: HYDRO-3 · ENERGÍA HIDROELÉCTRICA", "en"), "HYDRO joins you");
+  assert.equal(localizeCombatText("ACQUIRED: INTEGRIDAD DE ENERGY", "es"), "Integridad de ENERGY");
+  assert.equal(localizeCombatText("⚠ BLACKOUT WARDEN INBOUND", "en"), "Blackout Warden is coming");
+  assert.equal(calmText("+1 MEJORA"), "+1 mejora");
+  assert.equal(localizeCombatText("⚠ SIEGE CATHEDRAL INBOUND", "es"), "Se acerca: Catedral de Asedio");
+  assert.equal(localizeCombatText("NULL ARCHITECT COLLAPSED", "es"), "Arquitecto Nulo ha caído");
+  assert.equal(calmText("SE LLEVAN A MAGNE-8"), "Se llevan a MAGNE");
+  assert.equal(calmText("Vela iónica"), "Vela iónica");
   assert.equal(localizeBossText("Threshold Archon", "es"), "Arconte del Umbral");
   assert.equal(localizeBossText("Threshold Archon", "en"), "Threshold Archon");
 
@@ -147,7 +156,8 @@ test("battlefield messages speak one language and never pile up", () => {
   for (let i = 0; i < 20; i += 1) pushCombatText(texts, "BLOQUEO", 100 + i, 100, "#fff");
   assert.equal(texts.length, 1);
   pushCombatText(texts, "CRÍTICO", 100, 100, "#fff");
-  assert.ok(Math.abs(texts[0].y - texts[1].y) >= 11);
+  assert.ok(Math.abs(texts[0].y - texts[1].y) >= 12);
+  assert.equal(texts[0].x, texts[1].x, "one tidy column");
   for (let i = 0; i < 40; i += 1) pushCombatText(texts, `T${i}`, i * 200, 0, "#fff");
   assert.equal(texts.length, MAX_COMBAT_TEXTS);
 });

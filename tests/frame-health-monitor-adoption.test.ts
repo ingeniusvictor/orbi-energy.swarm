@@ -115,7 +115,7 @@ test("sustained recommendation is advisory and deduplicated", () => {
   );
   assert.match(
     loop,
-    /postDialogue\([\s\S]*"SYSTEM"[\s\S]*PERFORMANCE PRESSURE/,
+    /postDialogue\("COMPANION", COMPANION\.slower\(frameHealth\.completedWindow\.recommendedPreset\)\)/,
   );
 });
 
