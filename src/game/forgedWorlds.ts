@@ -1,4 +1,4 @@
-import { drawGlow, getForgedArt, prewarmForgedArt, type ForgedArtId } from "./forgedArt";
+import { drawGlow, getForgedArt, isForgedArtArriving, prewarmForgedArt, type ForgedArtId } from "./forgedArt";
 import { BiomeType } from "./types";
 
 /**
@@ -87,6 +87,31 @@ const drawVignette = (
   ctx.drawImage(image, 0, 0, width, height);
 };
 
+const FERRUM_ART: readonly ForgedArtId[] = ["ferrumFar", "ferrumMid", "ferrumNear"];
+const PYRA_ART: readonly ForgedArtId[] = ["pyraFar", "pyraMid", "pyraNear", "pyraLandmarks"];
+
+/** Quiet stars while a world's art is on its way; false once it has failed. */
+const drawArrivingSky = (
+  ctx: CanvasRenderingContext2D, width: number, view: BackdropView,
+  art: readonly ForgedArtId[], glow: string,
+): boolean => {
+  if (!isForgedArtArriving(art)) return false;
+  ctx.save();
+  const sky = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+  sky.addColorStop(0, "#050814");
+  sky.addColorStop(1, glow);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, width, HEIGHT);
+  ctx.fillStyle = "#dbe7ff";
+  for (let seed = 0; seed < 90; seed += 1) {
+    ctx.globalAlpha = 0.25 + 0.2 * Math.sin(view.time * 0.002 + seed);
+    const size = 1 + (seed % 3) * 0.5;
+    ctx.fillRect((seed * 197.3) % width, (seed * 83.7) % HEIGHT, size, size);
+  }
+  ctx.restore();
+  return true;
+};
+
 export const drawForgedFerrum = (
   ctx: CanvasRenderingContext2D, travel: number, width: number,
   view: BackdropView = RESTING_VIEW,
@@ -94,7 +119,7 @@ export const drawForgedFerrum = (
   const far = getForgedArt("ferrumFar");
   const mid = getForgedArt("ferrumMid");
   const near = getForgedArt("ferrumNear");
-  if (!far || !mid || !near) return false;
+  if (!far || !mid || !near) return drawArrivingSky(ctx, width, view, FERRUM_ART, "#1b1220");
   ctx.save();
   drawLayer(ctx, far, width, travel, 0.08, view);
   drawLayer(ctx, mid, width, travel, 0.3, view, 0.04);
@@ -172,7 +197,7 @@ export const drawForgedPyra = (
   const mid = getForgedArt("pyraMid");
   const near = getForgedArt("pyraNear");
   const landmarks = getForgedArt("pyraLandmarks");
-  if (!far || !mid || !near || !landmarks) return false;
+  if (!far || !mid || !near || !landmarks) return drawArrivingSky(ctx, width, view, PYRA_ART, "#2a0d14");
   ctx.save();
   drawLayer(ctx, getGradedSky(far, scene), width, travel, 0.08, view);
   const depth = 0.2;
@@ -210,8 +235,8 @@ export const forgedSkyId = (biome: BiomeType): ForgedArtId => `space_${biome}`;
 export const prewarmWorldArt = (route: boolean, world: string): void => {
   prewarmForgedArt(["laws", "missions", "relics"]);
   if (!route) prewarmForgedArt(Object.values(BiomeType).map(forgedSkyId));
-  else if (world.startsWith("FERRUM")) prewarmForgedArt(["ferrumFar", "ferrumMid", "ferrumNear"]);
-  else if (world.startsWith("PYRA")) prewarmForgedArt(["pyraFar", "pyraMid", "pyraNear", "pyraLandmarks"]);
+  else if (world.startsWith("FERRUM")) prewarmForgedArt(FERRUM_ART);
+  else if (world.startsWith("PYRA")) prewarmForgedArt(PYRA_ART);
 };
 
 const PLANET_CELL = 480;

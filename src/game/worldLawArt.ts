@@ -115,7 +115,12 @@ const drawCurrent = (
     ctx.globalCompositeOperation = "source-over";
     ctx.globalAlpha = 1;
   } else {
-    ctx.fillStyle = "rgba(47,110,216,0.45)";
+    // Same place and size while the plasma arrives, without hard edges.
+    const glow = ctx.createLinearGradient(0, top, 0, top + height);
+    glow.addColorStop(0, "rgba(47,110,216,0)");
+    glow.addColorStop(0.5, "rgba(80,150,255,0.5)");
+    glow.addColorStop(1, "rgba(47,110,216,0)");
+    ctx.fillStyle = glow;
     ctx.fillRect(left, top, right - left, height);
   }
   if (turning) {

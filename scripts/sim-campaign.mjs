@@ -13,6 +13,7 @@
  *   npm run sim -- --anatomy=CORE:HYDRO           seats an energy as soon as it is owned
  *   npm run sim -- --world=EXPEDITION --home=3   five-stop trip; --home goes back at that stop
  *   npm run sim -- --tactical                    bot puts enemies in each other's line
+ *   npm run sim -- --view=900x900                 another window shape, painting as it plays
  *
  * Needs Chromium through Playwright: `npm install --no-save playwright`.
  * ORBI_CHROME_PATH can point to an installed Chrome.
@@ -39,6 +40,7 @@ const anatomy = (args.anatomy ?? "").split(",").filter(Boolean).map((item) => it
 const tactical = args.tactical === "true";
 const formation = args.formation ?? (tactical ? "DELTA" : "LINE");
 const home = Number(args.home ?? 0);
+const [viewWidth, viewHeight] = (args.view ?? "1280x720").split("x").map(Number);
 const port = Number(args.port ?? 4310);
 const maxMinutes = Number(args.minutes ?? (until > 10 ? 60 : 20));
 
@@ -267,7 +269,7 @@ try {
   });
   for (const world of worlds) for (let index = 0; index < runs; index += 1) {
     const context = await browser.newContext({
-      viewport: { width: 1280, height: 720 }, serviceWorkers: "block" });
+      viewport: { width: viewWidth, height: viewHeight }, serviceWorkers: "block" });
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (error) => errors.push(String(error)));
@@ -289,7 +291,14 @@ try {
     await page.waitForTimeout(120);
     let outcome = "timeout", stall = null, stallSector = 0, stallFrom = 0;
     for (;;) {
-      await page.evaluate(() => window.__simPlay(40));
+      await page.evaluate((paint) => {
+        window.__simPlay(40);
+        if (!paint) return;
+        // Drawing is skipped for speed; this catches a scene that cannot be drawn.
+        window.__ORBI_SIM_SKIP_RENDER__ = false;
+        window.__simPlay(1);
+        window.__ORBI_SIM_SKIP_RENDER__ = true;
+      }, Boolean(args.view));
       // Yield to React so state-driven screens (upgrades, results) can mount.
       await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
       const state = await page.evaluate((home) => {

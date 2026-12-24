@@ -29,3 +29,24 @@ export const projectPanoramicCanvasViewport = ({
     height: CANVAS_HEIGHT,
   };
 };
+
+const BACKDROP_MIN_WIDTH = 800;
+const BACKDROP_MAX_WIDTH = 2400;
+
+/**
+ * ES-17C: the painted worlds exist between 800 and 2400 units wide. An almost
+ * square window (tablet, game beside another panel) shows less than that and
+ * an ultra-wide one more: the first sees the middle, the second a closer look.
+ */
+export const projectBackdropFrame = (viewWidth: number): {
+  width: number; scale: number; x: number; y: number;
+} => {
+  const view = Number.isFinite(viewWidth) && viewWidth > 0 ? viewWidth : CANVAS_WIDTH;
+  const width = Math.min(BACKDROP_MAX_WIDTH, Math.max(BACKDROP_MIN_WIDTH, view));
+  const scale = Math.max(1, view / width);
+  return {
+    width, scale,
+    x: (view - width * scale) / 2,
+    y: (CANVAS_HEIGHT - CANVAS_HEIGHT * scale) / 2,
+  };
+};

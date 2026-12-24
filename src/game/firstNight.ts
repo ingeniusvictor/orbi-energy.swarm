@@ -133,6 +133,10 @@ export const drawFirstNightWords = (
   ctx.strokeStyle = "rgba(2,4,14,0.9)";
   ctx.lineWidth = 7;
   ctx.font = "800 24px Inter, system-ui, sans-serif";
+  // An almost square window is narrower than the longest line.
+  const room = (view.right - view.left) * 0.94;
+  const fit = Math.min(1, room / Math.max(1, ctx.measureText(STORY[state.beat][language]).width));
+  ctx.font = `800 ${(24 * fit).toFixed(1)}px Inter, system-ui, sans-serif`;
   ctx.strokeText(STORY[state.beat][language], x, y);
   ctx.fillStyle = "#f8fafc";
   ctx.fillText(STORY[state.beat][language], x, y);

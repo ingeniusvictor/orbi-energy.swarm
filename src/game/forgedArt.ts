@@ -30,7 +30,7 @@ const FILES = {
 export type ForgedArtId = keyof typeof FILES;
 export const FORGED_ART_FILES: Readonly<Record<ForgedArtId, string>> = FILES;
 
-interface ArtEntry { image: HTMLImageElement; ready: boolean }
+interface ArtEntry { image: HTMLImageElement; ready: boolean; failed: boolean }
 const cache = new Map<ForgedArtId, ArtEntry>();
 
 /** The decoded image, or null while it loads, if it failed, or outside a browser. */
@@ -39,13 +39,19 @@ export const getForgedArt = (id: ForgedArtId): HTMLImageElement | null => {
   if (known) return known.ready ? known.image : null;
   if (typeof Image === "undefined") return null;
   const image = new Image();
-  const entry: ArtEntry = { image, ready: false };
+  const entry: ArtEntry = { image, ready: false, failed: false };
   cache.set(id, entry);
   image.decoding = "async";
-  image.onload = () => { entry.ready = image.naturalWidth > 0; };
+  image.onload = () => { entry.ready = image.naturalWidth > 0; entry.failed = !entry.ready; };
+  image.onerror = () => { entry.failed = true; };
   image.src = `${import.meta.env.BASE_URL}${FILES[id]}`;
   return null;
 };
+
+/** Still on its way: neither here nor given up. */
+export const isForgedArtArriving = (ids: readonly ForgedArtId[]): boolean =>
+  ids.some((id) => cache.get(id)?.ready === false) &&
+  !ids.some((id) => cache.get(id)?.failed);
 
 export const prewarmForgedArt = (ids: readonly ForgedArtId[]): void => {
   for (const id of ids) getForgedArt(id);

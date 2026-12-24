@@ -16,7 +16,7 @@ test("UX15-C1: campaign real gameplay explicitly opts into visual route; legacy 
   assert.match(code,/worldRouteRunActiveRef\.current/);
   assert.doesNotMatch(code,/currentWaveRef\.current <= 2/);
   assert.match(code,/drawWorldRouteQaScene\(ctx, asteriaLiveCursorRef\.current,/);
-  assert.match(code,/panoramicViewport\.width, false\)/);
+  assert.match(code,/backdropFrame\.width, false\)/);
   assert.match(code,/backgroundRenderer\.render\(/);
   assert.match(code,/canvas\.dataset\.ux15LiveCombat = "true"/);
   assert.match(code,/delete canvas\.dataset\.ux15LiveCombat/);

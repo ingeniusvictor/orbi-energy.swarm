@@ -1,9 +1,11 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { EnergyCodex } from "./EnergyCodex";
 import { PremiumMissionArtwork } from "./presentation/PremiumMissionArtwork";
 import { SCORE_ATTACK_DURATION_MS } from "../game/scoreAttackTimeboxProjection";
 import { FormationDiagram, getFormationBrief, TACTICAL_FORMATION_IDS } from "./FormationDiagram";
 import { FormationType } from "../game/types";
+import { prewarmWorldArt } from "../game/forgedWorlds";
+import { preloadAsteriaPremiumWorld } from "../game/asteriaPremiumRenderer";
 import {
   ArrowLeft, Atom, BookOpen, ChevronRight, Compass, Cpu, Gamepad2,
   Globe, Info, Infinity as InfinityIcon, LockKeyhole, Play, Settings, Shield, Sparkles, Zap,
@@ -111,6 +113,13 @@ export const PremiumNativeNavigation: React.FC<Props> = ({
     </div>
   );
   const isModes = layer === "DETAIL" && tab === "MAIN" && section === "PLAY";
+  // ES-17C: choosing where to play is time enough to bring the worlds in.
+  useEffect(() => {
+    if (!isModes) return;
+    preloadAsteriaPremiumWorld();
+    prewarmWorldArt(true, "FERRUM");
+    prewarmWorldArt(true, "PYRA");
+  }, [isModes]);
   const isTactics = layer === "DETAIL" && tab === "HOW_TO" && section === "PLAY";
   const isCodex = layer === "DETAIL" && tab === "CODEX" && section === "PLAY";
   const isInfo = layer === "DETAIL" && !isModes && !isTactics && !isCodex;

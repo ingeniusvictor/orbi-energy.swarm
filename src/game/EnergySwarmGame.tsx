@@ -9,7 +9,7 @@ import {
 } from "./types";
 import { projectWorldEnemyDeathAccent } from "./worldEnemyMotion";
 
-import { projectPanoramicCanvasViewport } from "./panoramicCanvasViewport";
+import { projectBackdropFrame, projectPanoramicCanvasViewport } from "./panoramicCanvasViewport";
 import { createRouteCursor, projectRouteDistance } from "./worldRouteCore";
 import {
   createRailcutterAttack, selectAsteriaRailcutterSpawn,
@@ -2514,6 +2514,8 @@ export const EnergySwarmGame: React.FC = () => {
   const [anatomyPlaces, setAnatomyPlaces] = useState(anatomyRef.current.places);
   /** Laws tamed in this run: the hint beside each object stops after the first. */
   const lawsTamedRef = useRef(0);
+  /** ES-17C: last drawing failure, so the console hears it once. */
+  const paintFailureRef = useRef("");
   /** ES-17B: the body just chosen, while it falls into ENERGY. */
   const relicFallRef = useRef<{ id: string; category: UpgradeDefinition["category"]; startedMs: number } | null>(null);
   const raiderPlanRef = useRef<{ sector: number; clockMs: number; visits: RaiderVisit[] }>({
@@ -10763,7 +10765,21 @@ export const EnergySwarmGame: React.FC = () => {
   };
 
   // --- RENDER CURRENT GAME SCENE DIRECTLY INTO CANVAS ---
+  /** ES-17C: a picture that fails costs one frame, never the whole run. */
   const renderCanvasScene = () => {
+    try {
+      paintCanvasScene();
+    } catch (error) {
+      if (import.meta.env.MODE === "sim") throw error;
+      const ctx = canvasRef.current?.getContext("2d");
+      for (let level = 0; ctx && level < 32; level += 1) ctx.restore();
+      if (paintFailureRef.current === String(error)) return;
+      paintFailureRef.current = String(error);
+      console.error("ORBI frame skipped", error);
+    }
+  };
+
+  const paintCanvasScene = () => {
     if (import.meta.env.MODE === "sim" &&
         (window as unknown as { __ORBI_SIM_SKIP_RENDER__?: boolean }).__ORBI_SIM_SKIP_RENDER__) return;
     const canvas = canvasRef.current;
@@ -10818,11 +10834,15 @@ export const EnergySwarmGame: React.FC = () => {
       time: timeElapsedRef.current,
     };
     if (asteriaCombatVisualActive) {
+      const backdropFrame = projectBackdropFrame(panoramicViewport.width);
+      ctx.save();
+      ctx.translate(backdropFrame.x, backdropFrame.y);
+      ctx.scale(backdropFrame.scale, backdropFrame.scale);
       const ferrumActive=isFerrum(worldRouteRunActiveRef.current,worldRouteThemeRef.current);
       const pyraActive=isPyra(worldRouteRunActiveRef.current,worldRouteThemeRef.current);
       if(pyraActive){
         drawPyraWorld(ctx,projectRouteDistance(asteriaLiveCursorRef.current),
-          panoramicViewport.width,asteriaLiveCursorRef.current.segmentOrdinal,backdropView);
+          backdropFrame.width,asteriaLiveCursorRef.current.segmentOrdinal,backdropView);
         canvas.dataset.ux15Visual="pyra-magma-canvas";
         const pyraScene=pyraSceneAt(asteriaLiveCursorRef.current.segmentOrdinal);
         canvas.dataset.ux15Scene=pyraScene;
@@ -10830,25 +10850,26 @@ export const EnergySwarmGame: React.FC = () => {
         canvas.dataset.ux15World=PYRA_WORLD_ID;
       }else if(ferrumActive){
         drawFerrumWorld(ctx,projectRouteDistance(asteriaLiveCursorRef.current),
-          panoramicViewport.width,asteriaLiveCursorRef.current.segmentOrdinal,backdropView);
+          backdropFrame.width,asteriaLiveCursorRef.current.segmentOrdinal,backdropView);
         canvas.dataset.ux15Visual="ferrum-industrial-canvas";
         canvas.dataset.ux15Scene=ferrumSceneAt(asteriaLiveCursorRef.current.segmentOrdinal);
         canvas.dataset.ux15World=FERRUM_WORLD_ID;
       }else{
         const asteriaPremiumReady = drawAsteriaPremiumWorld(
-          ctx, asteriaLiveCursorRef.current, panoramicViewport.width);
+          ctx, asteriaLiveCursorRef.current, backdropFrame.width);
         if (asteriaPremiumReady) {
-          drawAsteriaAtmosphere(ctx, panoramicViewport.width, backdropView);
+          drawAsteriaAtmosphere(ctx, backdropFrame.width, backdropView);
         }
         if (!asteriaPremiumReady) {
           drawWorldRouteQaScene(ctx, asteriaLiveCursorRef.current,
-            { manualX: 0, y: 240 }, panoramicViewport.width, false);
+            { manualX: 0, y: 240 }, backdropFrame.width, false);
         }
         canvas.dataset.ux15Visual = asteriaPremiumReady ? "premium-webp" : "fallback-canvas";
         canvas.dataset.ux15Scene=getAsteriaPremiumScene(
           asteriaLiveCursorRef.current.segmentOrdinal).kind;
         canvas.dataset.ux15World="ASTERIA_ORBITAL";
       }
+      ctx.restore();
       canvas.dataset.ux15RouteDistance = String(
         Math.floor(projectRouteDistance(asteriaLiveCursorRef.current)));
       canvas.dataset.ux15Segment = String(asteriaLiveCursorRef.current.segmentOrdinal);

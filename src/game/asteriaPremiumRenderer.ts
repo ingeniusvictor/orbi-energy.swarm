@@ -63,7 +63,7 @@ function requestAsset(file: string): ImageAsset | null {
 }
 
 export function preloadAsteriaPremiumWorld(): void {
-  // Preloading occurs ONLY after selecting World Traversal. The first
+  // ES-17C: asked for when the modes screen opens, or on entering. The first
   // segment and its successor are enough for immediate play.
   requestAsset(ASTERIA_PREMIUM_ASSET_MAP.ARRIVAL_GATE);
   requestAsset(ASTERIA_PREMIUM_ASSET_MAP.ORBITAL_RAILS);
