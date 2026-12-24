@@ -26,7 +26,9 @@ export const ExpeditionHeading: React.FC<{ expedition: ExpeditionState; language
           <li key={index} data-state={index + 1 === fallen ? "fallen" : index < expedition.path.length ? "done" : "ahead"} />
         ))}
       </ol>
-      <p>{STORY[outcome][language]}</p>
+      <p>{STORY[outcome][language]}{expedition.eaten.length > 0 && (language === "es"
+        ? ` El Devorador se comió ${expedition.eaten.length} ${expedition.eaten.length === 1 ? "mundo" : "mundos"} en el camino.`
+        : ` The Devourer ate ${expedition.eaten.length} ${expedition.eaten.length === 1 ? "world" : "worlds"} on the way.`)}</p>
       <strong>{expedition.secured} {language === "es" ? "créditos a salvo" : "credits safe"}</strong>
     </div>
   );

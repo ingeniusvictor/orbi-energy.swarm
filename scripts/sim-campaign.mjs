@@ -345,7 +345,10 @@ try {
           const trip = game.expeditionRef.current, stop = trip.path.length;
           if (home && stop >= home) game.returnFromExpedition();
           else {
-            const here = stop ? trip.map[stop - 1][trip.path[stop - 1]].links : trip.map[0].map((_, lane) => lane);
+            // A world the Devourer swallowed is no road; sometimes the pilot pays to keep one.
+            if (stop > 0 && Math.random() < 0.4) game.defendFromMap();
+            const here = (stop ? trip.map[stop - 1][trip.path[stop - 1]].links : trip.map[0].map((_, lane) => lane))
+              .filter((lane) => !trip.eaten.includes(trip.map[stop][lane]));
             const node = trip.map[stop][here[Math.floor(Math.random() * here.length)]];
             game.travelTo(node.lane);
             (window.__simLog.stops ??= []).push(`${node.world.split("_")[0]}:${node.route}:${node.mission}`);
@@ -402,6 +405,7 @@ try {
         bossAttacks: log.bossAttacks, pact: log.pact,
         missions: log.missions, stops: log.stops,
         safe: game.expeditionRef.current?.secured,
+        eaten: game.expeditionRef.current?.eaten.length,
         routes: log.gate ?? {},
         bossLeftArena: log.bossOut, minShield: log.minShield, sectors: log.sectors, enemies: log.enemies,
       };

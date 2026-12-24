@@ -1,8 +1,9 @@
 import React, { useEffect, useState, useSyncExternalStore } from "react";
 import { ArrowLeft, ArrowRight, Home } from "lucide-react";
-import { playClickSound } from "../game/audio";
+import { playBossPulseSound, playClickSound } from "../game/audio";
 import {
-  CAMP_STOP, canReturn, EXPEDITION_LANES, EXPEDITION_STOPS, LOST_SHARE, reachableNodes,
+  CAMP_STOP, canDefend, canReturn, defenceCost, doomedNode, EXPEDITION_LANES, EXPEDITION_STOPS, hoardOf,
+  HUNGER_HEALTH, LOST_SHARE, reachableNodes,
   type ExpeditionNode, type ExpeditionState,
 } from "../game/expedition";
 import { ASTERIA_WORLD_CHOICE, FERRUM_WORLD_ID } from "../game/ferrumWorld";
@@ -14,6 +15,7 @@ import { bossOfWorld } from "../game/infiniteWorldDirector";
 import { getBossChassisProfile } from "../game/bossChassis";
 import { forgedImage, forgedUrl } from "./command/forgedUrl";
 import { FoePortrait } from "./command/FoePortrait";
+import { EnemyType } from "../game/types";
 
 interface ExpeditionMapProps {
   expedition: ExpeditionState;
@@ -21,6 +23,8 @@ interface ExpeditionMapProps {
   /** ES-19E: the universe of the day, when that is what is being played. */
   day?: DailyUniverse | null;
   onTravel: (lane: number) => void;
+  /** ES-21A: throws cargo overboard so the Devourer leaves a world alone. */
+  onDefend: () => void;
   onReturn: () => void;
   onLeave: () => void;
 }
@@ -74,7 +78,7 @@ const THREAT_WORD: Readonly<Record<PortalKind, Readonly<Record<"es" | "en", stri
 const middle = (nodes: ExpeditionNode[]) => nodes[Math.floor(nodes.length / 2)];
 
 /** ES-16D: every stop can be read, near or far, before choosing. */
-export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({ expedition, language, day = null, onTravel, onReturn, onLeave }) => {
+export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({ expedition, language, day = null, onTravel, onDefend, onReturn, onLeave }) => {
   const es = language === "es";
   const upright = useUpright();
   const open = reachableNodes(expedition);
@@ -98,12 +102,25 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({ expedition, langua
     return () => window.removeEventListener("keydown", onKey);
   });
   const stop = expedition.path.length;
+  const swallowed = expedition.eaten.length;
+  useEffect(() => {
+    if (swallowed === 0) return;
+    // The map opens in time to see it go.
+    const late = window.setTimeout(playBossPulseSound, 620);
+    return () => window.clearTimeout(late);
+  }, [swallowed]);
   const home = canReturn(expedition);
   if (!node) return null;
   const law = lawOf(node);
   const offer = PORTAL_OFFERS[node.route];
 
   const place = (item: ExpeditionNode) => placeOf(item, expedition.seed, upright);
+  const doomed = doomedNode(expedition);
+  const prey = doomed ? worldName(doomed).toUpperCase() : "";
+  const eaten = expedition.eaten.includes(node);
+  const lastEaten = expedition.eaten.at(-1);
+  /** Where the Devourer comes from: the world he swallowed last or, at first, the dark outside the chart. */
+  const lair = lastEaten ? place(lastEaten) : upright ? { x: 104, y: 30 } : { x: 62, y: -12 };
   const todayRule = day && RULE_STOPS.includes(node.stop);
 
   return (
@@ -122,10 +139,11 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({ expedition, langua
             ? (es ? `Universo del ${dayLabel(day.key, "es")}: hoy es el mismo para todos. En las paradas 2 y 4: ${day.rule.short.es.toLowerCase()}.`
               : `Universe of ${dayLabel(day.key, "en")}: the same for everyone today. At stops 2 and 4: ${day.rule.short.en.toLowerCase()}.`)
             : stop === 0
-            ? (es ? "Elige por dónde empezar. Cinco paradas; el jefe espera al final." : "Choose where to begin. Five stops; the boss waits at the end.")
+            ? (es ? "Cinco paradas y un jefe al final. En cada viaje, el Devorador se come un mundo: el mapa te dice cuál." : "Five stops and a boss at the end. On every jump the Devourer eats one world: the chart tells you which.")
             : stop === CAMP_STOP
               ? (es ? "Campamento: la mitad de la carga ya está a salvo." : "Camp: half of the cargo is already safe.")
-              : (es ? "Elige la próxima parada." : "Choose the next stop.")}</p>
+              : doomed ? (es ? `El Devorador va por ${prey}. Elige la próxima parada.` : `The Devourer is after ${prey}. Choose the next stop.`)
+                : (es ? "Elige la próxima parada." : "Choose the next stop.")}</p>
         </div>
         {stop > 0 && (
           <dl className="orbi-expedition-hold">
@@ -143,8 +161,9 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({ expedition, langua
             const next = from.stop === stop && expedition.path[from.stop - 1] === from.lane;
             return <path key={`${from.stop}-${from.lane}-${lane}`} d={trail(place(from), place(to), upright)}
               data-walked={walked} data-next={next} data-chosen={next && to === node} data-past={from.stop < stop && !walked}
-              vectorEffect="non-scaling-stroke" />;
+              data-lost={expedition.eaten.includes(from) || expedition.eaten.includes(to)} vectorEffect="non-scaling-stroke" />;
           })))}
+          {doomed && <path className="orbi-expedition-hunt" d={trail(lair, place(doomed), upright)} vectorEffect="non-scaling-stroke" />}
         </svg>
         {expedition.map.flat().map((item) => {
           const at = place(item);
@@ -152,22 +171,28 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({ expedition, langua
           const walked = expedition.path[item.stop - 1] === item.lane;
           const name = worldName(item);
           const here = walked && item.stop === stop;
+          const gone = expedition.eaten.includes(item);
           return (
             <button key={`${item.stop}-${item.lane}`} type="button" className="orbi-expedition-node"
               style={{ left: `${at.x}%`, top: `${at.y}%` }}
               data-testid={`orbi-expedition-node-${item.stop}-${item.lane}`} data-world={name} data-boss={item.boss}
+              data-eaten={gone} data-falling={item === lastEaten} data-doomed={item === doomed}
               data-reachable={near} data-walked={walked} data-past={item.stop <= stop} data-picked={item === node}
               aria-pressed={item === node}
               onClick={() => { playClickSound(); setPicked(item); }}>
               <span className="orbi-expedition-globe" aria-hidden="true">
                 {item.boss ? <FoePortrait type={getBossChassisProfile(bossOfWorld(item.world)).enemyType} />
                   : <img src={forgedUrl(`worlds/${name}`)} alt="" draggable={false} width={420} height={420} />}
+                {item === doomed && <span className="orbi-expedition-hunter"><FoePortrait type={EnemyType.BOSS_DEVOURER} /></span>}
                 {here && <img className="orbi-expedition-here" src={forgedUrl("menu/energy-hero")} alt="" draggable={false} />}
               </span>
               <span className="orbi-expedition-node-copy">
-                <strong>{name.toUpperCase()}<em>+{item.cargo}</em></strong>
-                <span>{item.boss ? (es ? "Jefe final" : "Final boss") : THREAT_WORD[item.route][language]}</span>
-                <span data-mission>{MISSION_WORD[item.mission][language]}</span>
+                <strong>{name.toUpperCase()}{!gone && <em>+{item.cargo + (item.boss ? hoardOf(expedition) : 0)}</em>}</strong>
+                {gone ? <span data-dark>{es ? "Devorado" : "Devoured"}</span> : <>
+                  <span>{item.boss ? (es ? "Jefe final" : "Final boss") : THREAT_WORD[item.route][language]}</span>
+                  {item === doomed ? <span data-dark>{es ? "Caerá al viajar" : "Falls when you jump"}</span>
+                    : <span data-mission>{MISSION_WORD[item.mission][language]}</span>}
+                </>}
               </span>
             </button>
           );
@@ -175,7 +200,8 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({ expedition, langua
       </div>
 
       <footer className="orbi-expedition-foot" data-world={worldName(node)}>
-        <h3>{worldName(node).toUpperCase()}<span>+{node.cargo} {es ? "de carga" : "cargo"}</span></h3>
+        <h3>{worldName(node).toUpperCase()}<span>{eaten ? (es ? "ya no está" : "is gone")
+          : `+${node.cargo + (node.boss ? hoardOf(expedition) : 0)} ${es ? "de carga" : "cargo"}`}</span></h3>
         <ul className="orbi-expedition-facts" aria-live="polite">
           <li><span>{es ? "Ley" : "Law"}</span><strong>{law?.name[language]}</strong><small>{todayRule
             ? `${es ? "Regla de hoy" : "Rule of the day"}: ${day.rule.short[language].toLowerCase()}` : law?.tame[language]}</small></li>
@@ -183,10 +209,19 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({ expedition, langua
             <small>{es ? "Cumplirla da media carga más" : "Completing it adds half a load"}</small></li>
           <li><span>{node.boss ? (es ? "Final" : "Finale") : (es ? "Amenaza" : "Threat")}</span>
             <strong>{node.boss ? (es ? "El jefe de este mundo" : "The boss of this world") : THREAT(node, language)}</strong>
-            <small>{node.boss ? (es ? "Vencerlo multiplica la carga por 1,5" : "Beating it multiplies the cargo by 1.5")
+            <small>{node.boss && expedition.eaten.length > 0
+              ? (es ? `Lleva adentro ${expedition.eaten.length} ${expedition.eaten.length === 1 ? "mundo" : "mundos"}: +${Math.round(expedition.eaten.length * HUNGER_HEALTH * 100)} % de vida y +${hoardOf(expedition)} de carga si lo vences`
+                : `It carries ${expedition.eaten.length} ${expedition.eaten.length === 1 ? "world" : "worlds"} inside: +${Math.round(expedition.eaten.length * HUNGER_HEALTH * 100)}% health and +${hoardOf(expedition)} cargo if you beat it`)
+              : node.boss ? (es ? "Vencerlo multiplica la carga por 1,5" : "Beating it multiplies the cargo by 1.5")
               : `${es ? "Premio" : "Reward"}: ${offer.reward[language]}`}</small></li>
         </ul>
         <div className="orbi-expedition-actions">
+          {doomed && canDefend(expedition) && (
+            <button type="button" className="orbi-expedition-defend" data-testid="orbi-expedition-defend" onClick={onDefend}>
+              <span>{es ? `Salvar a ${prey}` : `Save ${prey}`}
+                <small>{es ? `Tira ${defenceCost(expedition)} de carga y él se aleja` : `Drop ${defenceCost(expedition)} cargo and he turns away`}</small></span>
+            </button>
+          )}
           {home && (
             <button type="button" className="orbi-expedition-home" data-testid="orbi-expedition-return"
               onClick={() => { playClickSound(); onReturn(); }}>
@@ -199,7 +234,7 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({ expedition, langua
             disabled={!reachable} onClick={() => { playClickSound(); onTravel(node.lane); }}>
             {reachable
               ? <><span>{es ? "Viajar a" : "Travel to"} {worldName(node).toUpperCase()}</span><ArrowRight size={19} aria-hidden="true" /></>
-              : <span>{node.stop <= stop ? (es ? "Ya quedó atrás" : "Already behind") : (es ? "Aún no llegas ahí" : "Not there yet")}</span>}
+              : <span>{eaten ? (es ? "Se lo comió el Devorador" : "The Devourer ate it") : node.stop <= stop ? (es ? "Ya quedó atrás" : "Already behind") : (es ? "Aún no llegas ahí" : "Not there yet")}</span>}
           </button>
         </div>
       </footer>

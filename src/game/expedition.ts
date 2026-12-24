@@ -50,6 +50,10 @@ export interface ExpeditionState {
   /** Already home, whatever happens next. */
   secured: number;
   outcome: ExpeditionOutcome;
+  /** ES-21A: worlds the Devourer has already swallowed, in order. */
+  eaten: ExpeditionNode[];
+  /** Stops whose world was bought back with cargo. */
+  defended: number[];
 }
 
 const WORLDS: readonly PlayableWorld[] = [ASTERIA_WORLD_CHOICE, FERRUM_WORLD_ID, PYRA_WORLD_ID];
@@ -111,7 +115,7 @@ export const createExpeditionMap = (seed: number): ExpeditionNode[][] => {
 
 export const createExpedition = (seed: number): ExpeditionState => ({
   seed: seed >>> 0, map: createExpeditionMap(seed), path: [], choosing: true,
-  cargo: 0, secured: 0, outcome: "TRAVELLING",
+  cargo: 0, secured: 0, outcome: "TRAVELLING", eaten: [], defended: [],
 });
 
 /** Stops already behind; the pilot stands on this one. Zero before leaving. */
@@ -124,12 +128,50 @@ export const reachableNodes = (state: ExpeditionState): ExpeditionNode[] => {
   if (!state.choosing || state.path.length >= EXPEDITION_STOPS) return [];
   const next = state.map[state.path.length];
   const here = nodeAt(state, state.path.length);
-  return here ? here.links.map((lane) => next[lane]) : [...next];
+  return (here ? here.links.map((lane) => next[lane]) : [...next]).filter((node) => !state.eaten.includes(node));
 };
+
+/**
+ * ES-21A — EL DEVORADOR AVANZA.
+ *
+ * While the pilot travels, he eats. Each jump costs the chart one world of the
+ * stop after the next one, and the map says which before anybody chooses. A
+ * stop never loses more than one of its three, so a way to the end is always
+ * left. Cargo thrown overboard sends him elsewhere; what he does swallow
+ * travels in the belly of the last boss: a harder fight, and a richer one.
+ */
+export const HUNGER_HEALTH = 0.08;
+export const HOARD_SHARE = 0.5;
+export const doomedNode = (state: ExpeditionState): ExpeditionNode | null => {
+  const stop = state.path.length + 2;
+  if (!state.choosing || state.outcome !== "TRAVELLING" || stop >= EXPEDITION_STOPS || state.defended.includes(stop)) return null;
+  const nodes = state.map[stop - 1];
+  return nodes[Math.floor(dice(state.seed ^ Math.imul(stop, 0x9e3779b1))() * nodes.length)];
+};
+/** What it costs to throw him off: never a pittance, never everything. */
+export const defenceCost = (state: ExpeditionState): number =>
+  Math.max(20, Math.round(state.cargo * 0.35 / 5) * 5);
+export const canDefend = (state: ExpeditionState): boolean =>
+  doomedNode(state) !== null && state.cargo >= defenceCost(state);
+export const defendWorld = (state: ExpeditionState): number => {
+  const doomed = doomedNode(state);
+  if (!doomed || !canDefend(state)) return 0;
+  const cost = defenceCost(state);
+  state.cargo -= cost;
+  state.defended.push(doomed.stop);
+  return cost;
+};
+/** The cargo the last boss carries inside, paid to whoever beats it. */
+export const hoardOf = (state: ExpeditionState): number =>
+  Math.round(state.eaten.reduce((sum, node) => sum + node.cargo, 0) * HOARD_SHARE);
+export const hungerHealth = (state: ExpeditionState | null): number =>
+  state && nodeAt(state, state.path.length)?.boss ? 1 + state.eaten.length * HUNGER_HEALTH : 1;
 
 export const chooseNode = (state: ExpeditionState, lane: number): ExpeditionNode | null => {
   const node = reachableNodes(state).find((item) => item.lane === lane);
   if (!node) return null;
+  const doomed = doomedNode(state);
+  if (doomed) state.eaten.push(doomed);
   state.path.push(lane);
   state.choosing = false;
   return node;
@@ -169,7 +211,7 @@ export const settleExpedition = (
   if (state.outcome !== "TRAVELLING") return 0;
   state.outcome = outcome;
   const last = nodeAt(state, state.path.length);
-  if (outcome === "COMPLETE" && last?.boss) state.cargo += last.cargo;
+  if (outcome === "COMPLETE" && last?.boss) state.cargo += last.cargo + hoardOf(state);
   const paid = Math.round(state.cargo *
     (outcome === "LOST" ? LOST_SHARE : outcome === "COMPLETE" ? VICTORY_BONUS : 1));
   state.cargo = 0;

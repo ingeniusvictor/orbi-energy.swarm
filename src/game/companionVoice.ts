@@ -41,6 +41,9 @@ export const COMPANION = {
     `El viaje Infinito está abierto: sector ${sector}, oleada ${wave} de ${waves}.`, `The Infinite voyage is open: sector ${sector}, wave ${wave} of ${waves}.`),
   nextInfinite: (sector: number, wave: number, waves: number) => say(
     `Respira. Sigue el sector ${sector}, oleada ${wave} de ${waves}.`, `Take a breath. Next, sector ${sector}, wave ${wave} of ${waves}.`),
+  worldEaten: (name: string, eaten: number) => say(
+    eaten === 1 ? `Miro atrás y ${name} ya no está. El Devorador nos sigue.` : `${name} se apagó. El Devorador ya se tragó ${eaten} mundos.`,
+    eaten === 1 ? `I look back and ${name} is gone. The Devourer is following us.` : `${name} went dark. The Devourer has swallowed ${eaten} worlds.`),
   nextSector: (sector: number) => say(`Oleada superada. Nos espera el sector ${sector}.`, `Wave cleared. Sector ${sector} awaits.`),
   sector: (sector: number, name: string) => say(`Sector ${sector}: ${name}.`, `Sector ${sector}: ${name}.`),
 

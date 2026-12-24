@@ -300,7 +300,7 @@ import {
   MISSION_TEXT, projectMissionGoal, projectMissionProgress, REACTOR_RADIUS, stepMission, type MissionState,
 } from "./sectorMissions";
 import {
-  chooseNode, closesStop, createExpedition, EXPEDITION_STOPS, missionOfSector, settleExpedition,
+  chooseNode, closesStop, createExpedition, defendWorld, doomedNode, EXPEDITION_STOPS, hungerHealth, missionOfSector, settleExpedition,
   stopOfSector, unloadStop, type ExpeditionState,
 } from "./expedition";
 import { ExpeditionMap } from "../components/ExpeditionMap";
@@ -3220,12 +3220,17 @@ export const EnergySwarmGame: React.FC = () => {
 
   const travelTo = (lane: number) => {
     const trip = expeditionRef.current;
+    const falling = trip && doomedNode(trip);
     const node = trip && chooseNode(trip, lane);
     if (!trip || !node) return;
     const { x, y } = playerPosRef.current;
     const offer = PORTAL_OFFERS[node.route];
     prewarmWorldArt(true, node.world);
     arriveInWorld(node.world, `expedition-${trip.seed}-${node.stop}`);
+    if (falling) {
+      postDialogue("COMPANION", COMPANION.worldEaten(
+        INFINITE_WORLD_NAMES[falling.world][language === "es" ? "es" : "en"], trip.eaten.length));
+    }
     routeRef.current = { kind: node.route, sector: currentWaveRef.current, hordeMs: 0 };
     if (node.route === "CALM") restoreShield(40);
     if (!node.boss) addFloatingText(offer.name[language], x, y - 34, offer.color);
@@ -3235,6 +3240,15 @@ export const EnergySwarmGame: React.FC = () => {
     waveBreakTimerRef.current = 2_200;
     setWaveBreakTimeLeft(3);
     lastTimeRef.current = performance.now();
+    refreshExpedition((version) => version + 1);
+  };
+
+  /** ES-21A: part of the cargo goes overboard, and the Devourer after it. */
+  const defendFromMap = () => {
+    const trip = expeditionRef.current;
+    if (!trip || defendWorld(trip) === 0) return;
+    playOrbiConvergenceSound("FIRE");
+    touch("IMPACT");
     refreshExpedition((version) => version + 1);
   };
 
@@ -4631,7 +4645,8 @@ export const EnergySwarmGame: React.FC = () => {
     const healthMultiplier =
       raidProfile?.healthMultiplier ??
       rematchProfile?.healthMultiplier ??
-      1;
+      // ES-21A: the last boss of a trip is as strong as what the Devourer fed it.
+      hungerHealth(expeditionRef.current);
     const health = chassisProfile.baseHealth * healthMultiplier * BOSS_RESILIENCE;
     const damageMultiplier =
       raidProfile?.damageMultiplier ?? rematchProfile?.damageMultiplier;
@@ -12378,7 +12393,7 @@ export const EnergySwarmGame: React.FC = () => {
       activeFormationRef, bossRef, bossActiveRef, runEnemiesDestroyedRef,
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
-      triggerUpgradeSelection, relicFallRef, logbookRef, runFindingsRef, trailPointsRef, expeditionRef, startExpeditionGame, startDailyGame, dailyRef, dailyDrawRef, upgradeChoices, travelTo, returnFromExpedition, readsExpeditionMap,
+      triggerUpgradeSelection, relicFallRef, logbookRef, runFindingsRef, trailPointsRef, expeditionRef, startExpeditionGame, startDailyGame, dailyRef, dailyDrawRef, upgradeChoices, travelTo, defendFromMap, returnFromExpedition, readsExpeditionMap,
       worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
@@ -12642,7 +12657,7 @@ export const EnergySwarmGame: React.FC = () => {
 
       {isPlaying && !isGameOver && !isUpgradeSelectionOpen && readsExpeditionMap() && expeditionRef.current && (
         <ExpeditionMap expedition={expeditionRef.current} language={language} day={dailyRef.current}
-          onTravel={travelTo} onReturn={returnFromExpedition} onLeave={exitToMenu} />
+          onTravel={travelTo} onDefend={defendFromMap} onReturn={returnFromExpedition} onLeave={exitToMenu} />
       )}
 
       {isPlaying && jumps > 0 && <HyperJump key={jumps} quiet={stats.flashIntensity === "REDUCED"} />}

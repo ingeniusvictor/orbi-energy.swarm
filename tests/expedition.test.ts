@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
-  CAMP_STOP, canReturn, chooseNode, closesStop, createExpedition, createExpeditionMap, EXPEDITION_STOPS,
-  missionOfSector, nodeAt, reachableNodes, SECTORS_PER_STOP, settleExpedition, stopOfSector, unloadStop,
+  CAMP_STOP, canDefend, canReturn, chooseNode, closesStop, createExpedition, createExpeditionMap, defenceCost,
+  defendWorld, doomedNode, EXPEDITION_STOPS, hoardOf, HUNGER_HEALTH, hungerHealth, missionOfSector, nodeAt,
+  reachableNodes, SECTORS_PER_STOP, settleExpedition, stopOfSector, unloadStop,
 } from "../src/game/expedition";
 
 const travel = (seed: number, stops: number, missions = true) => {
@@ -52,7 +53,8 @@ test("only linked stops can be chosen, one at a time", () => {
   assert.equal(chooseNode(trip, 0), null, "already travelling");
   assert.equal(reachableNodes(trip).length, 0);
   unloadStop(trip, false);
-  assert.deepEqual(reachableNodes(trip).map((node) => node.lane), [0, 1]);
+  const gone = trip.eaten.map((node) => node.lane);
+  assert.deepEqual(reachableNodes(trip).map((node) => node.lane), [0, 1].filter((lane) => !gone.includes(lane)));
   assert.equal(chooseNode(trip, 2), null, "two lanes away");
 });
 
@@ -96,9 +98,62 @@ test("going home pays everything, falling a fifth, and the boss one and a half",
   assert.ok(lost.secured > 0 && lost.secured < home.secured, "the camp is never lost");
   const boss = chooseNode(won, 0);
   assert.ok(boss?.boss);
-  assert.equal(settleExpedition(won, "COMPLETE"), Math.round((cargo + boss.cargo) * 1.5));
+  assert.equal(settleExpedition(won, "COMPLETE"), Math.round((cargo + boss.cargo + hoardOf(won)) * 1.5));
   assert.equal(settleExpedition(won, "COMPLETE"), 0, "a trip is paid once");
   assert.ok(won.secured > home.secured * 1.5, "risk is worth it");
+});
+
+test("the Devourer eats what the map said, one world per jump, and never closes the way", () => {
+  for (let seed = 0; seed < 10_000; seed += 1) {
+    const trip = createExpedition(seed);
+    for (let stop = 1; stop <= EXPEDITION_STOPS; stop += 1) {
+      const open = reachableNodes(trip), doomed = doomedNode(trip);
+      assert.ok(open.length > 0, `seed ${seed} stop ${stop}`);
+      assert.equal(doomed === null, stop + 1 >= EXPEDITION_STOPS);
+      if (doomed) assert.equal(doomed.stop, stop + 1, "it is announced a whole stop before");
+      chooseNode(trip, open[(seed >> stop) % open.length].lane);
+      if (doomed) assert.equal(trip.eaten.at(-1), doomed);
+      if (stop < EXPEDITION_STOPS) unloadStop(trip, false);
+    }
+    assert.equal(trip.eaten.length, 3);
+  }
+});
+
+test("cargo thrown overboard saves that world and only that one", () => {
+  const trip = createExpedition(44);
+  assert.equal(canDefend(trip), false, "an empty hold buys nothing");
+  assert.equal(defendWorld(trip), 0);
+  chooseNode(trip, reachableNodes(trip)[0].lane);
+  unloadStop(trip, true);
+  const doomed = doomedNode(trip), before = trip.cargo, cost = defenceCost(trip);
+  assert.ok(doomed && canDefend(trip) && cost >= 20 && cost <= before);
+  assert.equal(defendWorld(trip), cost);
+  assert.equal(trip.cargo, before - cost);
+  assert.equal(doomedNode(trip), null);
+  assert.equal(defendWorld(trip), 0, "paid once");
+  chooseNode(trip, reachableNodes(trip)[0].lane);
+  assert.ok(!trip.eaten.includes(doomed));
+  assert.equal(trip.eaten.length, 1, "the first world was already gone");
+  unloadStop(trip, false);
+  assert.ok(doomedNode(trip), "he comes back for the next stop");
+});
+
+test("what he ate makes the last boss harder and richer, and only the last boss", () => {
+  const fed = createExpedition(9), kept = createExpedition(9);
+  for (let stop = 1; stop < EXPEDITION_STOPS; stop += 1) {
+    for (const trip of [fed, kept]) {
+      if (trip === kept) { trip.cargo += 1_000; defendWorld(trip); }
+      chooseNode(trip, reachableNodes(trip)[0].lane);
+      assert.equal(hungerHealth(trip), 1);
+      unloadStop(trip, false);
+    }
+  }
+  chooseNode(fed, 0); chooseNode(kept, 0);
+  assert.ok(Math.abs(hungerHealth(fed) - (1 + 3 * HUNGER_HEALTH)) < 1e-9);
+  assert.equal(hungerHealth(kept), 1);
+  assert.equal(hungerHealth(null), 1);
+  assert.ok(hoardOf(fed) > 60);
+  assert.equal(hoardOf(kept), 0);
 });
 
 test("the engine applies what the map promises and leaves the other modes alone", () => {
@@ -107,6 +162,7 @@ test("the engine applies what the map promises and leaves the other modes alone"
   assert.match(engine, /routeRef\.current = \{ kind: node\.route, sector: currentWaveRef\.current, hordeMs: 0 \}/);
   assert.match(engine, /expeditionRef\.current \? missionOfSector\(expeditionRef\.current, sector\)/);
   assert.match(engine, /expeditionRef\.current = expedition\s*\? createExpedition\([\s\S]{0,80}\) : null;/);
+  assert.match(engine, /raidProfile\?\.healthMultiplier[\s\S]{0,200}hungerHealth\(expeditionRef\.current\)/);
   // Camp credits reach the disk immediately: closing the app cannot lose them.
   assert.match(engine, /const bankCargo = [\s\S]{0,400}updateStatsAndSave\(\{ \.\.\.loadGameStats\(\), totalNanoCredits/);
 });
