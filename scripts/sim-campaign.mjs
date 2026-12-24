@@ -376,6 +376,7 @@ try {
         anatomy: { ...game.anatomyRef.current.places }, bossSeconds: log.bossSeconds,
         plant: game.plantRef.current.id, plantSeconds: Math.round(game.plantRef.current.litMs / 1000),
         plantActs: game.plantRef.current.acts,
+        chains: game.thirdRef?.current.done ?? 0, chainKinds: game.thirdFoundRef?.current.size ?? 0,
         bossAttacks: log.bossAttacks, pact: log.pact,
         missions: log.missions, stops: log.stops,
         safe: game.expeditionRef.current?.secured,
@@ -389,6 +390,7 @@ try {
       `maxLevel=E${summary.maxLevel} raiders=${Object.values(summary.raiders).join("/")} ` +
       `${Object.values(summary.anatomy).join("/")} tamed=${summary.lawsTamed} boss=${summary.bossSeconds}s crossfire=${summary.crossfire.hits}/${summary.crossfire.kills} missions=${Object.values(summary.missions ?? {}).filter((m) => m.endsWith("DONE")).length}/${Object.keys(summary.missions ?? {}).length}` +
       `${summary.pact ? ` pact=-${summary.pact.veto}+${summary.pact.boost} used=${Object.keys(summary.bossAttacks ?? {})}` : ""}` +
+      `${summary.chains ? ` chains=${summary.chains}/${summary.chainKinds}` : ""}` +
       `${summary.plantSeconds ? ` plant=${summary.plant}:${summary.plantSeconds}s/${summary.plantActs}` : ""}` +
       `${summary.bossLeftArena ? ` BOSS-LEFT-ARENA ${JSON.stringify(summary.bossLeftArena)}` : ""}` +
       `${stall ? ` STALLED ${JSON.stringify(stall)}` : ""}` +

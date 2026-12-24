@@ -93,12 +93,14 @@ export interface ActiveChain {
   marks: { x: number; y: number; atMs: number }[];
 }
 export interface ThirdState {
+  /** Chains completed in this run. */
+  done: number;
   clouds: ReactionCloud[];
   chains: ActiveChain[];
   readyMs: number;
   rest: Partial<Record<ThirdElementId, number>>;
 }
-export const createThirdElement = (): ThirdState => ({ clouds: [], chains: [], readyMs: 0, rest: {} });
+export const createThirdElement = (): ThirdState => ({ done: 0, clouds: [], chains: [], readyMs: 0, rest: {} });
 
 const REACTION_BY_ID = new Map(ENERGY_REACTIONS.map((item) => [item.id, item] as const));
 const recipesOf = (from: EnergyReactionId) => THIRD_ELEMENTS.filter((item) => item.from === from);
@@ -305,6 +307,7 @@ export const stepThirdElement = (state: ThirdState, input: ThirdInput): ThirdSte
     const energy = completes(cloud, input);
     const recipe = energy && THIRD_ELEMENTS.find((item) => item.from === cloud.from && item.with === energy);
     if (!recipe) continue;
+    state.done += 1;
     state.readyMs = CHAIN_GAP_MS;
     state.rest[recipe.id] = CHAIN_REST_MS;
     state.chains.push({
