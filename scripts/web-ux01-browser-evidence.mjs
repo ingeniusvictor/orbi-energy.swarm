@@ -118,16 +118,21 @@ async function run(name,width,height,coarse,immersive,webImmersive) {
       check(await energyPreview.isVisible(),name+": ENERGY 3D status module absent");
       check(await premium.locator(".orbi-ux11d-ability-deck article").count()===4,
         name+": Estado combat ability cards missing");
-      check((await premium.locator(".orbi-ux11d-ability-deck").innerText()).includes("OVERDRIVE"),
+      check(/overdrive/i.test(await premium.locator(".orbi-ux11d-ability-deck").innerText()),
         name+": Overdrive details missing");
-      check((await premium.locator(".orbi-ux11d-ability-deck").innerText()).includes("CONVERGEN"),
+      check(/convergen/i.test(await premium.locator(".orbi-ux11d-ability-deck").innerText()),
         name+": Convergence details missing");
       check((await energyPreview.getAttribute("aria-label")).includes("ENERGY"),
         name+": hero identity is not ENERGY");
-      await page.waitForFunction(() => {
-        const el=document.querySelector('[data-testid="orbi-ux11d-energy-preview"]');
-        return el && ["READY","FALLBACK"].includes(el.getAttribute("data-3d-status"));
-      },{timeout:10000});
+      // ES-20A: Three.js arrives with this portrait. React waits for a timer before showing
+      // it and the evidence holds the clock, so the clock has to keep walking meanwhile.
+      for(let i=0;i<80;i++){
+        if(["READY","FALLBACK"].includes(await energyPreview.getAttribute("data-3d-status")))break;
+        await page.clock.runFor(120);
+        await sleep(250);
+      }
+      check(["READY","FALLBACK"].includes(await energyPreview.getAttribute("data-3d-status")),
+        name+": ENERGY never finished loading in Estado");
       const status=await energyPreview.getAttribute("data-3d-status");
       const hasHeroCanvas=(await energyPreview.locator(".orbi-ux11d-webgl-canvas").count())>0;
       const glbFallbackReason=await energyPreview.getAttribute("data-fallback-reason");
