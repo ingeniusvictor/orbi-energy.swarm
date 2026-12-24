@@ -24,7 +24,8 @@ export const drawNebula = (
   if (!art) { drawGlow(ctx, x, y, size * 0.45, color, alpha * 0.7); return; }
   ctx.save();
   ctx.globalAlpha *= alpha;
-  ctx.globalCompositeOperation = "lighter";
+  // Screen and not plain addition: over a bright world it glows without burning to white.
+  ctx.globalCompositeOperation = "screen";
   ctx.translate(x, y);
   ctx.rotate(turn);
   ctx.drawImage(art, -size / 2, -size / 2, size, size);
@@ -250,7 +251,7 @@ const PAINT: Readonly<Record<ThirdElementId, Painter>> = {
   SHOCK_FRONT: (ctx, item, color, share, time) => {
     for (let wave = 1; wave <= item.beats; wave += 1) {
       const old = Math.min(1, (item.ageMs - (wave - 1) * 190) / 420);
-      drawNebula(ctx, "front", color, item.x, item.y, (60 + wave * 48) * 2.5 * (0.75 + 0.25 * old), time * 0.0005 * wave, 1 - old);
+      drawNebula(ctx, "front", color, item.x, item.y, (60 + wave * 48) * 2.5 * (0.75 + 0.25 * old), time * 0.0005 * wave, (1 - old) * 0.6);
     }
     drawGlow(ctx, item.x, item.y, 60, color, fadeOut(share));
   },

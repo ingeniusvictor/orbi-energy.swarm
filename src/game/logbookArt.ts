@@ -1,0 +1,44 @@
+import { drawGlow } from "./forgedArt";
+import type { SkyId } from "./logbook";
+import { drawNebula } from "./thirdElementArt";
+
+export interface TrailPoint { x: number; y: number; atMs: number }
+const TRAIL_MS = 1_200;
+const TRAIL_POINTS = 18;
+
+/** The light ENERGY leaves behind. It is only light: it touches nothing. */
+export const drawTrail = (
+  ctx: CanvasRenderingContext2D, kind: SkyId | null, points: TrailPoint[],
+  pilot: { x: number; y: number }, time: number, lite: boolean,
+): void => {
+  if (!kind) return;
+  const last = points[points.length - 1];
+  if (!last || Math.hypot(last.x - pilot.x, last.y - pilot.y) > 11) points.push({ x: pilot.x, y: pilot.y, atMs: time });
+  while (points.length > TRAIL_POINTS || (points[0] && (time - points[0].atMs > TRAIL_MS || points[0].atMs > time))) points.shift();
+  ctx.save();
+  points.forEach((point, index) => {
+    if (lite && index % 2) return;
+    const left = Math.max(0, 1 - (time - point.atMs) / TRAIL_MS);
+    const side = Math.sin(point.atMs * 0.7 + index) * 9;
+    if (kind === "REACTIONS") {
+      drawGlow(ctx, point.x + side, point.y + Math.cos(point.atMs) * 9, 9 + 12 * left, index % 2 ? "#fde68a" : "#fb923c", left);
+    } else if (kind === "CHAINS") {
+      if (index % 3 === 0) drawNebula(ctx, "loose", "#c4b5fd", point.x, point.y, 84, point.atMs * 0.01, 0.8 * left);
+    } else if (kind === "PLANTS") {
+      drawGlow(ctx, point.x, point.y, 14 + 18 * left, index % 2 ? "#bbf7d0" : "#fef08a", 0.8 * left);
+    } else if (kind === "LAWS") {
+      ctx.strokeStyle = "#a5f3fc";
+      ctx.lineWidth = 1.6;
+      ctx.globalAlpha = 0.55 * left;
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, 6 + 13 * (1 - left), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    } else {
+      const wave = Math.sin(point.atMs * 0.02) * 11;
+      drawGlow(ctx, point.x + wave, point.y - wave, 15 * left + 4, "#f0abfc", 0.9 * left);
+      drawGlow(ctx, point.x - wave, point.y + wave, 15 * left + 4, "#67e8f9", 0.9 * left);
+    }
+  });
+  ctx.restore();
+};

@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { createDailyUniverse, dayKey, dayLabel, loadDailyRecord } from "../game/dailyUniverse";
 import { PremiumNativeNavigation } from "./PremiumNativeNavigation";
+import { EnergyCodex } from "./EnergyCodex";
+import { SkyLog } from "./SkyLog";
 import {
   ArrowLeft, Atom, BookOpen, ChevronRight, Compass, Cpu, Gauge,
   Gamepad2, Globe, Info, LockKeyhole, Map as MapIcon, Play, Settings, Shield,
@@ -51,6 +53,7 @@ export const MobileLaunchNavigation: React.FC<Props> = ({
   // buttons and logos baked into a WebP beneath real English controls.
   const worldImage = 'url("' + import.meta.env.BASE_URL + 'ux09/orbi-command-world.svg")';
   const [selectedMode, setSelectedMode] = useState<"CAMPAIGN" | "EXPEDITION" | "SCORE_ATTACK" | "WORLD_ROUTE" | "INFINITE">("CAMPAIGN");
+  const [codexPage, setCodexPage] = useState<"ENERGIES" | "SKY">("SKY");
   const [landscape, setLandscape] = useState(() =>
     typeof window !== "undefined" && window.matchMedia("(orientation: landscape)").matches
   );
@@ -182,6 +185,17 @@ export const MobileLaunchNavigation: React.FC<Props> = ({
               <button type="button" onClick={onAudioToggle} aria-pressed={!audioMuted} data-testid="orbi-portrait-master-audio">
                 {es ? "AUDIO GENERAL" : "MASTER AUDIO"} · {!audioMuted ? "ON" : "OFF"}
               </button>
+            </div>
+          )}
+          {/* Upright, the codex used to open an empty page. */}
+          {tab === "CODEX" && section === "PLAY" && (
+            <div className="orbi-portrait-codex">
+              <div className="orbi-es19-codex-tabs" role="group" aria-label={es ? "Páginas del códice" : "Codex pages"}>
+                <button type="button" aria-pressed={codexPage === "SKY"} onClick={() => setCodexPage("SKY")}>{es ? "Bitácora" : "Logbook"}</button>
+                <button type="button" aria-pressed={codexPage === "ENERGIES"} onClick={() => setCodexPage("ENERGIES")}>{es ? "Energías" : "Energies"}</button>
+              </div>
+              {codexPage === "SKY" ? <SkyLog language={language} />
+                : <EnergyCodex language={language} onOpenLegacy={() => onOpen("CODEX", "HANGAR")} />}
             </div>
           )}
           {tab === "MAIN" && section === "PLAY" && (

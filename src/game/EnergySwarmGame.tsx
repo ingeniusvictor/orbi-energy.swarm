@@ -301,6 +301,8 @@ import {
   createThirdElement, leaveCloud, stepThirdElement, THIRD_ELEMENTS, type ThirdElementId,
 } from "./thirdElement";
 import { drawThirdElement, drawThirdNotice, THIRD_NOTICE_MS, type ThirdNotice } from "./thirdElementArt";
+import { clearLogbook, loadLogbook, noteFinding, type Finding, type FindingId } from "./logbook";
+import { drawTrail, type TrailPoint } from "./logbookArt";
 import {
   createDailyUniverse, dailyOffer, dailyRuleAt, dayKey, saveDailyRun, type DailyRecord, type DailyUniverse,
 } from "./dailyUniverse";
@@ -2206,6 +2208,9 @@ export const EnergySwarmGame: React.FC = () => {
     plantRef.current = createPlant();
     thirdRef.current = createThirdElement();
     signalRef.current = createSignal();
+    logbookRef.current = loadLogbook();
+    runFindingsRef.current = [];
+    trailPointsRef.current = [];
     anomalyRef.current = createAnomaly();
     anomalySeedRef.current = Math.floor(Math.random() * 12);
     signalHintMsRef.current = -1;
@@ -2670,6 +2675,10 @@ export const EnergySwarmGame: React.FC = () => {
     route: false, theme: ASTERIA_WORLD_CHOICE, expedition: false });
   /** ES-19E: today's universe while it is being played, and what has been offered in it. */
   const dailyRef = useRef<DailyUniverse | null>(null);
+  /** ES-19F: what the pilot has found in all its runs, and in this one. */
+  const logbookRef = useRef(loadLogbook());
+  const runFindingsRef = useRef<Finding[]>([]);
+  const trailPointsRef = useRef<TrailPoint[]>([]);
   const dailyDrawRef = useRef({ draw: 0, reroll: 0 });
   const [dailyResult, setDailyResult] = useState<(DailyRecord & { improved: boolean }) | null>(null);
   const personalities = ["Curious", "Bold", "Cynical", "Joyful", "Silent", "Anxious", "Enthusiastic", "Calm", "Fiery", "Stoic"];
@@ -9964,12 +9973,14 @@ export const EnergySwarmGame: React.FC = () => {
   const updateAnomaly = (delta: number, moved: number) => {
     const today = dailyRuleAt(dailyRef.current, currentWaveRef.current);
     if (today && waveActiveRef.current && !bossActiveRef.current && anomalyRef.current.sector !== currentWaveRef.current) {
+      surviveAnomaly();
       anomalyRef.current = createAnomaly(today, currentWaveRef.current);
     }
     const anomaly = anomalyRef.current;
     if (!anomaly.id) return;
     const fighting = waveActiveRef.current && !bossActiveRef.current;
     if (bossActiveRef.current || (fighting && anomaly.sector !== currentWaveRef.current)) {
+      surviveAnomaly();
       anomalyRef.current = createAnomaly();
       return;
     }
@@ -10007,7 +10018,13 @@ export const EnergySwarmGame: React.FC = () => {
     });
   };
 
+  /** A whole sector under another rule is worth a star. */
+  const surviveAnomaly = () => {
+    if (anomalyRef.current.id) note(`ANOMALIES/${anomalyRef.current.id}`);
+  };
+
   const payAnomaly = () => {
+    surviveAnomaly();
     const signed = anomalyRef.current.id ? ANOMALY_BY_ID.get(anomalyRef.current.id)! : null;
     anomalyRef.current = createAnomaly();
     if (!signed) return;
@@ -10336,6 +10353,7 @@ export const EnergySwarmGame: React.FC = () => {
           break;
         case "TAMED":
           lawsTamedRef.current += 1;
+          note(`LAWS/${lawId}`);
           playEnergyOverloadSound();
           touch("GAIN");
           pushShockwave(shockwavesRef.current, player.x, player.y, TAMED_GOLD, 210, 620, 9);
@@ -10403,6 +10421,7 @@ export const EnergySwarmGame: React.FC = () => {
     });
     if (step.lit) {
       plantsToldRef.current.add(step.lit.id);
+      note(`PLANTS/${step.lit.id}`);
       plantNoticesRef.current = [{ plant: step.lit, kind: "LIT", ageMs: 0 }];
       anatomyNoticesRef.current = [];
       pushShockwave(shockwavesRef.current, player.x, player.y, step.lit.color, 210, 700, 9);
@@ -10438,6 +10457,17 @@ export const EnergySwarmGame: React.FC = () => {
       player.y = Math.max(16, Math.min(WORLD_HEIGHT - 16, player.y + movedY * 0.24));
     }
     if (step.leak > 0) damagePlayer(step.leak);
+  };
+
+  // --- LOGBOOK (ES-19F) ---
+  /** Writes a finding the first time in the pilot's life. It changes nothing in combat. */
+  const note = (id: FindingId): boolean => {
+    const finding = noteFinding(logbookRef.current, id, dayKey(new Date()));
+    if (!finding) return false;
+    runFindingsRef.current.push(finding);
+    const { x, y } = playerPosRef.current;
+    addFloatingText(language === "es" ? "★ A la bitácora" : "★ To the logbook", x, y - 72, "#fef3c7");
+    return true;
   };
 
   // --- SIGNAL AND VOCATION (ES-19C) ---
@@ -10500,7 +10530,8 @@ export const EnergySwarmGame: React.FC = () => {
   const leaveNebula = (from: EnergyReactionId, x: number, y: number) => {
     const third = thirdRef.current;
     const owned = new Set(swarmRef.current.map((member) => member.energyId ?? ""));
-    if (!leaveCloud(third, from, x, y, owned) || thirdHintsRef.current >= 2 || thirdFoundRef.current.size > 0) return;
+    if (!leaveCloud(third, from, x, y, owned) || thirdHintsRef.current >= 2 || thirdFoundRef.current.size > 0 ||
+        Object.keys(logbookRef.current.found).filter((id) => id.startsWith("CHAINS/")).length > 2) return;
     const waits = third.clouds[third.clouds.length - 1].waits[0];
     thirdHintsRef.current += 1;
     thirdNoticeRef.current = {
@@ -10518,8 +10549,8 @@ export const EnergySwarmGame: React.FC = () => {
     });
     for (const { chain, x, y } of step.started) {
       const name = chain.name[language === "es" ? "es" : "en"].toUpperCase();
-      if (!thirdFoundRef.current.has(chain.id)) {
-        thirdFoundRef.current.add(chain.id);
+      thirdFoundRef.current.add(chain.id);
+      if (note(`CHAINS/${chain.id}`)) {
         thirdNoticeRef.current = { chain, found: true, ageMs: 0 };
         plantNoticesRef.current = [];
         anatomyNoticesRef.current = [];
@@ -10799,6 +10830,7 @@ export const EnergySwarmGame: React.FC = () => {
     y: number,
   ) => {
     leaveNebula(energyReaction.id, x, y);
+    note(`REACTIONS/${energyReaction.id}`);
     const first = !discoveredReactionsRef.current.has(energyReaction.id);
     discoveredReactionsRef.current.add(energyReaction.id);
     const label = energyReaction.name[language === "es" ? "es" : "en"];
@@ -11602,6 +11634,8 @@ export const EnergySwarmGame: React.FC = () => {
     drawBreath(ctx, breathRef.current, playerPosRef.current, nightView, stats.qualityPreset === "LOW");
     drawAnatomy(ctx, anatomyRef.current, playerPosRef.current, timeElapsedRef.current,
       stats.qualityPreset === "LOW");
+    drawTrail(ctx, logbookRef.current.trail, trailPointsRef.current, playerPosRef.current,
+      timeElapsedRef.current, stats.qualityPreset === "LOW");
     drawAnomaly(ctx, anomalyRef.current, nightView, playerPosRef.current, timeElapsedRef.current, language,
       viewportProfile.touchControlsRecommended, stats.qualityPreset === "LOW");
     drawSignal(ctx, signalRef.current, playerPosRef.current, swarmRef.current, language,
@@ -12394,7 +12428,7 @@ export const EnergySwarmGame: React.FC = () => {
       activeFormationRef, bossRef, bossActiveRef, runEnemiesDestroyedRef,
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
-      triggerUpgradeSelection, relicFallRef, expeditionRef, startExpeditionGame, startDailyGame, dailyRef, dailyDrawRef, upgradeChoices, travelTo, returnFromExpedition, readsExpeditionMap,
+      triggerUpgradeSelection, relicFallRef, logbookRef, runFindingsRef, trailPointsRef, expeditionRef, startExpeditionGame, startDailyGame, dailyRef, dailyDrawRef, upgradeChoices, travelTo, returnFromExpedition, readsExpeditionMap,
       worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
@@ -12523,6 +12557,7 @@ export const EnergySwarmGame: React.FC = () => {
           }}
           onResetStats={() => {
             const defaults = resetGameStats();
+            clearLogbook();
             setStats(defaults);
             setHighScore(0);
             setUpgradesLevel({
@@ -12644,6 +12679,7 @@ export const EnergySwarmGame: React.FC = () => {
           phaseReached={bossMaxPhaseReachedRef.current}
           shareRun={runStory}
           dailyResult={dailyResult}
+          findings={runFindingsRef.current}
           echoSector={echoSector}
           expedition={expeditionRef.current}
           firstVictoryUnlocked={victory && !(stats.bossVictories && stats.bossVictories > 0)}

@@ -19,6 +19,7 @@ import './styles/es16Expedition.css';
 import './styles/es17Relics.css';
 import './styles/es18Swarm.css';
 import './styles/es19Daily.css';
+import './styles/es19SkyLog.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

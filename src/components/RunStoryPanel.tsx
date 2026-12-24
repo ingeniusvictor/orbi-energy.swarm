@@ -2,10 +2,13 @@ import React, { useEffect, useRef, useState } from "react";
 import { Share2, Ghost } from "lucide-react";
 import { playClickSound } from "../game/audio";
 import { composeShareText, renderShareCard, SHARE_URL, type ShareRun } from "../game/shareCard";
+import { FINDINGS, loadLogbook, LOGBOOK, nextStar, type Finding } from "../game/logbook";
 import { shareImage, type ShareOutcome } from "../game/shareImage";
 
 interface RunStoryPanelProps {
   run: ShareRun;
+  /** ES-19F: stars this run lit for the first time. */
+  findings?: readonly Finding[];
   /** ES-19E: how this run stands among today's own. */
   daily?: { best: number; tries: number; improved: boolean } | null;
   /** Sector where the defeated swarm will come back, if it does. */
@@ -24,11 +27,17 @@ const OUTCOME_TEXT: Record<ShareOutcome, Record<"es" | "en", string>> = {
 };
 
 /** What is worth telling about the run: its picture, and the echo it leaves. */
-export const RunStoryPanel: React.FC<RunStoryPanelProps> = ({ run, daily = null, echoSector, language }) => {
+export const RunStoryPanel: React.FC<RunStoryPanelProps> = ({ run, findings = [], daily = null, echoSector, language }) => {
   const cardRef = useRef<HTMLCanvasElement | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<ShareOutcome | null>(null);
   const es = language === "es";
+  // The constellation where something was just found says where to look next.
+  const [book] = useState(loadLogbook);
+  const last = findings[findings.length - 1];
+  const sky = LOGBOOK.find(({ findings: stars }) => last && stars.some(({ id }) => id === last.id));
+  const clue = last && Object.keys(book.found).length < FINDINGS.length
+    ? (sky && nextStar(book, sky)) ?? LOGBOOK.map((item) => nextStar(book, item)).find(Boolean) ?? null : null;
 
   useEffect(() => {
     let current = true;
@@ -49,6 +58,19 @@ export const RunStoryPanel: React.FC<RunStoryPanelProps> = ({ run, daily = null,
             ? `${daily.improved ? "Tu mejor puntaje de hoy" : `Tu mejor de hoy: ${daily.best.toLocaleString("es-CL")}`} · intento ${daily.tries}. Mañana habrá otro universo.`
             : `${daily.improved ? "Your best score today" : `Your best today: ${daily.best.toLocaleString("en-US")}`} · try ${daily.tries}. Tomorrow brings another universe.`}
         </p>
+      )}
+      {findings.length > 0 && (
+        <section className="orbi-run-findings" data-testid="orbi-run-findings">
+          <h4>{es ? `Bitácora: ${findings.length} ${findings.length === 1 ? "estrella nueva" : "estrellas nuevas"}`
+            : `Logbook: ${findings.length} new ${findings.length === 1 ? "star" : "stars"}`}</h4>
+          <ul>
+            {findings.slice(0, 8).map((item) => (
+              <li key={item.id} style={{ "--star": item.color } as React.CSSProperties}>{item.name[language]}</li>
+            ))}
+            {findings.length > 8 && <li style={{ "--star": "#c7d2fe" } as React.CSSProperties}>{es ? `y ${findings.length - 8} más` : `and ${findings.length - 8} more`}</li>}
+          </ul>
+          {clue && <p>{es ? "Próxima pista: " : "Next hint: "}{clue.hint[language]}.</p>}
+        </section>
       )}
       {echoSector !== null && (
         <div className="flex items-start gap-2.5 rounded-xl border border-fuchsia-500/30 bg-fuchsia-950/20 p-3 text-left">

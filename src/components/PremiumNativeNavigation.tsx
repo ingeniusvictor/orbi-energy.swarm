@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createDailyUniverse, dayKey, dayLabel, loadDailyRecord } from "../game/dailyUniverse";
 import { EnergyCodex } from "./EnergyCodex";
+import { SkyLog } from "./SkyLog";
 import { PremiumMissionArtwork } from "./presentation/PremiumMissionArtwork";
 import { SCORE_ATTACK_DURATION_MS } from "../game/scoreAttackTimeboxProjection";
 import { FormationDiagram, getFormationBrief, TACTICAL_FORMATION_IDS } from "./FormationDiagram";
@@ -101,6 +102,7 @@ export const PremiumNativeNavigation: React.FC<Props> = ({
   const es = language === "es";
   const today = createDailyUniverse(dayKey(new Date()));
   const bestToday = loadDailyRecord(today.key).best;
+  const [codexPage, setCodexPage] = useState<"ENERGIES" | "SKY">("ENERGIES");
   const [selectedMode, setSelectedMode] = useState("campaign");
   const [selectedFormation, setSelectedFormation] = useState<FormationType>(FormationType.LINE);
   const cleanArt = "url('" + import.meta.env.BASE_URL + "ux09/orbi-command-world.svg')";
@@ -208,6 +210,12 @@ export const PremiumNativeNavigation: React.FC<Props> = ({
                   (es ? current?.es : current?.en) || (es ? "CENTRO DE MANDO" : "COMMAND CENTER")}</h2>
             </div>
             <div className="orbi-ux10c-header-actions">
+              {isCodex && (
+                <div className="orbi-es19-codex-tabs" role="group" aria-label={es ? "Páginas del códice" : "Codex pages"}>
+                  <button type="button" aria-pressed={codexPage === "ENERGIES"} onClick={() => setCodexPage("ENERGIES")}>{es ? "Energías" : "Energies"}</button>
+                  <button type="button" data-testid="orbi-codex-sky" aria-pressed={codexPage === "SKY"} onClick={() => setCodexPage("SKY")}>{es ? "Bitácora" : "Logbook"}</button>
+                </div>
+              )}
               {langPicker}
               <button type="button" className="orbi-ux10c-back" data-testid="orbi-mobile-menu-back" aria-label={es ? "Volver al Centro de Mando" : "Back to Command Center"} onClick={onBack}><ArrowLeft size={21}/></button>
             </div>
@@ -335,7 +343,8 @@ export const PremiumNativeNavigation: React.FC<Props> = ({
                 onClick={() => onOpen("HOW_TO", "HANGAR")}><Radio size={17}/>{es ? "ABRIR MANUAL TÁCTICO" : "OPEN TACTICAL MANUAL"}<ChevronRight size={17}/></button>
             </div>
           )}
-          {isCodex && <EnergyCodex language={language} onOpenLegacy={() => onOpen("CODEX", "HANGAR")} />}
+          {isCodex && codexPage === "SKY" && <SkyLog language={language} />}
+          {isCodex && codexPage === "ENERGIES" && <EnergyCodex language={language} onOpenLegacy={() => onOpen("CODEX", "HANGAR")} />}
           {layer === "DETAIL" && tab === "SETTINGS" && section === "PLAY" && (
             <div className="orbi-ux12-launch-audio" data-testid="orbi-native-audio-settings"
               role="group" aria-label={es ? "Controles de audio" : "Audio controls"}>

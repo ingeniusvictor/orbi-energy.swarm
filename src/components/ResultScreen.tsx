@@ -7,6 +7,7 @@ import { SCORE_ATTACK_DURATION_MS } from "../game/scoreAttackTimeboxProjection";
 import { useGameTranslation, formatNumber } from "../i18n";
 import RecentRunArchivePanel from "./RecentRunArchivePanel";
 import RunStoryPanel from "./RunStoryPanel";
+import type { Finding } from "../game/logbook";
 import type { ShareRun } from "../game/shareCard";
 import type { ExpeditionState } from "../game/expedition";
 import { ExpeditionHeading } from "./ExpeditionHeading";
@@ -48,6 +49,7 @@ interface ResultScreenProps {
 
   // The picture of the run and the echo it leaves behind
   shareRun?: ShareRun | null;
+  findings?: readonly Finding[];
   dailyResult?: { best: number; tries: number; improved: boolean } | null;
   echoSector?: number | null;
   expedition?: ExpeditionState | null;
@@ -85,6 +87,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
   firstVictoryUnlocked = false,
   shareRun = null,
   dailyResult = null,
+  findings = [],
   echoSector = null,
   expedition = null
 }) => {
@@ -248,7 +251,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           </div>
         )}
 
-        {shareRun && <RunStoryPanel run={shareRun} daily={dailyResult} echoSector={echoSector} language={language} />}
+        {shareRun && <RunStoryPanel run={shareRun} findings={findings} daily={dailyResult} echoSector={echoSector} language={language} />}
 
         {/* BUTTON PATHWAYS */}
         <div className="sticky -bottom-3 z-10 grid grid-cols-[3fr_2fr] gap-2 rounded-xl bg-slate-900/95 py-1.5">

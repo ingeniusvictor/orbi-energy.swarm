@@ -5,6 +5,37 @@ All notable changes to ORBI Energy Swarm are recorded here.
 The project uses Semantic Versioning for repository release metadata. Pre-release
 channels remain explicit until their certification gates are satisfied.
 
+## Sin publicar — ES-19
+
+### Las misiones se explican solas
+- El panel de la misión dice qué hacer en ese momento, no solo la regla: «Entra en el círculo de la estrella», «¡Así! No te alejes: está despertando», «Vuelve a su círculo: quedó a medias». Vale para las ocho misiones.
+- La palabra que importa se escribe sobre el objeto (ENTRA AQUÍ, 66 %, VUELVE, DASH, ¡AHORA!) y la luz de ENERGY se ve entrar en la estrella mientras despierta.
+
+### El tercer elemento
+- Una reacción entre dos energías deja una nebulosa que espera a una tercera. Si ese ORBI, o uno de sus disparos, la cruza a tiempo, las tres juntas hacen algo nuevo: tormenta estelar, singularidad, lluvia de meteoros, aurora. Son trece cadenas; cada una de las doce reacciones tiene al menos una.
+- Dentro de la nebulosa se ve qué energía falta y cuánto queda. El piloto tiene la primera oportunidad; los disparos sueltos cuentan después.
+
+### Señal y vocación
+- Toca el espacio en el teléfono, usa el clic derecho o la tecla G, y van los ORBI que saben hacer lo que ese punto pide: FOTON e H2NOVA encienden estrellas, KINETRIX y TERMO rompen jaulas, ATON ataca, MAGNE y AERO traen cristales, HYDRO y QUANTUM cubren.
+- Mientras trabajan no te cubren, y vuelven solos. Tocar a ENERGY los llama de vuelta. No agrega ningún botón.
+- En teléfonos con control en pantalla, tocar el espacio da una señal en vez de mover a ENERGY.
+
+### Anomalías con cláusula
+- En los sectores impares, uno de los portales lleva a un universo con otra regla: solo dispara quien se mueve, los disparos pesan, el tiempo respira, enemigos gigantes o diminutos. Son doce. El portal dice la regla y lo que paga antes de entrar.
+- Duran un sector. Las que no pueden convivir con la ley del mundo o con un modificador de Infinito no se ofrecen juntas.
+
+### Universo del día
+- Una expedición igual para todos según la fecha: mismo mapa, mundos, misiones, regla del día, mejoras y pacto de jefe. Funciona sin conexión y guarda tu mejor puntaje del día.
+- La tarjeta para compartir dice de qué día era el universo.
+
+### Bitácora
+- Reacciones, cadenas, centrales, leyes domadas y anomalías superadas se anotan una vez como estrellas en un cielo de cinco constelaciones (52 en total), dentro del Códice. Cada constelación da una pista de su próxima estrella.
+- Con media constelación puedes ponerle a ENERGY una estela de luz. Es solo luz: la bitácora nunca da fuerza.
+- Al terminar una partida se ven las estrellas nuevas y la próxima pista.
+
+### Corregido
+- Con el teléfono en vertical, el Códice abría una página vacía. Ahora muestra la Bitácora y las diez energías.
+
 ## Sin publicar — ES-18
 
 ### Centrales: tu enjambre es una forma de producir energía
