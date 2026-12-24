@@ -372,7 +372,7 @@ export const drawMissionCue = (
   // What charges by staying close shows ENERGY's light going in.
   if (hint.working && (state.kind === "TOWERS" || state.kind === "ZONES" || state.kind === "CAGES")) {
     const gap = Math.hypot(x - player.x, y - player.y);
-    if (gap > 26) {
+    if (gap > 26 && gap < 130) {
       const nx = -(y - player.y) / gap, ny = (x - player.x) / gap;
       for (let bead = 0; bead < 7; bead += 1) {
         const t = (time * 0.0011 + bead / 7) % 1;

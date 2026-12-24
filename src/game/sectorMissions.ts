@@ -122,6 +122,8 @@ export interface MissionState {
   /** Escort: why it is not moving, for the pilot to read. */
   halted: "NONE" | "FAR" | "BLOCKED";
   underAttack: boolean;
+  /** The star or cage where only its ORBI are working right now. */
+  helped?: MissionNode | null;
 }
 
 export type MissionEvent =
@@ -136,6 +138,9 @@ export interface MissionInput {
   dashing: boolean;
   wasHit: boolean;
   enemies: readonly { x: number; y: number; size: number; isDead: boolean; isBoss?: boolean }[];
+  /** ES-19C: ORBI sent by signal to work at a star or a cage, slower than ENERGY. */
+  helpers?: readonly MissionPoint[];
+  helperShare?: number;
 }
 
 const clampX = (x: number) => Math.max(90, Math.min(WORLD_WIDTH - 90, x));
@@ -244,6 +249,10 @@ export const projectMissionHint = (state: MissionState, x: number, y: number): M
     ({ text, cue, at: goal, working });
   const percent = (value: number) => say(`${Math.round(value * 100)} %`, `${Math.round(value * 100)}%`);
   const { progress = 0 } = goal as Partial<MissionNode>;
+  if (state.helped && !state.helped.done) {
+    return { text: say("Tus ORBI trabajan ahí por ti", "Your ORBI are working there for you"),
+      cue: percent(state.helped.progress), at: state.helped, working: true };
+  }
   switch (state.kind) {
     case "TOWERS":
       if (gap <= TOWER_REACH) return hint(say("¡Así! No te alejes: está despertando", "That's it! Stay close: it is waking up"), percent(progress), true);
@@ -319,6 +328,14 @@ export const stepMission = (state: MissionState, input: MissionInput): MissionEv
     events.push({ type: "NODE_DONE", x: item.x, y: item.y });
   };
 
+  /** 1 with ENERGY there, a share with only its ORBI, 0 alone. */
+  state.helped = null;
+  const hands = (item: MissionNode, reach: number) => {
+    if (far(item, x, y) <= reach) return 1;
+    if (!input.helpers?.some((helper) => far(item, helper.x, helper.y) <= reach)) return 0;
+    state.helped = item;
+    return input.helperShare ?? 0.6;
+  };
   if (state.kind === "TOWERS") {
     for (const tower of state.nodes) {
       if (tower.done) {
@@ -329,14 +346,14 @@ export const stepMission = (state: MissionState, input: MissionInput): MissionEv
         }
         continue;
       }
-      if (far(tower, x, y) <= TOWER_REACH) tower.progress += deltaMs / TOWER_CHARGE_MS;
+      tower.progress += hands(tower, TOWER_REACH) * deltaMs / TOWER_CHARGE_MS;
       if (tower.progress >= 1) finish(tower);
     }
   } else if (state.kind === "ZONES") {
     const zone = state.nodes.find((item) => !item.done);
     if (zone) {
-      const inside = far(zone, x, y) <= ZONE_REACH;
-      zone.progress = Math.max(0, zone.progress + (inside ? 1 : -0.45) * deltaMs / ZONE_HOLD_MS);
+      const inside = hands(zone, ZONE_REACH);
+      zone.progress = Math.max(0, zone.progress + (inside || -0.45) * deltaMs / ZONE_HOLD_MS);
       if (zone.progress >= 1) {
         finish(zone);
         events.push({ type: "PULSE", x: zone.x, y: zone.y, radius: 300 });
@@ -344,9 +361,10 @@ export const stepMission = (state: MissionState, input: MissionInput): MissionEv
     }
   } else if (state.kind === "CAGES") {
     for (const cage of state.nodes) {
-      if (cage.done || far(cage, x, y) > CAGE_REACH) continue;
+      const working = hands(cage, CAGE_REACH);
+      if (cage.done || working === 0) continue;
       // Staying close also opens it, for whoever cannot use the Dash.
-      cage.progress = input.dashing ? 1 : cage.progress + deltaMs / CAGE_STAND_MS;
+      cage.progress = input.dashing && working === 1 ? 1 : cage.progress + working * deltaMs / CAGE_STAND_MS;
       if (cage.progress >= 1) finish(cage);
     }
   } else if (state.kind === "SPARKS") {

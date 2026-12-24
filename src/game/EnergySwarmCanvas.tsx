@@ -158,6 +158,7 @@ export const EnergySwarmCanvas: React.FC<EnergySwarmCanvasProps> = ({
         onPointerMove={onPointerMove}
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
+        onContextMenu={(event) => event.preventDefault()}
         className="w-full h-full object-contain cursor-none select-none touch-none"
         style={{
           touchAction: "none",

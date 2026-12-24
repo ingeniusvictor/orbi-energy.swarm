@@ -301,6 +301,11 @@ import {
   createThirdElement, leaveCloud, stepThirdElement, THIRD_ELEMENTS, type ThirdElementId,
 } from "./thirdElement";
 import { drawThirdElement, drawThirdNotice, THIRD_NOTICE_MS, type ThirdNotice } from "./thirdElementArt";
+import {
+  CALLINGS, createSignal, giveSignal, HELPER_SHARE, SIGNAL_FOLLOW, SIGNAL_MAX_STEP, signalPost, stepSignal,
+  knowsSignal, rememberSignal,
+} from "./swarmSignal";
+import { drawSignal, drawSignalNotice, SIGNAL_NOTICE_MS } from "./swarmSignalArt";
 import { drawMission, drawMissionCue, drawMissionGuide, drawMissionNight, drawMissionWords } from "./missionArt";
 import { createSwarmFeelings, feelAlone, feelTogether } from "./orbiFeelings";
 import { drawRaiderGuides } from "./raiderArt";
@@ -1810,6 +1815,11 @@ export const EnergySwarmGame: React.FC = () => {
         if (!e.repeat) handleBreath();
         return;
       }
+      if (key === "G") {
+        e.preventDefault();
+        if (!e.repeat) sendSignalFromKeyboard();
+        return;
+      }
       if (key === "Q") {
         e.preventDefault();
         if (!e.repeat) handleConvergenceActivation();
@@ -2176,6 +2186,8 @@ export const EnergySwarmGame: React.FC = () => {
     anatomyNoticesRef.current = [];
     plantRef.current = createPlant();
     thirdRef.current = createThirdElement();
+    signalRef.current = createSignal();
+    signalHintMsRef.current = -1;
     thirdNoticeRef.current = null;
     thirdFoundRef.current = new Set();
     thirdHintsRef.current = 0;
@@ -2572,6 +2584,9 @@ export const EnergySwarmGame: React.FC = () => {
   /** ES-18A: the power plant the three places form, if any. */
   const plantRef = useRef(createPlant());
   const thirdRef = useRef(createThirdElement());
+  const signalRef = useRef(createSignal());
+  const signalHintMsRef = useRef(-1);
+  const signalHelpersRef = useRef<{ x: number; y: number }[]>([]);
   const thirdNoticeRef = useRef<ThirdNotice | null>(null);
   const thirdFoundRef = useRef<Set<ThirdElementId>>(new Set());
   const thirdHintsRef = useRef(0);
@@ -6609,6 +6624,7 @@ export const EnergySwarmGame: React.FC = () => {
     updateAnatomy(delta, walkedX, walkedY, dashStep?.activeDuringFrame === true);
     updatePlant(delta, walkedX, walkedY, dashStep?.activeDuringFrame === true);
     updateThirdElement(delta);
+    updateSignal(delta);
     const gain = dashStep?.activeDuringFrame ? 0 : breathPilotGain(breathRef.current);
     if (gain > 0) {
       const pilot = playerPosRef.current;
@@ -6724,6 +6740,16 @@ export const EnergySwarmGame: React.FC = () => {
       } else {
         member.targetX = playerPosRef.current.x + ox;
         member.targetY = playerPosRef.current.y + oy;
+      }
+
+      // ES-19C: whoever answers a signal goes there and forgets the leash.
+      const post = signalPost(signalRef.current, member.id, timeElapsedRef.current);
+      if (post) {
+        const far = Math.hypot(post.x - member.x, post.y - member.y);
+        followRate = Math.min(SIGNAL_FOLLOW, far > 0 ? SIGNAL_MAX_STEP / far : SIGNAL_FOLLOW);
+        member.targetX = post.x;
+        member.targetY = post.y;
+        member.distToLeader = 0;
       }
 
       // Elastic interpolation
@@ -9675,6 +9701,7 @@ export const EnergySwarmGame: React.FC = () => {
     if (!mission || mission.outcome !== "ACTIVE") return;
     const events = stepMission(mission, {
       deltaMs: delta, x: player.x, y: player.y, dashing, wasHit, enemies: enemiesRef.current,
+      helpers: signalHelpersRef.current, helperShare: HELPER_SHARE,
     });
     const particleLimit = getQualityConfig(stats.qualityPreset).maxParticles;
     for (const event of events) {
@@ -10274,6 +10301,62 @@ export const EnergySwarmGame: React.FC = () => {
       player.y = Math.max(16, Math.min(WORLD_HEIGHT - 16, player.y + movedY * 0.24));
     }
     if (step.leak > 0) damagePlayer(step.leak);
+  };
+
+  // --- SIGNAL AND VOCATION (ES-19C) ---
+  const sendSignal = (x: number, y: number) => {
+    if (!loopActiveRef.current || isPausedRef.current || swarmRef.current.length === 0 ||
+        isConvergenceChanneling(convergenceRef.current) ||
+        !(waveActiveRef.current || bossActiveRef.current)) return;
+    const player = playerPosRef.current;
+    const answer = giveSignal(signalRef.current, x, y, player, swarmRef.current, {
+      mission: waveActiveRef.current ? missionRef.current : null,
+      enemies: enemiesRef.current, items: resourcesRef.current,
+    });
+    if (answer.kind === "RECALL") {
+      addFloatingText(language === "es" ? "Volved" : "Come back", player.x, player.y - 52, "#fde68a");
+    } else if (answer.kind === "NOBODY") {
+      const { energies, color } = CALLINGS[answer.calling];
+      const list = energies.slice(0, 2).join(language === "es" ? " o " : " or ");
+      addFloatingText(language === "es" ? `Aquí hace falta ${list}` : `This needs ${list}`, x, y - 24, color);
+      return;
+    } else {
+      pushShockwave(shockwavesRef.current, signalRef.current.mark!.x, signalRef.current.mark!.y,
+        CALLINGS[answer.calling].color, 70, 380, 4);
+      signalHintMsRef.current = SIGNAL_NOTICE_MS;
+      rememberSignal();
+    }
+    playCrystalSound();
+  };
+
+  /** The keyboard has no pointer: the signal goes to what matters most. */
+  const sendSignalFromKeyboard = () => {
+    const player = playerPosRef.current;
+    const goal = missionRef.current && waveActiveRef.current
+      ? projectMissionGoal(missionRef.current, player.x, player.y) : null;
+    const foe = enemiesRef.current.filter((enemy) => !enemy.isDead)
+      .sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y))[0];
+    const aim = lastInputTypeRef.current === "MOUSE_DRAG" || lastInputTypeRef.current === "CLICK_TO_MOVE"
+      ? pointerRef.current : goal ?? foe;
+    if (aim) sendSignal(aim.x, aim.y);
+  };
+
+  const updateSignal = (delta: number) => {
+    const signal = signalRef.current;
+    if (isConvergenceChanneling(convergenceRef.current) && signal.mark) signal.mark.ageMs = 1e9;
+    const step = stepSignal(signal, {
+      deltaMs: delta, pilot: playerPosRef.current, members: swarmRef.current,
+      enemies: enemiesRef.current, shots: projectilesRef.current, items: resourcesRef.current,
+    });
+    signalHelpersRef.current = step.helpers;
+    groundStrikesRef.current.push(...step.strikes);
+    for (const { x, y } of step.stopped) pushShockwave(shockwavesRef.current, x, y, "#bae6fd", 28, 260, 4);
+    if (signalHintMsRef.current >= 0) signalHintMsRef.current += delta;
+    else if (swarmRef.current.length >= 4 && currentWaveRef.current >= 2 && waveActiveRef.current &&
+      !firstNightRef.current && plantNoticesRef.current.length === 0 && anatomyNoticesRef.current.length === 0 &&
+      !thirdNoticeRef.current && (missionRef.current?.ageMs ?? 9e9) > 6_000 && !knowsSignal()) {
+      signalHintMsRef.current = 0;
+    }
   };
 
   // --- THIRD ELEMENT (ES-19B) ---
@@ -11382,6 +11465,8 @@ export const EnergySwarmGame: React.FC = () => {
     drawBreath(ctx, breathRef.current, playerPosRef.current, nightView, stats.qualityPreset === "LOW");
     drawAnatomy(ctx, anatomyRef.current, playerPosRef.current, timeElapsedRef.current,
       stats.qualityPreset === "LOW");
+    drawSignal(ctx, signalRef.current, playerPosRef.current, swarmRef.current, language,
+      viewportProfile.touchControlsRecommended, timeElapsedRef.current, stats.qualityPreset === "LOW");
     drawThirdElement(ctx, thirdRef.current, nightView, timeElapsedRef.current,
       stats.qualityPreset === "LOW", stats.flashIntensity === "REDUCED");
     drawPlant(ctx, plantRef.current, anatomyRef.current, playerPosRef.current, timeElapsedRef.current,
@@ -11610,6 +11695,9 @@ export const EnergySwarmGame: React.FC = () => {
     if (plantNoticesRef.current[0]) {
       drawPlantNotice(ctx, plantNoticesRef.current[0], nightView, language,
         viewportProfile.touchControlsRecommended);
+    } else if (signalHintMsRef.current >= 0 && signalHintMsRef.current < SIGNAL_NOTICE_MS) {
+      drawSignalNotice(ctx, nightView, language, viewportProfile.touchControlsRecommended,
+        viewportProfile.touchControlsRecommended, signalHintMsRef.current);
     } else if (thirdNoticeRef.current) {
       drawThirdNotice(ctx, thirdNoticeRef.current, nightView, language,
         viewportProfile.touchControlsRecommended);
@@ -12053,6 +12141,9 @@ export const EnergySwarmGame: React.FC = () => {
       return;
     }
 
+    // ES-19C: the second button marks a point for the swarm instead of walking there.
+    if (e.pointerType === "mouse" && e.button === 2) { sendSignal(worldX, worldY); return; }
+
     isMouseDownRef.current = true;
     mouseDownPosRef.current = { x: e.clientX, y: e.clientY, time: Date.now() };
 
@@ -12103,6 +12194,7 @@ export const EnergySwarmGame: React.FC = () => {
       return;
     }
     isMouseDownRef.current = false;
+    if (e.pointerType === "mouse" && e.button === 2) return;
     
     const duration = Date.now() - mouseDownPosRef.current.time;
     const dx = e.clientX - mouseDownPosRef.current.x;
@@ -12113,8 +12205,10 @@ export const EnergySwarmGame: React.FC = () => {
       duration < 200 &&
       distanceSquared < 10 * 10
     ) {
+      // ES-19C: with a joystick on screen, a tap in space is an order to the swarm.
+      const orders = e.pointerType !== "mouse" && viewportProfile.touchControlsRecommended;
       // It's a click-to-move tap!
-      lastInputTypeRef.current = "CLICK_TO_MOVE";
+      if (!orders) lastInputTypeRef.current = "CLICK_TO_MOVE";
       
       // Calculate destination coordinates
       const canvas = canvasRef.current;
@@ -12128,6 +12222,7 @@ export const EnergySwarmGame: React.FC = () => {
         const worldX = cam.cameraX + logicalX / cam.zoom;
         const worldY = cam.cameraY + logicalY / cam.zoom;
 
+        if (orders) { sendSignal(worldX, worldY); return; }
         clickToMoveTargetRef.current = { x: worldX, y: worldY };
         pointerRef.current = { x: worldX, y: worldY };
       }
@@ -12153,7 +12248,7 @@ export const EnergySwarmGame: React.FC = () => {
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
       triggerUpgradeSelection, relicFallRef, expeditionRef, startExpeditionGame, travelTo, returnFromExpedition, readsExpeditionMap,
-      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, thirdRef, thirdFoundRef, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
+      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, signalRef, sendSignal, thirdRef, thirdFoundRef, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,
