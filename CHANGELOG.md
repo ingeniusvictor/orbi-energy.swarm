@@ -5,6 +5,30 @@ All notable changes to ORBI Energy Swarm are recorded here.
 The project uses Semantic Versioning for repository release metadata. Pre-release
 channels remain explicit until their certification gates are satisfied.
 
+## Sin publicar — ES-21
+
+### El Devorador se come el mapa de la Expedición
+- Cada vez que eliges un mundo, el Devorador se traga otro. El mapa muestra siempre cuál va a caer, y siempre queda un camino hasta el final.
+- Puedes salvar ese mundo tirando parte de la carga. Lo que se come lo hace más fuerte: el jefe final tiene 8 % más de vida por cada mundo, y si lo vences te devuelve la mitad de esa carga.
+
+### El enjambre es un circuito
+- Dos ORBI vecinos cuyas energías reaccionan quedan unidos por un hilo de luz. Cuando el hilo se llena, su siguiente disparo sale con la reacción completa.
+- Cada formación conecta de otra manera, así que cambiarla en medio de la pelea cambia qué reacciones tienes. Táctica dibuja tu equipo real y dice qué conecta cada una.
+- Un Cambio perfecto carga todos los hilos a la vez.
+
+### Cumbre de jefes, en Modos de juego › Desafíos
+- Los cuatro jefes seguidos, en un orden distinto cada vez y con el Devorador al final. Empiezas con un equipo ya formado.
+- Al vencer a uno te llevas uno de sus ataques: ENERGY lo dispara solo, pero únicamente en el duelo siguiente. Son nueve, y cuatro de ellos también paran o devuelven disparos.
+- Guarda tu mejor subida y tu mejor tiempo. No cuenta como terminar la Campaña.
+
+### Carga viva
+- En la misión de transporte cada fragmento tiene carácter: la tormenta fulmina a los cercanos y a veces a ti; la escarcha frena a todos, tú incluido; el agujero negro atrae cristales y enemigos; la brasa hace que tu enjambre pegue 25 % más, pero quema si tardas.
+- El Dash lanza el último que llevas. Estalla donde cae, y si cae en el portal queda entregado.
+
+### Correcciones
+- Táctica y Equipo usaban menos de la mitad del panel en los teléfonos. Ahora ocupan todo.
+- El retrato de ENERGY en Estado salía cortado mientras cargaba el modelo.
+
 ## Sin publicar — ES-20
 
 ### Se juega en vertical
