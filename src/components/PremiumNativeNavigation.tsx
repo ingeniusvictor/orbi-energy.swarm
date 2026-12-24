@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { createDailyUniverse, dayKey, dayLabel, loadDailyRecord } from "../game/dailyUniverse";
 import { EnergyCodex } from "./EnergyCodex";
 import { PremiumMissionArtwork } from "./presentation/PremiumMissionArtwork";
 import { SCORE_ATTACK_DURATION_MS } from "../game/scoreAttackTimeboxProjection";
@@ -30,6 +31,7 @@ interface Props {
   onPlay: () => void;
   onScoreAttack: () => void;
   onExpedition: () => void;
+  onDaily: () => void;
   onWorldRoute: () => void;
   onFerrumRoute: () => void;
   onPyraRoute: () => void;
@@ -93,10 +95,12 @@ const worldArt = (world: "asteria" | "ferrum" | "pyra") =>
 
 export const PremiumNativeNavigation: React.FC<Props> = ({
   layer, section, tab, language, onLanguage, onEnter, onBack, onOpen,
-  onPlay, onScoreAttack, onExpedition, onWorldRoute, onFerrumRoute, onPyraRoute, nanoCredits = 0, purifiedEnergy = 0, hasInfiniteRecord, onInfinite,
+  onPlay, onScoreAttack, onExpedition, onDaily, onWorldRoute, onFerrumRoute, onPyraRoute, nanoCredits = 0, purifiedEnergy = 0, hasInfiniteRecord, onInfinite,
   audioMuted, musicEnabled, soundEffectsEnabled, onAudioToggle, onMusicToggle, onEffectsToggle,
 }) => {
   const es = language === "es";
+  const today = createDailyUniverse(dayKey(new Date()));
+  const bestToday = loadDailyRecord(today.key).best;
   const [selectedMode, setSelectedMode] = useState("campaign");
   const [selectedFormation, setSelectedFormation] = useState<FormationType>(FormationType.LINE);
   const cleanArt = "url('" + import.meta.env.BASE_URL + "ux09/orbi-command-world.svg')";
@@ -251,10 +255,21 @@ export const PremiumNativeNavigation: React.FC<Props> = ({
                         <Play size={15} fill="currentColor" />{es ? "INICIAR" : "START"}<ChevronRight size={16}/>
                       </button>
                     ) : mode.key === "expedition" ? (
-                      <button type="button" data-testid={mode.testId} className="orbi-ux10c-mode-start"
-                        onClick={onExpedition} onFocus={() => setSelectedMode("expedition")}>
-                        <Play size={15} fill="currentColor" />{es ? "INICIAR" : "START"}<ChevronRight size={16}/>
-                      </button>
+                      <>
+                        <button type="button" data-testid={mode.testId} className="orbi-ux10c-mode-start"
+                          onClick={onExpedition} onFocus={() => setSelectedMode("expedition")}>
+                          <Play size={15} fill="currentColor" />{es ? "INICIAR" : "START"}<ChevronRight size={16}/>
+                        </button>
+                        <button type="button" data-testid="orbi-mobile-daily" className="orbi-ux10c-mode-start orbi-es14-world orbi-es19-daily"
+                          style={{ "--orbi-es14-world": `url('${keyArt("mode-infinite")}')` } as React.CSSProperties}
+                          onClick={onDaily} onFocus={() => setSelectedMode("expedition")}>
+                          <Play size={15} fill="currentColor" />
+                          <span className="orbi-es14-world-name"><b>{es ? "UNIVERSO DEL DÍA" : "TODAY'S UNIVERSE"}</b>
+                            <small>{bestToday > 0 ? `${es ? "TU MEJOR HOY" : "YOUR BEST TODAY"}: ${bestToday.toLocaleString(language)}`
+                              : `${dayLabel(today.key, language)} · ${today.name[language]}`}</small></span>
+                          <ChevronRight size={16}/>
+                        </button>
+                      </>
                     ) : mode.lock ? (
                       <div className="orbi-ux10c-mode-locked" data-testid="orbi-mobile-infinite-locked" aria-disabled="true"><LockKeyhole size={15}/>{hasInfiniteRecord ? (es ? "DESDE CAMPAÑA" : "FROM CAMPAIGN") : (es ? "BLOQUEADO" : "LOCKED")}</div>
                     ) : (

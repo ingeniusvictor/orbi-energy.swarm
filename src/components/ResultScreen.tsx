@@ -48,6 +48,7 @@ interface ResultScreenProps {
 
   // The picture of the run and the echo it leaves behind
   shareRun?: ShareRun | null;
+  dailyResult?: { best: number; tries: number; improved: boolean } | null;
   echoSector?: number | null;
   expedition?: ExpeditionState | null;
 }
@@ -83,6 +84,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
   phaseReached = 1,
   firstVictoryUnlocked = false,
   shareRun = null,
+  dailyResult = null,
   echoSector = null,
   expedition = null
 }) => {
@@ -246,7 +248,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           </div>
         )}
 
-        {shareRun && <RunStoryPanel run={shareRun} echoSector={echoSector} language={language} />}
+        {shareRun && <RunStoryPanel run={shareRun} daily={dailyResult} echoSector={echoSector} language={language} />}
 
         {/* BUTTON PATHWAYS */}
         <div className="sticky -bottom-3 z-10 grid grid-cols-[3fr_2fr] gap-2 rounded-xl bg-slate-900/95 py-1.5">

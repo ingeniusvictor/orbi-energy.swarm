@@ -18,6 +18,7 @@ import './styles/es14KeyArt.css';
 import './styles/es16Expedition.css';
 import './styles/es17Relics.css';
 import './styles/es18Swarm.css';
+import './styles/es19Daily.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -1,5 +1,6 @@
 import { calculateSwarmOffset } from "./formations";
 import { drawGlow, FORGED_ART_FILES, type ForgedArtId } from "./forgedArt";
+import { dayLabel } from "./dailyUniverse";
 import { FORGED_ORBI_ROWS } from "./forgedOrbis";
 import { FormationType, type OrbiEnergyId } from "./types";
 
@@ -16,6 +17,8 @@ export interface ShareRun {
   score: number;
   sector: number;
   worldName: string;
+  /** ES-19E: which day this universe belongs to. */
+  daily?: { key: string; name: Readonly<Record<"es" | "en", string>> };
   formation: FormationType;
   formationName: string;
   /** Sector missions completed in this run. */
@@ -49,6 +52,12 @@ export const layoutShareSwarm = (
 
 export const composeShareText = (run: ShareRun, language: "es" | "en"): string => {
   const score = Math.round(run.score).toLocaleString(language === "es" ? "es-CL" : "en-US");
+  if (run.daily) {
+    const day = dayLabel(run.daily.key, language), name = run.daily.name[language];
+    return language === "es"
+      ? `Universo del ${day} de ORBI Energy Swarm, «${name}»: ${score} puntos. Hoy es el mismo para todos, ¿me superas?`
+      : `ORBI Energy Swarm universe of ${day}, “${name}”: ${score} points. It is the same for everyone today, can you beat me?`;
+  }
   return language === "es"
     ? `Mi enjambre llegó al sector ${run.sector} de ORBI Energy Swarm con ${score} puntos. ¿Hasta dónde llega el tuyo?`
     : `My swarm reached sector ${run.sector} in ORBI Energy Swarm with ${score} points. How far can yours go?`;
@@ -162,7 +171,7 @@ export const renderShareCard = async (
   ctx.fillStyle = "#ffffff";
   fit(ctx, `Sector ${run.sector}`, 58, 296, 900, 92, 430);
   ctx.fillStyle = "#93c5fd";
-  fit(ctx, run.worldName, 60, 338, 700, 28, 430);
+  fit(ctx, run.daily ? `${dayLabel(run.daily.key, language)} · ${run.daily.name[language]}` : run.worldName, 60, 338, 700, 28, 430);
   ctx.fillStyle = "#fde047";
   fit(ctx, Math.round(run.score).toLocaleString(es ? "es-CL" : "en-US"), 58, 432, 900, 68, 430);
   ctx.fillStyle = "#e2e8f0";

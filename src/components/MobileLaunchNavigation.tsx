@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { createDailyUniverse, dayKey, dayLabel, loadDailyRecord } from "../game/dailyUniverse";
 import { PremiumNativeNavigation } from "./PremiumNativeNavigation";
 import {
   ArrowLeft, Atom, BookOpen, ChevronRight, Compass, Cpu, Gauge,
@@ -23,6 +24,7 @@ interface Props {
   onPlay: () => void;
   onScoreAttack: () => void;
   onExpedition: () => void;
+  onDaily: () => void;
   onWorldRoute: () => void;
   onFerrumRoute: () => void;
   onPyraRoute: () => void;
@@ -40,7 +42,7 @@ interface Props {
 
 export const MobileLaunchNavigation: React.FC<Props> = ({
   layer, section, tab, language, onLanguage, onEnter, onBack,
-  onOpen, onPlay, onScoreAttack, onExpedition, onWorldRoute, onFerrumRoute, onPyraRoute, hasInfiniteRecord, onInfinite,
+  onOpen, onPlay, onScoreAttack, onExpedition, onDaily, onWorldRoute, onFerrumRoute, onPyraRoute, hasInfiniteRecord, onInfinite,
   audioMuted, musicEnabled, soundEffectsEnabled, onAudioToggle, onMusicToggle, onEffectsToggle,
   nanoCredits = 0, purifiedEnergy = 0,
 }) => {
@@ -103,10 +105,12 @@ export const MobileLaunchNavigation: React.FC<Props> = ({
       Icon: LockKeyhole, action: undefined, locked: true, accent: "violet",
     },
   ];
+  const today = createDailyUniverse(dayKey(new Date()));
+  const best = loadDailyRecord(today.key).best;
   if (artLayer) return (
     <PremiumNativeNavigation layer={layer} section={section} tab={tab} language={language}
       onLanguage={onLanguage} onEnter={onEnter} onBack={onBack} onOpen={onOpen}
-      onPlay={onPlay} onScoreAttack={onScoreAttack} onExpedition={onExpedition} onWorldRoute={onWorldRoute}
+      onPlay={onPlay} onScoreAttack={onScoreAttack} onExpedition={onExpedition} onDaily={onDaily} onWorldRoute={onWorldRoute}
       onFerrumRoute={onFerrumRoute} onPyraRoute={onPyraRoute} hasInfiniteRecord={hasInfiniteRecord} onInfinite={onInfinite}
       audioMuted={audioMuted} musicEnabled={musicEnabled} soundEffectsEnabled={soundEffectsEnabled}
       onAudioToggle={onAudioToggle} onMusicToggle={onMusicToggle} onEffectsToggle={onEffectsToggle}
@@ -210,6 +214,12 @@ export const MobileLaunchNavigation: React.FC<Props> = ({
                         <button data-testid={mode.id === "CAMPAIGN" ? "orbi-mobile-campaign" : mode.id === "EXPEDITION" ? "orbi-mobile-expedition" : mode.id === "WORLD_ROUTE" ? "orbi-mobile-world-route" : "orbi-mobile-score-attack"}
                           className="orbi-ux09-mode-action" onClick={mode.action}>
                           {es ? "INICIAR" : "START"} <ChevronRight size={18}/>
+                        </button>
+                      )}
+                      {mode.id === "EXPEDITION" && (
+                        <button type="button" data-testid="orbi-mobile-daily" className="orbi-ux09-mode-action" onClick={onDaily}>
+                          {es ? "UNIVERSO DEL DÍA" : "TODAY'S UNIVERSE"} · {best > 0 ? `${es ? "TU MEJOR" : "YOUR BEST"} ${best.toLocaleString(language)}` : dayLabel(today.key, language).toUpperCase()}
+                          <ChevronRight size={18}/>
                         </button>
                       )}
                       {mode.id === "WORLD_ROUTE" && (

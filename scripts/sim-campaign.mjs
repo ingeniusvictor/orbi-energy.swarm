@@ -32,7 +32,7 @@ const args = Object.fromEntries(process.argv.slice(2).map((raw) => {
   return [key, value];
 }));
 const CAMPAIGNS = ["CAMPAIGN", "ASTERIA", "FERRUM", "PYRA"];
-const WORLDS = [...CAMPAIGNS, "INFINITE", "EXPEDITION"];
+const WORLDS = [...CAMPAIGNS, "INFINITE", "EXPEDITION", "DAILY"];
 const worlds = !args.world || args.world === "ALL"
   ? CAMPAIGNS : args.world.toUpperCase().split(",");
 const unknown = worlds.filter((world) => !WORLDS.includes(world));
@@ -91,6 +91,7 @@ const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant =
     PYRA: sim().startPyraWorldRouteGame,
     INFINITE: sim().startInfiniteGame,
     EXPEDITION: sim().startExpeditionGame,
+    DAILY: sim().startDailyGame,
   })[world]();
   const log = { sectors: [], enemies: {}, seen: new Set(), sector: 0, bossOut: false,
     minShield: {} };

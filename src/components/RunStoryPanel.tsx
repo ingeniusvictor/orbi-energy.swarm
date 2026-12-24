@@ -6,6 +6,8 @@ import { shareImage, type ShareOutcome } from "../game/shareImage";
 
 interface RunStoryPanelProps {
   run: ShareRun;
+  /** ES-19E: how this run stands among today's own. */
+  daily?: { best: number; tries: number; improved: boolean } | null;
   /** Sector where the defeated swarm will come back, if it does. */
   echoSector: number | null;
   language: "es" | "en";
@@ -22,7 +24,7 @@ const OUTCOME_TEXT: Record<ShareOutcome, Record<"es" | "en", string>> = {
 };
 
 /** What is worth telling about the run: its picture, and the echo it leaves. */
-export const RunStoryPanel: React.FC<RunStoryPanelProps> = ({ run, echoSector, language }) => {
+export const RunStoryPanel: React.FC<RunStoryPanelProps> = ({ run, daily = null, echoSector, language }) => {
   const cardRef = useRef<HTMLCanvasElement | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<ShareOutcome | null>(null);
@@ -40,6 +42,14 @@ export const RunStoryPanel: React.FC<RunStoryPanelProps> = ({ run, echoSector, l
 
   return (
     <div data-run-story="true" className="space-y-2">
+      {run.daily && daily && (
+        <p data-testid="orbi-daily-result" className="px-1 text-center text-sm leading-relaxed text-slate-200">
+          <strong className="block text-base text-amber-200">{run.daily.name[language]}</strong>
+          {es
+            ? `${daily.improved ? "Tu mejor puntaje de hoy" : `Tu mejor de hoy: ${daily.best.toLocaleString("es-CL")}`} · intento ${daily.tries}. Mañana habrá otro universo.`
+            : `${daily.improved ? "Your best score today" : `Your best today: ${daily.best.toLocaleString("en-US")}`} · try ${daily.tries}. Tomorrow brings another universe.`}
+        </p>
+      )}
       {echoSector !== null && (
         <div className="flex items-start gap-2.5 rounded-xl border border-fuchsia-500/30 bg-fuchsia-950/20 p-3 text-left">
           <Ghost size={18} className="mt-0.5 shrink-0 text-fuchsia-300" aria-hidden="true" />

@@ -8,11 +8,14 @@ import {
 import { ASTERIA_WORLD_CHOICE, FERRUM_WORLD_ID } from "../game/ferrumWorld";
 import { MISSION_TEXT, type MissionKind } from "../game/sectorMissions";
 import { PORTAL_OFFERS, type PortalKind } from "../game/sectorPortals";
+import { dayLabel, RULE_STOPS, type DailyUniverse } from "../game/dailyUniverse";
 import { projectWorldLaw, WORLD_LAW_TEXT } from "../game/worldLaws";
 
 interface ExpeditionMapProps {
   expedition: ExpeditionState;
   language: "es" | "en";
+  /** ES-19E: the universe of the day, when that is what is being played. */
+  day?: DailyUniverse | null;
   onTravel: (lane: number) => void;
   onReturn: () => void;
   onLeave: () => void;
@@ -47,7 +50,7 @@ const THREAT_WORD: Readonly<Record<PortalKind, Readonly<Record<"es" | "en", stri
 const middle = (nodes: ExpeditionNode[]) => nodes[Math.floor(nodes.length / 2)];
 
 /** ES-16D: every stop can be read, near or far, before choosing. */
-export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({ expedition, language, onTravel, onReturn, onLeave }) => {
+export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({ expedition, language, day = null, onTravel, onReturn, onLeave }) => {
   const es = language === "es";
   const open = reachableNodes(expedition);
   const [picked, setPicked] = useState<ExpeditionNode | undefined>(() => middle(open));
@@ -85,8 +88,11 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({ expedition, langua
             onClick={() => { playClickSound(); onLeave(); }}><ArrowLeft size={20} aria-hidden="true" /></button>
         )}
         <div className="orbi-expedition-title">
-          <h2 id="orbi-expedition-title">{es ? "Expedición" : "Expedition"}</h2>
-          <p>{stop === 0
+          <h2 id="orbi-expedition-title">{day ? day.name[language] : es ? "Expedición" : "Expedition"}</h2>
+          <p>{stop === 0 && day
+            ? (es ? `Universo del ${dayLabel(day.key, "es")}: hoy es el mismo para todos. En las paradas 2 y 4: ${day.rule.short.es.toLowerCase()}.`
+              : `Universe of ${dayLabel(day.key, "en")}: the same for everyone today. At stops 2 and 4: ${day.rule.short.en.toLowerCase()}.`)
+            : stop === 0
             ? (es ? "Elige por dónde empezar. Cinco paradas; el jefe espera al final." : "Choose where to begin. Five stops; the boss waits at the end.")
             : stop === CAMP_STOP
               ? (es ? "Campamento: la mitad de la carga ya está a salvo." : "Camp: half of the cargo is already safe.")
@@ -136,7 +142,8 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({ expedition, langua
 
       <footer className="orbi-expedition-foot">
         <ul className="orbi-expedition-facts" aria-live="polite">
-          <li><span>{es ? "Ley" : "Law"}</span>{law?.name[language]}<small>{law?.tame[language]}</small></li>
+          <li><span>{es ? "Ley" : "Law"}</span>{law?.name[language]}<small>{day && RULE_STOPS.includes(node.stop)
+            ? `${es ? "Regla de hoy" : "Rule of the day"}: ${day.rule.short[language].toLowerCase()}` : law?.tame[language]}</small></li>
           <li><span>{es ? "Misión" : "Mission"}</span>{MISSION_TEXT[node.mission].title[language]}
             <small>{es ? "Cumplirla da media carga más" : "Completing it adds half a load"}</small></li>
           <li><span>{node.boss ? (es ? "Final" : "Finale") : (es ? "Amenaza" : "Threat")}</span>

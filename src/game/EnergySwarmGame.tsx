@@ -301,6 +301,9 @@ import {
   createThirdElement, leaveCloud, stepThirdElement, THIRD_ELEMENTS, type ThirdElementId,
 } from "./thirdElement";
 import { drawThirdElement, drawThirdNotice, THIRD_NOTICE_MS, type ThirdNotice } from "./thirdElementArt";
+import {
+  createDailyUniverse, dailyOffer, dailyRuleAt, dayKey, saveDailyRun, type DailyRecord, type DailyUniverse,
+} from "./dailyUniverse";
 import type { InfiniteMutator } from "./infiniteSectorDirector";
 import {
   ANOMALY_CORES, ANOMALY_CREDITS, ANOMALY_UPGRADES, ANOMALY_BY_ID, anomalyClock, anomalyFireRate, anomalyHeals,
@@ -1040,7 +1043,7 @@ export const EnergySwarmGame: React.FC = () => {
       else if (m.affinity === "thermal") hasThermal = true;
     });
 
-    const choices = generateUpgradeChoices(
+    const choices = offerOfTheDay(true) ?? generateUpgradeChoices(
       activeRunUpgradesRef.current,
       hasSolar,
       hasHydro,
@@ -1048,6 +1051,16 @@ export const EnergySwarmGame: React.FC = () => {
       hasThermal
     );
     setUpgradeChoices(choices);
+  };
+
+  /** ES-19E: in the universe of the day everybody is offered the same. */
+  const offerOfTheDay = (again: boolean): UpgradeDefinition[] | null => {
+    const day = dailyRef.current;
+    if (!day) return null;
+    const count = dailyDrawRef.current;
+    if (again) count.reroll += 1;
+    else { count.draw += 1; count.reroll = 0; }
+    return dailyOffer(day, count.draw, count.reroll, activeRunUpgradesRef.current);
   };
 
   const triggerUpgradeSelection = () => {
@@ -1063,7 +1076,7 @@ export const EnergySwarmGame: React.FC = () => {
       else if (m.affinity === "thermal") hasThermal = true;
     });
 
-    const choices = generateUpgradeChoices(
+    const choices = offerOfTheDay(false) ?? generateUpgradeChoices(
       activeRunUpgradesRef.current,
       hasSolar,
       hasHydro,
@@ -2208,7 +2221,8 @@ export const EnergySwarmGame: React.FC = () => {
     setAnatomyPlaces(anatomyRef.current.places);
     groundStrikesRef.current = [];
     gaiaMomentMsRef.current = 0;
-    echoRecordRef.current = scoreAttackActivationRef.current ? null : loadEchoRecord();
+    // The universe of the day is the same for all: nobody brings an old swarm to it.
+    echoRecordRef.current = scoreAttackActivationRef.current || dailyRef.current ? null : loadEchoRecord();
     portalsRef.current = closedPortals();
     bossBreakRef.current = createBossBreakState();
     missionRef.current = null;
@@ -2371,7 +2385,7 @@ export const EnergySwarmGame: React.FC = () => {
   const startGameWithMode = (
     mode: ScoreAttackLiveEngineStartMode,
     worldRoute: boolean = worldRouteRunActiveRef.current || (mode === "CAMPAIGN" && asteriaLiveQaRequested),
-    expedition = false,
+    expedition = false, daily = false,
   ) => {
     const activation = resolveScoreAttackLiveEngineActivation(mode);
     if (mode === "SCORE_ATTACK" && !activation) return false;
@@ -2380,9 +2394,12 @@ export const EnergySwarmGame: React.FC = () => {
     worldRouteRunActiveRef.current = mode === "CAMPAIGN" && worldRoute;
     if (mode !== "CAMPAIGN") directInfiniteStartRef.current = false;
     runOriginRef.current = {
-      route: worldRouteRunActiveRef.current, theme: worldRouteThemeRef.current, expedition };
+      route: worldRouteRunActiveRef.current, theme: worldRouteThemeRef.current, expedition, daily };
+    dailyRef.current = daily ? createDailyUniverse(dayKey(new Date())) : null;
+    dailyDrawRef.current = { draw: 0, reroll: 0 };
+    setDailyResult(null);
     expeditionRef.current = expedition
-      ? createExpedition(Math.floor(Math.random() * 4_294_967_296)) : null;
+      ? createExpedition(dailyRef.current?.seed ?? Math.floor(Math.random() * 4_294_967_296)) : null;
     if(isAsteria(worldRouteRunActiveRef.current,worldRouteThemeRef.current)) preloadAsteriaPremiumWorld();
     prewarmWorldArt(worldRouteRunActiveRef.current,worldRouteThemeRef.current);
     setWorldRouteSelected(worldRouteRunActiveRef.current);
@@ -2401,6 +2418,7 @@ export const EnergySwarmGame: React.FC = () => {
     worldRouteRunActiveRef.current = false;
     setWorldRouteSelected(false);
     expeditionRef.current = null;
+    dailyRef.current = null;
     setPausedState(false);
   };
 
@@ -2408,7 +2426,8 @@ export const EnergySwarmGame: React.FC = () => {
   const restartRun = () => {
     worldRouteRunActiveRef.current = runOriginRef.current.route;
     worldRouteThemeRef.current = runOriginRef.current.theme;
-    if (runOriginRef.current.expedition) startExpeditionGame();
+    if (runOriginRef.current.daily) startDailyGame();
+    else if (runOriginRef.current.expedition) startExpeditionGame();
     else void startGameWithMode(presentationMode);
   };
 
@@ -2432,6 +2451,10 @@ export const EnergySwarmGame: React.FC = () => {
   const startExpeditionGame = () => {
     directInfiniteStartRef.current = false;
     void startGameWithMode("CAMPAIGN", true, true);
+  };
+  const startDailyGame = () => {
+    directInfiniteStartRef.current = false;
+    void startGameWithMode("CAMPAIGN", true, true, true);
   };
   const startFerrumWorldRouteGame = () => {
     directInfiniteStartRef.current = false;
@@ -2643,8 +2666,12 @@ export const EnergySwarmGame: React.FC = () => {
   const pendingUpgradePicksRef = useRef(0);
   const stragglerMsRef = useRef(0);
   /** World the run was started in; Infinite travel must not leak into restarts. */
-  const runOriginRef = useRef<{ route: boolean; theme: PlayableWorld; expedition: boolean }>({
+  const runOriginRef = useRef<{ route: boolean; theme: PlayableWorld; expedition: boolean; daily?: boolean }>({
     route: false, theme: ASTERIA_WORLD_CHOICE, expedition: false });
+  /** ES-19E: today's universe while it is being played, and what has been offered in it. */
+  const dailyRef = useRef<DailyUniverse | null>(null);
+  const dailyDrawRef = useRef({ draw: 0, reroll: 0 });
+  const [dailyResult, setDailyResult] = useState<(DailyRecord & { improved: boolean }) | null>(null);
   const personalities = ["Curious", "Bold", "Cynical", "Joyful", "Silent", "Anxious", "Enthusiastic", "Calm", "Fiery", "Stoic"];
 
   const getNextEnergyIdFromBag = (): OrbiEnergyId => {
@@ -3076,8 +3103,12 @@ export const EnergySwarmGame: React.FC = () => {
     }
 
     setScore(scoreRef.current);
+    if (dailyRef.current) {
+      const { record, improved } = saveDailyRun(dailyRef.current.key, scoreRef.current);
+      setDailyResult({ ...record, improved });
+    }
     setRunStory(composeRunStory(won));
-    if (!won && !cameHome) {
+    if (!won && !cameHome && !dailyRef.current) {
       const lost = [...swarmRef.current,
         ...enemiesRef.current.flatMap((enemy) => enemy.thief?.captive ?? [])];
       const record = createEchoRecord(lost, (getFormationMostUsed() as FormationType) in FORMATIONS
@@ -4488,7 +4519,7 @@ export const EnergySwarmGame: React.FC = () => {
       chassis, rematchProfile,
       bossName: localizeBossText(family?.displayName ?? profile.displayName, language),
       color: family?.color ?? profile.color,
-      clauses: offerClauses(chassis, runStartTimeRef.current + currentWaveRef.current * 7),
+      clauses: offerClauses(chassis, (dailyRef.current?.seed ?? runStartTimeRef.current) + currentWaveRef.current * 7),
     };
     contractOfferRef.current = offer;
     setContractOffer(offer);
@@ -9416,6 +9447,7 @@ export const EnergySwarmGame: React.FC = () => {
       newRecord: scoreRef.current > (statsRef.current?.highScore ?? 0),
       score: scoreRef.current,
       sector: lastSectorFought(),
+      ...(dailyRef.current ? { daily: { key: dailyRef.current.key, name: dailyRef.current.name } } : {}),
       worldName: expeditionRef.current ? (language === "es" ? "Expedición" : "Expedition")
         : scene === "RIFT" ? (language === "es" ? "Enjambre infinito" : "Infinite Swarm")
         : scene === "CAMPAIGN" ? (language === "es" ? "Campaña" : "Campaign") : scene,
@@ -9930,6 +9962,10 @@ export const EnergySwarmGame: React.FC = () => {
   };
 
   const updateAnomaly = (delta: number, moved: number) => {
+    const today = dailyRuleAt(dailyRef.current, currentWaveRef.current);
+    if (today && waveActiveRef.current && !bossActiveRef.current && anomalyRef.current.sector !== currentWaveRef.current) {
+      anomalyRef.current = createAnomaly(today, currentWaveRef.current);
+    }
     const anomaly = anomalyRef.current;
     if (!anomaly.id) return;
     const fighting = waveActiveRef.current && !bossActiveRef.current;
@@ -12358,7 +12394,7 @@ export const EnergySwarmGame: React.FC = () => {
       activeFormationRef, bossRef, bossActiveRef, runEnemiesDestroyedRef,
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
-      triggerUpgradeSelection, relicFallRef, expeditionRef, startExpeditionGame, travelTo, returnFromExpedition, readsExpeditionMap,
+      triggerUpgradeSelection, relicFallRef, expeditionRef, startExpeditionGame, startDailyGame, dailyRef, dailyDrawRef, upgradeChoices, travelTo, returnFromExpedition, readsExpeditionMap,
       worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
@@ -12481,6 +12517,7 @@ export const EnergySwarmGame: React.FC = () => {
           onStartPyraRoute={startPyraWorldRouteGame}
           onStartInfinite={startInfiniteGame}
           onStartExpedition={startExpeditionGame}
+          onStartDaily={startDailyGame}
           onStartScoreAttack={() => {
             void startGameWithMode("SCORE_ATTACK");
           }}
@@ -12606,6 +12643,7 @@ export const EnergySwarmGame: React.FC = () => {
           damageTaken={bossDamageTakenRef.current}
           phaseReached={bossMaxPhaseReachedRef.current}
           shareRun={runStory}
+          dailyResult={dailyResult}
           echoSector={echoSector}
           expedition={expeditionRef.current}
           firstVictoryUnlocked={victory && !(stats.bossVictories && stats.bossVictories > 0)}
@@ -12613,7 +12651,7 @@ export const EnergySwarmGame: React.FC = () => {
       )}
 
       {isPlaying && !isGameOver && !isUpgradeSelectionOpen && readsExpeditionMap() && expeditionRef.current && (
-        <ExpeditionMap expedition={expeditionRef.current} language={language}
+        <ExpeditionMap expedition={expeditionRef.current} language={language} day={dailyRef.current}
           onTravel={travelTo} onReturn={returnFromExpedition} onLeave={exitToMenu} />
       )}
 

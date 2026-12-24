@@ -1,0 +1,25 @@
+/* ES-19E — the door to the universe of the day, inside the expedition card. */
+.orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode-start.orbi-es19-daily {
+  gap: 7px; padding: 5px 9px; overflow: hidden;
+  border-color: rgba(196, 181, 253, 0.75);
+  background:
+    linear-gradient(90deg, rgba(20, 8, 52, 0.94) 55%, rgba(30, 14, 74, 0.62)),
+    var(--orbi-es14-world) 50% 60% / cover no-repeat #1a0b3f;
+}
+.orbi-es19-daily .orbi-es14-world-name { flex: 1 1 auto; overflow: hidden; }
+.orbi-es19-daily .orbi-es14-world-name b { font-size: clamp(10.5px, 0.86vw, 14px); letter-spacing: 0.02em; line-height: 1.12; }
+.orbi-es19-daily .orbi-es14-world-name small {
+  letter-spacing: 0; font-size: clamp(9px, 0.72vw, 11.5px); color: #ddd6fe; overflow: hidden; text-overflow: ellipsis;
+}
+/* The expedition card has two doors: its text keeps full height, as the worlds card does. */
+@media (min-height: 521px) {
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode--expedition .orbi-ux10c-mode-art { flex: 1 1 0; }
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode--expedition .orbi-ux10c-mode-body { flex: 0 0 auto; }
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode--expedition .orbi-ux10c-mode-body p { flex: 0 0 auto; }
+}
+@media (orientation: portrait) {
+  .orbi-ux09-mode-card:has([data-testid="orbi-mobile-daily"]) { min-height: 330px; }
+  .orbi-ux09-mode-action[data-testid="orbi-mobile-daily"] {
+    color: #f5f3ff; border-color: #a78bfa; background: linear-gradient(110deg, #3b1d8f, #6d4be0);
+  }
+}
