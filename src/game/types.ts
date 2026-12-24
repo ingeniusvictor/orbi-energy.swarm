@@ -350,6 +350,8 @@ export interface Projectile {
   fromPlayer: boolean;
   /** Who fired it: its own shot never becomes crossfire against it. */
   sourceEnemyId?: string;
+  /** ES-21B: the energy of the neighbour this shot was wired to. */
+  circuitEnergy?: OrbiEnergyId;
   /** ES-16C: an impact of fire or a leap, which never starts another one. */
   secondary?: boolean;
   /** ES-16B: an enemy attack that the pilot turned against another enemy. */

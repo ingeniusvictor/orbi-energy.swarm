@@ -308,6 +308,10 @@ import { drawRelicFall } from "./relicFallArt";
 import {
   createThirdElement, leaveCloud, stepThirdElement, THIRD_ELEMENTS, type ThirdElementId,
 } from "./thirdElement";
+import {
+  chargeAll, createCircuit, knowsCircuit, learnCircuit, stepCircuit, syncCircuit, takeCharge, type Wire,
+} from "./swarmCircuit";
+import { CIRCUIT_NOTICE_MS, drawCircuit, drawCircuitNotice } from "./swarmCircuitArt";
 import { drawThirdElement, drawThirdNotice, THIRD_NOTICE_MS, type ThirdNotice } from "./thirdElementArt";
 import { clearLogbook, loadLogbook, noteFinding, type Finding, type FindingId } from "./logbook";
 import { beatCreature, clearBestiary, createCreatureWatch, keepCreatures, lookForCreatures } from "./bestiary";
@@ -2224,6 +2228,8 @@ export const EnergySwarmGame: React.FC = () => {
     anatomyNoticesRef.current = [];
     plantRef.current = createPlant();
     thirdRef.current = createThirdElement();
+    circuitRef.current = createCircuit();
+    circuitNoticeRef.current = null;
     signalRef.current = createSignal();
     logbookRef.current = loadLogbook();
     runFindingsRef.current = [];
@@ -2668,6 +2674,9 @@ export const EnergySwarmGame: React.FC = () => {
   /** ES-18A: the power plant the three places form, if any. */
   const plantRef = useRef(createPlant());
   const thirdRef = useRef(createThirdElement());
+  /** ES-21B: who is wired to whom, as the formation seats them. */
+  const circuitRef = useRef(createCircuit());
+  const circuitNoticeRef = useRef<{ wire: Wire; ageMs: number } | null>(null);
   const signalRef = useRef(createSignal());
   const anomalyRef = useRef(createAnomaly());
   /** Where the round of anomalies starts in this run. */
@@ -6662,6 +6671,7 @@ export const EnergySwarmGame: React.FC = () => {
     updatePlant(delta, walkedX, walkedY, dashStep?.activeDuringFrame === true);
     updateThirdElement(delta);
     updateSignal(delta);
+    updateCircuit(delta);
     updateAnomaly(delta, Math.hypot(walkedX, walkedY));
     const gain = dashStep?.activeDuringFrame ? 0 : breathPilotGain(breathRef.current);
     if (gain > 0) {
@@ -8302,6 +8312,7 @@ export const EnergySwarmGame: React.FC = () => {
     // ES-16C: the Heart shapes every shot of the swarm, and QUANTUM adds a twin
     // that comes back from the far side of the target.
     const leadShot = projectilesRef.current[projectilesRef.current.length - 1];
+    leadShot.circuitEnergy = takeCharge(circuitRef.current, member.id, member.energyId) ?? undefined;
     if (shapeCoreShot(anatomyRef.current, leadShot, pilotMovingRef.current) &&
         projectilesRef.current.length < MAX_PROJECTILES) {
       const twin = makeProjectile(baseAngle + Math.PI, 1, 1, 1, true);
@@ -8851,11 +8862,12 @@ export const EnergySwarmGame: React.FC = () => {
             const energyReaction = proj.convergenceTargetId || isShieldBlock
               ? null
               : resolveEnergyReaction({
-                  mark: enemy.reactionMark,
+                  // A wired shot brings the energy of its neighbour with it.
+                  mark: proj.circuitEnergy ? { energyId: proj.circuitEnergy, atMs: nowMs } : enemy.reactionMark,
                   energyId: proj.energyId,
                   nowMs,
                   enemyReadyAtMs: enemy.reactionReadyAtMs ?? 0,
-                  fieldReadyAtMs: reactionFieldReadyAtMsRef.current,
+                  fieldReadyAtMs: proj.circuitEnergy ? 0 : reactionFieldReadyAtMsRef.current,
                   overload: overloaded,
                 });
             if (energyReaction) {
@@ -10487,6 +10499,24 @@ export const EnergySwarmGame: React.FC = () => {
     }
   };
 
+  // --- THE SWARM IS A CIRCUIT (ES-21B) ---
+  const updateCircuit = (delta: number) => {
+    const circuit = circuitRef.current;
+    syncCircuit(circuit, swarmRef.current, activeFormationRef.current);
+    stepCircuit(circuit, swarmRef.current, waveActiveRef.current || bossActiveRef.current ? delta : 0);
+    const notice = circuitNoticeRef.current;
+    if (notice) {
+      if ((notice.ageMs += delta) >= CIRCUIT_NOTICE_MS) circuitNoticeRef.current = null;
+      return;
+    }
+    const ready = circuit.wires.find((wire) => wire.charge >= 1);
+    if (ready && !firstNightRef.current && !plantNoticesRef.current[0] && !anatomyNoticesRef.current[0] &&
+        !thirdNoticeRef.current && (missionRef.current?.ageMs ?? 9e9) > 6_000 && !knowsCircuit()) {
+      learnCircuit();
+      circuitNoticeRef.current = { wire: { ...ready }, ageMs: 0 };
+    }
+  };
+
   // --- THIRD ELEMENT (ES-19B) ---
   const leaveNebula = (from: EnergyReactionId, x: number, y: number) => {
     const third = thirdRef.current;
@@ -10935,6 +10965,7 @@ export const EnergySwarmGame: React.FC = () => {
   /** ES-18B: what a Perfect Shift leaves behind. */
   const gainBreath = () => {
     earnBreath(breathRef.current);
+    chargeAll(circuitRef.current);
     setBreathCharges(breathRef.current.charges);
     addFloatingText(language === "es" ? "+1 RESPIRO" : "+1 BREATH",
       playerPosRef.current.x, playerPosRef.current.y - 62, "#c7d2fe");
@@ -11600,6 +11631,8 @@ export const EnergySwarmGame: React.FC = () => {
       timeElapsedRef.current, stats.qualityPreset === "LOW");
     drawAnomaly(ctx, anomalyRef.current, nightView, playerPosRef.current, timeElapsedRef.current, language,
       smallScreen, stats.qualityPreset === "LOW");
+    drawCircuit(ctx, circuitRef.current, swarmRef.current, playerPosRef.current, timeElapsedRef.current,
+      stats.qualityPreset === "LOW");
     drawSignal(ctx, signalRef.current, playerPosRef.current, swarmRef.current, language,
       viewportProfile.touchControlsRecommended, timeElapsedRef.current, stats.qualityPreset === "LOW");
     drawThirdElement(ctx, thirdRef.current, nightView, timeElapsedRef.current,
@@ -11845,6 +11878,9 @@ export const EnergySwarmGame: React.FC = () => {
     } else if (thirdNoticeRef.current) {
       drawThirdNotice(ctx, thirdNoticeRef.current, wordView, language,
         smallScreen);
+    } else if (circuitNoticeRef.current) {
+      drawCircuitNotice(ctx, circuitNoticeRef.current.wire, wordView, language, smallScreen,
+        circuitNoticeRef.current.ageMs);
     } else if (anatomyNoticesRef.current[0]) {
       drawAnatomyNotice(ctx, anatomyNoticesRef.current[0], wordView, language,
         smallScreen);
@@ -12394,7 +12430,7 @@ export const EnergySwarmGame: React.FC = () => {
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
       triggerUpgradeSelection, relicFallRef, logbookRef, runFindingsRef, trailPointsRef, expeditionRef, startExpeditionGame, startDailyGame, dailyRef, dailyDrawRef, upgradeChoices, travelTo, defendFromMap, returnFromExpedition, readsExpeditionMap,
-      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
+      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,
@@ -12733,7 +12769,8 @@ export const EnergySwarmGame: React.FC = () => {
               {(!isLeftPanelCollapsed || mobilePanel === "tactica") && (
                 <div className="orbi-side-deck-content orbi-tactical-premium-content">
                   <BattleTactics language={language} active={activeFormation} onFormation={triggerFormationChange}
-                    upgrades={activeRunUpgrades} place={sectorBrief} />
+                    upgrades={activeRunUpgrades} place={sectorBrief}
+                    crew={swarmRef.current.map(({ energyId }) => energyId)} />
                 </div>
               )}
             </div>

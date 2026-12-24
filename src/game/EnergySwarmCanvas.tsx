@@ -1,3 +1,4 @@
+import { getOrbiEnergyDefinition } from "./orbiEnergyCanon";
 import { COMBAT_FONT, localizeBossText, localizeCombatText, mutantName } from "./combatText";
 import React from "react";
 import {SOLFERNAX_VENT_RANGE,SOLFERNAX_VENT_OFFSETS,
@@ -3162,6 +3163,12 @@ export function drawProjectilesList(
       const tail = Math.min(proj.fromPlayer ? 26 : 17, 6 + speed * 3);
       lit = drawGlow(ctx, -tail * 0.72, 0, tail, proj.color, proj.fromPlayer ? 0.7 : 0.55);
       ctx.restore();
+    }
+    // ES-21B: a wired shot travels with a second light, that of the neighbour.
+    if (proj.circuitEnergy) {
+      const spin = proj.life * 0.014, tone = getOrbiEnergyDefinition(proj.circuitEnergy).color;
+      drawGlow(ctx, Math.cos(spin) * 9, Math.sin(spin) * 9, 11, tone, 1);
+      drawGlow(ctx, -Math.cos(spin) * 9, -Math.sin(spin) * 9, 11, tone, 1);
     }
     ctx.shadowBlur = lit ? 0 : proj.size * 2.2;
     ctx.shadowColor = proj.color;

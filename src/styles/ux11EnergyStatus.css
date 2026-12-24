@@ -17,7 +17,7 @@
   box-shadow:inset 0 0 26px rgba(238,179,67,.10),0 0 19px rgba(247,180,76,.09);
 }
 .orbi-ux11d-viewport,
-.orbi-ux11d-fallback {position:absolute;inset:0;display:grid;place-items:center;}
+.orbi-ux11d-fallback {position:absolute;inset:0;display:grid;grid-template-rows:minmax(0,1fr);place-items:center;}
 .orbi-ux11d-fallback {
   background:radial-gradient(circle at center,rgba(240,184,86,.1),transparent 65%);
 }
@@ -37,5 +37,5 @@
 
 
 /* ES-20A: ENERGY itself waits for its 3D model, and the technical label is only for tests. */
-.orbi-ux11d-fallback img {height:88%;width:auto;object-fit:contain;filter:drop-shadow(0 0 18px rgba(247,192,75,.45));}
+.orbi-ux11d-fallback img {height:88%;max-width:100%;min-height:0;width:auto;object-fit:contain;filter:drop-shadow(0 0 18px rgba(247,192,75,.45));}
 .orbi-ux11d-preview-marker {clip-path:inset(50%);width:1px;height:1px;overflow:hidden;padding:0;border:0;}

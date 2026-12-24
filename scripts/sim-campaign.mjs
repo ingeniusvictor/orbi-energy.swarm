@@ -401,6 +401,7 @@ try {
         plantActs: game.plantRef.current.acts,
         anomalies: window.__simLog.anomalies ?? 0,
         signals: game.signalRef?.current.given ?? 0,
+        circuit: game.circuitRef?.current.fired ?? 0,
         chains: game.thirdRef?.current.done ?? 0, chainKinds: game.thirdFoundRef?.current.size ?? 0,
         bossAttacks: log.bossAttacks, pact: log.pact,
         missions: log.missions, stops: log.stops,
@@ -418,6 +419,7 @@ try {
       `${summary.pact ? ` pact=-${summary.pact.veto}+${summary.pact.boost} used=${Object.keys(summary.bossAttacks ?? {})}` : ""}` +
       `${summary.anomalies ? ` anomalies=${summary.anomalies}` : ""}` +
       `${summary.signals ? ` signals=${summary.signals}` : ""}` +
+      `${summary.circuit ? ` circuit=${summary.circuit}` : ""}` +
       `${summary.chains ? ` chains=${summary.chains}/${summary.chainKinds}` : ""}` +
       `${summary.plantSeconds ? ` plant=${summary.plant}:${summary.plantSeconds}s/${summary.plantActs}` : ""}` +
       `${summary.bossLeftArena ? ` BOSS-LEFT-ARENA ${JSON.stringify(summary.bossLeftArena)}` : ""}` +

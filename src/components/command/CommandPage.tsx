@@ -163,7 +163,7 @@ const Manual: React.FC<{ language: Language }> = ({ language }) => {
     { art: <EnergyPortraitLarge />, name: es ? "Tú vuelas, ellos disparan" : "You fly, they shoot",
       text: es ? "El enjambre apunta solo. Lo tuyo es moverte, esquivar y ponerlo donde haga daño." : "The swarm aims by itself. Your job is to move, dodge and put it where it hurts." },
     { art: <FormationDiagram type={FormationType.CIRCLE} language={language} />, name: es ? "Cambia de formación" : "Change formation",
-      text: es ? "Una bloquea disparos, otra los devuelve, otra empuja. Si cambias justo antes del golpe, no te daña." : "One blocks shots, one returns them, one shoves. Switch right before a hit and it does not hurt you." },
+      text: es ? "Una bloquea disparos, otra los devuelve, otra empuja, y cada una conecta a tus ORBI de otra manera. Si cambias justo antes del golpe, no te daña." : "One blocks shots, one returns them, one shoves, and each wires your ORBI in its own way. Switch right before a hit and it does not hurt you." },
     { art: <span className="orbi-manual-cloud" aria-hidden="true" style={{ maskImage: asset("clouds"), WebkitMaskImage: asset("clouds") }} />, name: es ? "Mezcla energías" : "Mix energies",
       text: es ? "Dos energías sobre el mismo enemigo reaccionan y dejan una nebulosa. Crúzala con una tercera." : "Two energies on the same foe react and leave a nebula. Cross it with a third." },
     { art: <MissionPicture cell="star_on" />, name: es ? "Cumple la misión" : "Complete the mission",
