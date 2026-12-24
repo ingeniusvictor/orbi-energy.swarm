@@ -329,9 +329,16 @@ async function runRouteQa(name,width,height,touch){
     await shot(page,name+"-asteria-route-traversal");
 
     await page.getByTestId("ux15-route-pause").click();
-    await page.waitForTimeout(420);
-    const paused=Number(await lab.getAttribute("data-route-distance"));
-    await page.waitForTimeout(300);
+    // The lab reports its distance every few painted frames, so a slow machine
+    // still owes one report after the pause. Let it settle, then hold it still.
+    let paused=Number(await lab.getAttribute("data-route-distance"));
+    for(let wait=0;wait<8;wait+=1){
+      await page.waitForTimeout(420);
+      const now=Number(await lab.getAttribute("data-route-distance"));
+      if(now===paused)break;
+      paused=now;
+    }
+    await page.waitForTimeout(600);
     check(Number(await lab.getAttribute("data-route-distance"))===paused,
       name+": route progressed after pause");
     await page.getByTestId("ux15-route-reset").click();

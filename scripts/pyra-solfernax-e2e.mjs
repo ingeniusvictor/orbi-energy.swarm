@@ -64,6 +64,9 @@ async function run(name,width,height,touch){
    let last=null;
    for(let i=0;i<145;i++){
      await page.clock.runFor(200);
+     // ES-18C: the boss waits behind its pact; this proof is of the plain duel.
+     const plain=page.getByTestId("orbi-contract-none");
+     if(await plain.isVisible())await plain.click();
      const sample=await canvas.evaluate(el=>{
        const d=el.dataset;
        return {world:d.ux15World,live:d.ux15LiveCombat,

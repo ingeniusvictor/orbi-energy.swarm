@@ -63,6 +63,9 @@ async function run(name,width,height,mobile){
      "a LAB route is not the real Campaign");
    for(let tick=0;tick<520;tick++){
      await page.clock.runFor(500);
+     // ES-18C: the boss waits behind its pact; this proof is of the plain duel.
+     const plain=page.getByTestId("orbi-contract-none");
+     if(await plain.isVisible())await plain.click();
      // PYRA's own law: whoever stands still overheats until a Dash releases it.
      if(tick%9===8){
        const way=(final?.playerY??0)>400?"w":"s"; // never into the boss
