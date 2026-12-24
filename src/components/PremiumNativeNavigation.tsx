@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createDailyUniverse, dayKey, dayLabel, loadDailyRecord } from "../game/dailyUniverse";
 import { EnergyCodex } from "./EnergyCodex";
+import { CreatureLog } from "./CreatureLog";
 import { SkyLog } from "./SkyLog";
 import { PremiumMissionArtwork } from "./presentation/PremiumMissionArtwork";
 import { SCORE_ATTACK_DURATION_MS } from "../game/scoreAttackTimeboxProjection";
@@ -20,7 +21,7 @@ import type { MobileLaunchLayer, MobileLaunchSection, MobileLaunchTab } from "./
  * labels or buttons. All identity, translations, counters and actions are
  * accessible HTML. The same geometry is used for ES/EN.
  */
-interface Props {
+export interface LaunchNavigationProps {
   layer: MobileLaunchLayer;
   section: MobileLaunchSection;
   tab: MobileLaunchTab;
@@ -43,13 +44,13 @@ interface Props {
 }
 
 const pages = [
-  { key: "modes", Icon: Gamepad2, tab: "MAIN", section: "PLAY", es: "Modos de juego", en: "Game modes", esSub: "Campaña y desafíos", enSub: "Campaign and challenges", id: "orbi-mobile-menu-main-play" },
-  { key: "hangar", Icon: Cpu, tab: "MAIN", section: "HANGAR", es: "Hangar y registro", en: "Hangar & records", esSub: "Piloto y progreso", enSub: "Pilot and progress", id: "orbi-mobile-menu-main-hangar" },
-  { key: "tactics", Icon: Compass, tab: "HOW_TO", section: "PLAY", es: "Táctica", en: "Tactics", esSub: "Seis formaciones EVO8", enSub: "Six EVO8 formations", id: "orbi-mobile-menu-how_to-info" },
-  { key: "codex", Icon: BookOpen, tab: "CODEX", section: "PLAY", es: "Códice", en: "Codex", esSub: "Las energías ORBI", enSub: "The ORBI energies", id: "orbi-mobile-menu-codex-info" },
-  { key: "controls", Icon: Shield, tab: "CONTROLS", section: "PLAY", es: "Controles", en: "Controls", esSub: "Domina tu enjambre", enSub: "Master your swarm", id: "orbi-mobile-menu-controls-info" },
-  { key: "settings", Icon: Settings, tab: "SETTINGS", section: "PLAY", es: "Ajustes", en: "Settings", esSub: "Audio y rendimiento", enSub: "Audio and performance", id: "orbi-mobile-menu-settings-info" },
-  { key: "about", Icon: Info, tab: "ABOUT", section: "PLAY", es: "Acerca de", en: "About", esSub: "Universo ORBI", enSub: "The ORBI universe", id: "orbi-mobile-menu-about-info" },
+  { key: "modes", Icon: Gamepad2, tab: "MAIN", section: "PLAY", es: "Modos de juego", en: "Game modes", esSub: "Elige a dónde volar", enSub: "Choose where to fly", id: "orbi-mobile-menu-main-play" },
+  { key: "hangar", Icon: Cpu, tab: "MAIN", section: "HANGAR", es: "Hangar", en: "Hangar", esSub: "Tu historia y tus récords", enSub: "Your story and records", id: "orbi-mobile-menu-main-hangar" },
+  { key: "tactics", Icon: Compass, tab: "HOW_TO", section: "PLAY", es: "Táctica", en: "Tactics", esSub: "Seis formaciones y cómo se juega", enSub: "Six formations and how to play", id: "orbi-mobile-menu-how_to-info" },
+  { key: "codex", Icon: BookOpen, tab: "CODEX", section: "PLAY", es: "Códice", en: "Codex", esSub: "Energías, criaturas y hallazgos", enSub: "Energies, creatures and findings", id: "orbi-mobile-menu-codex-info" },
+  { key: "controls", Icon: Shield, tab: "CONTROLS", section: "PLAY", es: "Controles", en: "Controls", esSub: "Teclado, mouse y pantalla táctil", enSub: "Keyboard, mouse and touch", id: "orbi-mobile-menu-controls-info" },
+  { key: "settings", Icon: Settings, tab: "SETTINGS", section: "PLAY", es: "Ajustes", en: "Settings", esSub: "Sonido, imagen e idioma", enSub: "Sound, picture and language", id: "orbi-mobile-menu-settings-info" },
+  { key: "about", Icon: Info, tab: "ABOUT", section: "PLAY", es: "Acerca de", en: "About", esSub: "El universo de ENERGY", enSub: "The universe of ENERGY", id: "orbi-mobile-menu-about-info" },
 ] as const;
 
 const formations = [
@@ -62,17 +63,17 @@ const formations = [
 ] as const;
 
 const modes = [
-  { key: "campaign", Icon: Sparkles, es: "CAMPAÑA", en: "CAMPAIGN", descEs: "Explora sectores, recluta energías y protege a ENERGY de Blackout.", descEn: "Explore sectors, recruit energies and protect ENERGY against Blackout.", testId: "orbi-mobile-campaign", lock: false },
-  { key: "expedition", Icon: MapIcon, es: "EXPEDICIÓN", en: "EXPEDITION",
+  { key: "campaign", Icon: Sparkles, es: "Campaña", en: "Campaign", descEs: "Diez sectores, nueve energías y el Devorador Blackout al final.", descEn: "Ten sectors, nine energies and the Blackout Devourer at the end.", testId: "orbi-mobile-campaign", lock: false },
+  { key: "expedition", Icon: MapIcon, es: "Expedición", en: "Expedition",
     descEs: "Cinco paradas en un mapa que eliges tú. Trae la carga a casa o arriésgala por más.",
     descEn: "Five stops on a map you choose. Bring the cargo home or risk it for more.",
     testId: "orbi-mobile-expedition", lock: false },
-  { key: "score", Icon: Gauge, es: "SCORE ATTACK", en: "SCORE ATTACK", descEs: "Desafío contrarreloj: consigue la mejor puntuación.", descEn: "Race the clock and set a new high score.", testId: "orbi-mobile-score-attack", lock: false },
-  { key: "route", Icon: Compass, es: "TRAVESÍA DE MUNDOS", en: "WORLD TRAVERSAL",
+  { key: "score", Icon: Gauge, es: "Score Attack", en: "Score Attack", descEs: "Un minuto. Consigue la mejor puntuación que puedas.", descEn: "One minute. Get the best score you can.", testId: "orbi-mobile-score-attack", lock: false },
+  { key: "route", Icon: Compass, es: "Travesía de mundos", en: "World voyage",
     descEs: "Cada mundo tiene sus criaturas, su paisaje y su propio jefe.",
     descEn: "Each world has its own creatures, scenery and boss.",
     testId: "orbi-mobile-world-route", lock: false },
-  { key: "infinite", Icon: LockKeyhole, es: "INFINITE", en: "INFINITE", descEs: "Viaja sin fin por ASTERIA, FERRUM, PYRA y las Grietas. Se abre al vencer la campaña.", descEn: "Travel endlessly through ASTERIA, FERRUM, PYRA and the Rifts. Opens after the campaign.", testId: "orbi-mobile-infinite-locked", lock: true },
+  { key: "infinite", Icon: LockKeyhole, es: "Infinito", en: "Infinite", descEs: "Viaja sin fin por ASTERIA, FERRUM, PYRA y las Grietas. Se abre al vencer la campaña.", descEn: "Travel endlessly through ASTERIA, FERRUM, PYRA and the Rifts. Opens after the campaign.", testId: "orbi-mobile-infinite-locked", lock: true },
 ] as const;
 
 /** ES-14C: key art composed from the game's own renders (art/blender/keyart.py).
@@ -82,20 +83,20 @@ const MODE_ART = {
 } as const;
 const HUB_ART = {
   modes: "mode-campaign", hangar: "hub-hangar", tactics: "hub-tactics",
-  codex: "hub-codex", about: "hub-about",
+  codex: "hub-codex", controls: "hub-controls", settings: "hub-settings", about: "hub-about",
 } as const;
 const keyArt = (name: string) => `${import.meta.env.BASE_URL}assets/forged/menu/${name}.webp`;
 const worldArt = (world: "asteria" | "ferrum" | "pyra") =>
   ({ "--orbi-es14-world": `url('${keyArt(`world-${world}`)}')` }) as React.CSSProperties;
 
-export const PremiumNativeNavigation: React.FC<Props> = ({
+export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
   layer, section, tab, language, onLanguage, onEnter, onBack, onOpen,
   onPlay, onScoreAttack, onExpedition, onDaily, onWorldRoute, onFerrumRoute, onPyraRoute, nanoCredits = 0, purifiedEnergy = 0, hasInfiniteRecord, onInfinite,
 }) => {
   const es = language === "es";
   const today = createDailyUniverse(dayKey(new Date()));
   const bestToday = loadDailyRecord(today.key).best;
-  const [codexPage, setCodexPage] = useState<"ENERGIES" | "SKY">("ENERGIES");
+  const [codexPage, setCodexPage] = useState<"ENERGIES" | "CREATURES" | "SKY">("ENERGIES");
   const [selectedMode, setSelectedMode] = useState("campaign");
   const [selectedFormation, setSelectedFormation] = useState<FormationType>(FormationType.LINE);
   const cleanArt = "url('" + import.meta.env.BASE_URL + "ux09/orbi-command-world.svg')";
@@ -103,7 +104,6 @@ export const PremiumNativeNavigation: React.FC<Props> = ({
   // All interactive copy and controls stay native and identical in ES/EN.
   const cinematicPortrait = "url('" + import.meta.env.BASE_URL + "ux09/premium/welcome.webp')";
   const current = pages.find(item => item.tab === tab && item.section === section);
-  const nativeBackgroundStyle = { "--ux10c-clean-art": cleanArt, "--ux10c-hero-art": cinematicPortrait, "--orbi-ux09-world": cleanArt } as React.CSSProperties;
   const langPicker = (
     <div className="orbi-ux10c-language" role="group" aria-label={es ? "Idioma" : "Language"}>
       <Globe size={14} aria-hidden="true" />
@@ -121,6 +121,8 @@ export const PremiumNativeNavigation: React.FC<Props> = ({
   }, [isModes]);
   const isTactics = layer === "DETAIL" && tab === "HOW_TO" && section === "PLAY";
   const isCodex = layer === "DETAIL" && tab === "CODEX" && section === "PLAY";
+  const nativeBackgroundStyle = { "--ux10c-clean-art": cleanArt, "--ux10c-hero-art": cinematicPortrait, "--orbi-ux09-world": cleanArt,
+    "--orbi-es20-sky": `url('${import.meta.env.BASE_URL}assets/forged/${layer === "WELCOME" ? "space-deep-water" : isModes ? "space-quantum-nexus" : isTactics ? "space-deep-water" : isCodex ? "space-acid-swamp" : "space-cyber-void"}.webp')` } as React.CSSProperties;
   const isInfo = layer === "DETAIL" && !isModes && !isTactics && !isCodex;
   return (
     <section
@@ -158,7 +160,7 @@ export const PremiumNativeNavigation: React.FC<Props> = ({
               <div className="orbi-ux10c-brand-copy">
                 <span className="orbi-ux10c-overline">ORBI ECOSYSTEM // ENERGY-01</span>
                 <strong>ORBI <em>ENERGY SWARM</em></strong>
-                <h2>{es ? "CENTRO DE MANDO" : "COMMAND CENTER"}</h2>
+                <h2>{es ? "Centro de mando" : "Command center"}</h2>
               </div>
             </div>
             <div className="orbi-ux10c-header-actions">
@@ -198,14 +200,15 @@ export const PremiumNativeNavigation: React.FC<Props> = ({
         <div className={"orbi-ux10c-detail" + (isInfo ? " orbi-ux10c-detail--info" : "") + (isTactics ? " orbi-ux10c-detail--tactics" : "") + (isCodex ? " orbi-ux10c-detail--codex" : "")}>
           <header className="orbi-ux10c-detail-header">
             <div><span className="orbi-ux10c-overline">ORBI // {section === "HANGAR" ? "HANGAR" : "MISSION CONTROL"}</span>
-              <h2>{isModes ? (es ? "MODOS DE JUEGO" : "GAME MODES") :
-                isTactics ? (es ? "TÁCTICA Y FORMACIONES" : "TACTICS & FORMATIONS") :
+              <h2>{isModes ? (es ? "Modos de juego" : "Game modes") :
+                isTactics ? (es ? "Táctica" : "Tactics") :
                   (es ? current?.es : current?.en) || (es ? "CENTRO DE MANDO" : "COMMAND CENTER")}</h2>
             </div>
             <div className="orbi-ux10c-header-actions">
               {isCodex && (
                 <div className="orbi-es19-codex-tabs" role="group" aria-label={es ? "Páginas del códice" : "Codex pages"}>
                   <button type="button" aria-pressed={codexPage === "ENERGIES"} onClick={() => setCodexPage("ENERGIES")}>{es ? "Energías" : "Energies"}</button>
+                  <button type="button" data-testid="orbi-codex-creatures" aria-pressed={codexPage === "CREATURES"} onClick={() => setCodexPage("CREATURES")}>{es ? "Criaturas" : "Creatures"}</button>
                   <button type="button" data-testid="orbi-codex-sky" aria-pressed={codexPage === "SKY"} onClick={() => setCodexPage("SKY")}>{es ? "Bitácora" : "Logbook"}</button>
                 </div>
               )}
@@ -228,12 +231,11 @@ export const PremiumNativeNavigation: React.FC<Props> = ({
                     <span className="orbi-ux11f-mode-seal">{mode.key === "infinite" && hasInfiniteRecord
                       ? <InfinityIcon size={20} strokeWidth={1.8}/> : <mode.Icon size={20} strokeWidth={1.8}/>}</span>
                     <span className="orbi-ux11f-mode-progress">
-                      {mode.key === "campaign" ? "EVO8 · ORBI" :
-                        mode.key === "expedition" ? (es ? "UNOS 10 MIN" : "ABOUT 10 MIN") :
-                        mode.key === "score" ? `${SCORE_ATTACK_DURATION_MS / 1000}s · SCORE` :
-                        mode.key === "route" ? (es ? "3 MUNDOS · 3 JEFES" : "3 WORLDS · 3 BOSSES") :
-                        hasInfiniteRecord ? (es ? "ACCESO DIRECTO" : "DIRECT ACCESS") :
-                          (es ? "ACCESO CONDICIONAL" : "CONDITIONAL ACCESS")}
+                      {mode.key === "campaign" ? (es ? "10 sectores" : "10 sectors") :
+                        mode.key === "expedition" ? (es ? "Unos 10 min" : "About 10 min") :
+                        mode.key === "score" ? `${SCORE_ATTACK_DURATION_MS / 1000}s` :
+                        mode.key === "route" ? (es ? "3 mundos, 3 jefes" : "3 worlds, 3 bosses") :
+                        (es ? "Sin final" : "No end")}
                     </span>
                   </div>
                   <div className="orbi-ux10c-mode-body">
@@ -253,26 +255,26 @@ export const PremiumNativeNavigation: React.FC<Props> = ({
                     {mode.key === "infinite" && hasInfiniteRecord ? (
                       <button type="button" data-testid="orbi-infinite-start" className="orbi-ux10c-mode-start"
                         onClick={onInfinite} onFocus={() => setSelectedMode("infinite")}>
-                        <Play size={15} fill="currentColor" />{es ? "INICIAR" : "START"}<ChevronRight size={16}/>
+                        <Play size={15} fill="currentColor" />{es ? "Volar" : "Fly"}<ChevronRight size={16}/>
                       </button>
                     ) : mode.key === "expedition" ? (
                       <>
                         <button type="button" data-testid={mode.testId} className="orbi-ux10c-mode-start"
                           onClick={onExpedition} onFocus={() => setSelectedMode("expedition")}>
-                          <Play size={15} fill="currentColor" />{es ? "INICIAR" : "START"}<ChevronRight size={16}/>
+                          <Play size={15} fill="currentColor" />{es ? "Volar" : "Fly"}<ChevronRight size={16}/>
                         </button>
                         <button type="button" data-testid="orbi-mobile-daily" className="orbi-ux10c-mode-start orbi-es14-world orbi-es19-daily"
                           style={{ "--orbi-es14-world": `url('${keyArt("mode-infinite")}')` } as React.CSSProperties}
                           onClick={onDaily} onFocus={() => setSelectedMode("expedition")}>
                           <Play size={15} fill="currentColor" />
-                          <span className="orbi-es14-world-name"><b>{es ? "UNIVERSO DEL DÍA" : "TODAY'S UNIVERSE"}</b>
-                            <small>{bestToday > 0 ? `${es ? "TU MEJOR HOY" : "YOUR BEST TODAY"}: ${bestToday.toLocaleString(language)}`
+                          <span className="orbi-es14-world-name"><b>{es ? "Universo del día" : "Today's universe"}</b>
+                            <small>{bestToday > 0 ? `${es ? "Tu mejor hoy" : "Your best today"}: ${bestToday.toLocaleString(language)}`
                               : `${dayLabel(today.key, language)} · ${today.name[language]}`}</small></span>
                           <ChevronRight size={16}/>
                         </button>
                       </>
                     ) : mode.lock ? (
-                      <div className="orbi-ux10c-mode-locked" data-testid="orbi-mobile-infinite-locked" aria-disabled="true"><LockKeyhole size={15}/>{hasInfiniteRecord ? (es ? "DESDE CAMPAÑA" : "FROM CAMPAIGN") : (es ? "BLOQUEADO" : "LOCKED")}</div>
+                      <div className="orbi-ux10c-mode-locked" data-testid="orbi-mobile-infinite-locked" aria-disabled="true"><LockKeyhole size={15}/>{es ? "Vence al Devorador" : "Beat the Devourer"}</div>
                     ) : (
                       <>
                         <button type="button" data-testid={mode.testId}
@@ -280,17 +282,17 @@ export const PremiumNativeNavigation: React.FC<Props> = ({
                           style={mode.key === "route" ? worldArt("asteria") : undefined}
                           onClick={mode.key === "campaign" ? onPlay : mode.key === "route" ? onWorldRoute : onScoreAttack}
                           onFocus={() => setSelectedMode(mode.key)}><Play size={15} fill="currentColor" />{mode.key === "route"
-                            ? <span className="orbi-es14-world-name"><b>ASTERIA</b><small>{es ? "UMBRAL ORBITAL" : "ORBITAL THRESHOLD"}</small></span>
-                            : es ? "INICIAR" : "START"}<ChevronRight size={16}/></button>
+                            ? <span className="orbi-es14-world-name"><b>ASTERIA</b><small>{es ? "Umbral Orbital" : "Orbital Threshold"}</small></span>
+                            : es ? "Volar" : "Fly"}<ChevronRight size={16}/></button>
                         {mode.key === "route" && (
                           <>
                             <button type="button" data-testid="orbi-mobile-ferrum-world"
                               className="orbi-ux10c-mode-start orbi-es14-world" style={worldArt("ferrum")} onClick={onFerrumRoute}>
-                              <Play size={15} fill="currentColor"/><span className="orbi-es14-world-name"><b>FERRUM</b><small>{es ? "CIUDAD MECÁNICA" : "MECHANICAL CITY"}</small></span><ChevronRight size={16}/>
+                              <Play size={15} fill="currentColor"/><span className="orbi-es14-world-name"><b>FERRUM</b><small>{es ? "Ciudad Mecánica" : "Mechanical City"}</small></span><ChevronRight size={16}/>
                             </button>
                             <button type="button" data-testid="orbi-mobile-pyra-world"
                               className="orbi-ux10c-mode-start orbi-es14-world" style={worldArt("pyra")} onClick={onPyraRoute}>
-                              <Play size={15} fill="currentColor"/><span className="orbi-es14-world-name"><b>PYRA</b><small>{es ? "NÚCLEO MAGMÁTICO" : "MAGMA CORE"}</small></span><ChevronRight size={16}/>
+                              <Play size={15} fill="currentColor"/><span className="orbi-es14-world-name"><b>PYRA</b><small>{es ? "Núcleo Magmático" : "Magma Core"}</small></span><ChevronRight size={16}/>
                             </button>
                           </>
                         )}
@@ -303,10 +305,6 @@ export const PremiumNativeNavigation: React.FC<Props> = ({
           )}
           {isTactics && (
             <div className="orbi-ux10c-tactics">
-              <p className="orbi-ux11b-tactics-intro">
-                {es ? "Selecciona una formación para consultar su geometría y sus ventajas reales. Durante la partida: teclas 1–6 o selector táctil."
-                    : "Select a formation to inspect its geometry and verified benefits. In battle: keys 1–6 or the touch selector."}
-              </p>
               <div className="orbi-ux10c-formation-grid" role="group"
                 aria-label={es ? "Seis formaciones tácticas" : "Six tactical formations"}>
                 {formations.map((f, index) => {
@@ -318,9 +316,7 @@ export const PremiumNativeNavigation: React.FC<Props> = ({
                       onClick={() => setSelectedFormation(type)}>
                       <div className="orbi-ux11b-card-art"><FormationDiagram type={type} language={language} /></div>
                       <div className="orbi-ux11b-card-copy">
-                        <span>{f.key} / 06</span>
-                        <strong>{es ? f.es : f.en}</strong>
-                        <small>{brief.shape}</small>
+                        <strong>{es ? f.es : f.en} <kbd aria-hidden="true">{index + 1}</kbd></strong>
                         <em>{brief.effect}</em>
                       </div>
                     </button>
@@ -333,10 +329,11 @@ export const PremiumNativeNavigation: React.FC<Props> = ({
                 <small>{getFormationBrief(selectedFormation, language).tradeoff}</small>
               </aside>
               <button type="button" className="orbi-ux10c-manual" data-testid="orbi-ux09b-formation-manual"
-                onClick={() => onOpen("HOW_TO", "HANGAR")}><Radio size={17}/>{es ? "ABRIR MANUAL TÁCTICO" : "OPEN TACTICAL MANUAL"}<ChevronRight size={17}/></button>
+                onClick={() => onOpen("HOW_TO", "HANGAR")}><Radio size={17}/>{es ? "Cómo se juega" : "How to play"}<ChevronRight size={17}/></button>
             </div>
           )}
           {isCodex && codexPage === "SKY" && <SkyLog language={language} />}
+          {isCodex && codexPage === "CREATURES" && <CreatureLog language={language} />}
           {isCodex && codexPage === "ENERGIES" && <EnergyCodex language={language} onOpenLegacy={() => onOpen("CODEX", "HANGAR")} />}
           {isInfo && (
             <p className="orbi-ux10c-info-hint">{es ? "DATOS Y CONFIGURACIÓN DEL PILOTO" : "PILOT DATA & CONFIGURATION"}</p>

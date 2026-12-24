@@ -3,7 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 test("UX06 three-layer startup keeps campaign/score and legacy desktop controls",()=>{
- const s=read("src/components/StartScreen.tsx"),hub=read("src/components/MobileLaunchNavigation.tsx"),css=read("src/styles/index.css");
+ const s=read("src/components/StartScreen.tsx"),hub=read("src/components/PremiumNativeNavigation.tsx"),css=read("src/styles/index.css");
  assert.match(s,/data-mobile-layer=\{mobileLayer\}/);
  assert.match(s,/onPlay=\{\(\) => \{ playClickSound\(\); onStartGame\(\); \}\}/);
  assert.match(s,/onScoreAttack=\{\(\) => \{ playClickSound\(\); onStartScoreAttack\(\); \}\}/);

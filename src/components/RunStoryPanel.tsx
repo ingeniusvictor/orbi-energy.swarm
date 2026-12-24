@@ -3,12 +3,17 @@ import { Share2, Ghost } from "lucide-react";
 import { playClickSound } from "../game/audio";
 import { composeShareText, renderShareCard, SHARE_URL, type ShareRun } from "../game/shareCard";
 import { FINDINGS, loadLogbook, LOGBOOK, nextStar, type Finding } from "../game/logbook";
+import { CREATURES } from "../game/bestiary";
+import type { EnemyType } from "../game/types";
+import { FoePortrait } from "./command/FoePortrait";
 import { shareImage, type ShareOutcome } from "../game/shareImage";
 
 interface RunStoryPanelProps {
   run: ShareRun;
   /** ES-19F: stars this run lit for the first time. */
   findings?: readonly Finding[];
+  /** ES-20D: creatures met for the first time. */
+  creatures?: readonly EnemyType[];
   /** ES-19E: how this run stands among today's own. */
   daily?: { best: number; tries: number; improved: boolean } | null;
   /** Sector where the defeated swarm will come back, if it does. */
@@ -27,7 +32,7 @@ const OUTCOME_TEXT: Record<ShareOutcome, Record<"es" | "en", string>> = {
 };
 
 /** What is worth telling about the run: its picture, and the echo it leaves. */
-export const RunStoryPanel: React.FC<RunStoryPanelProps> = ({ run, findings = [], daily = null, echoSector, language }) => {
+export const RunStoryPanel: React.FC<RunStoryPanelProps> = ({ run, findings = [], creatures = [], daily = null, echoSector, language }) => {
   const cardRef = useRef<HTMLCanvasElement | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<ShareOutcome | null>(null);
@@ -50,10 +55,32 @@ export const RunStoryPanel: React.FC<RunStoryPanelProps> = ({ run, findings = []
   }, [run, language]);
 
   return (
-    <div data-run-story="true" className="space-y-2">
+    <div data-run-story="true" className="orbi-story">
+      {preview && (
+        <figure>
+          <img
+            src={preview} width={1200} height={630}
+            alt={es
+              ? `Tu enjambre al terminar en el sector ${run.sector}`
+              : `Your swarm at the end of sector ${run.sector}`}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              playClickSound();
+              const canvas = cardRef.current;
+              if (canvas) void shareImage(canvas, composeShareText(run, language), SHARE_URL).then(setOutcome);
+            }}
+          >
+            <Share2 size={18} aria-hidden="true" />
+            {es ? "Compartir mi enjambre" : "Share my swarm"}
+          </button>
+          {outcome && OUTCOME_TEXT[outcome][language] && <p role="status">{OUTCOME_TEXT[outcome][language]}</p>}
+        </figure>
+      )}
       {run.daily && daily && (
-        <p data-testid="orbi-daily-result" className="px-1 text-center text-sm leading-relaxed text-slate-200">
-          <strong className="block text-base text-amber-200">{run.daily.name[language]}</strong>
+        <p data-testid="orbi-daily-result">
+          <strong>{run.daily.name[language]}</strong>
           {es
             ? `${daily.improved ? "Tu mejor puntaje de hoy" : `Tu mejor de hoy: ${daily.best.toLocaleString("es-CL")}`} · intento ${daily.tries}. Mañana habrá otro universo.`
             : `${daily.improved ? "Your best score today" : `Your best today: ${daily.best.toLocaleString("en-US")}`} · try ${daily.tries}. Tomorrow brings another universe.`}
@@ -72,40 +99,22 @@ export const RunStoryPanel: React.FC<RunStoryPanelProps> = ({ run, findings = []
           {clue && <p>{es ? "Próxima pista: " : "Next hint: "}{clue.hint[language]}.</p>}
         </section>
       )}
-      {echoSector !== null && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-fuchsia-500/30 bg-fuchsia-950/20 p-3 text-left">
-          <Ghost size={18} className="mt-0.5 shrink-0 text-fuchsia-300" aria-hidden="true" />
-          <p className="text-xs leading-relaxed text-slate-200">
-            {es
-              ? `Este enjambre no se fue. En tu próxima partida te espera corrompido cerca del sector ${echoSector}. Si lo vences, su mejor ORBI vuelve contigo.`
-              : `This swarm is not gone. In your next run it waits, corrupted, near sector ${echoSector}. Beat it and its best ORBI comes home with you.`}
-          </p>
-        </div>
+      {creatures.length > 0 && (
+        <section className="orbi-run-creatures" data-testid="orbi-run-creatures">
+          <h4>{es ? (creatures.length === 1 ? "Conociste una criatura" : `Conociste ${creatures.length} criaturas`)
+            : (creatures.length === 1 ? "You met a creature" : `You met ${creatures.length} creatures`)}</h4>
+          <ul>{creatures.slice(0, 5).map((type) => (
+            <li key={type}><FoePortrait type={type} /><span>{CREATURES.find((one) => one.type === type)?.name[language]}</span></li>
+          ))}</ul>
+        </section>
       )}
-      {preview && (
-        <div className="overflow-hidden rounded-xl border border-slate-700/70 bg-slate-950/60">
-          <img
-            src={preview} width={1200} height={630} className="block h-auto w-full"
-            alt={es
-              ? `Tu enjambre al terminar en el sector ${run.sector}`
-              : `Your swarm at the end of sector ${run.sector}`}
-          />
-          <button
-            type="button"
-            onClick={() => {
-              playClickSound();
-              const canvas = cardRef.current;
-              if (canvas) void shareImage(canvas, composeShareText(run, language), SHARE_URL).then(setOutcome);
-            }}
-            className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 bg-cyan-600/20 px-3 py-2.5 text-xs font-bold text-cyan-200 transition hover:bg-cyan-600/35"
-          >
-            <Share2 size={15} aria-hidden="true" />
-            {es ? "Compartir mi enjambre" : "Share my swarm"}
-          </button>
-          {outcome && OUTCOME_TEXT[outcome][language] && (
-            <p role="status" className="px-3 pb-2.5 text-xs text-slate-300">{OUTCOME_TEXT[outcome][language]}</p>
-          )}
-        </div>
+      {echoSector !== null && (
+        <p className="orbi-story-echo">
+          <Ghost size={22} aria-hidden="true" />
+          <span>{es
+            ? `Este enjambre no se fue. En tu próxima partida te espera corrompido cerca del sector ${echoSector}. Si lo vences, su mejor ORBI vuelve contigo.`
+            : `This swarm is not gone. In your next run it waits, corrupted, near sector ${echoSector}. Beat it and its best ORBI comes home with you.`}</span>
+        </p>
       )}
     </div>
   );

@@ -34,9 +34,9 @@ const TOUCH: readonly Group[] = [
     { keys: ["TAP"], name: say("Señal", "Signal"), about: say("Toca un lugar del espacio y tus ORBI van para allá", "Tap a spot in space and your ORBI go there") },
   ] },
   { title: say("Pulgar derecho", "Right thumb"), actions: [
-    { keys: ["DASH"], name: say("Dash", "Dash"), about: say("Un impulso que empuja lo que toca", "A burst that shoves whatever it touches") },
-    { keys: ["Q"], name: say("Convergencia", "Convergence"), about: say("Todo el enjambre en un solo ataque", "The whole swarm in a single attack") },
-    { keys: ["OD"], name: say("Overdrive", "Overdrive"), about: say("Más daño por unos segundos, cuando está listo", "More damage for a few seconds, once it is ready") },
+    { keys: ["ARROWS"], name: say("Dash", "Dash"), about: say("Un impulso que empuja lo que toca", "A burst that shoves whatever it touches") },
+    { keys: ["ORBIT"], name: say("Convergencia", "Convergence"), about: say("Todo el enjambre en un solo ataque", "The whole swarm in a single attack") },
+    { keys: ["BOLT"], name: say("Overdrive", "Overdrive"), about: say("Más daño por unos segundos, cuando está listo", "More damage for a few seconds, once it is ready") },
   ] },
   { title: say("Cuando aparecen", "When they show up"), actions: [
     { keys: ["SWIPE"], name: say("Formaciones", "Formations"), about: say("Cámbialas en el carrusel, sin soltar el movimiento", "Change them in the carousel while you keep moving") },
@@ -49,6 +49,9 @@ const DRAWN: Readonly<Record<string, React.ReactNode>> = {
   STICK: <><circle cx="24" cy="24" r="19" /><circle cx="30" cy="19" r="8" className="solid" /><path d="M36 11 l4 -4" /></>,
   TAP: <><circle cx="24" cy="24" r="6" className="solid" /><circle cx="24" cy="24" r="12" /><circle cx="24" cy="24" r="19" className="faint" /></>,
   SWIPE: <><path d="M8 30 H40 M14 23 L7 30 L14 37 M34 23 L41 30 L34 37" /><circle cx="24" cy="13" r="5" className="solid" /></>,
+  ARROWS: <><circle cx="24" cy="24" r="19" /><path d="M16 15 L25 24 L16 33 M25 15 L34 24 L25 33" /></>,
+  ORBIT: <><circle cx="24" cy="24" r="19" /><circle cx="24" cy="24" r="5" className="solid" /><path d="M13 27 a11.5 11.5 0 0 1 17 -13 M35 21 a11.5 11.5 0 0 1 -17 13" /></>,
+  BOLT: <><circle cx="24" cy="24" r="19" /><path d="M26 11 L15 27 H23 L21 37 L33 20 H25 Z" className="solid" /></>,
   LENS: <><circle cx="24" cy="24" r="18" /><path d="M24 24 V13 M24 24 L32 28" /></>,
 };
 

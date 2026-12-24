@@ -56,8 +56,8 @@ export const SkyLog: React.FC<{ language: Language }> = ({ language }) => {
 
   return (
     <section className="orbi-sky" data-testid="orbi-sky-log" aria-label={es ? "Bitácora de hallazgos" : "Logbook of findings"}
-      style={{ "--sky": sky.color,
-        backgroundImage: `url('${import.meta.env.BASE_URL}assets/forged/space-deep-water.webp')` } as React.CSSProperties}>
+      style={{ "--sky": sky.color } as React.CSSProperties}>
+      <div className="orbi-show-sky" aria-hidden="true" style={{ backgroundImage: `url('${import.meta.env.BASE_URL}assets/forged/space-deep-water.webp')` }} />
       <nav className="orbi-sky-tabs" aria-label={es ? "Constelaciones" : "Constellations"}>
         {LOGBOOK.map((item) => (
           <button key={item.id} type="button" aria-pressed={item.id === skyId}

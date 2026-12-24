@@ -24,9 +24,7 @@ test("UX11-B controls stay native, bilingual, with artwork separated from text",
   assert.match(native, /aria-pressed=\{selectedFormation === type\}/);
   assert.match(native, /getFormationBrief\(selectedFormation, language\)/);
   assert.match(native, /onOpen\("HOW_TO", "HANGAR"\)/);
-  assert.match(game, /onClick=\{\(\) => triggerFormationChange\(f\.type\)\}/);
-  assert.match(game, /onClick=\{\(\) => changeMinimapMode\(m\)\}/);
-  assert.match(game, /onClick=\{\(\) => changeQualityPreset\(q\)\}/);
+  assert.match(game, /<BattleTactics[^>]*onFormation=\{triggerFormationChange\}/);
   assert.match(game, /mobilePanel === "tactica"/);
 });
 

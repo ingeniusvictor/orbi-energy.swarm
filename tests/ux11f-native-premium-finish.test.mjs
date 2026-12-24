@@ -27,8 +27,8 @@ test("UX11-F artwork gives ENERGY gold and FOTON a separate green solar panel",(
   assert.match(art,/fill="#4fe798"/);
   assert.match(art,/stroke="#a3ffab"/);
   assert.match(art,/scene==="codex"/);
-  assert.match(codex,/id==="FOTON"/);
-  assert.match(codex,/ORBI_PROTAGONIST_ID\} ≠ FOTON/);
+  assert.match(codex,/id === "FOTON"/);
+  assert.match(codex,/\{ORBI_PROTAGONIST_ID\} es quien vuela\. FOTON es uno de sus ORBI/);
 });
 
 test("UX11-F native Command Center and modes preserve all real callbacks, localization and gated modes",()=>{
@@ -66,7 +66,6 @@ test("UX11-F premium finish scopes out WELCOME, preserves short landscape and re
   assert.match(css,/data-layer="DETAIL"/);
   assert.match(css,/\.orbi-ux11f-scene/);
   assert.match(css,/\.orbi-ux11b-card-art/);
-  assert.match(css,/\.orbi-ux11c-art/);
   assert.match(css,/\.orbi-ux11d-energy-preview/);
   assert.match(css,/@media \(orientation:landscape\) and \(max-height:520px\)/);
   assert.match(css,/@media \(prefers-reduced-motion:reduce\)/);

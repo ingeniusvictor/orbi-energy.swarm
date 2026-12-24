@@ -105,7 +105,7 @@ test("FERRUM-01: World Route executes native ORBI, projectiles and two distinct 
  const landscape=readFileSync(new URL("../../src/components/PremiumNativeNavigation.tsx",import.meta.url),"utf8");
  assert.match(start,/data-ferrum-world-start-cta/);
  assert.match(start,/onStartFerrumRoute\(\)/);
- assert.match(mobile,/data-testid="orbi-mobile-ferrum-world"/);
+ assert.match(mobile,/<PremiumNativeNavigation \{\.\.\.props\}/);
  assert.match(landscape,/data-testid="orbi-mobile-ferrum-world"/);
  assert.match(game,/const ferrumFoe=resolveFerrumFoe/);
  assert.match(game,/const ferrumSpawn=ferrumFoe/);

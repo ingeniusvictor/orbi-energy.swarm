@@ -57,7 +57,7 @@ async function run(width,height,mobile,deviceScaleFactor=1){
    ensure(evidence.banner.bottom<height*.55,name+": banner blocks center");
    ensure((await metrics(page,".orbi-wave-intro")).pointerEvents==="none",
     name+": notification intercepts input");
-   ensure(evidence.bannerText.includes("SECTOR"),name+": lost sector label");
+   ensure(evidence.bannerText.includes("Sector"),name+": lost sector label");
    evidence.sectorLabel=await metrics(page,".orbi-wave-intro-card > span");
    ensure(evidence.sectorLabel.y>=evidence.banner.y &&
       evidence.sectorLabel.bottom<=evidence.banner.bottom,

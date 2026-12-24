@@ -14,6 +14,10 @@ const companion = readFileSync(
   new URL("../src/components/CompanionPanel.tsx", import.meta.url),
   "utf8",
 );
+const tactics = readFileSync(
+  new URL("../src/components/command/BattleTactics.tsx", import.meta.url),
+  "utf8",
+);
 const halo = readFileSync(
   new URL("../src/game/fotonDysonHalo.ts", import.meta.url),
   "utf8",
@@ -37,10 +41,10 @@ test("formation cooldown decays on the existing frame delta instead of locking f
 });
 
 test("desktop formation controls explicitly advertise and expose interactivity", () => {
-  assert.match(game, /FORMACIONES · CLIC \/ TECLAS 1–6/);
-  assert.match(game, /type="button"[\s\S]{0,180}?aria-pressed=\{isSel\}/);
-  assert.match(game, /onClick=\{\(\) => triggerFormationChange\(f\.type\)\}/);
-  assert.match(game, /isSel \? \(language === "es" \? "ACTIVA" : "ACTIVE"\) : f\.type/);
+  // ES-20B: they live in the Tactics panel, each with its key.
+  assert.match(tactics, /type="button" aria-pressed=\{active === type\} onClick=\{\(\) => onFormation\(type\)\}/);
+  assert.match(tactics, /<kbd>\{index \+ 1\}<\/kbd>/);
+  assert.match(game, /<BattleTactics language=\{language\} active=\{activeFormation\} onFormation=\{triggerFormationChange\}/);
 });
 
 test("swarm roster uses one scroll surface and a taller responsive cockpit panel", () => {

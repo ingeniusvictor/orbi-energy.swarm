@@ -500,25 +500,6 @@
     display:flex;flex-direction:column;gap:3px!important;
     background:rgba(2,8,22,.83)!important;
   }
-  .orbi-wave-intro-card > span {font-size:8px!important;letter-spacing:.12em!important;}
-  .orbi-wave-intro-card h2 {
-    font-size:clamp(12px,2.3vw,19px)!important;line-height:1.1!important;
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  }
-  .orbi-wave-intro-card p {margin:0;}
-  .orbi-wave-intro-card h2 + p {display:none;}
-  .orbi-wave-intro-card > div:nth-child(3) {gap:6px!important;padding:0!important;}
-  .orbi-wave-intro-card > div:nth-child(3) span {font-size:8px!important;}
-  .orbi-wave-intro-advice {
-    padding:3px 6px!important;display:flex;align-items:center;
-    justify-content:center;gap:6px!important;min-height:18px;
-    font-size:9px!important;border-color:rgba(251,191,36,.12)!important;
-  }
-  .orbi-wave-intro-advice > span:first-child,
-  .orbi-wave-intro-advice > p {display:none!important;}
-  .orbi-wave-intro-advice > div {padding:0!important;}
-  .orbi-wave-intro-advice > div span {font-size:9px!important;}
-
   /* Upgrades remain modal because selection is required, but cards no longer
      cover the entire viewport. Horizontal swipe reveals every original option. */
   .orbi-upgrade-selector {
@@ -599,55 +580,6 @@
   backdrop-filter: blur(5px) !important;
   text-align: center;
 }
-.orbi-game-root[data-immersive-landscape="true"][data-web-immersive="false"] .orbi-wave-intro-card > * {
-  margin: 0 !important; /* Tailwind space-y-* used to clip the sector label. */
-  flex-shrink: 0;
-}
-.orbi-game-root[data-immersive-landscape="true"][data-web-immersive="false"] .orbi-wave-intro-card > span {
-  display: block !important;
-  font-size: 8px !important;
-  line-height: 1.05 !important;
-  letter-spacing: .12em !important;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.orbi-game-root[data-immersive-landscape="true"][data-web-immersive="false"] .orbi-wave-intro-card > div:nth-child(2) {
-  margin: 0 !important;
-}
-.orbi-game-root[data-immersive-landscape="true"][data-web-immersive="false"] .orbi-wave-intro-card h2 {
-  margin: 0 !important;
-  font-size: clamp(12px, 1.6vw, 16px) !important;
-  line-height: 1.05 !important;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.orbi-game-root[data-immersive-landscape="true"][data-web-immersive="false"] .orbi-wave-intro-card h2 + p {
-  display: none !important;
-}
-.orbi-game-root[data-immersive-landscape="true"][data-web-immersive="false"] .orbi-wave-intro-card > div:nth-child(3) {
-  display: flex !important;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 7px !important;
-  padding: 0 !important;
-}
-.orbi-game-root[data-immersive-landscape="true"][data-web-immersive="false"] .orbi-wave-intro-card > div:nth-child(3) > div {
-  flex-direction: row;
-  gap: 5px;
-  align-items: center;
-}
-.orbi-game-root[data-immersive-landscape="true"][data-web-immersive="false"] .orbi-wave-intro-card > div:nth-child(3) span {
-  font-size: 8px !important;
-  line-height: 1 !important;
-  margin: 0 !important;
-}
-.orbi-game-root[data-immersive-landscape="true"][data-web-immersive="false"] .orbi-wave-intro-advice {
-  display: none !important; /* Longer intel belongs in tactical details. */
-}
-
 /* Reapply compact upgrade selector by actual touch cockpit, even for phones
    whose Android WebView reports a landscape height greater than 600px. */
 .orbi-game-root[data-immersive-landscape="true"][data-web-immersive="false"] .orbi-upgrade-selector {

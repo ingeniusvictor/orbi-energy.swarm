@@ -7,22 +7,10 @@ const resultScreen = readFileSync(
   "utf8",
 );
 
-test("result screen distinguishes persistent progression from run-only build state", () => {
-  assert.match(resultScreen, /ARCHIVO DE PROGRESO/);
-  assert.match(resultScreen, /PROGRESSION ARCHIVE/);
-  assert.match(resultScreen, /SE CONSERVA/);
-  assert.match(resultScreen, /PERSISTENT/);
-  assert.match(resultScreen, /SE REINICIA/);
-  assert.match(resultScreen, /RUN-ONLY/);
-});
-
-test("persistence summary names saved credits, records and boss data", () => {
-  assert.match(resultScreen, /Nano Credits/);
-  assert.match(resultScreen, /récords/);
-  assert.match(resultScreen, /boss data/);
-});
-
-test("run-only summary makes tactical upgrade reset explicit", () => {
-  assert.match(resultScreen, /mejoras tácticas de intermisión/);
-  assert.match(resultScreen, /Intermission tactical upgrades/);
+// ES-20B: the same promise, said once and in plain words.
+test("the result says what is kept and what stays in the run, in both languages", () => {
+  assert.match(resultScreen, /Se conservan tus créditos, récords, Bitácora y lo que sabes de cada jefe/);
+  assert.match(resultScreen, /Your credits, records, Logbook and boss knowledge are kept/);
+  assert.match(resultScreen, /Las mejoras y los ORBI de esta partida se quedan aquí/);
+  assert.match(resultScreen, /The upgrades and ORBI of this run stay here/);
 });

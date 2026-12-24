@@ -524,14 +524,14 @@ export const es: TranslationSchema = {
     discoveredAttacks: "ATAQUES DESCUBIERTOS",
     counterLabel: "Consejo táctico:",
     phaseNames: {
-      1: "FASE 1: INGRESO DEL DEVORADOR",
-      2: "FASE 2: MOTOR DE COLAPSO",
-      3: "FASE 3: CORONA DE SINGULARIDAD"
+      1: "Fase 1: la llegada",
+      2: "Fase 2: el motor de colapso",
+      3: "Fase 3: la corona de singularidad"
     },
     phaseDescs: {
-      1: "El Devorador entra en el centro de la cuadrícula, barriendo el espacio con su Rayo Devorador y lanzando fragmentos.",
-      2: "Entra en un estado invulnerable protegido por Nodos de Escudo orbitales. El núcleo queda expuesto una vez destruidos.",
-      3: "Estado final altamente caótico. Lanza líneas de eclipse giratorias, pozos de gravedad y embestidas rápidas al núcleo."
+      1: "Entra en el centro del sector, barre el espacio con su rayo y lanza fragmentos.",
+      2: "No se le puede dañar mientras giren sus nodos de escudo. Destrúyelos y el núcleo queda expuesto.",
+      3: "Todo a la vez: líneas de eclipse que giran, pozos de gravedad y embestidas."
     }
   }
 };

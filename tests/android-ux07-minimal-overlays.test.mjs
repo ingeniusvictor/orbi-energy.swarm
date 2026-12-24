@@ -18,8 +18,9 @@ test("UX07 mobile banner uses actual runtime immersive input gate, not 600px vie
  assert.match(ux07,/pointer-events:\s*none !important/);
  assert.match(ux07,/background:\s*transparent !important/);
  assert.match(game,/waveIntroText\.title/);
- assert.match(game,/waveIntroText\.level/);
- assert.match(game,/waveIntroText\.formation/);
+ // ES-20B: a title and one line of advice, not a form.
+ assert.match(game,/waveIntroText\.advice/);
+ assert.doesNotMatch(game,/waveIntroText\.(level|formation)/);
 });
 test("UX07 enemy-intel remains pausing and acknowledgement-owned while card is bounded",()=>{
  for(const marker of ["orbi-threat-intel-overlay","orbi-threat-intel-dialog","orbi-threat-intel-details","orbi-threat-intel-continue"]) {

@@ -1,6 +1,6 @@
 import React from "react";
 import { EnergyStatus3D } from "./presentation/EnergyPortrait";
-import { Shield, Award, Users, Volume2, VolumeX, Pause, Play, Zap, Music2, Maximize2, Minimize2, Target, Package, X, Coins, Radar, Activity, ChevronsRight } from "lucide-react";
+import { Shield, Award, Users, Volume2, VolumeX, Pause, Play, Zap, Music2, Maximize2, Minimize2, Target, Package, X, Orbit, ChevronsRight } from "lucide-react";
 import { useGameTranslation, formatNumber } from "../i18n";
 import { getCampaignObjective } from "../game/campaignGuide";
 import type { ResonanceTier } from "../game/combatResonance";
@@ -222,28 +222,32 @@ export const GameHud: React.FC<GameHudProps> = ({
               <span data-shield-band={shieldThreat.band} style={shieldFillStyle} />
             </div>
             <span style={{ color: shieldThreat.text }}>{Math.round(shieldPercent)}%</span>
-            <strong>{isWaveBreak ? `PREP ${waveBreakTimeLeft}s` : `W${currentWave}`}</strong>
+            <strong>{isWaveBreak ? `${language === "es" ? "Empieza en" : "Starts in"} ${waveBreakTimeLeft}s` : scoreAttackActive ? "Score Attack" : `Sector ${currentWave}`}</strong>
           </div>
           <div className="orbi-immersive-actions">
-            <button type="button" className="orbi-immersive-action orbi-overdrive-action"
+            <button type="button" className="orbi-immersive-action orbi-skill orbi-overdrive-action"
+              style={{ "--ready": combatOverdriveCanActivate || combatOverdriveActive ? "100%" : `${Math.max(0, Math.min(100, combatResonance))}%`, "--tone": "#ff9d5c" } as React.CSSProperties}
               data-testid="orbi-overdrive-action"
               onClick={onActivateOverdrive} disabled={!combatOverdriveActionEnabled}
               aria-label={overdriveAriaLabel} title={overdriveAriaLabel}>
               <Zap size={16} aria-hidden="true" />
-              <span className="orbi-overdrive-label" aria-hidden="true">OD</span>
+              <span aria-hidden="true">Overdrive</span><kbd aria-hidden="true">O</kbd>
             </button>
-            <button type="button" className="orbi-immersive-action orbi-dash-action"
+            <button type="button" className="orbi-immersive-action orbi-skill orbi-dash-action"
+              style={{ "--ready": dashCanActivate ? "100%" : `${Math.max(0, 100 - dashCooldownRemainingMs / 180)}%`, "--tone": "#67e8f9" } as React.CSSProperties}
               data-testid="orbi-dash-action"
               onClick={onActivateDash} disabled={!dashCanActivate}
               aria-label={dashAriaLabel} title={dashAriaLabel}>
               <ChevronsRight size={18} aria-hidden="true" />
-              <span aria-hidden="true">DASH</span>
+              <span aria-hidden="true">Dash</span><kbd aria-hidden="true">E</kbd>
             </button>
-            <button type="button" className="orbi-immersive-action orbi-convergence-action"
+            <button type="button" className="orbi-immersive-action orbi-skill orbi-convergence-action"
+              style={{ "--ready": convergence.canActivate ? "100%" : "0%", "--tone": "#a5b4fc" } as React.CSSProperties}
               data-testid="orbi-convergence-action"
               onClick={onActivateConvergence} disabled={!convergence.canActivate}
               aria-label={convergenceAria} title={convergenceAria}>
-              <Zap size={16} aria-hidden="true" /><span aria-hidden="true">Q</span>
+              <Orbit size={17} aria-hidden="true" />
+              <span aria-hidden="true">{language === "es" ? "Convergencia" : "Convergence"}</span><kbd aria-hidden="true">Q</kbd>
             </button>
             <button type="button" className="orbi-immersive-action orbi-immersive-music"
               data-testid="orbi-immersive-music-toggle"
@@ -285,15 +289,13 @@ export const GameHud: React.FC<GameHudProps> = ({
             aria-label={language === "es" ? "Cerrar Estado" : "Close status"}
             onClick={() => onMobilePanelChange?.("closed")} />
           <aside className="orbi-premium-pause-emblem" aria-hidden="true">
-            <span className="orbi-premium-pause-disc"><Pause size={45} fill="currentColor" /></span>
-            <strong>{language === "es" ? "PAUSADO" : "PAUSED"}</strong>
-            <small>ORBI ENERGY SWARM</small>
+            <strong>{language === "es" ? "Pausa" : "Paused"}</strong>
           </aside>
           <div className="orbi-immersive-panel-heading" id="orbi-mobile-status-panel"
             role="dialog" aria-label={language === "es" ? "Panel de Estado" : "Status panel"}
             aria-describedby="orbi-mobile-pause-caption">
             <p id="orbi-mobile-pause-caption" className="orbi-premium-panel-paused">
-              <Pause size={12} aria-hidden="true" /> {language === "es" ? "SIMULACIÓN PAUSADA" : "SIMULATION PAUSED"}
+              <Pause size={12} aria-hidden="true" /> {language === "es" ? "Partida en pausa" : "Run paused"}
             </p>
             <div className="orbi-immersive-panel-tabs" role="group" aria-label="Paneles">
               {(["estado", "tactica", "equipo"] as const).map(panel => (
@@ -316,77 +318,54 @@ export const GameHud: React.FC<GameHudProps> = ({
       <div className="orbi-hud-detail-grid" data-mobile-panel={mobilePanel}>
       {immersive && mobilePanel === "estado" && (
         <section className="orbi-premium-status" aria-label={language === "es" ? "Informe táctico de la partida" : "Live run tactical report"}>
-          <div className="orbi-premium-status-kicker">
-            <Activity size={15} aria-hidden="true"/>
-            <span>{language === "es" ? "TELEMETRÍA DEL NÚCLEO" : "CORE TELEMETRY"}</span>
-            <b>{language === "es" ? "EN TIEMPO REAL · CONGELADA" : "LIVE SNAPSHOT · FROZEN"}</b>
-          </div>
-          <div className="orbi-premium-status-top">
-            <div className="orbi-premium-status-core">
-              <EnergyStatus3D language={language}/>
-              <div className="orbi-premium-status-core-label"><strong>ENERGY</strong><span>{language === "es" ? "NÚCLEO NEUTRAL" : "NEUTRAL CORE"}</span></div>
-            </div>
-            <div className="orbi-premium-status-shield">
-              <h3><Shield size={15} aria-hidden="true"/>{t("hud.shield")}</h3>
-              <strong data-shield-band={shieldThreat.band} style={{ color: shieldThreat.text }}>{Math.round(shieldPercent)}%</strong>
+          {/* ES-20B: ENERGY in person, and how the run is going in plain words. */}
+          <div className="orbi-status-hero">
+            <EnergyStatus3D language={language}/>
+            <div>
+              <h3>{language === "es" ? "Escudo de ENERGY" : "ENERGY's shield"}</h3>
+              <strong className="orbi-status-shield" data-shield-band={shieldThreat.band} style={{ color: shieldThreat.text }}>{Math.round(shieldPercent)}%</strong>
               <div className="orbi-premium-status-meter" role="progressbar" aria-label={t("hud.shield")}
                 aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.max(0,Math.min(100,shieldPercent)))}>
                 <span data-shield-band={shieldThreat.band} style={shieldFillStyle}/>
               </div>
-              <p>{language === "es" ? "Integridad de escudo durante esta partida" : "Shield integrity in this run"}</p>
-            </div>
-            <div className="orbi-premium-status-wave">
-              <h3><Radar size={15} aria-hidden="true"/>{language === "es" ? "SECTOR ACTUAL" : "CURRENT SECTOR"}</h3>
-              <strong>{scoreAttackActive ? "SCORE ATTACK" : `W${currentWave}`}</strong>
-              <p>{getLocalizedWaveDetails()}</p>
-              <div className="orbi-premium-status-objective"><b>{language === "es" ? "OBJETIVO" : "OBJECTIVE"}</b><span>{activeObjective || (language === "es" ? "Supera la oleada" : "Clear the wave")}</span></div>
+              <h3>{scoreAttackActive ? "Score Attack" : `Sector ${currentWave}`}</h3>
+              <strong>{getLocalizedWaveDetails()}</strong>
+              <p>{activeObjective || (language === "es" ? "Supera la oleada" : "Clear the wave")}</p>
             </div>
           </div>
           <div className="orbi-premium-status-counters">
-            <article><Users size={22} aria-hidden="true"/><div><span>{t("hud.swarm")}</span><strong>{swarmSize}</strong><small>{language === "es" ? "ORBI ACTIVOS" : "ACTIVE ORBIS"}</small></div></article>
-            <article><Award size={22} aria-hidden="true"/><div><span>{t("hud.score")}</span><strong>{formatNumber(score)}</strong></div></article>
-            <article><Coins size={22} aria-hidden="true"/><div><span>{language === "es" ? "CRÉDITOS" : "CREDITS"}</span><strong>$ {formatNumber(nanoCredits)}</strong></div></article>
+            <article><strong>{swarmSize}</strong><span>{language === "es" ? "ORBI contigo" : "ORBI with you"}</span></article>
+            <article><strong>{formatNumber(score)}</strong><span>{language === "es" ? "puntos" : "points"}</span></article>
+            <article><strong>{formatNumber(nanoCredits)}</strong><span>{language === "es" ? "créditos" : "credits"}</span></article>
           </div>
-          <div className="orbi-premium-status-footer">
-            <h3>{language === "es" ? "INDICADORES TÁCTICOS" : "TACTICAL INDICATORS"}</h3>
-            <div className="orbi-premium-status-indicators">
-              <div><Activity size={16} aria-hidden="true"/><span>{language === "es" ? "RESONANCIA" : "RESONANCE"}</span><strong>{Math.round(combatResonance)}%</strong></div>
-              <div><Zap size={16} aria-hidden="true"/><span>OVERDRIVE</span><strong>{overdriveStatus}</strong></div>
-              <div><ChevronsRight size={16} aria-hidden="true"/><span>DASH · E</span><strong>{dashStatus}</strong></div>
-              <div><Zap size={16} aria-hidden="true"/><span>CONVERGENCIA · Q</span><strong>{convergenceStatus}</strong></div>
-              <div><Target size={16} aria-hidden="true"/><span>{language === "es" ? "CADENA" : "CHAIN"}</span><strong>{combatChain} · ×{combatScoreMultiplier.toFixed(2)}</strong></div>
-              <div>{audioMuted ? <VolumeX size={16} aria-hidden="true"/> : <Volume2 size={16} aria-hidden="true"/>}
-                <span>{language === "es" ? "AUDIO" : "SOUND"}</span><strong>{audioMuted ? t("hud.muted") : t("hud.unmuted")}</strong></div>
-            </div>
-          </div>
-          <div className="orbi-ux11d-ability-deck" aria-label={language === "es" ? "Habilidades y supervivencia" : "Abilities and survival"}>
-            <article>
-              <div><Zap size={17} aria-hidden="true"/><strong>ORBI OVERDRIVE</strong></div>
+          <div className="orbi-ux11d-ability-deck" aria-label={language === "es" ? "Habilidades" : "Abilities"}>
+            <article style={{ "--ready": `${Math.max(0, Math.min(100, combatResonance))}%`, "--tone": "#ffd166" } as React.CSSProperties}>
+              <i aria-hidden="true"><Target size={20}/></i>
+              <strong>{language === "es" ? "Resonancia" : "Resonance"} <em>{Math.round(combatResonance)}%</em></strong>
               <p>{language === "es"
-                ? "Impulso ofensivo: +20% de daño durante 8 s. Consume resonancia; bloqueo de 4 s al finalizar."
-                : "Offensive surge: +20% damage for 8s. Consumes resonance; 4s reentry lock after ending."}</p>
-              <span>{overdriveStatus}</span>
+                ? `Sube al golpear sin parar. Llevas una cadena de ${combatChain}: tus puntos valen ×${combatScoreMultiplier.toFixed(2)}.`
+                : `Rises while you keep hitting. Your chain is ${combatChain}: points count ×${combatScoreMultiplier.toFixed(2)}.`}</p>
             </article>
-            <article>
-              <div><ChevronsRight size={17} aria-hidden="true"/><strong>DASH · E</strong></div>
+            <article style={{ "--ready": combatOverdriveCanActivate || combatOverdriveActive ? "100%" : `${Math.max(0, Math.min(100, combatResonance))}%`, "--tone": "#ff9d5c" } as React.CSSProperties}>
+              <i aria-hidden="true"><Zap size={20}/></i>
+              <strong>Overdrive <kbd>O</kbd> <em>{overdriveStatus.toLowerCase()}</em></strong>
               <p>{language === "es"
-                ? "Impulso de 180 ms según dirección actual/última. Recarga de 18 s; sin inmunidad ni gasto de resonancia."
-                : "180ms dash in the current/last direction. 18s cooldown; no immunity or resonance cost."}</p>
-              <span>{dashStatus}</span>
+                ? "+20% de daño durante 8 s. Gasta resonancia y después descansa: bloqueo de 4 s. Los círculos de Overdrive no añaden escudos."
+                : "+20% damage for 8 s. Spends resonance, then rests for 4 s. Overdrive circles do not add shields."}</p>
             </article>
-            <article>
-              <div><Zap size={17} aria-hidden="true"/><strong>{language === "es" ? "CONVERGENCIA ORBI · Q" : "ORBI CONVERGENCE · Q"}</strong></div>
+            <article style={{ "--ready": dashCanActivate ? "100%" : `${Math.max(0, 100 - dashCooldownRemainingMs / 180)}%`, "--tone": "#67e8f9" } as React.CSSProperties}>
+              <i aria-hidden="true"><ChevronsRight size={22}/></i>
+              <strong>Dash <kbd>E</kbd> <em>{dashStatus.toLowerCase()}</em></strong>
               <p>{language === "es"
-                ? "Haz eléctrico penetrante. Requiere 8 ORBI y 100% de resonancia; canaliza 0,8 s, recarga 60 s y solo una vez por oleada. Incompatible con Overdrive."
-                : "Piercing electric beam. Requires 8 ORBIs and 100% resonance; channels 0.8s, recharges 60s, once per wave. Cannot combine with Overdrive."}</p>
-              <span>{convergenceStatus}</span>
+                ? "Un impulso hacia donde vas, que empuja lo que toca. Se recarga en 18 s y no te hace invulnerable."
+                : "A burst towards where you are heading that shoves what it touches. Recharges in 18 s; you can still be hurt."}</p>
             </article>
-            <article>
-              <div><Shield size={17} aria-hidden="true"/><strong>{language === "es" ? "DEFENSA DEL NÚCLEO" : "CORE DEFENSE"}</strong></div>
+            <article style={{ "--ready": convergence.canActivate ? "100%" : "0%", "--tone": "#a5b4fc" } as React.CSSProperties}>
+              <i aria-hidden="true"><Orbit size={20}/></i>
+              <strong>{language === "es" ? "Convergencia" : "Convergence"} <kbd>Q</kbd> <em>{convergenceStatus.toLowerCase()}</em></strong>
               <p>{language === "es"
-                ? "La barra corresponde al escudo de ENERGY. Los círculos de Overdrive no añaden escudos."
-                : "This bar measures ENERGY's shield. Overdrive circles do not add shields."}</p>
-              <span>{Math.round(Math.max(0, Math.min(100, shieldPercent)))}%</span>
+                ? "Un rayo de todo el enjambre. Pide 8 ORBI y 100% de resonancia, una vez por oleada, y no se mezcla con Overdrive."
+                : "One beam from the whole swarm. Needs 8 ORBI and 100% resonance, once per wave, and does not mix with Overdrive."}</p>
             </article>
           </div>
         </section>
@@ -427,7 +406,7 @@ export const GameHud: React.FC<GameHudProps> = ({
           </span>
         ) : (
           <span className="text-amber-500 uppercase">
-            W{currentWave} : <span className="text-slate-300 font-medium">{getLocalizedWaveDetails()}</span>
+            Sector {currentWave} · <span className="text-slate-300 font-medium">{getLocalizedWaveDetails()}</span>
           </span>
         )}
       </div>

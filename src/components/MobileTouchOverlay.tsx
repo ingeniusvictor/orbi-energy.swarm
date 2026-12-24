@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { AnalogVector } from "../game/analogJoystick";
-import { ChevronsRight, Zap } from "lucide-react";
+import { ChevronsRight, Orbit, Zap } from "lucide-react";
 import { useGameTranslation } from "../i18n";
 import { projectAnalogJoystick, NEUTRAL_ANALOG_VECTOR } from "../game/analogJoystick";
 
@@ -19,13 +19,15 @@ interface MobileTouchOverlayProps {
   dashActive: boolean;
   dashReady: boolean;
   dashCooldownRemainingMs: number;
+  /** ES-20B: resonance gathered so far, which is what Overdrive waits for. */
+  overdriveCharge?: number;
   disabled?: boolean;
 }
 
 export const MobileTouchOverlay: React.FC<MobileTouchOverlayProps> = ({
   onVectorChange, onDash, onOverdrive, onConvergence, convergenceReady, convergenceChanneling,
   convergenceUsedThisWave, convergenceCooldownRemainingMs,
-  overdriveReady, overdriveActive, overdriveRemainingMs, dashActive, dashReady, dashCooldownRemainingMs, disabled = false,
+  overdriveReady, overdriveActive, overdriveRemainingMs, dashActive, dashReady, dashCooldownRemainingMs, overdriveCharge = 0, disabled = false,
 }) => {
   const { language } = useGameTranslation();
   const dashStatus = dashActive ? (language === "es" ? "IMPULSO" : "BOOST")
@@ -103,6 +105,7 @@ export const MobileTouchOverlay: React.FC<MobileTouchOverlayProps> = ({
       <div className="orbi-touch-abilities" data-testid="orbi-touch-abilities" role="group"
         aria-label={language === "es" ? "Habilidades de combate" : "Combat abilities"}>
         <button type="button" className="orbi-touch-skill orbi-touch-overdrive"
+          style={{ "--ready": `${overdriveReady || overdriveActive ? 100 : Math.max(0, Math.min(100, overdriveCharge))}%`, "--tone": "#ff9d5c" } as React.CSSProperties}
           data-testid="orbi-touch-overdrive" data-ready={overdriveReady ? "true" : "false"}
           data-active={overdriveActive ? "true" : "false"} disabled={disabled || !overdriveReady}
           onPointerDown={event => {
@@ -118,9 +121,10 @@ export const MobileTouchOverlay: React.FC<MobileTouchOverlayProps> = ({
           }}
           aria-label={language === "es" ? `Activar Overdrive. ${overdriveStatus}` : `Activate Overdrive. ${overdriveStatus}`}>
           <Zap size={25} aria-hidden="true"/>
-          <strong>OD</strong><span>{overdriveStatus}</span>
+          <strong>Overdrive</strong>{!overdriveReady && overdriveRemainingMs > 0 && <span>{Math.ceil(overdriveRemainingMs / 1000)}</span>}
         </button>
         <button type="button" className="orbi-touch-skill orbi-touch-dash"
+          style={{ "--ready": `${dashReady ? 100 : Math.max(0, 100 - dashCooldownRemainingMs / 180)}%`, "--tone": "#67e8f9" } as React.CSSProperties}
           data-testid="orbi-touch-dash"
           data-active={dashActive ? "true" : "false"} disabled={disabled || !dashReady}
           onPointerDown={event => {
@@ -136,9 +140,10 @@ export const MobileTouchOverlay: React.FC<MobileTouchOverlayProps> = ({
           }}
           aria-label={language === "es" ? `Activar Dash de propulsión. ${dashStatus}` : `Activate propulsion Dash. ${dashStatus}`}>
           <ChevronsRight size={25} aria-hidden="true" />
-          <strong>DASH</strong><span>{dashStatus}</span>
+          <strong>Dash</strong>{!dashReady && !dashActive && <span>{Math.ceil(dashCooldownRemainingMs / 1000)}</span>}
         </button>
         <button type="button" className="orbi-touch-skill orbi-touch-convergence"
+          style={{ "--ready": `${convergenceReady ? 100 : convergenceCooldownRemainingMs > 0 ? Math.max(0, 100 - convergenceCooldownRemainingMs / 600) : 0}%`, "--tone": "#a5b4fc" } as React.CSSProperties}
           data-testid="orbi-touch-convergence"
           data-ready={convergenceReady ? "true" : "false"}
           data-channeling={convergenceChanneling ? "true" : "false"}
@@ -156,8 +161,8 @@ export const MobileTouchOverlay: React.FC<MobileTouchOverlayProps> = ({
           }}
           aria-label={language === "es" ? `Convergencia ORBI. ${convergenceStatus}. Tecla Q.` :
             `ORBI Convergence. ${convergenceStatus}. Q key.`}>
-          <Zap size={21} aria-hidden="true"/>
-          <strong>Q</strong><span>{convergenceStatus}</span>
+          <Orbit size={24} aria-hidden="true"/>
+          <strong>{language === "es" ? "Convergencia" : "Convergence"}</strong>{convergenceCooldownRemainingMs > 0 && <span>{Math.ceil(convergenceCooldownRemainingMs / 1000)}</span>}
         </button>
       </div>
     </div>

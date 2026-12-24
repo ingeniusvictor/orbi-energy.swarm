@@ -22,8 +22,8 @@ test("UX11-C mounts native bilingual Codex while preserving the boss archive",()
 test("UX11-C keeps full Codex height and independent scrolling, never alters welcome",()=>{
   assert.match(css,/data-mobile-tab="CODEX".*data-mobile-section="PLAY"/);
   assert.match(css,/max-height:100dvh!important/);
-  assert.match(css,/\.orbi-ux11c-roster-list[\s\S]*overflow:auto/);
-  assert.match(css,/\.orbi-ux11c-details/);
+  assert.match(css,/\.orbi-show-roster \{[^}]*overflow: auto/);
+  assert.match(css,/\.orbi-show-words \{[^}]*overflow: auto/);
   assert.doesNotMatch(css,/data-layer="WELCOME"/);
 });
 test("UX11-C Chromium checks ten real interactive cards, level switching, GAIA and ES/EN",()=>{

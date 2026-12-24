@@ -1,8 +1,9 @@
 import React from "react";
 import { FORGED_ORBI_ROWS } from "../../game/forgedOrbis";
+import { forgedImage } from "./forgedUrl";
 import type { OrbiEnergyId } from "../../game/types";
 
-const sheet = `url('${import.meta.env.BASE_URL}assets/forged/orbis.webp')`;
+const sheet = forgedImage("orbis");
 
 /** An ORBI in the menus, cut from the same sheet the battlefield uses: its core over its body. */
 export const OrbiMini: React.FC<{ energy: OrbiEnergyId; stage?: 0 | 1 | 2 | 3; style?: React.CSSProperties }> =

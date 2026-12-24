@@ -44,8 +44,9 @@ test("the picture is made on the device and Android opens its own share sheet", 
 test("playing again is always one tap away on the result screen", () => {
   const screen = read("src/components/ResultScreen.tsx");
   const campaign = screen.slice(screen.indexOf('data-run-result="true"'));
-  assert.ok(campaign.indexOf("onRestart()") < campaign.indexOf("STATISTICS BOARD"));
-  assert.match(campaign, /sticky -bottom-3/);
+  // ES-20B: both ways out stand under the score, before the picture and the details.
+  assert.match(screen.slice(screen.indexOf("const choices"), screen.indexOf("if (isScoreAttack)")), /autoFocus[\s\S]{0,120}onRestart\(\)/);
+  assert.ok(campaign.indexOf("{choices}") < campaign.indexOf("STATISTICS BOARD"));
   // Centring a tall card with justify-center made its top unreachable.
   assert.doesNotMatch(screen.slice(screen.indexOf("run-result-title") - 400, screen.indexOf("run-result-title")),
     /justify-center/);

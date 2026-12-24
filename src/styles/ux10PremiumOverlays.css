@@ -19,7 +19,6 @@
   text-shadow: 0 0 24px rgba(245,158,11,.42);
 }
 .orbi-premium-pause-emblem { display: none; }
-.orbi-premium-pause-disc { display: grid; place-items: center; width: clamp(72px, 11vw, 152px); aspect-ratio:1; border-radius:50%; border: 3px solid rgba(251,191,36,.85); background: radial-gradient(circle, rgba(245,158,11,.28), rgba(2,8,23,.65) 65%); box-shadow: 0 0 36px rgba(245,158,11,.22), inset 0 0 28px rgba(245,158,11,.13); }
 .orbi-premium-pause-emblem strong { font: 900 clamp(17px,3vw,45px)/1.1 'Space Grotesk', sans-serif; letter-spacing: .24em; }
 .orbi-premium-pause-emblem small { font: 700 clamp(7px,.75vw,11px)/1.1 monospace; letter-spacing:.26em; }
 .orbi-game-root[data-immersive-landscape="true"] .orbi-immersive-panel-heading {
@@ -59,42 +58,6 @@
 }
 .orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="estado"] .orbi-hud-detail-grid {display:block!important; grid-template-areas:none!important;}
 .orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="estado"] .orbi-hud-detail-grid > :not(.orbi-premium-status) {display:none!important;}
-.orbi-premium-status {display:flex; flex-direction:column; gap:clamp(7px,1.1vw,15px); color:#e7faff; font:500 clamp(10px,1vw,13px)/1.4 'Space Grotesk',system-ui,sans-serif;}
-.orbi-premium-status-kicker {display:flex; align-items:center;gap:7px; color:#67e8f9; letter-spacing:.14em; font:800 clamp(10px,1vw,14px)/1.2 monospace; padding:3px 2px 7px; border-bottom:1px solid rgba(103,232,249,.3);}
-.orbi-premium-status-kicker b {margin-left:auto; font-size:9px; color:#fbbf24; letter-spacing:.04em;}
-.orbi-premium-status-top {display:grid; grid-template-columns: .75fr 1fr 1.1fr; gap:clamp(5px,.8vw,12px);}
-.orbi-premium-status-top > div {min-width:0; background:linear-gradient(145deg,rgba(9,41,68,.72),rgba(2,10,26,.88)); border:1px solid rgba(53,185,220,.28); border-radius:12px; padding:clamp(7px,1.1vw,16px);}
-.orbi-premium-status-core {display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px;}
-.orbi-premium-status-energy {height:clamp(54px,7.7vw,110px); width:clamp(54px,7.7vw,110px); border-radius:50%; position:relative; flex:0 0 auto; background:radial-gradient(circle at 35% 22%, #657386, #151b2a 31%,#010710 62%); border:clamp(4px,.6vw,9px) solid #ad893d; box-shadow:0 0 0 3px #26394a,0 0 26px rgba(251,191,36,.42),inset 0 0 24px #000;}
-.orbi-premium-status-energy i {position:absolute; top:32%; width:22%; height:25%; border:clamp(2px,.32vw,4px) solid #fde68a; border-radius:50%; box-shadow:0 0 9px #f59e0b;}
-.orbi-premium-status-energy i:first-child {left:19%;}.orbi-premium-status-energy i:nth-child(2){right:19%;}
-.orbi-premium-status-energy span {position:absolute; bottom:16%; left:39%; width:22%; height:13%; border-bottom:3px solid #fde68a; border-radius:50%;}
-.orbi-premium-status-core-label {display:flex; flex-direction:column; align-items:center; gap:1px; text-align:center;}
-.orbi-premium-status-core-label strong {font-size:clamp(12px,1.4vw,20px); letter-spacing:.14em; color:#fde68a;}
-.orbi-premium-status-core-label span {font-size:clamp(8px,.8vw,11px); color:#82cfe6;}
-.orbi-premium-status :is(.orbi-premium-status-shield,.orbi-premium-status-wave) h3 {display:flex;align-items:center;gap:6px;color:#7be6f9;font:800 clamp(10px,.95vw,13px)/1.2 monospace;letter-spacing:.08em;text-transform:uppercase;}
-.orbi-premium-status :is(.orbi-premium-status-shield,.orbi-premium-status-wave) > strong {display:block; margin:6px 0; color:#fef3c7; font:900 clamp(23px,3vw,44px)/1 'Space Grotesk',sans-serif;}
-.orbi-premium-status-shield > strong {color:#34d399;} /* live inline UX14 shield band takes priority */
-.orbi-premium-status-meter {height:9px;border-radius:6px;background:#0a1c34;overflow:hidden;border:1px solid rgba(103,232,249,.25);}
-.orbi-premium-status-meter span {display:block;height:100%;background:linear-gradient(90deg,#06b6d4,#34d399);box-shadow:0 0 11px #34d399;}
-.orbi-premium-status-shield p,.orbi-premium-status-wave p {margin-top:6px;color:#b7ccda;font-size:clamp(9px,.85vw,12px);}
-.orbi-premium-status-objective {display:flex;gap:6px;margin-top:8px;padding-top:7px;border-top:1px solid rgba(103,232,249,.17);font-size:clamp(9px,.8vw,11px);}
-.orbi-premium-status-objective b {color:#67e8f9;}
-.orbi-premium-status-objective span {color:#cad8e6;}
-.orbi-premium-status-counters {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(5px,.8vw,12px);}
-.orbi-premium-status-counters article {display:flex;align-items:center;gap:clamp(6px,1.1vw,17px);background:rgba(8,29,51,.85);border:1px solid rgba(103,232,249,.27);border-radius:10px;padding:clamp(7px,1.2vw,16px);}
-.orbi-premium-status-counters article > svg {color:#fbbf24;flex:0 0 auto;}
-.orbi-premium-status-counters article:first-child > svg {color:#fb7185;}
-.orbi-premium-status-counters article div {display:flex;flex-direction:column;min-width:0;}
-.orbi-premium-status-counters article span,.orbi-premium-status-counters article small {font:700 clamp(8px,.85vw,11px)/1.2 monospace;color:#9cbed0;}
-.orbi-premium-status-counters article strong {font:900 clamp(17px,2vw,29px)/1.2 'Space Grotesk',sans-serif;color:#fff;}
-.orbi-premium-status-footer {border:1px solid rgba(103,232,249,.26);border-radius:10px;background:rgba(4,21,40,.85);padding:clamp(7px,1vw,13px);}
-.orbi-premium-status-footer h3 {color:#67e8f9;font:800 clamp(10px,1vw,14px)/1.2 monospace;letter-spacing:.08em;margin-bottom:8px;}
-.orbi-premium-status-indicators {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;}
-.orbi-premium-status-indicators > div {display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;padding:8px;border:1px solid rgba(103,232,249,.18);border-radius:7px;background:rgba(8,35,59,.54);}
-.orbi-premium-status-indicators svg {color:#67e8f9;}
-.orbi-premium-status-indicators span {font:700 clamp(8px,.7vw,11px)/1.1 monospace;color:#8bb5d0;}
-.orbi-premium-status-indicators strong {font:800 clamp(10px,.9vw,13px)/1.2 monospace;color:#34d399;overflow-wrap:anywhere;}
 /* Upgrade selector: exactly three equally sized native buttons, all visible in short landscape.
    Remove historic UX04/UX07 mandatory horizontal carousels without touching upgrade logic. */
 @media (orientation:landscape) {
@@ -131,17 +94,9 @@
 @media (max-width:1100px) and (orientation:landscape) {
   .orbi-game-root[data-immersive-landscape="true"] {--ux10-frame-right:max(8px,env(safe-area-inset-right));--ux10-frame-width:calc(100vw - 16px);--ux10-tabs-height:50px;--ux10-panel-bottom:max(8px,env(safe-area-inset-bottom));}
   .orbi-game-root[data-immersive-landscape="true"] .orbi-premium-pause-emblem {display:none;}
-  .orbi-game-root[data-immersive-landscape="true"] .orbi-premium-status-top > div {padding:6px;}
-  .orbi-game-root[data-immersive-landscape="true"] .orbi-premium-status-kicker b {display:none;}
 }
 @media (max-height:430px) and (orientation:landscape) {
   .orbi-premium-panel-paused {display:none;}
-  .orbi-premium-status {gap:5px;}
-  .orbi-premium-status-top {gap:5px;}
-  .orbi-premium-status-core-label span {display:none;}
-  .orbi-premium-status-wave p {margin-top:2px;}
-  .orbi-premium-status-indicators > div {padding:4px;}
-  .orbi-premium-status-footer h3 {margin-bottom:4px;}
 }
 @media (orientation:portrait) {
   .orbi-upgrade-selector {overflow-y:auto;}
@@ -176,89 +131,11 @@
   color:#67e8f9;background:transparent!important;
   letter-spacing:.1em;
 }
-.orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="tactica"] .orbi-tactical-premium-content {
-  display:grid!important;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:clamp(7px,.9vw,14px)!important;
-  width:100%;max-width:100%;min-width:0;max-height:none!important;
-  overflow:visible!important;margin:0;padding:0;
-  align-content:start;
-}
-.orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="tactica"] .orbi-tactical-premium-content > div {
-  box-sizing:border-box;min-width:0;padding:clamp(8px,1vw,13px);
-  border:1px solid rgba(103,232,249,.26);border-radius:10px;
-  background:linear-gradient(145deg,rgba(8,37,60,.85),rgba(2,12,29,.85));
-  margin:0!important;
-}
-.orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="tactica"] .orbi-tactical-premium-formations,
-.orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="tactica"] .orbi-tactical-premium-threats {grid-column:1 / -1;}
-.orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="tactica"] .orbi-tactical-premium-formation-grid {
-  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:clamp(5px,.7vw,10px)!important;
-}
-.orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="tactica"] .orbi-tactical-premium-formation-grid button {
-  width:100%;min-width:0;min-height:54px;gap:6px;
-  border:1px solid rgba(103,232,249,.25);border-radius:9px;
-  background:rgba(4,25,45,.92);padding:clamp(5px,.7vw,10px);
-  font:700 clamp(10px,1vw,14px)/1.22 'Space Grotesk',sans-serif;
-}
-.orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="tactica"] .orbi-tactical-premium-formation-grid button[aria-pressed="true"] {
-  color:#fde68a;border-color:#fbbf24;background:linear-gradient(135deg,rgba(111,71,11,.4),rgba(5,26,47,.95));box-shadow:inset 0 0 15px rgba(251,191,36,.12),0 0 16px rgba(251,191,36,.1);
-}
-.orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="tactica"] .orbi-tactical-premium-content button:not(:disabled) {touch-action:manipulation;}
 .orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="equipo"] .orbi-logistics-deck .orbi-side-deck-content {
   width:100%;flex:1 1 auto;min-height:0;max-height:none!important;overflow:hidden!important;
 }
-.orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="equipo"] .orbi-companion-panel {
-  box-sizing:border-box;width:100%!important;max-width:none!important;
-  height:100%!important;min-height:0;max-height:none!important;
-  padding:clamp(7px,1vw,14px)!important;
-  background:linear-gradient(155deg,rgba(6,31,52,.86),rgba(2,10,25,.82));
-  border-color:rgba(103,232,249,.25);
-}
-.orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="equipo"] .orbi-companion-tabs {
-  flex:0 0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
-  gap:clamp(3px,.55vw,8px);min-width:0;min-height:48px;
-  background:rgba(3,15,32,.6);
-  border:1px solid rgba(103,232,249,.35);
-}
-.orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="equipo"] .orbi-companion-tabs button {
-  min-width:0;min-height:40px;border:1px solid transparent;border-radius:9px;
-  font:700 clamp(9px,.95vw,13px)/1.1 'Space Grotesk',sans-serif;
-  gap:clamp(3px,.5vw,7px);
-}
-.orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="equipo"] .orbi-companion-tabs button:hover,
-.orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="equipo"] .orbi-companion-tabs button:focus-visible {border-color:rgba(103,232,249,.65);}
-.orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="equipo"] .orbi-companion-body {
-  flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;
-  padding:0 2px 8px;
-}
-.orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="equipo"] [data-swarm-roster-list] {
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(6px,.8vw,12px);
-}
-.orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="equipo"] [data-swarm-roster-list] > div {
-  min-width:0;min-height:74px;gap:6px;border-color:rgba(103,232,249,.24);
-  background:linear-gradient(155deg,rgba(10,43,70,.75),rgba(3,14,29,.92));
-  padding:clamp(6px,.8vw,12px);
-}
-.orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="equipo"] [data-swarm-roster-list] > div > div:first-child {
-  min-width:0;overflow:hidden;
-}
-.orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="equipo"] [data-swarm-roster-list] > div > div:first-child > div {
-  min-width:0;overflow:hidden;
-}
-.orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="equipo"] [data-swarm-roster-list] .font-bold span {
-  overflow-wrap:anywhere;
-}
-@media (max-width:1100px) and (orientation:landscape) {
-  .orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="equipo"] [data-swarm-roster-list] {grid-template-columns:repeat(2,minmax(0,1fr));}
-  .orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="tactica"] .orbi-tactical-premium-formation-grid {grid-template-columns:repeat(3,minmax(0,1fr));}
-}
-@media (max-height:420px) and (orientation:landscape) {
-  .orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="equipo"] .orbi-companion-tabs {min-height:39px;}
-  .orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="equipo"] .orbi-companion-tabs button {min-height:34px;}
-  .orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="tactica"] .orbi-tactical-premium-formation-grid button {min-height:44px;font-size:10px;}
-}
+
+
 
 /* UX11-A: distinguish the existing Overdrive lightning button from dash.
    The short visible label remains legible in small landscape widths. */

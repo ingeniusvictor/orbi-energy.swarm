@@ -2,37 +2,46 @@ import React, { useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { playClickSound } from "../../game/audio";
 import { FINDINGS, loadLogbook } from "../../game/logbook";
-import type { GameStats, OrbiEnergyId, RunArchiveEntry } from "../../game/types";
+import { MISSION_CELLS } from "../../game/missionArt";
+import { EnemyType, FormationType, type GameStats, type OrbiEnergyId, type RunArchiveEntry } from "../../game/types";
+import { t } from "../../i18n";
+import { FormationDiagram } from "../FormationDiagram";
 import type { MobileLaunchSection, MobileLaunchTab } from "../MobileLaunchNavigation";
+import { FoePortrait } from "./FoePortrait";
+import { forgedImage, forgedUrl } from "./forgedUrl";
 import { OrbiMini } from "./OrbiMini";
 import { ControlsGuide } from "./ControlsGuide";
 import { SettingsPanel, type GameSettings } from "./SettingsPanel";
 
 type Language = "es" | "en";
-export type CommandPageId = "HANGAR" | "CONTROLS" | "SETTINGS" | "ABOUT";
+export type CommandPageId = "HANGAR" | "CONTROLS" | "SETTINGS" | "ABOUT" | "MANUAL" | "BLACKOUT";
 
-/** ES-20B: the four inner pages of the Command Center that have a scene of their own. */
+/** ES-20B: the inner pages of the Command Center that have a scene of their own. */
 export const commandPageOf = (tab: MobileLaunchTab, section: MobileLaunchSection): CommandPageId | null => {
   if (tab === "MAIN") return section === "HANGAR" ? "HANGAR" : null;
+  if (section === "HANGAR" && (tab === "HOW_TO" || tab === "CODEX")) return tab === "HOW_TO" ? "MANUAL" : "BLACKOUT";
   return tab === "CONTROLS" || tab === "SETTINGS" || tab === "ABOUT" ? tab : null;
 };
 
-const asset = (name: string) => `url('${import.meta.env.BASE_URL}assets/forged/${name}.webp')`;
+const asset = forgedImage;
 const SKY: Readonly<Record<CommandPageId, string>> = {
   HANGAR: "space-solar-plains", CONTROLS: "space-cyber-void", SETTINGS: "space-deep-water", ABOUT: "space-quantum-nexus",
+  MANUAL: "space-deep-water", BLACKOUT: "space-magma-chamber",
 };
 const TITLE: Readonly<Record<CommandPageId, Readonly<Record<Language, string>>>> = {
   HANGAR: { es: "Hangar", en: "Hangar" },
   CONTROLS: { es: "Controles", en: "Controls" },
   SETTINGS: { es: "Ajustes", en: "Settings" },
   ABOUT: { es: "Acerca de", en: "About" },
+  MANUAL: { es: "Cómo se juega", en: "How to play" },
+  BLACKOUT: { es: "Archivo Blackout", en: "Blackout archive" },
 };
 const LAST_CAMPAIGN_SECTOR = 10;
 
 /** ENERGY in person. The picture comes from its own 3D model. */
 export const EnergyPortraitLarge: React.FC<{ className?: string }> = ({ className = "" }) => (
   <img className={`orbi-energy-large ${className}`} alt="" aria-hidden="true" draggable={false} decoding="async"
-    width={760} height={760} src={`${import.meta.env.BASE_URL}assets/forged/menu/energy-hero.webp`} />
+    width={760} height={760} src={forgedUrl("menu/energy-hero")} />
 );
 
 const SWARM: readonly OrbiEnergyId[] = ["FOTON", "HYDRO", "AERO", "TERMO", "MAGNE", "ATON", "KINETRIX", "H2NOVA", "QUANTUM"];
@@ -136,6 +145,78 @@ const About: React.FC<{ language: Language }> = ({ language }) => {
   );
 };
 
+/** One picture of the mission sheet. */
+const MissionPicture: React.FC<{ cell: keyof typeof MISSION_CELLS }> = ({ cell }) => {
+  const [column, row] = MISSION_CELLS[cell];
+  return <span className="orbi-manual-picture" aria-hidden="true" style={{
+    backgroundImage: asset("missions"), backgroundPosition: `${column / 3 * 100}% ${row * 100}%` }} />;
+};
+
+/** How to play, in the order it happens. */
+const Manual: React.FC<{ language: Language }> = ({ language }) => {
+  const es = language === "es";
+  const steps: readonly { art: React.ReactNode; name: string; text: string }[] = [
+    { art: <span className="orbi-manual-trio"><OrbiMini energy="FOTON" /><OrbiMini energy="HYDRO" /><OrbiMini energy="KINETRIX" /></span>,
+      name: es ? "Reúne ORBI" : "Gather ORBI",
+      text: es ? "Pasa sobre los núcleos que flotan y te seguirán. Cada energía ataca a su manera." : "Fly over the floating cores and they will follow you. Each energy attacks its own way." },
+    { art: <EnergyPortraitLarge />, name: es ? "Tú vuelas, ellos disparan" : "You fly, they shoot",
+      text: es ? "El enjambre apunta solo. Lo tuyo es moverte, esquivar y ponerlo donde haga daño." : "The swarm aims by itself. Your job is to move, dodge and put it where it hurts." },
+    { art: <FormationDiagram type={FormationType.CIRCLE} language={language} />, name: es ? "Cambia de formación" : "Change formation",
+      text: es ? "Una bloquea disparos, otra los devuelve, otra empuja. Si cambias justo antes del golpe, no te daña." : "One blocks shots, one returns them, one shoves. Switch right before a hit and it does not hurt you." },
+    { art: <span className="orbi-manual-cloud" aria-hidden="true" style={{ maskImage: asset("clouds"), WebkitMaskImage: asset("clouds") }} />, name: es ? "Mezcla energías" : "Mix energies",
+      text: es ? "Dos energías sobre el mismo enemigo reaccionan y dejan una nebulosa. Crúzala con una tercera." : "Two energies on the same foe react and leave a nebula. Cross it with a third." },
+    { art: <MissionPicture cell="star_on" />, name: es ? "Cumple la misión" : "Complete the mission",
+      text: es ? "Arriba a la izquierda dice qué hacer en cada sector. Cumplirla te da premios." : "The top left says what to do in each sector. Completing it brings rewards." },
+    { art: <FoePortrait type={EnemyType.BOSS_DEVOURER} />, name: es ? "Vence al Devorador" : "Beat the Devourer",
+      text: es ? "Elige mejoras por el camino. En el sector 10 espera el que se come la luz." : "Pick upgrades along the way. In sector 10 waits the one that eats light." },
+  ];
+  return (
+    <ol className="orbi-manual">
+      {steps.map(({ art, name, text }) => (
+        <li key={name}><div>{art}</div><span><strong>{name}</strong><p>{text}</p></span></li>
+      ))}
+    </ol>
+  );
+};
+
+const DEVOURER_ATTACKS = ["devourer_beam", "gravity_well", "orbital_shards", "blackout_sweep", "singularity_pulse", "rotating_eclipse_lanes", "devourer_charge"] as const;
+
+/** What has been learned about the one that eats light, fight after fight. */
+const Blackout: React.FC<{ stats: GameStats; language: Language }> = ({ stats, language }) => {
+  const es = language === "es";
+  const phases = stats.bossCodexSeenPhases ?? [], attacks = stats.bossCodexSeenAttacks ?? [];
+  const best = stats.fastestBossVictory && stats.fastestBossVictory < 999_999 ? clock(stats.fastestBossVictory) : null;
+  return (
+    <div className="orbi-blackout">
+      <p>{es ? "Nadie sabe de dónde vino. Se alimenta de energía y apaga lo que toca. Vive al final de la Campaña, en el sector 10."
+        : "Nobody knows where it came from. It feeds on energy and darkens whatever it touches. It lives at the end of the Campaign, in sector 10."}</p>
+      <dl>
+        <div><dt>{es ? "encuentros" : "encounters"}</dt><dd>{stats.bossAttempts || 0}</dd></div>
+        <div><dt>{es ? "victorias" : "victories"}</dt><dd>{stats.bossVictories || 0}</dd></div>
+        {best && <div><dt>{es ? "tu mejor tiempo" : "your best time"}</dt><dd>{best}</dd></div>}
+      </dl>
+      <section>
+        <h3>{es ? "Sus fases" : "Its phases"}</h3>
+        <ul>{[1, 2, 3].map((phase) => (
+          <li key={phase} data-known={phases.includes(phase)}>
+            <strong>{phases.includes(phase) ? t(`startScreen.phaseNames.${phase}`) : (es ? `Fase ${phase}` : `Phase ${phase}`)}</strong>
+            <span>{phases.includes(phase) ? t(`startScreen.phaseDescs.${phase}`) : (es ? "Todavía no la has visto" : "You have not seen it yet")}</span>
+          </li>
+        ))}</ul>
+      </section>
+      <section>
+        <h3>{es ? `Sus ataques: conoces ${attacks.length} de ${DEVOURER_ATTACKS.length}` : `Its attacks: you know ${attacks.length} of ${DEVOURER_ATTACKS.length}`}</h3>
+        <ul>{DEVOURER_ATTACKS.filter((id) => attacks.includes(id)).map((id) => (
+          <li key={id} data-known="true">
+            <strong>{t(`threatIntel.entries.${id}.name`)}</strong>
+            <span>{t(`threatIntel.entries.${id}.counter`)}</span>
+          </li>
+        ))}</ul>
+      </section>
+    </div>
+  );
+};
+
 interface Props {
   page: CommandPageId;
   stats: GameStats;
@@ -154,6 +235,7 @@ export const CommandPage: React.FC<Props> = ({ page, stats, settings, language, 
     <section className="orbi-cmd" data-page={page} data-testid="orbi-command-page" aria-labelledby="orbi-cmd-title">
       <div className="orbi-cmd-sky" aria-hidden="true" style={{ backgroundImage: asset(SKY[page]) }}>
         <span className="orbi-cmd-planet" style={{ backgroundImage: asset("planets") }} />
+        {page === "BLACKOUT" && <div className="orbi-cmd-crew orbi-cmd-foe"><FoePortrait type={EnemyType.BOSS_DEVOURER} /></div>}
         {crew && (
           <div className="orbi-cmd-crew">
             <EnergyPortraitLarge />
@@ -171,6 +253,8 @@ export const CommandPage: React.FC<Props> = ({ page, stats, settings, language, 
         {page === "HANGAR" && <Hangar stats={stats} language={language} />}
         {page === "CONTROLS" && <ControlsGuide language={language} />}
         {page === "ABOUT" && <About language={language} />}
+        {page === "MANUAL" && <Manual language={language} />}
+        {page === "BLACKOUT" && <Blackout stats={stats} language={language} />}
         {page === "SETTINGS" && (
           <SettingsPanel settings={settings} language={language} onLanguage={onLanguage} place="orbi-native">
             <section aria-label={es ? "Tu historia" : "Your story"}>

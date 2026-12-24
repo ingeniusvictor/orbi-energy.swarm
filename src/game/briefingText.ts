@@ -79,7 +79,7 @@ export const describeWaveIntro = (config: WaveConfig, language: SupportedLanguag
 export interface ThreatIntelText { name: string; description: string; telegraph: string; counter: string }
 type IntelEntry = Readonly<Record<keyof ThreatIntelText, Pair>>;
 
-const DEVOURER: IntelEntry = {
+export const DEVOURER: IntelEntry = {
   name: pair("Devorador Blackout", "Blackout Devourer"),
   description: pair(
     "Un coloso que se alimenta de energía. Barre la arena con rayos y pozos de gravedad.",
@@ -92,7 +92,8 @@ const DEVOURER: IntelEntry = {
     "Destroy its orbital nodes. Once the core is exposed, Collector Circle deals the most damage."),
 };
 
-const INTEL: Partial<Record<EnemyType, IntelEntry>> = {
+/** Also read by the creature log (bestiary.ts). */
+export const INTEL: Partial<Record<EnemyType, IntelEntry>> = {
   [EnemyType.DRONE]: {
     name: pair("Dron de Asalto", "Assault Drone"),
     description: pair(

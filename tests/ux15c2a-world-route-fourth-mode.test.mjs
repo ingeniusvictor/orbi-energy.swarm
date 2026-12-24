@@ -14,10 +14,7 @@ test("UX15-C2A presents a genuine fourth World Traversal choice across all three
   assert.match(start,/onStartWorldRoute: \(\) => void;/);
   assert.match(start,/onWorldRoute=\{\(\) => \{ playClickSound\(\); onStartWorldRoute\(\); \}\}/);
   assert.match(start,/data-world-route-start-cta="true"/);
-  assert.match(mobile,/id: "WORLD_ROUTE" as const/);
-  assert.match(mobile,/action: onWorldRoute/);
-  assert.match(mobile,/onWorldRoute=\{onWorldRoute\}/);
-  assert.match(mobile,/orbi-mobile-world-route/);
+  assert.match(mobile,/<PremiumNativeNavigation \{\.\.\.props\}/);
   assert.match(cinematic,/key: "route"/);
   assert.match(cinematic,/onClick=\{mode\.key === "campaign" \? onPlay : mode\.key === "route" \? onWorldRoute : onScoreAttack\}/);
   assert.match(cinematic,/orbi-mobile-world-route/);
@@ -25,7 +22,7 @@ test("UX15-C2A presents a genuine fourth World Traversal choice across all three
   assert.match(artwork,/scene==="route"/);
   assert.match(artwork,/orbi-ux15-world-route-art/);
   assert.match(start,/TRAVESÍA DE MUNDOS/);
-  assert.match(mobile,/WORLD TRAVERSAL/);
+  assert.match(cinematic,/es: "Travesía de mundos", en: "World voyage"/);
 });
 
 test("UX15-C2A World Traversal is independent of plain Campaign & Score, but explicitly reuses campaign rules during beta", () => {

@@ -43,7 +43,7 @@ test("HUD replaces Campaign objective vocabulary with Score Attack attribution w
 
 test("Score Attack result surface uses only the dedicated record and omits generic reward/archive semantics", () => {
   const branchStart = result.indexOf("if (isScoreAttack)");
-  const genericStart = result.indexOf("\n  return (\n", branchStart + 1);
+  const genericStart = result.indexOf("const isRecord", branchStart + 1);
   assert.ok(branchStart >= 0);
   assert.ok(genericStart > branchStart);
   const scoreAttackBranch = result.slice(branchStart, genericStart);

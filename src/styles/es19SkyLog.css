@@ -1,16 +1,15 @@
 /* ES-19F — the logbook is a piece of sky: findings are stars, not cards. */
-.orbi-es19-codex-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: rgba(3, 10, 28, 0.7); box-shadow: inset 0 0 0 1px rgba(148, 197, 233, 0.35); }
+.orbi-es19-codex-tabs { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(120, 140, 230, 0.16); }
 .orbi-es19-codex-tabs button {
   min-height: 34px; padding: 4px 14px; border: 0; border-radius: 999px; cursor: pointer; background: transparent; color: #bcd4ea;
   font: 700 13px/1 Inter, system-ui, sans-serif;
 }
-.orbi-es19-codex-tabs button[aria-pressed="true"] { background: #e0e7ff; color: #14103d; }
+.orbi-es19-codex-tabs button[aria-pressed="true"] { background: #ffd166; color: #1a1305; }
 .orbi-es19-codex-tabs button:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
 
 .orbi-sky {
   flex: 1 1 auto; min-height: 0; height: 100%; display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;
-  border-radius: 16px; color: #f1f5ff; font-family: Inter, system-ui, sans-serif;
-  background-color: #03040f; background-size: cover; background-position: 50% 40%; box-shadow: inset 0 0 120px 30px rgba(2, 3, 14, 0.82);
+  color: #f1f5ff; font-family: Inter, system-ui, sans-serif;
 }
 .orbi-sky * { box-sizing: border-box; }
 .orbi-sky-tabs { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding: 8px 14px 0; }
@@ -93,13 +92,6 @@
 .orbi-run-findings ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font-size: 13px; font-weight: 600; color: #eef2ff; }
 .orbi-run-findings li::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: radial-gradient(circle, #ffffff 0 25%, var(--star) 60%); box-shadow: 0 0 9px var(--star); }
 .orbi-run-findings p { margin: 7px 0 0; font-size: 12.5px; line-height: 1.4; color: #c9d3ee; }
-/* Upright phones: both pages of the codex, one under the title. */
-.orbi-portrait-codex { display: grid; gap: 12px; padding: 4px 0 24px; }
-.orbi-portrait-codex .orbi-es19-codex-tabs { justify-self: center; }
-.orbi-portrait-codex .orbi-es19-codex-tabs button { min-height: 42px; }
-.orbi-portrait-codex .orbi-sky { height: auto; }
-.orbi-portrait-codex .orbi-ux11c-codex { grid-template-columns: minmax(0, 1fr); height: auto; overflow: visible; }
-.orbi-portrait-codex :is(.orbi-ux11c-roster, .orbi-ux11c-details, .orbi-ux11c-roster-list) { overflow: visible; }
 @media (orientation: portrait) {
   .orbi-premium-entry[data-mobile-layer="DETAIL"][data-mobile-tab="CODEX"][data-mobile-section="PLAY"] > .orbi-mobile-launch {
     height: 100% !important; min-height: 0 !important; max-height: 100dvh !important; flex: 1 1 auto !important; overflow: hidden auto !important;

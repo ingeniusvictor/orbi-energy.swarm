@@ -47,8 +47,8 @@ test("UX14-B maintains OD / Dash separation and accessible ES/EN keyboard + mult
   assert.match(touch,/data-testid="orbi-touch-convergence"/);
   assert.match(touch,/event\.pointerType !== "mouse"/);
   assert.match(touch,/onConvergence\(\)/);
-  assert.match(hud,/CONVERGENCIA ORBI/);
-  assert.match(hud,/ORBI CONVERGENCE/);
+  assert.match(hud,/Convergencia ORBI/);
+  assert.match(hud,/ORBI Convergence/);
   assert.match(browser,/dedicated mobile Q action absent/);
   assert.match(browser,/Q illegally enabled without resonance/);
   assert.match(browser,/UX14-B three independent touch skills overlap/);

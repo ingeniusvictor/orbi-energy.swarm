@@ -6,7 +6,7 @@ type Language = "es" | "en";
 
 /** Every setting of the game and how to change it: the menu and the pause show the same ones. */
 export interface GameSettings {
-  stats: Pick<GameStats, "qualityPreset" | "screenShakeMode" | "flashIntensity" | "coreLabelsMode" | "bossLabelsMode">;
+  stats: Pick<GameStats, "qualityPreset" | "screenShakeMode" | "flashIntensity" | "coreLabelsMode" | "bossLabelsMode" | "minimapMode">;
   audioMuted: boolean;
   musicEnabled: boolean;
   soundEffectsEnabled: boolean;
@@ -95,8 +95,13 @@ export const SettingsPanel: React.FC<Props> = ({ settings, language, onLanguage,
             onPick={(flashIntensity) => onChange({ flashIntensity })} />
         </Row>
       </section>
-      <section aria-label={es ? "Texto en el combate" : "Text in combat"}>
-        <h3>{es ? "Texto en el combate" : "Text in combat"}</h3>
+      <section aria-label={es ? "En el combate" : "In combat"}>
+        <h3>{es ? "En el combate" : "In combat"}</h3>
+        <Row name="Radar">
+          <Choice label="Radar" value={stats.minimapMode || "COMPACT"}
+            options={[["FULL", es ? "Grande" : "Large"], ["COMPACT", es ? "Pequeño" : "Small"], ["OFF", es ? "Sin radar" : "None"]]}
+            onPick={(minimapMode) => onChange({ minimapMode })} />
+        </Row>
         <Row name={es ? "Nombres de los ORBI" : "ORBI names"}>
           <Choice label={es ? "Nombres de los ORBI" : "ORBI names"} value={stats.coreLabelsMode || "PROXIMITY"}
             options={[["FULL", es ? "Siempre" : "Always"], ["PROXIMITY", es ? "De cerca" : "Up close"], ["MINIMAL", es ? "Nunca" : "Never"]]}

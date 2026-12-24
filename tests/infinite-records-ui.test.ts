@@ -71,10 +71,8 @@ test("ResultScreen only renders Infinite archive after Infinite Swarm has been r
     result,
     /bestInfiniteSector >= 11/,
   );
-  assert.match(result, /ARCHIVO INFINITE SWARM/);
-  assert.match(result, /INFINITE SWARM ARCHIVE/);
-  assert.match(result, /PERSISTENTE/);
-  assert.match(result, /PERSISTENT/);
+  assert.match(result, /Tu viaje Infinito/);
+  assert.match(result, /Your Infinite voyage/);
 });
 
 test("EnergySwarmGame passes current persistent record state into ResultScreen", () => {

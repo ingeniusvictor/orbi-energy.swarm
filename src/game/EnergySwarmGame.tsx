@@ -1,4 +1,4 @@
-import { FormationDiagram, getFormationBrief } from "../components/FormationDiagram";
+import { getFormationBrief } from "../components/FormationDiagram";
 import React, { useEffect, useRef, useState, useCallback } from "react";
 
 import { 
@@ -245,7 +245,7 @@ import {
 import { beginInfiniteAfterCampaignVictory } from "./campaignInfiniteHandoff";
 import { createInfiniteSession } from "./infiniteSession";
 import { NEUTRAL_INFINITE_RUN_CONTEXT } from "./infinitePlanBuilder";
-import { MID_RUN_UPGRADES, UpgradeDefinition, generateUpgradeChoices } from "./upgrades";
+import { UpgradeDefinition, generateUpgradeChoices } from "./upgrades";
 import { projectCommandUpgradeEffects, projectShotUpgradeEffects } from "./runUpgradeEffects";
 import { HARVEST_PULL_RADIUS, HARVEST_PULL_SPEED, isWildCoreGuaranteed } from "./recruitmentPity";
 import { getEvo8CombatScale, getWildCoreDensity } from "./evo8CombatScale";
@@ -264,6 +264,7 @@ import {
   grantsInfiniteUpgrade, selectInfiniteWorldBoss,
 } from "./infiniteWorldDirector";
 import { drawAsteriaAtmosphere, drawForgedSpace, drawQuietStars, forgedSkyId, prewarmWorldArt, type BackdropView } from "./forgedWorlds";
+import { BattleTactics } from "../components/command/BattleTactics";
 import { FoePortrait, foePortraitTone } from "../components/command/FoePortrait";
 import { drawGlow } from "./forgedArt";
 import { setSoftGlow } from "./softGlow";
@@ -304,6 +305,7 @@ import {
 } from "./thirdElement";
 import { drawThirdElement, drawThirdNotice, THIRD_NOTICE_MS, type ThirdNotice } from "./thirdElementArt";
 import { clearLogbook, loadLogbook, noteFinding, type Finding, type FindingId } from "./logbook";
+import { beatCreature, clearBestiary, createCreatureWatch, keepCreatures, lookForCreatures } from "./bestiary";
 import { drawTrail, type TrailPoint } from "./logbookArt";
 import {
   createDailyUniverse, dailyOffer, dailyRuleAt, dayKey, saveDailyRun, type DailyRecord, type DailyUniverse,
@@ -1962,23 +1964,9 @@ export const EnergySwarmGame: React.FC = () => {
     };
   }, [isPlaying, isGameOver, setPausedState]);
 
-  const changeMinimapMode = (mode: "FULL" | "COMPACT" | "OFF") => {
-    const next = { ...stats, minimapMode: mode };
-    setStats(next);
-    saveGameStats(next);
-    playClickSound();
-  };
-
   /** ES-20B: the menu and the pause change the same settings the same way. */
   const changeSettings = (change: Partial<GameStats>) => {
     updateStatsAndSave({ ...(statsRef.current ?? stats), ...change });
-  };
-
-  const changeQualityPreset = (preset: QualityPreset) => {
-    const next = { ...stats, qualityPreset: preset };
-    setStats(next);
-    saveGameStats(next);
-    playClickSound();
   };
 
   // --- TRIGGER FORMATION MODIFIER SCRIPT ---
@@ -2217,6 +2205,7 @@ export const EnergySwarmGame: React.FC = () => {
     signalRef.current = createSignal();
     logbookRef.current = loadLogbook();
     runFindingsRef.current = [];
+    creaturesRef.current = createCreatureWatch();
     trailPointsRef.current = [];
     anomalyRef.current = createAnomaly();
     anomalySeedRef.current = Math.floor(Math.random() * 12);
@@ -2422,6 +2411,7 @@ export const EnergySwarmGame: React.FC = () => {
   };
 
   const exitToMenu = () => {
+    keepCreatures(creaturesRef.current);
     stopBgm();
     setIsPhotoMode(false);
     setPhotoHintVisible(false);
@@ -2685,6 +2675,8 @@ export const EnergySwarmGame: React.FC = () => {
   /** ES-19F: what the pilot has found in all its runs, and in this one. */
   const logbookRef = useRef(loadLogbook());
   const runFindingsRef = useRef<Finding[]>([]);
+  /** ES-20D: creatures met so far and how many of each have been beaten. */
+  const creaturesRef = useRef(createCreatureWatch());
   const trailPointsRef = useRef<TrailPoint[]>([]);
   const dailyDrawRef = useRef({ draw: 0, reroll: 0 });
   const [dailyResult, setDailyResult] = useState<(DailyRecord & { improved: boolean }) | null>(null);
@@ -3088,6 +3080,7 @@ export const EnergySwarmGame: React.FC = () => {
     const scoreAttackAttemptActive =
       scoreAttackActivationRef.current !== null;
     loopActiveRef.current = false;
+    keepCreatures(creaturesRef.current);
     setIsPhotoMode(false);
     setPhotoHintVisible(false);
     setIsGameOver(true);
@@ -7080,6 +7073,7 @@ export const EnergySwarmGame: React.FC = () => {
     }
 
     updateRaiderVisits(delta);
+    lookForCreatures(creaturesRef.current, delta, enemiesRef.current, playerPosRef.current);
     if (routeRef.current?.kind === "SWIFT" && waveActiveRef.current) {
       const dash = propulsionDashRef.current;
       if (dash.cooldownUntilMs > timeElapsedRef.current) {
@@ -8553,6 +8547,7 @@ export const EnergySwarmGame: React.FC = () => {
     enemy.milestoneKind === "MINIBOSS";
 
   const registerCombatDefeat = (enemy: Enemy, affinity?: OrbiAffinity) => {
+    beatCreature(creaturesRef.current, enemy.type);
     // Destruction instantly severs FERRUM Oxide protection even if the
     // Modulator dies to an ORBI splash. No interval or delayed cleanup.
     if(enemy.type===EnemyType.OXIDE_MODULATOR){
@@ -10199,6 +10194,7 @@ export const EnergySwarmGame: React.FC = () => {
     if (!corrupt) return;
     enemy.isDead = true;
     raiderTallyRef.current.purified += 1;
+    beatCreature(creaturesRef.current, enemy.type);
     touch("GAIN");
     const energy = getCollectibleEnergyDefinition(corrupt.energyId);
     const level = purifiedLevel(corrupt);
@@ -12498,6 +12494,13 @@ export const EnergySwarmGame: React.FC = () => {
   const currentThreatDescriptor =
     getCurrentRuntimeDescriptor();
 
+  const sectorKey = `waves.${currentThreatDescriptor.sector}`;
+  const sectorBrief = currentThreatDescriptor.sourceMode === "INFINITE"
+    ? { title: `Sector ${currentThreatDescriptor.sector}`, advice: language === "es"
+        ? "Más allá del Devorador cada mundo vuelve con otras reglas. Mira la ley y la anomalía bajo la misión."
+        : "Beyond the Devourer every world returns with other rules. Watch the law and the anomaly below the mission." }
+    : { title: `Sector ${currentWave} · ${translate(`${sectorKey}.name`)}`, advice: translate(`${sectorKey}.tacticalAdvice`) };
+
   // C10 only PROJECTS touch eligibility; the same old guarded callbacks do all actions.
   const qaTouchBoss = architectQaBossRef.current;
   const qaTouchGuard = architectQaGuardRef.current;
@@ -12573,6 +12576,8 @@ export const EnergySwarmGame: React.FC = () => {
             };
             saveGameStats(defaults);
             clearLogbook();
+            clearBestiary();
+            creaturesRef.current = createCreatureWatch();
             setStats(defaults);
             setHighScore(0);
             setUpgradesLevel({
@@ -12672,6 +12677,7 @@ export const EnergySwarmGame: React.FC = () => {
           shareRun={runStory}
           dailyResult={dailyResult}
           findings={runFindingsRef.current}
+          creatures={creaturesRef.current.news}
           echoSector={echoSector}
           expedition={expeditionRef.current}
           firstVictoryUnlocked={victory && !(stats.bossVictories && stats.bossVictories > 0)}
@@ -12700,77 +12706,27 @@ export const EnergySwarmGame: React.FC = () => {
       )}
 
       {/* CINEMATIC WAVE INTRODUCTION BANNER OVERLAY */}
-      {waveIntroConfig && waveIntroText && !isPhotoMode && !isPaused && !readsExpeditionMap() && !isUpgradeSelectionOpen && (
-        <div className="orbi-wave-intro fixed inset-0 flex items-center justify-center z-40 pointer-events-none select-none" aria-live="polite">
-          <div className="orbi-wave-intro-card bg-slate-950/85 border border-slate-900 rounded-xl p-6 shadow-[0_0_50px_rgba(0,0,0,0.85)] max-w-lg w-full text-center space-y-4 animate-scaleUp backdrop-blur-md">
-            <span 
-              className="text-[10px] font-black tracking-[0.25em] block font-mono uppercase"
-              style={{ color: waveIntroConfig.introColor }}
-            >
+      {waveIntroConfig && waveIntroText && !isGameOver && !isPhotoMode && !isPaused && !readsExpeditionMap() && !isUpgradeSelectionOpen && (
+        <div className="orbi-wave-intro fixed inset-0 z-40 pointer-events-none select-none" aria-live="polite">
+          {/* ES-20B: the name of the place written over space, never a card over the fight. */}
+          <div className="orbi-wave-intro-card" style={{ "--tone": waveIntroConfig.introColor } as React.CSSProperties}>
+            <span>
               {expeditionRef.current
-                ? `${language === "es" ? "PARADA" : "STOP"} ${stopOfSector(currentWave)} ${language === "es" ? "DE" : "OF"} ${EXPEDITION_STOPS} · SECTOR ${currentWave.toString().padStart(2, "0")}`
-                : <>--- SECTOR {currentWave.toString().padStart(2, '0')}{language === "es" ? "" : " INCOMING"} ---</>}
+                ? `${language === "es" ? "Parada" : "Stop"} ${stopOfSector(currentWave)} ${language === "es" ? "de" : "of"} ${EXPEDITION_STOPS}`
+                : `Sector ${currentWave}`}
+              {waveIntroText.modifier && <em>{waveIntroText.modifier}</em>}
             </span>
-            <div className="space-y-1">
-              <h2 className="text-2xl md:text-3xl font-black tracking-tight text-white uppercase font-sans">
-                {waveIntroText.title}
-              </h2>
-              <p className="text-xs text-slate-400 italic">
-                {waveIntroText.subtitle}
+            <h2>{waveIntroText.title}</h2>
+            {waveIntroMission ? (
+              <p className="orbi-wave-intro-mission" data-testid="orbi-sector-mission">
+                <strong>{waveIntroMission.title[language]}</strong> {waveIntroMission.how[language]}
               </p>
-            </div>
-            
-            <div className="flex items-center justify-center gap-4 py-1">
-              <div className="flex flex-col items-center">
-                <span className="text-[8px] text-slate-500 font-bold uppercase tracking-wider font-mono">{language === "es" ? "NIVEL DE AMENAZA" : "THREAT LEVEL"}</span>
-                <span 
-                  className="text-[10px] font-bold px-2 py-0.5 rounded uppercase font-mono mt-0.5"
-                  style={{ 
-                    color: waveIntroConfig.introColor, 
-                    backgroundColor: `${waveIntroConfig.introColor}15`,
-                    border: `1px solid ${waveIntroConfig.introColor}30`
-                  }}
-                >
-                  {waveIntroText.level}
-                </span>
-              </div>
-
-              {waveIntroText.modifier && (
-                <div className="w-[1px] h-6 bg-slate-900" />
-              )}
-
-              {waveIntroText.modifier && (
-                <div className="flex flex-col items-center">
-                  <span className="text-[8px] text-rose-500 font-bold uppercase tracking-wider font-mono">⚠️ {language === "es" ? "CONDICIÓN" : "ACTIVE MODIFIER"}</span>
-                  <span className="text-[10px] text-rose-300 font-bold uppercase font-mono mt-0.5">
-                    {waveIntroText.modifier}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {waveIntroMission && (
-              <div className="orbi-wave-intro-mission" data-testid="orbi-sector-mission">
-                <span>{language === "es" ? "Tu misión" : "Your mission"}</span>
-                <strong>{waveIntroMission.title[language]}</strong>
-                <p>{waveIntroMission.how[language]}</p>
-              </div>
-            )}
-            <div className="orbi-wave-intro-advice bg-slate-900/50 border border-slate-850 p-3 rounded-lg text-left space-y-1 font-mono text-[10px]">
-              <span className="text-amber-400 font-black tracking-wider uppercase block">💡 {language === "es" ? "CONSEJO TÁCTICO" : "TACTICAL RECOMMENDATION"}</span>
-              <p className="text-slate-300 leading-relaxed">
-                {waveIntroText.advice}
+            ) : waveIntroLaw ? (
+              <p className="orbi-wave-intro-mission" data-testid="orbi-world-law">
+                <strong>{waveIntroLaw.name[language]}</strong> {waveIntroLaw.rule[language]}
               </p>
-              <div className="flex items-center gap-1.5 pt-1 text-slate-500 text-[9px]">
-                <span>{language === "es" ? "FORMACIÓN SUGERIDA:" : "RECOMMENDED FORMATION:"}</span>
-                <span className="text-amber-500 font-bold uppercase">{waveIntroText.formation}</span>
-              </div>
-            </div>
-            {waveIntroLaw && !waveIntroMission && (
-              <div className="orbi-wave-intro-law rounded-lg p-3 text-left" data-testid="orbi-world-law">
-                <strong>{waveIntroLaw.name[language]}</strong>
-                <p>{waveIntroLaw.rule[language]}</p>
-              </div>
+            ) : (
+              <p className="orbi-wave-intro-advice">{waveIntroText.advice}</p>
             )}
           </div>
         </div>
@@ -12788,195 +12744,23 @@ export const EnergySwarmGame: React.FC = () => {
               
               <div className="flex justify-between items-center border-b border-slate-900 pb-2">
                 {!isLeftPanelCollapsed ? (
-                  <span className="text-xs font-bold font-mono tracking-wider text-cyan-400">⚡ {language === "es" ? "RAÍL TÁCTICO" : "TACTICAL RAIL"}</span>
+                  <span className="text-sm font-bold">{language === "es" ? "Táctica" : "Tactics"}</span>
                 ) : (
-                  <span className="text-[10px] font-bold font-mono text-cyan-500">TAC</span>
+                  <span className="text-xs font-bold">{language === "es" ? "Tác" : "Tac"}</span>
                 )}
                 <button
                   onClick={() => { setIsLeftPanelCollapsed(!isLeftPanelCollapsed); playClickSound(); }}
                   className="p-1 hover:bg-slate-900 rounded text-slate-400 hover:text-white transition font-mono"
-                  title={isLeftPanelCollapsed ? "Expand tactical rail" : "Collapse tactical rail"}
+                  title={isLeftPanelCollapsed ? (language === "es" ? "Abrir Táctica" : "Open Tactics") : (language === "es" ? "Cerrar Táctica" : "Close Tactics")}
                 >
                   {isLeftPanelCollapsed ? "»" : "«"}
                 </button>
               </div>
 
               {(!isLeftPanelCollapsed || mobilePanel === "tactica") && (
-                <div className="orbi-side-deck-content orbi-tactical-premium-content space-y-4 animate-fadeIn">
-                  <div className="orbi-tactical-premium-audio space-y-1.5">
-                    <span className="text-[10px] font-mono text-slate-500 uppercase tracking-wider block">{language === "es" ? "SISTEMA DE AUDIO" : "AUDIO SYSTEM"}</span>
-                    <button
-                      onClick={toggleMute}
-                      className={`w-full flex items-center justify-between p-2 rounded border text-xs font-mono font-bold transition ${
-                        audioMuted 
-                          ? "bg-rose-950/20 border-rose-500/20 text-rose-400 hover:bg-rose-950/30" 
-                          : "bg-cyan-950/15 border-cyan-500/10 text-cyan-400 hover:bg-cyan-950/25"
-                      }`}
-                    >
-                      <span>{language === "es" ? "AUDIO TÁCTICO" : "TACTICAL AUDIO"}</span>
-                      <span className="uppercase">{audioMuted ? (language === "es" ? "SILENCIADO" : "MUTED") : (language === "es" ? "ACTIVADO" : "ENABLED")}</span>
-                    </button>
-                  </div>
-
-                  <div className="orbi-tactical-premium-radar space-y-1.5">
-                    <span className="text-[10px] font-mono text-slate-500 uppercase tracking-wider block">{language === "es" ? "RADAR TÁCTICO" : "TACTICAL RADAR"}</span>
-                    <div className="grid grid-cols-3 gap-1 bg-slate-900/60 p-1 rounded-lg border border-slate-850 text-[10px] font-mono">
-                      {(["FULL", "COMPACT", "OFF"] as const).map((m) => {
-                        const isSel = stats.minimapMode === m;
-                        return (
-                          <button
-                            key={m}
-                            onClick={() => changeMinimapMode(m)}
-                            className={`py-1 rounded text-center transition ${
-                              isSel 
-                                ? "bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 font-bold" 
-                                : "text-slate-400 hover:text-white"
-                            }`}
-                          >
-                            {m}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="orbi-tactical-premium-visual space-y-1.5">
-                    <span className="text-[10px] font-mono text-slate-500 uppercase tracking-wider block">{language === "es" ? "MOTOR VISUAL" : "VISUAL ENGINE"}</span>
-                    <div className="grid grid-cols-2 gap-1 bg-slate-900/60 p-1 rounded-lg border border-slate-850 text-[10px] font-mono">
-                      {([QualityPreset.LOW, QualityPreset.MEDIUM, QualityPreset.HIGH, QualityPreset.ULTRA]).map((q) => {
-                        const isSel = stats.qualityPreset === q;
-                        return (
-                          <button
-                            key={q}
-                            onClick={() => changeQualityPreset(q)}
-                            className={`py-1 rounded text-center transition ${
-                              isSel 
-                                ? "bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 font-bold" 
-                                : "text-slate-400 hover:text-white"
-                            }`}
-                          >
-                            {q}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="orbi-tactical-premium-formations space-y-2">
-                    <span className="text-[10px] font-mono text-slate-500 uppercase tracking-wider block">{language === "es" ? "FORMACIONES · CLIC / TECLAS 1–6" : "FORMATIONS · CLICK / KEYS 1–6"}</span>
-                    <div className="orbi-tactical-premium-formation-grid flex flex-col gap-1.5">
-                      {[
-                        { type: FormationType.LINE, label: language === "es" ? "Línea de Asalto" : "Assault Line" },
-                        { type: FormationType.CIRCLE, label: language === "es" ? "Círculo Colector" : "Collector Circle" },
-                        { type: FormationType.DELTA, label: language === "es" ? "Delta Convergente" : "Convergent Delta" },
-                        { type: FormationType.SHIELD, label: language === "es" ? "Escudo Protector" : "Protective Shield" },
-                        { type: FormationType.V_SHAPE, label: language === "es" ? "Guardia Cruzada" : "Cross Guard" },
-                        { type: FormationType.SCATTERED, label: language === "es" ? "Delta Concéntrica" : "Concentric Delta" }
-                      ].map((f) => {
-                        const isSel = activeFormation === f.type;
-                        return (
-                          <button
-                            type="button"
-                            aria-pressed={isSel}
-                            key={f.type}
-                            onClick={() => triggerFormationChange(f.type)}
-                            className={`w-full flex items-center justify-between p-2 rounded border text-[11px] font-mono transition text-left ${
-                              isSel
-                                ? "bg-amber-500/20 border-amber-500/40 text-amber-400 font-bold"
-                                : "bg-slate-900/40 border-slate-850/60 text-slate-400 hover:text-white hover:bg-slate-900/60"
-                            }`}
-                          >
-                            <span className="orbi-ux11b-combat-formation-art"><FormationDiagram type={f.type} language={language} /></span>
-                            <span className="orbi-ux11b-combat-formation-copy">
-                              <strong>{f.label}</strong>
-                              <small>{getFormationBrief(f.type, language).shape}</small>
-                              <em>{getFormationBrief(f.type, language).effect}</em>
-                            </span>
-                            <span className="orbi-ux11b-combat-formation-state text-[8.5px] uppercase tracking-wider shrink-0">
-                              {isSel ? (language === "es" ? "ACTIVA" : "ACTIVE") : f.type}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* LIVE RUN BUILD STATUS LIST */}
-                  <div className="orbi-tactical-premium-build space-y-1.5 border-t border-slate-900 pt-3">
-                    <span className="text-[10px] font-mono text-slate-500 uppercase tracking-wider block">{language === "es" ? "MEJORAS ACTIVAS" : "ACTIVE RUN BUILD"}</span>
-                    {Object.keys(activeRunUpgrades).length === 0 ? (
-                      <span className="text-[9px] text-slate-600 block italic">No mid-run upgrades active yet.</span>
-                    ) : (
-                      <div className="grid grid-cols-2 gap-1 font-mono text-[9px]">
-                        {Object.entries(activeRunUpgrades).map(([id, stacks]) => {
-                          const upg = MID_RUN_UPGRADES.find(u => u.id === id);
-                          if (!upg) return null;
-                          return (
-                            <div key={id} className="bg-slate-900/60 border border-slate-850/50 p-1 rounded flex justify-between items-center">
-                              <span className="text-slate-300 truncate max-w-[80px]" title={upg.name}>{upg.name}</span>
-                              <span className="text-amber-400 font-bold bg-amber-500/10 px-1 rounded">x{stacks}</span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* LIVE WAVE INTEL PANEL */}
-                  <div className="orbi-tactical-premium-threats space-y-1.5 border-t border-slate-900 pt-3">
-                    <span className="text-[10px] font-mono text-slate-500 uppercase tracking-wider block">
-                      {language === "es" ? "AMENAZAS" : "THREAT INTEL"} (
-                      {currentThreatDescriptor.sourceMode === "INFINITE"
-                        ? `SECTOR ${currentThreatDescriptor.sector} · WAVE ${currentThreatDescriptor.waveNumber}/${currentThreatDescriptor.waveCount}`
-                        : `WAVE ${currentWave}`}
-                      )
-                    </span>
-                    <div className="bg-slate-900/40 border border-slate-850/60 p-2 rounded-lg space-y-1.5 text-[10px] font-mono">
-                      <div className="flex justify-between items-center">
-                        <span
-                          className="text-slate-300 font-bold uppercase truncate max-w-[120px]"
-                          title={currentThreatDescriptor.display.displayName}
-                        >
-                          {currentThreatDescriptor.display.displayName}
-                        </span>
-                        <span 
-                          className="text-[8px] font-bold px-1.5 py-0.1 rounded uppercase shrink-0"
-                          style={{ 
-                            color: currentThreatDescriptor.display.accentColor, 
-                            backgroundColor: `${currentThreatDescriptor.display.accentColor}15`,
-                            border: `1px solid ${currentThreatDescriptor.display.accentColor}30`
-                          }}
-                        >
-                          {currentThreatDescriptor.display.warningLevel}
-                        </span>
-                      </div>
-                      <p className="text-[9px] text-slate-500 leading-relaxed italic">
-                        "{currentThreatDescriptor.display.subtitle}"
-                      </p>
-                      
-                      {currentThreatDescriptor.modifiers.length > 0 && (
-                        <div className="flex flex-col gap-0.5 border-t border-slate-900 pt-1.5">
-                          <span className="text-[8px] text-rose-400 font-black tracking-widest uppercase flex items-center gap-1">
-                            ⚠️ WAVE MODIFIER:
-                          </span>
-                          <span className="text-[9.5px] text-rose-300 font-bold uppercase">
-                            {currentThreatDescriptor.modifiers
-                              .map((modifier) => modifier.replace(/_/g, " "))
-                              .join(" · ")}
-                          </span>
-                        </div>
-                      )}
-
-                      <div className="flex flex-col gap-0.5 border-t border-slate-900 pt-1.5">
-                        <span className="text-[8px] text-amber-400 font-black tracking-widest uppercase block">
-                          💡 RECOMMENDATION:
-                        </span>
-                        <p className="text-[9px] text-slate-400 leading-relaxed">
-                          {currentThreatDescriptor.display.tacticalAdvice}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
+                <div className="orbi-side-deck-content orbi-tactical-premium-content">
+                  <BattleTactics language={language} active={activeFormation} onFormation={triggerFormationChange}
+                    upgrades={activeRunUpgrades} place={sectorBrief} />
                 </div>
               )}
             </div>
@@ -13193,7 +12977,8 @@ export const EnergySwarmGame: React.FC = () => {
                   convergenceChanneling={convergenceView.channeling}
                   convergenceUsedThisWave={convergenceView.usedThisWave}
                   convergenceCooldownRemainingMs={convergenceView.cooldownRemainingMs}
-                  overdriveReady={combatOverdriveView.canActivate}
+                  overdriveCharge={combatResonanceView.resonance}
+            overdriveReady={combatOverdriveView.canActivate}
                   overdriveActive={combatOverdriveView.active}
                   overdriveRemainingMs={combatOverdriveView.active ? combatOverdriveView.remainingMs : combatOverdriveView.reentryRemainingMs}
                   disabled={isPaused || isGameOver || isUpgradeSelectionOpen || isPhotoMode} />
@@ -13215,14 +13000,14 @@ export const EnergySwarmGame: React.FC = () => {
               
               <div className="flex justify-between items-center bg-slate-950/70 border border-slate-900 rounded-lg p-2 text-white">
                 {!isRightPanelCollapsed ? (
-                  <span className="text-xs font-bold font-mono tracking-wider text-cyan-400">📦 LOGISTICS DECK</span>
+                  <span className="text-sm font-bold">{language === "es" ? "Equipo" : "Team"}</span>
                 ) : (
-                  <span className="text-[10px] font-bold font-mono text-cyan-500">LOG</span>
+                  <span className="text-xs font-bold">{language === "es" ? "Eq" : "Team"}</span>
                 )}
                 <button
                   onClick={() => { setIsRightPanelCollapsed(!isRightPanelCollapsed); playClickSound(); }}
                   className="p-1 hover:bg-slate-900 rounded text-slate-400 hover:text-white transition font-mono"
-                  title={isRightPanelCollapsed ? "Expand logistics deck" : "Collapse logistics deck"}
+                  title={isRightPanelCollapsed ? (language === "es" ? "Abrir Equipo" : "Open Team") : (language === "es" ? "Cerrar Equipo" : "Close Team")}
                 >
                   {isRightPanelCollapsed ? "«" : "»"}
                 </button>
