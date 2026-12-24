@@ -19,6 +19,11 @@ channels remain explicit until their certification gates are satisfied.
 - Al soltarlo, con F o con su botón, enemigos, ORBI, disparos y leyes del mundo van lentos casi tres segundos y ENERGY conserva dos tercios de su velocidad. Sirve para leer el Presagio y colocarte.
 - El botón solo aparece cuando tienes uno.
 
+### Pacto antes de un jefe
+- Antes de cada jefe puedes borrarle un ataque. A cambio, otro abre el duelo, sale más seguido y pega 35 % más fuerte. Si ganas, recibes 80 Nano Créditos y 4.000 puntos; si pierdes, nada.
+- Cada ataque se reconoce por su dibujo, el mismo que verás venir en la pelea. También se puede pelear sin pacto.
+- En los jefes de mundo, el ataque reforzado ocupa la fase del que borraste. Funciona en Campaña, los tres mundos, Expedición e Infinito; Score Attack sigue igual para todos.
+
 ## Sin publicar — ES-17
 
 ### Todo pasa en el espacio

@@ -5,7 +5,7 @@ import {
   BiomeType, OrbiType, EnemyType, FormationType, ParticleType, 
   OrbiMember, Enemy, Projectile, Resource, Particle, GameStats, 
   DialogueMessage, QualityPreset, WaveConfig, type RunArchiveEntry,
-  type OrbiAffinity, type OrbiCombatRole, type OrbiEnergyId, type BossEncounterStage
+  type OrbiAffinity, type OrbiCombatRole, type OrbiEnergyId, type BossEncounterStage, type BossChassisId
 } from "./types";
 import { projectWorldEnemyDeathAccent } from "./worldEnemyMotion";
 
@@ -265,7 +265,7 @@ import {
 } from "./infiniteWorldDirector";
 import { drawAsteriaAtmosphere, drawForgedSpace, drawQuietStars, forgedSkyId, prewarmWorldArt, type BackdropView } from "./forgedWorlds";
 import { drawGlow } from "./forgedArt";
-import { drawCombatTexts, localizeCombatText, pushCombatText } from "./combatText";
+import { drawCombatTexts, localizeBossText, localizeCombatText, pushCombatText } from "./combatText";
 import { describeThreatIntel, describeWaveIntro } from "./briefingText";
 import { drawGaiaMoment, GAIA_MOMENT_MS, GAIA_TIME_SCALE } from "./gaiaMoment";
 import { pulseHaptic, type HapticCue } from "./haptics";
@@ -322,6 +322,11 @@ import {
 import { breathPilotGain, createBreath, earnBreath, releaseBreath, stepBreath } from "./breath";
 import { drawBreath } from "./breathArt";
 import { BreathButton } from "../components/BreathButton";
+import { BossContract as BossContractScreen } from "../components/BossContract";
+import {
+  chooseBossAttack, CONTRACT_CREDITS, CONTRACT_SCORE, contractDamage, contractPattern,
+  offerClauses, PHASED_ATTACKS, type BossContract, type ContractClause,
+} from "./bossContract";
 import { drawPlant, drawPlantNotice, PLANT_NOTICE_MS, type PlantNotice } from "./powerPlantArt";
 import { drawDisplacedMarks, drawOmens } from "./omenArt";
 import { isInsideOmen, isRushing, projectBossOmens, projectEnemyOmens, rankOmens, RIFT_LOCK_MS, type Omen } from "./omens";
@@ -502,6 +507,15 @@ type InfiniteBossRematchProfile = Extract<
 const DIRECT_INFINITE_CORES = 3;
 const DIRECT_INFINITE_UPGRADES = 3;
 const STRAGGLER_GRACE_MS = 6000;
+
+/** ES-18C: a pact on the table, and the boss that waits behind it. */
+interface ContractOffer {
+  chassis: BossChassisId;
+  rematchProfile: InfiniteBossRematchProfile | null;
+  bossName: string;
+  color: string;
+  clauses: ContractClause[];
+}
 
 export const EnergySwarmGame: React.FC = () => {
   const { language, t: translate } = useGameTranslation();
@@ -1757,6 +1771,12 @@ export const EnergySwarmGame: React.FC = () => {
       // The map answers its own keys.
       if (readsExpeditionMap()) return;
 
+      if (contractOfferRef.current) {
+        if (["1", "2", "3"].includes(key)) signBossContract(Number(key) - 1);
+        else if (e.key === "Escape") signBossContract(null);
+        return; // Tab and Enter keep working on the seals.
+      }
+
       if (isUpgradeSelectionOpenRef.current) {
         e.preventDefault();
         if (key === "1") {
@@ -2152,6 +2172,8 @@ export const EnergySwarmGame: React.FC = () => {
     anatomyNoticesRef.current = [];
     plantRef.current = createPlant();
     breathRef.current = createBreath();
+    bossContractRef.current = null;
+    closeContractOffer();
     setBreathCharges(0);
     plantNoticesRef.current = [];
     plantsToldRef.current = new Set();
@@ -2544,6 +2566,10 @@ export const EnergySwarmGame: React.FC = () => {
   /** ES-18B: slow time earned with Perfect Shifts. */
   const breathRef = useRef(createBreath());
   const [breathCharges, setBreathCharges] = useState(0);
+  /** ES-18C: what was agreed before the boss now in the arena. */
+  const bossContractRef = useRef<BossContract | null>(null);
+  const contractOfferRef = useRef<ContractOffer | null>(null);
+  const [contractOffer, setContractOffer] = useState<ContractOffer | null>(null);
   const plantNoticesRef = useRef<PlantNotice[]>([]);
   const plantsToldRef = useRef(new Set<PlantId>());
   const pilotMovingRef = useRef(false);
@@ -3448,7 +3474,7 @@ export const EnergySwarmGame: React.FC = () => {
         }
 
         if (rematchRequest.readyToSpawn) {
-          spawnBoss(bossRematchProfile);
+          if (!offerBossContract(bossRematchProfile)) spawnBoss(bossRematchProfile);
           return;
         }
       }
@@ -3741,7 +3767,7 @@ export const EnergySwarmGame: React.FC = () => {
         }, 2500);
 
         if (descriptor.completionPolicy.type === "BOSS_DEFEAT") {
-          spawnBoss();
+          if (!offerBossContract()) spawnBoss();
         } else {
           // Increase background tracks
           if (currentWaveRef.current >= 5) {
@@ -4400,6 +4426,62 @@ export const EnergySwarmGame: React.FC = () => {
     }
   };
 
+  // --- THE PACT BEFORE A BOSS (ES-18C) ---
+  const closeContractOffer = () => {
+    if (contractOfferRef.current) setUpgradeSelectionOpen(false);
+    contractOfferRef.current = null;
+    setContractOffer(null);
+  };
+
+  /** The fight waits, with the same pause as an upgrade, until the pilot answers. */
+  const offerBossContract = (rematchProfile: InfiniteBossRematchProfile | null = null): boolean => {
+    bossContractRef.current = null;
+    if (scoreAttackActivationRef.current) return false;
+    const world = worldRouteRunActiveRef.current ? worldRouteThemeRef.current : null;
+    const chassis = rematchProfile ? selectInfiniteWorldBoss(rematchProfile.sector) ?? "DEVOURER"
+      : isAsteria(Boolean(world), worldRouteThemeRef.current) ? "ASTERIA_ARCHON"
+      : isFerrum(Boolean(world), worldRouteThemeRef.current) ? "FERRUM_OMEGA"
+      : isPyra(Boolean(world), worldRouteThemeRef.current) ? "PYRA_SOLFERNAX" : "DEVOURER";
+    const family = rematchProfile && chassis === "DEVOURER"
+      ? getInfiniteBossFamilyProfile(rematchProfile.bossIdentity) : null;
+    const profile = getBossChassisProfile(chassis);
+    const offer: ContractOffer = {
+      chassis, rematchProfile,
+      bossName: localizeBossText(family?.displayName ?? profile.displayName, language),
+      color: family?.color ?? profile.color,
+      clauses: offerClauses(chassis, runStartTimeRef.current + currentWaveRef.current * 7),
+    };
+    contractOfferRef.current = offer;
+    setContractOffer(offer);
+    setUpgradeSelectionOpen(true);
+    playBossArrivalSound();
+    return true;
+  };
+
+  const signBossContract = (index: number | null) => {
+    const offer = contractOfferRef.current;
+    if (!offer) return;
+    const clause = index === null ? null : offer.clauses[index];
+    bossContractRef.current = clause
+      ? { chassis: offer.chassis, veto: clause.veto.id, boost: clause.boost.id } : null;
+    closeContractOffer();
+    playClickSound();
+    spawnBoss(offer.rematchProfile);
+  };
+
+  /** Only a victory pays, and only once. */
+  const payBossContract = () => {
+    if (!bossContractRef.current) return;
+    bossContractRef.current = null;
+    nanoCreditsRef.current += CONTRACT_CREDITS;
+    runNanoCreditsEarnedRef.current += CONTRACT_CREDITS;
+    setNanoCredits(nanoCreditsRef.current);
+    scoreRef.current += CONTRACT_SCORE;
+    const { x, y } = playerPosRef.current;
+    addFloatingText(language === "es" ? `PACTO CUMPLIDO · +${CONTRACT_CREDITS}` : `PACT FULFILLED · +${CONTRACT_CREDITS}`,
+      x, y - 70, "#fde68a");
+  };
+
   // --- SPAWN GIANT DEVOURER BOSS ---
   // Legacy section boundary retained; H7 routes this boundary through the shared chassis engine.
   // --- SPAWN SHARED BOSS CHASSIS ---
@@ -4443,6 +4525,8 @@ export const EnergySwarmGame: React.FC = () => {
       omegaEncounter?"FERRUM_OMEGA":
       archonEncounter?"ASTERIA_ARCHON":
       infiniteWorldBoss ?? (raidProfile?.chassis??"DEVOURER");
+    // A pact binds the boss it was offered for, never the raid that follows.
+    if (stage !== "PRIMARY") bossContractRef.current = null;
     const chassisProfile = getBossChassisProfile(chassisId);
     const familyProfile =
       rematchProfile && stage === "PRIMARY" && !infiniteWorldBoss
@@ -4516,6 +4600,12 @@ export const EnergySwarmGame: React.FC = () => {
       milestoneAttackRateMultiplier: attackRateMultiplier,
       milestoneRewardMultiplier: rewardMultiplier,
     };
+
+    // Opening on another pattern is not a change of phase: no transition plays.
+    const phase = contractPattern(bossContractRef.current, chassisId, 1);
+    if (boss.archonAttack) boss.archonAttack = { ...boss.archonAttack, phase };
+    if (boss.omegaAttack) boss.omegaAttack = { ...boss.omegaAttack, phase };
+    if (boss.solfernaxAttack) boss.solfernaxAttack = { ...boss.solfernaxAttack, phase };
 
     enemiesRef.current.push(boss);
     bossRef.current = boss;
@@ -4696,6 +4786,20 @@ export const EnergySwarmGame: React.FC = () => {
     });
   };
 
+  /** Under a pact two phases can share a pattern: the HUD still counts them. */
+  const notePactPhase = (boss: Enemy, healthPhase: number) => {
+    if (boss.bossPhase === healthPhase) return;
+    boss.bossPhase = healthPhase;
+    setBossPhase(healthPhase);
+    bossMaxPhaseReachedRef.current = Math.max(bossMaxPhaseReachedRef.current, healthPhase);
+  };
+  const pactPhaseTitle = (boss: Enemy, healthPhase: number, pattern: number): string | null => {
+    const attacks = bossContractRef.current && PHASED_ATTACKS[boss.bossChassis ?? "DEVOURER"];
+    if (!attacks) return null;
+    const label = language === "es" ? "FASE" : "PHASE";
+    return `${label} ${"I".repeat(healthPhase)}: ${attacks[pattern - 1].name[language].toUpperCase()}`;
+  };
+
   const updateBossAI = (boss: Enemy, delta: number) => {
     const chassisProfile = getBossChassisProfile(boss.bossChassis ?? "DEVOURER");
 
@@ -4732,16 +4836,18 @@ export const EnergySwarmGame: React.FC = () => {
         if(phaseTransitionTimerRef.current===0)setBossTransitionName(null);
         return;
       }
-      const phase=getSolfernaxPhase(boss.health,boss.maxHealth);
+      const healthPhase=getSolfernaxPhase(boss.health,boss.maxHealth);
+      const phase=contractPattern(bossContractRef.current,"PYRA_SOLFERNAX",healthPhase);
       const step=stepSolfernax(boss.solfernaxAttack,boss,
         playerPosRef.current,delta,phase);
       boss.solfernaxAttack=step.attack;
+      if(step.phaseChanged||phase!==healthPhase)notePactPhase(boss,healthPhase);
       if(step.phaseChanged){
-        boss.bossPhase=phase;setBossPhase(phase);
-        bossMaxPhaseReachedRef.current=Math.max(bossMaxPhaseReachedRef.current,phase);
+        boss.bossPhase=healthPhase;setBossPhase(healthPhase);
+        bossMaxPhaseReachedRef.current=Math.max(bossMaxPhaseReachedRef.current,healthPhase);
         phaseTransitionTimerRef.current=1650;
-        setBossTransitionName(phase===2?"FASE II: COMPUERTAS TERMICAS":
-          "FASE III: COLAPSO DEL NUCLEO");
+        setBossTransitionName(pactPhaseTitle(boss,healthPhase,phase)??(phase===2?"FASE II: COMPUERTAS TERMICAS":
+          "FASE III: COLAPSO DEL NUCLEO"));
         setBossAttackName(null);setIsCoreExposed(false);
         playBossPhaseTransitionSound();
         addFloatingText(phase===2?"THERMAL GATES":"CORE COLLAPSE",
@@ -4781,16 +4887,18 @@ export const EnergySwarmGame: React.FC = () => {
         if(phaseTransitionTimerRef.current===0)setBossTransitionName(null);
         return;
       }
-      const phase=getThresholdArchonPhase(boss.health,boss.maxHealth);
+      const healthPhase=getThresholdArchonPhase(boss.health,boss.maxHealth);
+      const phase=contractPattern(bossContractRef.current,"ASTERIA_ARCHON",healthPhase);
       const step=stepThresholdArchon(boss.archonAttack,boss,
         playerPosRef.current,delta,phase);
       boss.archonAttack=step.attack;
+      if(step.phaseChanged||phase!==healthPhase)notePactPhase(boss,healthPhase);
       if(step.phaseChanged){
-        boss.bossPhase=phase;
-        setBossPhase(phase);
-        bossMaxPhaseReachedRef.current=Math.max(bossMaxPhaseReachedRef.current,phase);
+        boss.bossPhase=healthPhase;
+        setBossPhase(healthPhase);
+        bossMaxPhaseReachedRef.current=Math.max(bossMaxPhaseReachedRef.current,healthPhase);
         phaseTransitionTimerRef.current=1700;
-        setBossTransitionName(phase===2?"FASE II: CORREDORES DE BALIZAS":"FASE III: SOBRECARGA DE ANILLOS");
+        setBossTransitionName(pactPhaseTitle(boss,healthPhase,phase)??(phase===2?"FASE II: CORREDORES DE BALIZAS":"FASE III: SOBRECARGA DE ANILLOS"));
         setBossAttackName(null);setIsCoreExposed(false);
         playBossPhaseTransitionSound();
         addFloatingText(phase===2?"TRI-BEACON":"RING OVERLOAD",boss.x,boss.y-72,"#facc15");
@@ -4824,14 +4932,16 @@ export const EnergySwarmGame: React.FC = () => {
         if(phaseTransitionTimerRef.current===0)setBossTransitionName(null);
         return;
       }
-      const phase=getOmegaFoundryPhase(boss.health,boss.maxHealth);
+      const healthPhase=getOmegaFoundryPhase(boss.health,boss.maxHealth);
+      const phase=contractPattern(bossContractRef.current,"FERRUM_OMEGA",healthPhase);
       const step=stepOmegaFoundry(boss.omegaAttack,boss,playerPosRef.current,delta,phase);
       boss.omegaAttack=step.attack;
+      if(step.phaseChanged||phase!==healthPhase)notePactPhase(boss,healthPhase);
       if(step.phaseChanged){
-        boss.bossPhase=phase;setBossPhase(phase);
-        bossMaxPhaseReachedRef.current=Math.max(bossMaxPhaseReachedRef.current,phase);
+        boss.bossPhase=healthPhase;setBossPhase(healthPhase);
+        bossMaxPhaseReachedRef.current=Math.max(bossMaxPhaseReachedRef.current,healthPhase);
         phaseTransitionTimerRef.current=1550;
-        setBossTransitionName(phase===2?"FASE II: CADENA DE ENSAMBLAJE":"FASE III: REACTOR Y CORRIENTES");
+        setBossTransitionName(pactPhaseTitle(boss,healthPhase,phase)??(phase===2?"FASE II: CADENA DE ENSAMBLAJE":"FASE III: REACTOR Y CORRIENTES"));
         setBossAttackName(null);setIsCoreExposed(false);
         playBossPhaseTransitionSound();
         addFloatingText(phase===2?"GEAR PRODUCTION":"REACTOR SWEEP",boss.x,boss.y-85,"#fb923c");
@@ -4849,7 +4959,7 @@ export const EnergySwarmGame: React.FC = () => {
         for(const ally of enemiesRef.current){
           if(!ally.isDead&&ally.omegaGearSourceId===boss.id)living++;
         }
-        const count=Math.min(omegaGearSlots(living),Math.max(0,MAX_ENEMIES-enemiesRef.current.length));
+        const count=Math.min(omegaGearSlots(living,contractDamage(bossContractRef.current,"omega_gear_assembly")>1?3:2),Math.max(0,MAX_ENEMIES-enemiesRef.current.length));
         for(let i=0;i<count;i++){
           const side=i%2===0?-1:1;
           enemiesRef.current.push({
@@ -5283,41 +5393,9 @@ export const EnergySwarmGame: React.FC = () => {
 
   /** Weighted choice among the attacks of this phase, never repeating the last two. */
   const pickBossAttack = (boss: Enemy, recent: readonly string[]) => {
-    const possibleAttacks = BLACKOUT_DEVOURER_CANON.attacks.filter(
-      (a) => a.minimumPhase <= (boss.bossPhase || 1) && !recent.includes(a.id)
-    );
-    const totalWeight = possibleAttacks.reduce(
-      (sum, a) =>
-        sum +
-        getBossChassisAttackWeight(
-          boss.bossChassis,
-          a.id,
-          getInfiniteBossAttackWeight(
-            boss.infiniteBossIdentity,
-            a.id,
-            a.weight,
-          ),
-        ),
-      0,
-    );
-    let roll = Math.random() * totalWeight;
-    let chosen = possibleAttacks[0];
-    for (let i = 0; i < possibleAttacks.length; i++) {
-      roll -= getBossChassisAttackWeight(
-        boss.bossChassis,
-        possibleAttacks[i].id,
-        getInfiniteBossAttackWeight(
-          boss.infiniteBossIdentity,
-          possibleAttacks[i].id,
-          possibleAttacks[i].weight,
-        ),
-      );
-      if (roll <= 0) {
-        chosen = possibleAttacks[i];
-        break;
-      }
-    }
-    return chosen;
+    return chooseBossAttack(BLACKOUT_DEVOURER_CANON.attacks, boss.bossPhase || 1, recent,
+      bossContractRef.current, (attack) => getBossChassisAttackWeight(boss.bossChassis, attack.id,
+        getInfiniteBossAttackWeight(boss.infiniteBossIdentity, attack.id, attack.weight)), Math.random());
   };
 
   const executeBossAttackTicks = (boss: Enemy, delta: number) => {
@@ -6126,6 +6204,7 @@ export const EnergySwarmGame: React.FC = () => {
     clearArchitectQaDiagnostic();
       architectEngineIdentityOwnerRef.current?.revoke();
       bossDefeatedSequenceActiveRef.current = false;
+      payBossContract();
 
       if (boss?.milestoneKind === "BOSS_REMATCH") {
         const rematchProfile = activeBossRematchProfileRef.current;
@@ -10563,6 +10642,7 @@ export const EnergySwarmGame: React.FC = () => {
       rematch
         ? (bossRef.current?.milestoneDamageMultiplier ?? 1)
         : BOSS_FEROCITY;
+    dmg *= contractDamage(bossContractRef.current, attackType);
     damagePlayer(dmg * damageMultiplier);
   };
 
@@ -12008,7 +12088,7 @@ export const EnergySwarmGame: React.FC = () => {
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
       triggerUpgradeSelection, relicFallRef, expeditionRef, startExpeditionGame, travelTo, returnFromExpedition, readsExpeditionMap,
-      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, plantRef, lightPlant, breathRef, handleBreath, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
+      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,
@@ -12267,7 +12347,12 @@ export const EnergySwarmGame: React.FC = () => {
       )}
 
       {/* MID-RUN UPGRADE CARD SELECTION SELECTOR POPUP OVERLAY */}
-      {isUpgradeSelectionOpen && (
+      {contractOffer && !isGameOver && (
+        <BossContractScreen bossName={contractOffer.bossName} color={contractOffer.color}
+          clauses={contractOffer.clauses} language={language} onSign={signBossContract} />
+      )}
+
+      {isUpgradeSelectionOpen && !contractOffer && (
         <UpgradeSelector
           choices={upgradeChoices}
           onSelect={selectUpgrade}

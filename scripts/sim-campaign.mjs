@@ -12,6 +12,7 @@
  *   npm run sim -- --world=INFINITE --until=21   direct Infinite start
  *   npm run sim -- --anatomy=CORE:HYDRO           seats an energy as soon as it is owned
  *   npm run sim -- --plant=NUCLEAR                 swarm wired as that power plant from its third ORBI
+ *   npm run sim -- --pact=1                        signs the second clause before every boss
  *   npm run sim -- --world=EXPEDITION --home=3   five-stop trip; --home goes back at that stop
  *   npm run sim -- --tactical                    bot puts enemies in each other's line
  *   npm run sim -- --view=900x900                 another window shape, painting as it plays
@@ -39,6 +40,7 @@ const mortal = args.mode === "mortal";
 const until = Math.max(worlds.includes("INFINITE") ? 12 : 10, Number(args.until ?? 10));
 const anatomy = (args.anatomy ?? "").split(",").filter(Boolean).map((item) => item.split(":"));
 const plant = args.plant ?? "";
+const pact = args.pact === undefined ? null : Number(args.pact);
 const tactical = args.tactical === "true";
 const formation = args.formation ?? (tactical ? "DELTA" : "LINE");
 const home = Number(args.home ?? 0);
@@ -120,6 +122,11 @@ const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant =
       }
       // How long the boss stood: the only fight without a spawn limit.
       if (game.bossActiveRef.current && game.bossRef.current && !game.bossRef.current.isDead) {
+        const { archonAttack, omegaAttack, solfernaxAttack, bossChassis } = game.bossRef.current;
+        const phased = archonAttack ?? omegaAttack ?? solfernaxAttack;
+        const used = phased ? phased.stage === "ACTIVE" && `${bossChassis}:${phased.phase}` : game.bossCurrentAttackRef.current;
+        if (used) (log.bossAttacks ??= {})[used] = (log.bossAttacks[used] ?? 0) + 1;
+        if (game.bossContractRef.current) log.pact = { ...game.bossContractRef.current };
         log.bossFrom ??= game.timeElapsedRef.current;
         log.bossSeconds = Math.round((game.timeElapsedRef.current - log.bossFrom) / 100) / 10;
       }
@@ -311,7 +318,7 @@ try {
       }, Boolean(args.view));
       // Yield to React so state-driven screens (upgrades, results) can mount.
       await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
-      const state = await page.evaluate((home) => {
+      const state = await page.evaluate(({ home, pact }) => {
         const game = window.__ORBI_SIM__;
         // At the map: go home when asked to, otherwise any road that is open.
         if (game.readsExpeditionMap() && !game.isUpgradeSelectionOpenRef.current && !game.isGameOver) {
@@ -325,7 +332,8 @@ try {
           }
         }
         if (game.activeThreatIntel) game.setActiveThreatIntel(null);
-        if (game.isUpgradeSelectionOpenRef.current) game.selectUpgradeByIndex(0);
+        if (game.contractOfferRef.current) game.signBossContract(pact);
+        else if (game.isUpgradeSelectionOpenRef.current) game.selectUpgradeByIndex(0);
         if (game.isPausedRef.current && !game.isGameOver) game.setPausedState(false);
         if (game.combatResonanceRef.current.resonance >= 100) game.handleOverdriveActivation();
         return {
@@ -336,7 +344,7 @@ try {
           boss: game.bossActiveRef.current,
           trip: game.expeditionRef.current?.outcome,
         };
-      }, home);
+      }, { home, pact });
       // A sector that does not end is a defect no total would show: say what was left.
       if (state.sector !== stallSector) { stallSector = state.sector; stallFrom = state.minutes; }
       if (!stall && state.minutes - stallFrom > 4 && !state.boss) {
@@ -368,6 +376,7 @@ try {
         anatomy: { ...game.anatomyRef.current.places }, bossSeconds: log.bossSeconds,
         plant: game.plantRef.current.id, plantSeconds: Math.round(game.plantRef.current.litMs / 1000),
         plantActs: game.plantRef.current.acts,
+        bossAttacks: log.bossAttacks, pact: log.pact,
         missions: log.missions, stops: log.stops,
         safe: game.expeditionRef.current?.secured,
         routes: log.gate ?? {},
@@ -379,6 +388,7 @@ try {
       `${summary.seconds}s kills=${summary.kills} swarm=${summary.swarm} ` +
       `maxLevel=E${summary.maxLevel} raiders=${Object.values(summary.raiders).join("/")} ` +
       `${Object.values(summary.anatomy).join("/")} tamed=${summary.lawsTamed} boss=${summary.bossSeconds}s crossfire=${summary.crossfire.hits}/${summary.crossfire.kills} missions=${Object.values(summary.missions ?? {}).filter((m) => m.endsWith("DONE")).length}/${Object.keys(summary.missions ?? {}).length}` +
+      `${summary.pact ? ` pact=-${summary.pact.veto}+${summary.pact.boost} used=${Object.keys(summary.bossAttacks ?? {})}` : ""}` +
       `${summary.plantSeconds ? ` plant=${summary.plant}:${summary.plantSeconds}s/${summary.plantActs}` : ""}` +
       `${summary.bossLeftArena ? ` BOSS-LEFT-ARENA ${JSON.stringify(summary.bossLeftArena)}` : ""}` +
       `${stall ? ` STALLED ${JSON.stringify(stall)}` : ""}` +

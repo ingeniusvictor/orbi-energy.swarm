@@ -61,3 +61,67 @@
   .orbi-breath[data-touch="true"] svg { width: 25px; height: 25px; }
   .orbi-breath[data-touch="true"] strong { font-size: 11px; }
 }
+
+/* ES-18C — the pact before a boss: its eclipse, and three seals drawn in light. */
+#orbi-contract {
+  --amber: #ffb84d;
+  position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(6px, 2.6vh, 26px); box-sizing: border-box; overflow: auto; outline: none; user-select: none;
+  padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  color: #f8fafc; background: radial-gradient(90% 90% at 50% 40%, rgba(10, 8, 34, 0.5), rgba(3, 2, 14, 0.88)); backdrop-filter: blur(2.5px); animation: relic-veil 260ms ease-out both;
+}
+.orbi-contract-eclipse {
+  position: absolute; top: 50%; left: 50%; z-index: -1; width: min(92vh, 78vw); aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); opacity: 0.7;
+  background: radial-gradient(circle, #04030c 0 57%, color-mix(in srgb, var(--boss) 85%, white) 58.5%, color-mix(in srgb, var(--boss) 55%, transparent) 61%, color-mix(in srgb, var(--boss) 20%, transparent) 66%, transparent 71%);
+  animation: contract-corona 5s ease-in-out infinite;
+}
+#orbi-contract header { text-align: center; }
+#orbi-contract h2 { margin: 0; font-size: clamp(18px, 4.4vh, 34px); font-weight: 900; line-height: 1.1; color: #ffffff; text-shadow: 0 2px 20px color-mix(in srgb, var(--boss) 70%, transparent); }
+#orbi-contract header p { margin: 5px 0 0; font-size: clamp(12px, 2vh, 16px); line-height: 1.35; color: #cbd5ee; text-wrap: balance; }
+#orbi-contract header b { color: #fde68a; white-space: nowrap; }
+.orbi-contract-seals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(6px, 2.4vw, 40px); width: min(100%, 1040px); }
+.orbi-seal {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: clamp(3px, 1vh, 10px); min-width: 0; padding: 4px; border: 0; border-radius: 26px; background: none; color: #f8fafc; text-align: center; cursor: pointer;
+  animation: relic-arrive 560ms cubic-bezier(0.2, 1.25, 0.36, 1) both; animation-delay: calc(60ms + var(--order) * 90ms);
+}
+.orbi-seal svg { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.orbi-seal svg circle:not(.line), .orbi-seal svg .solid { fill: currentColor; stroke: none; }
+.orbi-seal svg .soft { fill: currentColor; fill-opacity: 0.26; stroke: none; }
+.orbi-seal-veto {
+  position: relative; display: grid; place-items: center; width: clamp(84px, 25vh, 190px); aspect-ratio: 1; border-radius: 50%; color: #dbe6ff; transition: transform 240ms cubic-bezier(0.2, 1.4, 0.4, 1);
+  background: radial-gradient(circle, rgba(96, 130, 255, 0.34), rgba(20, 24, 74, 0.4) 58%, transparent 71%);
+}
+.orbi-seal-veto::before { content: ""; position: absolute; inset: 5%; border: 1.5px solid rgba(190, 206, 255, 0.55); border-radius: 50%; border-right-color: transparent; border-left-color: transparent; animation: contract-turn 16s linear infinite; }
+.orbi-seal-veto svg { width: 52%; filter: drop-shadow(0 0 7px rgba(130, 160, 255, 0.9)); }
+/* Pointing at a seal breaks it: the drawing splits and goes out. */
+.orbi-seal-veto::after { content: ""; position: absolute; left: 14%; right: 14%; top: 50%; height: 4px; border-radius: 2px; background: #ffffff; box-shadow: 0 0 12px #9db4ff; transform: rotate(-38deg) scaleX(0); transition: transform 220ms ease-out; }
+.orbi-seal:hover .orbi-seal-veto, .orbi-seal:focus-visible .orbi-seal-veto { transform: scale(1.07); }
+.orbi-seal:hover .orbi-seal-veto::after, .orbi-seal:focus-visible .orbi-seal-veto::after { transform: rotate(-38deg) scaleX(1); }
+.orbi-seal:hover .orbi-seal-veto svg, .orbi-seal:focus-visible .orbi-seal-veto svg { opacity: 0.45; }
+.orbi-seal:focus-visible { outline: 2px solid rgba(219, 230, 255, 0.9); outline-offset: 2px; }
+.orbi-seal-words, .orbi-seal-boost { text-shadow: 0 0 4px #04030c, 0 0 12px #04030c, 0 0 20px #04030c; }
+.orbi-seal-words { display: grid; gap: 1px; }
+.orbi-seal em { font-style: normal; font-size: clamp(11px, 1.8vh, 14px); font-weight: 600; color: #b9c8e6; }
+.orbi-seal-words strong { font-size: clamp(14px, 2.9vh, 23px); font-weight: 800; line-height: 1.1; text-wrap: balance; }
+.orbi-seal-boost { display: flex; align-items: center; justify-content: center; gap: 10px; text-align: left; color: var(--amber); }
+.orbi-seal-boost svg { flex: 0 0 auto; width: clamp(28px, 6.4vh, 46px); height: clamp(28px, 6.4vh, 46px); filter: drop-shadow(0 0 6px rgba(255, 150, 50, 0.8)); }
+.orbi-seal-boost > span { display: grid; gap: 1px; }
+.orbi-seal-boost strong { font-size: clamp(12px, 2.1vh, 16px); font-weight: 800; line-height: 1.15; }
+.orbi-seal-boost em { color: #ffe0b0; }
+.orbi-seal kbd { position: absolute; top: 2px; left: 12%; display: none; width: 26px; height: 26px; place-items: center; border: 1px solid rgba(185, 200, 230, 0.55); border-radius: 50%; background: rgba(3, 8, 28, 0.75); font: 700 13px Inter, system-ui, sans-serif; color: #e2eafc; }
+@media (hover: hover) and (pointer: fine) { .orbi-seal kbd { display: grid; } }
+.orbi-contract-none { min-height: 44px; padding: 6px 22px; border: 1px solid rgba(185, 200, 230, 0.45); border-radius: 999px; background: rgba(8, 12, 36, 0.7); font: 700 14px Inter, system-ui, sans-serif; color: #e2eafc; cursor: pointer; }
+.orbi-contract-none:hover, .orbi-contract-none:focus-visible { background: rgba(60, 74, 140, 0.7); }
+@media (orientation: portrait) and (max-width: 620px) {
+  #orbi-contract { justify-content: flex-start; }
+  .orbi-contract-eclipse { width: 188vw; }
+  .orbi-contract-seals { grid-template-columns: 1fr; gap: 14px; }
+  .orbi-seal { display: grid; grid-template-columns: 104px 1fr; column-gap: 14px; text-align: left; }
+  .orbi-seal-veto { grid-row: 1 / span 2; width: 104px; }
+  .orbi-seal-words { align-self: end; }
+  .orbi-seal-boost { justify-content: flex-start; align-self: start; }
+}
+@keyframes contract-corona { 50% { opacity: 0.5; } }
+@keyframes contract-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .orbi-seal, .orbi-contract-eclipse, .orbi-seal-veto::before { animation: none; }
+}
