@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Play, RotateCcw, Volume2, VolumeX, Keyboard, LogOut, Settings, Globe, Camera, Orbit } from "lucide-react";
 import { playClickSound } from "../game/audio";
+import type { PlantId } from "../game/powerPlants";
 import type { AnatomyPlace, AnatomyState } from "../game/swarmAnatomy";
 import { useGameTranslation } from "../i18n";
 import { SwarmAnatomyPanel } from "./SwarmAnatomyPanel";
@@ -25,6 +26,9 @@ interface PauseMenuProps {
   /** ES-16C: who sits in the Heart, the Halo and the Trail of this run. */
   anatomy: AnatomyState["places"];
   onCycleAnatomy: (place: AnatomyPlace) => void;
+  /** ES-18A: which energies are on board, and wiring a whole power plant. */
+  ownedEnergies: readonly string[];
+  onLightPlant: (id: PlantId) => void;
 }
 
 export const PauseMenu: React.FC<PauseMenuProps> = ({
@@ -45,7 +49,9 @@ export const PauseMenu: React.FC<PauseMenuProps> = ({
   coreLabelsMode,
   onSetCoreLabelsMode,
   anatomy,
-  onCycleAnatomy
+  onCycleAnatomy,
+  ownedEnergies,
+  onLightPlant
 }) => {
   const { language, setLanguage, t } = useGameTranslation();
   const [showConfirmRestart, setShowConfirmRestart] = useState(false);
@@ -257,7 +263,8 @@ export const PauseMenu: React.FC<PauseMenuProps> = ({
         {/* SWARM ANATOMY DRAWER */}
         {showAnatomy && (
           <div className="space-y-4 animate-fadeIn" id="anatomy-section">
-            <SwarmAnatomyPanel places={anatomy} language={language} onCycle={onCycleAnatomy} />
+            <SwarmAnatomyPanel places={anatomy} language={language} onCycle={onCycleAnatomy}
+              owned={ownedEnergies} onLight={onLightPlant} />
             <button
               id="back-from-anatomy"
               autoFocus

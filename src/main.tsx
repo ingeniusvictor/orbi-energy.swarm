@@ -17,6 +17,7 @@ import './styles/ux12CombatCockpit.css';
 import './styles/es14KeyArt.css';
 import './styles/es16Expedition.css';
 import './styles/es17Relics.css';
+import './styles/es18Swarm.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

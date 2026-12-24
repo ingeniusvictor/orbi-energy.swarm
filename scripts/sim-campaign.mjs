@@ -11,6 +11,7 @@
  *   npm run sim -- --until=16                    continue into Infinite
  *   npm run sim -- --world=INFINITE --until=21   direct Infinite start
  *   npm run sim -- --anatomy=CORE:HYDRO           seats an energy as soon as it is owned
+ *   npm run sim -- --plant=NUCLEAR                 swarm wired as that power plant from its third ORBI
  *   npm run sim -- --world=EXPEDITION --home=3   five-stop trip; --home goes back at that stop
  *   npm run sim -- --tactical                    bot puts enemies in each other's line
  *   npm run sim -- --view=900x900                 another window shape, painting as it plays
@@ -37,6 +38,7 @@ const runs = Math.max(1, Number(args.runs ?? 3));
 const mortal = args.mode === "mortal";
 const until = Math.max(worlds.includes("INFINITE") ? 12 : 10, Number(args.until ?? 10));
 const anatomy = (args.anatomy ?? "").split(",").filter(Boolean).map((item) => item.split(":"));
+const plant = args.plant ?? "";
 const tactical = args.tactical === "true";
 const formation = args.formation ?? (tactical ? "DELTA" : "LINE");
 const home = Number(args.home ?? 0);
@@ -72,7 +74,7 @@ const CLOCK = () => {
 };
 
 /** Plain steering: dodge, chase energy, stay in range of bosses. */
-const BOT = ({ world, formation, mortal, tactical = false, anatomy = [] }) => {
+const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant = "" }) => {
   const sim = () => window.__ORBI_SIM__;
   window.__ORBI_SIM_SKIP_RENDER__ = true;
   window.__simManual();
@@ -107,6 +109,14 @@ const BOT = ({ world, formation, mortal, tactical = false, anatomy = [] }) => {
             game.swarmRef.current.some((member) => member.energyId === energy)) {
           game.seatEnergy(game.anatomyRef.current, place, energy);
         }
+      }
+      if (plant && game.plantRef.current.id !== plant && game.swarmRef.current.length >= 3) {
+        // The trio is a given here: what is measured is the plant, not the luck.
+        const trio = game.powerPlants.find(({ id }) => id === plant).trio;
+        trio.forEach((energy, index) => {
+          if (!game.swarmRef.current.some((member) => member.energyId === energy)) game.swarmRef.current[index].energyId = energy;
+        });
+        game.lightPlant(plant);
       }
       // How long the boss stood: the only fight without a spawn limit.
       if (game.bossActiveRef.current && game.bossRef.current && !game.bossRef.current.isDead) {
@@ -287,7 +297,7 @@ try {
     await page.goto(url, { waitUntil: "load" });
     await page.waitForFunction(() => window.__ORBI_SIM__);
     await page.waitForTimeout(300);
-    await page.evaluate(BOT, { world, formation, mortal, tactical, anatomy });
+    await page.evaluate(BOT, { world, formation, mortal, tactical, anatomy, plant });
     await page.waitForTimeout(120);
     let outcome = "timeout", stall = null, stallSector = 0, stallFrom = 0;
     for (;;) {
@@ -356,6 +366,8 @@ try {
         lawsTamed: game.lawsTamedRef.current,
         crossfire: { ...game.crossfireTallyRef.current },
         anatomy: { ...game.anatomyRef.current.places }, bossSeconds: log.bossSeconds,
+        plant: game.plantRef.current.id, plantSeconds: Math.round(game.plantRef.current.litMs / 1000),
+        plantActs: game.plantRef.current.acts,
         missions: log.missions, stops: log.stops,
         safe: game.expeditionRef.current?.secured,
         routes: log.gate ?? {},
@@ -367,6 +379,7 @@ try {
       `${summary.seconds}s kills=${summary.kills} swarm=${summary.swarm} ` +
       `maxLevel=E${summary.maxLevel} raiders=${Object.values(summary.raiders).join("/")} ` +
       `${Object.values(summary.anatomy).join("/")} tamed=${summary.lawsTamed} boss=${summary.bossSeconds}s crossfire=${summary.crossfire.hits}/${summary.crossfire.kills} missions=${Object.values(summary.missions ?? {}).filter((m) => m.endsWith("DONE")).length}/${Object.keys(summary.missions ?? {}).length}` +
+      `${summary.plantSeconds ? ` plant=${summary.plant}:${summary.plantSeconds}s/${summary.plantActs}` : ""}` +
       `${summary.bossLeftArena ? ` BOSS-LEFT-ARENA ${JSON.stringify(summary.bossLeftArena)}` : ""}` +
       `${stall ? ` STALLED ${JSON.stringify(stall)}` : ""}` +
       `${errors.length ? ` errors=${errors.length}` : ""}`);

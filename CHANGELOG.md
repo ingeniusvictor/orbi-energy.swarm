@@ -5,6 +5,15 @@ All notable changes to ORBI Energy Swarm are recorded here.
 The project uses Semantic Versioning for repository release metadata. Pre-release
 channels remain explicit until their certification gates are satisfied.
 
+## Sin publicar — ES-18
+
+### Centrales: tu enjambre es una forma de producir energía
+- Doce tríos de energías forman una central cuando ocupan el Corazón, el Halo y la Estela, en cualquier orden. Cada una cambia una regla: el reactor nuclear se calienta con tus impactos y hay que soltarlo con el Dash, el anillo de fusión atrapa disparos enemigos, la marea gravitatoria atrae y luego lanza lejos.
+- Cada energía participa en cuatro centrales, así que cada recluta abre caminos nuevos.
+- En Pausa › Enjambre aparecen las que puedes encender con tus energías, a un toque. El juego avisa la primera vez que tienes un trío completo.
+- Alrededor de ENERGY, tres estrellas del color de tus energías y un aro dicen qué central eres y cuánto falta para que actúe.
+- Sin un trío completo nada cambia.
+
 ## Sin publicar — ES-17
 
 ### Todo pasa en el espacio

@@ -230,28 +230,37 @@ export const drawAnatomy = (
 export const NOTICE_MS = 4_200;
 export interface AnatomyNotice { place: AnatomyPlace; energy: AnatomyEnergy; ageMs: number }
 
-/** The moment an energy finds its place. */
-export const drawAnatomyNotice = (
-  ctx: CanvasRenderingContext2D, notice: AnatomyNotice, view: View, language: "es" | "en", compact: boolean,
+/** One line in the swarm's own colour and what it means, low on the screen. */
+export const writeSwarmNotice = (
+  ctx: CanvasRenderingContext2D, view: View, compact: boolean, ageMs: number, lifeMs: number,
+  title: string, text: string, color: string,
 ): void => {
   const size = compact ? 1.2 : 1;
   const x = (view.left + view.right) / 2;
   const y = view.bottom - (view.bottom - view.top) * (compact ? 0.17 : 0.12);
+  const room = (view.right - view.left) * 0.95;
   ctx.save();
-  ctx.globalAlpha = Math.max(0, Math.min(1, notice.ageMs / 260, (NOTICE_MS - notice.ageMs) / 500));
+  ctx.globalAlpha = Math.max(0, Math.min(1, ageMs / 260, (lifeMs - ageMs) / 500));
   ctx.textAlign = "center";
   ctx.lineJoin = "round";
-  const write = (text: string, top: number, font: string, color: string, stroke: number) => {
-    ctx.font = font;
+  const write = (line: string, top: number, weight: number, points: number, tone: string, stroke: number) => {
+    ctx.font = `${weight} ${points}px ${FACE}`;
+    const fit = Math.min(1, room / Math.max(1, ctx.measureText(line).width));
+    if (fit < 1) ctx.font = `${weight} ${(points * fit).toFixed(1)}px ${FACE}`;
     ctx.lineWidth = stroke;
     ctx.strokeStyle = "rgba(3,7,18,0.88)";
-    ctx.strokeText(text, x, top);
-    ctx.fillStyle = color;
-    ctx.fillText(text, x, top);
+    ctx.strokeText(line, x, top);
+    ctx.fillStyle = tone;
+    ctx.fillText(line, x, top);
   };
-  write(`${notice.energy} · ${PLACE_TEXT[notice.place].name[language].toUpperCase()}`, y,
-    `900 ${21 * size}px ${FACE}`, anatomyColor(notice.energy), 6);
-  write(ANATOMY_TEXT[notice.place][notice.energy][language], y + 20 * size,
-    `600 ${13.5 * size}px ${FACE}`, "#f8fafc", 5);
+  write(title, y, 900, 21 * size, color, 6);
+  write(text, y + 20 * size, 600, 13.5 * size, "#f8fafc", 5);
   ctx.restore();
 };
+
+/** The moment an energy finds its place. */
+export const drawAnatomyNotice = (
+  ctx: CanvasRenderingContext2D, notice: AnatomyNotice, view: View, language: "es" | "en", compact: boolean,
+): void => writeSwarmNotice(ctx, view, compact, notice.ageMs, NOTICE_MS,
+  `${notice.energy} · ${PLACE_TEXT[notice.place].name[language].toUpperCase()}`,
+  ANATOMY_TEXT[notice.place][notice.energy][language], anatomyColor(notice.energy));
