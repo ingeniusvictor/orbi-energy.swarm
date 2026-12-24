@@ -92,7 +92,9 @@ async function run(name,width,height,coarse,immersive,webImmersive) {
       check(geometry.stage.height>=geometry.root.height-geometry.hud.height-3,
         name+": battlefield stage short "+JSON.stringify(geometry));
       check(geometry.hud.height<=48,name+": HUD too tall");
-      check(geometry.logicalWidth>800 && geometry.logicalHeight===480,
+      // ES-20D: the short side of the screen always shows 480 units of world.
+      check(width>height ? geometry.logicalWidth>800 && geometry.logicalHeight===480
+        : geometry.logicalWidth===480 && geometry.logicalHeight>800,
         name+": panoramic world is absent "+JSON.stringify(geometry));
       check(geometry.canvas.width>=geometry.stage.width*.985,
         name+": game Canvas remains letterboxed");
@@ -255,6 +257,9 @@ async function run(name,width,height,coarse,immersive,webImmersive) {
         const formationDock=await page.locator(".orbi-touch-formation-carousel").boundingBox();
         check(thumbBounds && formationDock && thumbBounds.y+thumbBounds.height+4<=formationDock.y,
           name+": Dash thumb overlaps formation buttons");
+        const skills=await page.getByTestId("orbi-touch-abilities").boundingBox();
+        const stick=await page.getByTestId("orbi-analog-joystick").boundingBox();
+        check(skills && stick && stick.x+stick.width<=skills.x+2,name+": thumbs share the same place");
         // UX12 true multi-pointer proof: thumb #1 keeps steering while
         // independent thumb #2 triggers Dash without releasing the joystick.
         const joystick=page.getByTestId("orbi-analog-joystick");
@@ -1785,7 +1790,7 @@ try {
   await run("desktop-1920x1080",1920,1080,false,true,true);
   await run("laptop-1366x768",1366,768,false,true,true);
   await run("mobile-touch-844x390",844,390,true,true,false);
-  await run("portrait-touch-390x844",390,844,true,false,false);
+  await run("portrait-touch-390x844",390,844,true,true,false);
   check(evidence.glbStatuses.some(entry=>entry.status==="READY"),
     "No real GLB rendered in any Chromium viewport; fallback is not UX14-C acceptance");
   await runRouteQa("ux15b-route-desktop-1440x900",1440,900,false);
