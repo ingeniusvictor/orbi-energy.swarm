@@ -1,6 +1,8 @@
 import { WORLD_HEIGHT, WORLD_WIDTH } from "./constants";
 import { drawGlow, getForgedArt, getTintedCell } from "./forgedArt";
 import { LAW_CELLS } from "./worldLawArt";
+import { REWARD_TEXT, type Anomaly } from "./anomalies";
+import { drawNebula } from "./thirdElementArt";
 
 /**
  * ES-14F — between sectors, three gates open around ENERGY. Flying through
@@ -49,11 +51,20 @@ export const SWIFT_SPEED = 1.22;
 /** Extra Dash recovery per millisecond on the swift route. */
 export const SWIFT_DASH_RECOVERY = 2;
 
-export interface SectorPortal { kind: PortalKind; x: number; y: number }
+/** ES-19D: a gate can also lead through a universe with another rule. */
+export type GateKind = PortalKind | "ANOMALY";
+export interface SectorPortal { kind: GateKind; x: number; y: number; anomaly?: Anomaly }
+/** What a gate says, whatever is behind it. */
+export const gateOffer = ({ kind, anomaly }: Pick<SectorPortal, "kind" | "anomaly">): PortalOffer =>
+  kind === "ANOMALY" && anomaly
+    ? { name: anomaly.name, threat: anomaly.short, reward: REWARD_TEXT[anomaly.reward], color: anomaly.color }
+    : PORTAL_OFFERS[kind === "ANOMALY" ? "CALM" : kind];
 export interface PortalState {
   portals: SectorPortal[];
   ageMs: number;
-  chosen: PortalKind | null;
+  chosen: GateKind | null;
+  /** The clause that was signed by flying in. */
+  anomaly?: Anomaly | null;
 }
 export const closedPortals = (): PortalState => ({ portals: [], ageMs: 0, chosen: null });
 
@@ -82,9 +93,10 @@ const safeArea = (view: PortalView) => ({
 });
 
 export const openPortals = (
-  sector: number, x: number, y: number, view: PortalView,
+  sector: number, x: number, y: number, view: PortalView, anomaly: Anomaly | null = null,
 ): PortalState => {
-  const kinds = offerPortals(sector);
+  const kinds: GateKind[] = offerPortals(sector);
+  if (anomaly) kinds[2] = "ANOMALY";
   const { left, right, top, bottom } = safeArea(view);
   // Above ENERGY when the labels fit there, below otherwise.
   const above = y - top >= 170 || y - top >= bottom - y;
@@ -95,7 +107,7 @@ export const openPortals = (
     portals: kinds.map((kind, index) => {
       const reach = index === 1 ? 188 : 140;
       return {
-        kind, x: centre + (index - 1) * spread,
+        kind, ...(kind === "ANOMALY" && anomaly ? { anomaly } : {}), x: centre + (index - 1) * spread,
         y: Math.max(top, Math.min(bottom, y + (above ? -reach : reach))),
       };
     }),
@@ -119,20 +131,21 @@ export const keepPortalsInView = (state: PortalState, view: PortalView, deltaMs:
 
 export const stepPortals = (
   state: PortalState, x: number, y: number, deltaMs: number,
-): PortalKind | null => {
+): GateKind | null => {
   if (state.portals.length === 0) return null;
   state.ageMs += deltaMs;
   if (state.ageMs < PORTAL_OPEN_MS) return null;
   for (const portal of state.portals) {
     if (Math.hypot(portal.x - x, portal.y - y) > PORTAL_REACH) continue;
     state.chosen = portal.kind;
+    state.anomaly = portal.anomaly ?? null;
     state.portals = [];
     return portal.kind;
   }
   return null;
 };
 
-const drawIcon = (ctx: CanvasRenderingContext2D, kind: PortalKind, color: string): void => {
+const drawIcon = (ctx: CanvasRenderingContext2D, kind: GateKind, color: string): void => {
   ctx.strokeStyle = "#ffffff";
   ctx.fillStyle = color;
   ctx.lineWidth = 3;
@@ -156,6 +169,16 @@ const drawIcon = (ctx: CanvasRenderingContext2D, kind: PortalKind, color: string
       ctx.lineTo(shift + 7, 0);
       ctx.lineTo(shift - 3, 10);
     }
+    ctx.stroke();
+    return;
+  } else if (kind === "ANOMALY") {
+    // Two universes that share a point.
+    for (const side of [-1, 1]) {
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(side * 6, -13, side * 18, -11, side * 17, 0);
+      ctx.bezierCurveTo(side * 18, 11, side * 6, 13, 0, 0);
+    }
+    ctx.lineWidth = 4;
     ctx.stroke();
     return;
   } else if (kind === "HUNT") {
@@ -197,11 +220,14 @@ export const drawSectorPortals = (
   ctx.save();
   ctx.textAlign = "center";
   state.portals.forEach((portal, index) => {
-    const offer = PORTAL_OFFERS[portal.kind];
+    const offer = gateOffer(portal);
     ctx.save();
     ctx.translate(portal.x, portal.y + Math.sin(time * 0.0025 + index * 2) * 3);
     ctx.scale(grow, grow);
     drawGlow(ctx, 0, 0, PORTAL_RADIUS * 2.3, offer.color, 0.55);
+    if (portal.kind === "ANOMALY") {
+      drawNebula(ctx, "spiral", offer.color, 0, 0, PORTAL_RADIUS * 5, -time * 0.0016, 0.85);
+    }
     if (art) {
       // A wormhole in the colour of what waits behind it.
       const mouth = getTintedCell("laws", LAW_CELLS.wormhole, offer.color, 0.85);

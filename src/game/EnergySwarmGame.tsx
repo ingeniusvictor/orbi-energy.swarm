@@ -275,7 +275,7 @@ import {
 } from "./runEcho";
 import {
   ARMOR_HEALTH, closedPortals, drawSectorPortals, HORDE_INTERVAL_MS, keepPortalsInView, openPortals, opensPortals,
-  PORTAL_OFFERS, stepPortals, SWIFT_DASH_RECOVERY, SWIFT_SPEED, type PortalKind,
+  PORTAL_OFFERS, stepPortals, SWIFT_DASH_RECOVERY, SWIFT_SPEED, type GateKind, gateOffer,
 } from "./sectorPortals";
 import type { ShareRun } from "./shareCard";
 import {
@@ -301,6 +301,12 @@ import {
   createThirdElement, leaveCloud, stepThirdElement, THIRD_ELEMENTS, type ThirdElementId,
 } from "./thirdElement";
 import { drawThirdElement, drawThirdNotice, THIRD_NOTICE_MS, type ThirdNotice } from "./thirdElementArt";
+import type { InfiniteMutator } from "./infiniteSectorDirector";
+import {
+  ANOMALY_CORES, ANOMALY_CREDITS, ANOMALY_UPGRADES, ANOMALY_BY_ID, anomalyClock, anomalyFireRate, anomalyHeals,
+  createAnomaly, HARVEST_HEAL, lastBreath, offerAnomaly, stepAnomaly, type AnomalyId,
+} from "./anomalies";
+import { drawAnomaly, drawAnomalyNotice, drawAnomalyTag, ANOMALY_NOTICE_MS } from "./anomalyArt";
 import {
   CALLINGS, createSignal, giveSignal, HELPER_SHARE, SIGNAL_FOLLOW, SIGNAL_MAX_STEP, signalPost, stepSignal,
   knowsSignal, rememberSignal,
@@ -2187,6 +2193,8 @@ export const EnergySwarmGame: React.FC = () => {
     plantRef.current = createPlant();
     thirdRef.current = createThirdElement();
     signalRef.current = createSignal();
+    anomalyRef.current = createAnomaly();
+    anomalySeedRef.current = Math.floor(Math.random() * 12);
     signalHintMsRef.current = -1;
     thirdNoticeRef.current = null;
     thirdFoundRef.current = new Set();
@@ -2585,7 +2593,11 @@ export const EnergySwarmGame: React.FC = () => {
   const plantRef = useRef(createPlant());
   const thirdRef = useRef(createThirdElement());
   const signalRef = useRef(createSignal());
+  const anomalyRef = useRef(createAnomaly());
+  /** Where the round of anomalies starts in this run. */
+  const anomalySeedRef = useRef(0);
   const signalHintMsRef = useRef(-1);
+  const harvestingRef = useRef(false);
   const signalHelpersRef = useRef<{ x: number; y: number }[]>([]);
   const thirdNoticeRef = useRef<ThirdNotice | null>(null);
   const thirdFoundRef = useRef<Set<ThirdElementId>>(new Set());
@@ -2621,7 +2633,7 @@ export const EnergySwarmGame: React.FC = () => {
   const missionHitRef = useRef(false);
   const missionOvertimeMsRef = useRef(0);
   /** The route flown for one sector: its threat now, its reward when cleared. */
-  const routeRef = useRef<{ kind: PortalKind; sector: number; hordeMs: number } | null>(null);
+  const routeRef = useRef<{ kind: GateKind; sector: number; hordeMs: number } | null>(null);
   const musicSignatureRef = useRef("");
   const raiderTallyRef = useRef({ stolen: 0, rescued: 0, escaped: 0, purified: 0, mapsBroken: 0, echoes: 0 });
   /** ORBI a thief got away with: they come back corrupted next sector. */
@@ -5969,6 +5981,7 @@ export const EnergySwarmGame: React.FC = () => {
 
     // ES-18B: one slow clock for enemies, ORBI, shots and laws alike.
     delta = stepBreath(breathRef.current, delta);
+    delta *= anomalyClock(anomalyRef.current);
 
     // GAIA awakens: time nearly stops, nothing can hurt ENERGY, then it blooms.
     if (gaiaMomentMsRef.current > 0) {
@@ -6625,6 +6638,7 @@ export const EnergySwarmGame: React.FC = () => {
     updatePlant(delta, walkedX, walkedY, dashStep?.activeDuringFrame === true);
     updateThirdElement(delta);
     updateSignal(delta);
+    updateAnomaly(delta, Math.hypot(walkedX, walkedY));
     const gain = dashStep?.activeDuringFrame ? 0 : breathPilotGain(breathRef.current);
     if (gain > 0) {
       const pilot = playerPosRef.current;
@@ -6679,6 +6693,7 @@ export const EnergySwarmGame: React.FC = () => {
         timeElapsedRef.current,
         mouseAngle
       );
+      turnOffset(offsets);
 
       // Apply disruption scatter/cohesion-loss (Section 3.2 - reduce brevemente la cohesion)
       let ox = offsets.x;
@@ -6769,7 +6784,7 @@ export const EnergySwarmGame: React.FC = () => {
         getEclipseSolarCooldownRecoveryMultiplier(
           frameMutatorEffects,
           member.affinity,
-        );
+        ) * anomalyFireRate(anomalyRef.current);
       if (member.shootCooldown <= 0) {
         member.shootCooldown =
           65 -
@@ -8109,7 +8124,7 @@ export const EnergySwarmGame: React.FC = () => {
       SHIELD_MAX +
       (upgradesLevel.hydrogen_deflector || 0) * 15 +
       (activeRunUpgradesRef.current.foton_integrity || 0) * 30;
-    if (shieldRef.current <= 0) return;
+    if (shieldRef.current <= 0 || !(anomalyHeals(anomalyRef.current) || harvestingRef.current)) return;
     plantOnSpareShield(plantRef.current, shieldRef.current + amount - shieldMax);
     if (shieldRef.current >= shieldMax) return;
     shieldRef.current = Math.min(shieldMax, shieldRef.current + amount);
@@ -8503,6 +8518,7 @@ export const EnergySwarmGame: React.FC = () => {
     }
     if (enemy.thief?.captive) rescueCaptive(enemy);
     if (enemy.echo) resolveEcho(enemy);
+    releaseLastBreath(enemy);
     const commandLinkBreakIntent = enemy.enemyFormation
       ? resolveLiveCommandLinkBreakIntent(enemy.enemyFormation)
       : null;
@@ -9858,6 +9874,7 @@ export const EnergySwarmGame: React.FC = () => {
             Math.max(40, y - 60), "ORBI");
         }
       }
+      if (route.kind === "ANOMALY") payAnomaly();
       if (route.kind === "HORDE") {
         pendingUpgradePicksRef.current += 1;
         if (!isUpgradeSelectionOpenRef.current) {
@@ -9873,8 +9890,14 @@ export const EnergySwarmGame: React.FC = () => {
     const nextIsBoss = runtimeProgressionRef.current.mode !== "INFINITE" &&
       sector === BOSS_WAVE_NUMBER;
     if (!routeRef.current && opensPortals(sector, nextIsBoss)) {
+      const infinite = runtimeProgressionRef.current.mode === "INFINITE";
       portalsRef.current = openPortals(
-        sector, playerPosRef.current.x, playerPosRef.current.y, cameraView());
+        sector, playerPosRef.current.x, playerPosRef.current.y, cameraView(),
+        offerAnomaly(sector, anomalySeedRef.current, {
+          mutators: infinite ? getCurrentRuntimeDescriptor().modifiers as InfiniteMutator[] : [],
+          law: projectWorldLaw(worldRouteRunActiveRef.current, worldRouteThemeRef.current),
+          mission: planMission(currentScene(), sector, infinite),
+        }));
     }
   };
 
@@ -9883,8 +9906,10 @@ export const EnergySwarmGame: React.FC = () => {
     keepPortalsInView(portalsRef.current, cameraView(), delta);
     const kind = stepPortals(portalsRef.current, x, y, delta);
     if (!kind) return;
-    const offer = PORTAL_OFFERS[kind];
+    const signed = portalsRef.current.anomaly ?? null;
+    const offer = gateOffer({ kind, anomaly: signed ?? undefined });
     routeRef.current = { kind, sector: currentWaveRef.current, hordeMs: 0 };
+    if (signed) anomalyRef.current = createAnomaly(signed.id, currentWaveRef.current);
     if (kind === "CALM") restoreShield(40);
     playEnergyOverloadSound();
     touch("GAIN");
@@ -9892,6 +9917,82 @@ export const EnergySwarmGame: React.FC = () => {
     addFloatingText(offer.name[language], x, y - 54, offer.color);
     // The choice is made: no need to wait out the whole break.
     waveBreakTimerRef.current = Math.min(waveBreakTimerRef.current, 2_200);
+  };
+
+  // --- ANOMALIES (ES-19D) ---
+  /** The runaway orbit turns every place of the formation around ENERGY. */
+  const turnOffset = (offset: { x: number; y: number }) => {
+    const { angle } = anomalyRef.current;
+    if (angle === 0) return;
+    const { x, y } = offset;
+    offset.x = x * Math.cos(angle) - y * Math.sin(angle);
+    offset.y = x * Math.sin(angle) + y * Math.cos(angle);
+  };
+
+  const updateAnomaly = (delta: number, moved: number) => {
+    const anomaly = anomalyRef.current;
+    if (!anomaly.id) return;
+    const fighting = waveActiveRef.current && !bossActiveRef.current;
+    if (bossActiveRef.current || (fighting && anomaly.sector !== currentWaveRef.current)) {
+      anomalyRef.current = createAnomaly();
+      return;
+    }
+    // Between the gate and the sector the rule waits, but its sky is already here.
+    if (!fighting) { anomaly.ageMs = Math.min(1_000, anomaly.ageMs + delta); return; }
+    const step = stepAnomaly(anomaly, {
+      deltaMs: delta, nowMs: timeElapsedRef.current, pilot: playerPosRef.current, moved,
+      members: swarmRef.current, enemies: enemiesRef.current, shots: projectilesRef.current, items: resourcesRef.current,
+    });
+    for (const { enemy, damage } of step.impacts) pushSwarmImpact("beam", enemy, damage, "#c084fc");
+    if (step.shift) {
+      const forms = [FormationType.LINE, FormationType.CIRCLE, FormationType.DELTA, FormationType.SHIELD, FormationType.V_SHAPE];
+      const next = forms[(forms.indexOf(activeFormationRef.current) + 1) % forms.length];
+      // Not the pilot's change: it earns no Perfect Shift and spends no cooldown.
+      activeFormationRef.current = next;
+      setActiveFormation(next);
+      addFloatingText(getFormationBrief(next, language).name, playerPosRef.current.x, playerPosRef.current.y - 48, "#67e8f9");
+      playClickSound();
+    }
+  };
+
+  /** What a fallen enemy leaves in this universe: a slow shot, or a little shield. */
+  const releaseLastBreath = (fallen: Enemy) => {
+    const anomaly = anomalyRef.current;
+    if (!anomalyHeals(anomaly)) {
+      harvestingRef.current = true;
+      restoreShield(HARVEST_HEAL);
+      harvestingRef.current = false;
+    }
+    const shot = lastBreath(anomaly, fallen, playerPosRef.current);
+    if (!shot || projectilesRef.current.length >= MAX_PROJECTILES) return;
+    projectilesRef.current.push({
+      ...shot, id: `breath-${timeElapsedRef.current}`, color: "#f0abfc", size: 5.5,
+      fromPlayer: false, life: 4_200, maxLife: 4_200,
+    });
+  };
+
+  const payAnomaly = () => {
+    const signed = anomalyRef.current.id ? ANOMALY_BY_ID.get(anomalyRef.current.id)! : null;
+    anomalyRef.current = createAnomaly();
+    if (!signed) return;
+    const { x, y } = playerPosRef.current;
+    if (signed.reward === "UPGRADES") {
+      pendingUpgradePicksRef.current += ANOMALY_UPGRADES;
+      if (!isUpgradeSelectionOpenRef.current) {
+        pendingUpgradePicksRef.current -= 1;
+        triggerUpgradeSelection();
+      }
+    } else if (signed.reward === "CORES") {
+      for (let index = 0; index < ANOMALY_CORES; index += 1) {
+        spawnResource(Math.max(40, Math.min(WORLD_WIDTH - 40, x + (index - (ANOMALY_CORES - 1) / 2) * 58)),
+          Math.max(40, y - 60), "ORBI");
+      }
+    } else {
+      nanoCreditsRef.current += ANOMALY_CREDITS;
+      runNanoCreditsEarnedRef.current += ANOMALY_CREDITS;
+      setNanoCredits(nanoCreditsRef.current);
+      addFloatingText(`+${ANOMALY_CREDITS} Nano`, x, y - 64, "#fde68a");
+    }
   };
 
   /** The horde route adds bodies without touching the sector's own budget. */
@@ -11465,6 +11566,8 @@ export const EnergySwarmGame: React.FC = () => {
     drawBreath(ctx, breathRef.current, playerPosRef.current, nightView, stats.qualityPreset === "LOW");
     drawAnatomy(ctx, anatomyRef.current, playerPosRef.current, timeElapsedRef.current,
       stats.qualityPreset === "LOW");
+    drawAnomaly(ctx, anomalyRef.current, nightView, playerPosRef.current, timeElapsedRef.current, language,
+      viewportProfile.touchControlsRecommended, stats.qualityPreset === "LOW");
     drawSignal(ctx, signalRef.current, playerPosRef.current, swarmRef.current, language,
       viewportProfile.touchControlsRecommended, timeElapsedRef.current, stats.qualityPreset === "LOW");
     drawThirdElement(ctx, thirdRef.current, nightView, timeElapsedRef.current,
@@ -11692,7 +11795,9 @@ export const EnergySwarmGame: React.FC = () => {
       drawFirstNightWords(ctx, firstNightRef.current, nightView, language,
         viewportProfile.touchControlsRecommended, radar);
     }
-    if (plantNoticesRef.current[0]) {
+    if (anomalyRef.current.id && anomalyRef.current.ageMs < ANOMALY_NOTICE_MS) {
+      drawAnomalyNotice(ctx, anomalyRef.current, nightView, language, viewportProfile.touchControlsRecommended);
+    } else if (plantNoticesRef.current[0]) {
       drawPlantNotice(ctx, plantNoticesRef.current[0], nightView, language,
         viewportProfile.touchControlsRecommended);
     } else if (signalHintMsRef.current >= 0 && signalHintMsRef.current < SIGNAL_NOTICE_MS) {
@@ -12065,6 +12170,12 @@ export const EnergySwarmGame: React.FC = () => {
       radarReach(statsRef.current?.minimapMode || stats.minimapMode || "COMPACT"), playerPosRef.current);
     }
 
+    if (anomalyRef.current.id && waveActiveRef.current && !bossActiveRef.current) {
+      const touchy = viewportProfile.touchControlsRecommended;
+      const under = missionRef.current?.outcome === "ACTIVE" ? (62 + (missionOvertimeMsRef.current > 0 ? 18 : 0)) * (touchy ? 1.22 : 1) : 0;
+      drawAnomalyTag(ctx, anomalyRef.current, 14, 12 + under + (touchy ? 20 : 17), language, touchy);
+    }
+
     // 12. Draw a tactical minimap (radar overlay) in the top-right corner if mode is not OFF
     const minimapMode = statsRef.current?.minimapMode || stats.minimapMode || "COMPACT";
     if (minimapMode !== "OFF") {
@@ -12248,7 +12359,7 @@ export const EnergySwarmGame: React.FC = () => {
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
       triggerUpgradeSelection, relicFallRef, expeditionRef, startExpeditionGame, travelTo, returnFromExpedition, readsExpeditionMap,
-      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, signalRef, sendSignal, thirdRef, thirdFoundRef, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
+      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,

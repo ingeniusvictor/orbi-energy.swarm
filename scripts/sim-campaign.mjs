@@ -11,6 +11,7 @@
  *   npm run sim -- --until=16                    continue into Infinite
  *   npm run sim -- --world=INFINITE --until=21   direct Infinite start
  *   npm run sim -- --anatomy=CORE:HYDRO           seats an energy as soon as it is owned
+ *   npm run sim -- --anomaly=HEAVY_LIGHT           that rule in every sector from the second one
  *   npm run sim -- --signals=1                     the pilot marks a point every three seconds
  *   npm run sim -- --plant=NUCLEAR                 swarm wired as that power plant from its third ORBI
  *   npm run sim -- --pact=1                        signs the second clause before every boss
@@ -41,6 +42,7 @@ const mortal = args.mode === "mortal";
 const until = Math.max(worlds.includes("INFINITE") ? 12 : 10, Number(args.until ?? 10));
 const anatomy = (args.anatomy ?? "").split(",").filter(Boolean).map((item) => item.split(":"));
 const plant = args.plant ?? "";
+const anomaly = (args.anomaly ?? "").toUpperCase();
 const signals = args.signals === "1" || args.signals === "true";
 const pact = args.pact === undefined ? null : Number(args.pact);
 const tactical = args.tactical === "true";
@@ -78,7 +80,7 @@ const CLOCK = () => {
 };
 
 /** Plain steering: dodge, chase energy, stay in range of bosses. */
-const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant = "", signals = false }) => {
+const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant = "", signals = false, anomaly = "" }) => {
   const sim = () => window.__ORBI_SIM__;
   window.__ORBI_SIM_SKIP_RENDER__ = true;
   window.__simManual();
@@ -121,6 +123,12 @@ const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant =
           if (!game.swarmRef.current.some((member) => member.energyId === energy)) game.swarmRef.current[index].energyId = energy;
         });
         game.lightPlant(plant);
+      }
+      // Every sector from the second one runs under the same anomaly.
+      if (anomaly && game.waveActiveRef.current && !game.bossActiveRef.current && game.currentWaveRef.current >= 2 &&
+          (game.anomalyRef.current.id !== anomaly || game.anomalyRef.current.sector !== game.currentWaveRef.current)) {
+        game.startAnomaly(anomaly, game.currentWaveRef.current);
+        log.anomalies = (log.anomalies ?? 0) + 1;
       }
       // Every three seconds a point is marked: foe, star or crystals in turn.
       if (signals && game.timeElapsedRef.current - (log.signalMs ?? 0) > 3_000) {
@@ -315,7 +323,7 @@ try {
     await page.goto(url, { waitUntil: "load" });
     await page.waitForFunction(() => window.__ORBI_SIM__);
     await page.waitForTimeout(300);
-    await page.evaluate(BOT, { world, formation, mortal, tactical, anatomy, plant, signals });
+    await page.evaluate(BOT, { world, formation, mortal, tactical, anatomy, plant, signals, anomaly });
     await page.waitForTimeout(120);
     let outcome = "timeout", stall = null, stallSector = 0, stallFrom = 0;
     for (;;) {
@@ -387,6 +395,7 @@ try {
         anatomy: { ...game.anatomyRef.current.places }, bossSeconds: log.bossSeconds,
         plant: game.plantRef.current.id, plantSeconds: Math.round(game.plantRef.current.litMs / 1000),
         plantActs: game.plantRef.current.acts,
+        anomalies: window.__simLog.anomalies ?? 0,
         signals: game.signalRef?.current.given ?? 0,
         chains: game.thirdRef?.current.done ?? 0, chainKinds: game.thirdFoundRef?.current.size ?? 0,
         bossAttacks: log.bossAttacks, pact: log.pact,
@@ -402,6 +411,7 @@ try {
       `maxLevel=E${summary.maxLevel} raiders=${Object.values(summary.raiders).join("/")} ` +
       `${Object.values(summary.anatomy).join("/")} tamed=${summary.lawsTamed} boss=${summary.bossSeconds}s crossfire=${summary.crossfire.hits}/${summary.crossfire.kills} missions=${Object.values(summary.missions ?? {}).filter((m) => m.endsWith("DONE")).length}/${Object.keys(summary.missions ?? {}).length}` +
       `${summary.pact ? ` pact=-${summary.pact.veto}+${summary.pact.boost} used=${Object.keys(summary.bossAttacks ?? {})}` : ""}` +
+      `${summary.anomalies ? ` anomalies=${summary.anomalies}` : ""}` +
       `${summary.signals ? ` signals=${summary.signals}` : ""}` +
       `${summary.chains ? ` chains=${summary.chains}/${summary.chainKinds}` : ""}` +
       `${summary.plantSeconds ? ` plant=${summary.plant}:${summary.plantSeconds}s/${summary.plantActs}` : ""}` +
