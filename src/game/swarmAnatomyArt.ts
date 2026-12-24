@@ -229,6 +229,15 @@ export const drawAnatomy = (
 export const NOTICE_MS = 4_200;
 export interface AnatomyNotice { place: AnatomyPlace; energy: AnatomyEnergy; ageMs: number }
 
+/** Two halves of a sentence, cut at the space closest to its middle. */
+export const foldLine = (text: string): string[] => {
+  let cut = -1;
+  for (let at = text.indexOf(" "); at >= 0; at = text.indexOf(" ", at + 1)) {
+    if (cut < 0 || Math.abs(at - text.length / 2) < Math.abs(cut - text.length / 2)) cut = at;
+  }
+  return cut < 0 ? [text] : [text.slice(0, cut), text.slice(cut + 1)];
+};
+
 /** One line in the swarm's own colour and what it means, low on the screen. */
 export const writeSwarmNotice = (
   ctx: CanvasRenderingContext2D, view: View, compact: boolean, ageMs: number, lifeMs: number,
@@ -242,6 +251,9 @@ export const writeSwarmNotice = (
   ctx.globalAlpha = Math.max(0, Math.min(1, ageMs / 260, (lifeMs - ageMs) / 500));
   ctx.textAlign = "center";
   ctx.lineJoin = "round";
+  // Upright there is height to spare: a long rule takes two lines before it shrinks.
+  ctx.font = `600 ${13.5 * size}px ${FACE}`;
+  const lines = ctx.measureText(text).width > room * 1.12 ? foldLine(text) : [text];
   const write = (line: string, top: number, weight: number, points: number, tone: string, stroke: number) => {
     ctx.font = `${weight} ${points}px ${FACE}`;
     const fit = Math.min(1, room / Math.max(1, ctx.measureText(line).width));
@@ -252,8 +264,9 @@ export const writeSwarmNotice = (
     ctx.fillStyle = tone;
     ctx.fillText(line, x, top);
   };
-  write(title, y, 900, 21 * size, color, 6);
-  write(text, y + 20 * size, 600, 13.5 * size, "#f8fafc", 5);
+  write(title, y - (lines.length - 1) * 17 * size, 900, 21 * size, color, 6);
+  lines.forEach((line, index) =>
+    write(line, y + (20 + (index - lines.length + 1) * 17) * size, 600, 13.5 * size, "#f8fafc", 5));
   ctx.restore();
 };
 

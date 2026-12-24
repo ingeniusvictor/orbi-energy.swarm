@@ -21,6 +21,7 @@ import './styles/es18Swarm.css';
 import './styles/es19Daily.css';
 import './styles/es19SkyLog.css';
 import './styles/es20Command.css';
+import './styles/es20Upright.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

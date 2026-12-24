@@ -57,6 +57,7 @@ const WORLD_BOSS_CHASSIS: Readonly<Record<PlayableWorld, BossChassisId>> = {
   [FERRUM_WORLD_ID]: "FERRUM_OMEGA",
   [PYRA_WORLD_ID]: "PYRA_SOLFERNAX",
 };
+export const bossOfWorld = (world: PlayableWorld): BossChassisId => WORLD_BOSS_CHASSIS[world];
 
 /** Sectors 25, 50, 75… keep the Devourer families. */
 export const selectInfiniteWorldBoss = (sector: number): BossChassisId | null => {

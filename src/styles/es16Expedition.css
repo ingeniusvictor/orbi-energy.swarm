@@ -1,85 +1,137 @@
-/* ES-16D — the expedition map. One board, five columns, nothing hidden. */
+/* ES-20D — the expedition is a star chart: thirteen worlds and the trails between them, on open space. */
 .orbi-expedition {
-  position: absolute; inset: 0; z-index: 45; display: flex; flex-direction: column; gap: clamp(6px, 1.4vh, 16px);
-  padding: max(clamp(8px, 2vh, 24px), env(safe-area-inset-top)) max(clamp(12px, 2.4vw, 36px), env(safe-area-inset-right))
-    max(clamp(8px, 2vh, 24px), env(safe-area-inset-bottom)) max(clamp(12px, 2.4vw, 36px), env(safe-area-inset-left));
-  background: radial-gradient(120% 90% at 50% 0%, rgba(20, 46, 92, 0.96), rgba(3, 7, 20, 0.985));
-  color: #f8fafc;
+  --globe: clamp(60px, 18vh, 158px);
+  position: absolute; inset: 0; z-index: 45; display: flex; flex-direction: column; gap: clamp(4px, 1.4vh, 16px);
+  padding: max(clamp(8px, 2.4vh, 26px), env(safe-area-inset-top)) max(clamp(14px, 2.6vw, 44px), env(safe-area-inset-right))
+    max(clamp(8px, 2.4vh, 26px), env(safe-area-inset-bottom)) max(clamp(14px, 2.6vw, 44px), env(safe-area-inset-left));
+  background: radial-gradient(90% 80% at 50% 46%, rgba(4, 5, 26, 0.5), rgba(3, 3, 16, 0.9)), var(--sky) center / cover #04051a;
+  color: #f8fafc; font-family: Inter, system-ui, sans-serif; overflow: hidden;
 }
 .orbi-expedition-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .orbi-expedition-title { flex: 1; min-width: 0; }
-.orbi-expedition-leave { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid rgba(148, 163, 184, 0.5); border-radius: 12px; background: rgba(2, 6, 23, 0.6); color: #f8fafc; cursor: pointer; }
-.orbi-expedition-leave:focus-visible { outline: 3px solid #67e8f9; outline-offset: 2px; }
-.orbi-expedition-head h2 { margin: 0; font-size: clamp(19px, 3.6vh, 32px); font-weight: 900; letter-spacing: 0.02em; }
-.orbi-expedition-head p { margin: 2px 0 0; font-size: clamp(12px, 1.9vh, 15px); color: #cbd5e1; }
-.orbi-expedition-hold { display: flex; gap: 10px; margin: 0; }
-.orbi-expedition-hold div {
-  display: grid; gap: 1px; padding: 6px 13px; border: 1px solid rgba(251, 191, 36, 0.55); border-radius: 10px;
-  background: rgba(2, 6, 23, 0.6);
-}
-.orbi-expedition-hold div[data-safe="true"] { border-color: rgba(74, 222, 128, 0.55); }
-.orbi-expedition-hold dt { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #cbd5e1; }
-.orbi-expedition-hold dd { margin: 0; font-size: clamp(16px, 2.8vh, 23px); font-weight: 800; color: #fde68a; line-height: 1.05; }
-.orbi-expedition-hold div[data-safe="true"] dd { color: #86efac; }
+.orbi-expedition-leave { display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 50%; background: rgba(130, 150, 255, 0.2); box-shadow: 0 0 0 1.5px rgba(190, 206, 255, 0.4); color: #f8fafc; cursor: pointer; }
+.orbi-expedition-leave:hover { background: rgba(130, 150, 255, 0.42); }
+.orbi-expedition .orbi-expedition-leave:focus-visible, .orbi-expedition .orbi-expedition-actions button:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.85); outline-offset: 4px; }
+.orbi-expedition-head h2 { margin: 0; font-size: clamp(24px, 6vh, 52px); font-weight: 900; line-height: 1; letter-spacing: -0.03em; text-shadow: 0 0 36px rgba(120, 130, 255, 0.8); }
+.orbi-expedition-head p { margin: 5px 0 0; font-size: clamp(13px, 2.1vh, 17px); line-height: 1.35; color: #d3ddf2; text-wrap: pretty; }
+.orbi-expedition-hold { display: flex; gap: clamp(18px, 2.6vw, 40px); margin: 0; }
+.orbi-expedition-hold div { display: flex; flex-direction: column-reverse; align-items: flex-end; }
+.orbi-expedition-hold dt { font-size: 14px; color: #b9c6e0; white-space: nowrap; }
+.orbi-expedition-hold dd { margin: 0; font-size: clamp(24px, 5vh, 42px); font-weight: 900; line-height: 1; color: #ffd166; font-variant-numeric: tabular-nums; }
+.orbi-expedition-hold div[data-safe="true"] dd { color: #7ef0b2; }
 
 .orbi-expedition-board { position: relative; flex: 1; min-height: 0; }
-.orbi-expedition-board > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.orbi-expedition-board line { stroke: rgba(148, 163, 184, 0.3); stroke-width: 1.5; stroke-dasharray: 4 6; }
-.orbi-expedition-board line[data-next="true"] { stroke: rgba(253, 224, 71, 0.75); stroke-width: 2.4; }
-.orbi-expedition-board line[data-walked="true"] { stroke: #4ade80; stroke-width: 3.4; stroke-dasharray: none; }
-.orbi-expedition-node {
-  position: absolute; width: min(17.5%, 210px); height: min(29%, 118px); padding: 0; overflow: hidden;
-  transform: translate(-50%, -50%); border: 1.5px solid rgba(148, 163, 184, 0.4); border-radius: 12px;
-  background-color: #0b1630; background-size: cover; background-position: center; color: #ffffff; text-align: left;
+.orbi-expedition-board > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.orbi-expedition-board path { fill: none; stroke: rgba(176, 190, 240, 0.34); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 0.1 9; }
+.orbi-expedition-board path[data-past="true"] { stroke-opacity: 0.3; }
+.orbi-expedition-board path[data-next="true"] { stroke: #ffd166; stroke-width: 2.6; animation: expedition-flow 900ms linear infinite; }
+.orbi-expedition-board path[data-chosen="true"] { stroke-width: 4; stroke-dasharray: 12 8; filter: drop-shadow(0 0 7px #ffb52e); animation-duration: 700ms; }
+.orbi-expedition-board path[data-walked="true"] { stroke: #fff1c4; stroke-width: 3.4; stroke-dasharray: none; filter: drop-shadow(0 0 6px #ffb52e); }
+@keyframes expedition-flow { to { stroke-dashoffset: -20; } }
+.orbi-expedition-node { position: absolute; width: 0; height: 0; padding: 0; border: 0; background: none; color: #ffffff; text-align: left; cursor: pointer; }
+.orbi-expedition-node:focus-visible { outline: none; }
+.orbi-expedition-globe {
+  position: absolute; top: 0; left: 0; display: grid; place-items: center; width: var(--globe); height: var(--globe); border-radius: 50%;
+  translate: -50% -50%; transform: scale(0.74); opacity: 0.62; transition: transform 320ms cubic-bezier(0.2, 1.3, 0.4, 1), opacity 200ms;
 }
-.orbi-expedition-node { cursor: pointer; filter: saturate(0.6) brightness(0.74); }
-.orbi-expedition-node[data-past="true"] { filter: saturate(0.25) brightness(0.5); }
-.orbi-expedition-node[data-walked="true"] { border-color: #4ade80; filter: brightness(0.86); }
-.orbi-expedition-node[data-reachable="true"] { border-color: #fde047; filter: none; }
-.orbi-expedition-node[data-picked="true"] { border-width: 3px; border-color: #e2e8f0; filter: none; }
-.orbi-expedition-node[data-reachable="true"][data-picked="true"] { border-color: #fde047; box-shadow: 0 0 0 3px rgba(253, 224, 71, 0.28), 0 0 30px rgba(253, 224, 71, 0.36); }
-.orbi-expedition-node:focus-visible { outline: 3px solid #67e8f9; outline-offset: 2px; }
+.orbi-expedition-globe > img { position: absolute; inset: 0; width: 100%; height: 100%; translate: none; max-height: none; object-fit: contain; filter: none; animation: none; }
+.orbi-expedition-node[data-reachable="true"] .orbi-expedition-globe { transform: none; opacity: 1; }
+.orbi-expedition-node[data-reachable="true"] .orbi-expedition-globe::before, .orbi-expedition-node[data-picked="true"] .orbi-expedition-globe::before {
+  content: ""; position: absolute; inset: -6%; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--world) 60%, transparent) 30%, transparent 70%);
+}
+.orbi-expedition-node { --world: #6ee7ff; }
+.orbi-expedition-node[data-world="ferrum"] { --world: #ffb13b; }
+.orbi-expedition-node[data-world="pyra"] { --world: #ff6a2c; }
+.orbi-expedition-node:hover .orbi-expedition-globe { opacity: 1; }
+.orbi-expedition-node[data-picked="true"] .orbi-expedition-globe { transform: scale(1.16); opacity: 1; }
+.orbi-expedition-node[data-picked="true"]:not([data-reachable="true"]) .orbi-expedition-globe { transform: scale(0.92); }
+.orbi-expedition-node[data-picked="true"] .orbi-expedition-globe::after, .orbi-expedition-node:focus-visible .orbi-expedition-globe::after {
+  content: ""; position: absolute; inset: 2%; border: 2px solid #ffd166; border-radius: 50%; border-left-color: transparent; border-right-color: transparent; animation: contract-turn 9s linear infinite;
+}
+.orbi-expedition-node[data-past="true"]:not([data-walked="true"]) { opacity: 0.4; }
+.orbi-expedition-node[data-walked="true"] .orbi-expedition-globe { transform: scale(0.86); opacity: 1; }
+/* The last one is a world already eaten by the dark. */
+.orbi-expedition-node[data-boss="true"] .orbi-expedition-globe {
+  width: calc(var(--globe) * 1.42); height: calc(var(--globe) * 1.42); opacity: 0.92;
+  background: radial-gradient(circle, #05040f 0 52%, color-mix(in srgb, var(--world) 80%, white) 54%, color-mix(in srgb, var(--world) 45%, transparent) 58%, transparent 70%);
+}
+.orbi-expedition-node[data-boss="true"] .orbi-expedition-globe > img { inset: 12%; width: 76%; height: 76%; }
+.orbi-expedition-globe > .orbi-expedition-here { inset: auto; top: -26%; left: -22%; width: 62%; height: 62%; filter: drop-shadow(0 0 12px rgba(255, 200, 90, 0.8)); animation: expedition-hover 3.2s ease-in-out infinite; }
+@keyframes expedition-hover { 50% { transform: translateY(-7%); } }
 .orbi-expedition-node-copy {
-  position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 0;
-  padding: 7px 10px; background: linear-gradient(90deg, rgba(2, 6, 20, 0.9), rgba(2, 6, 20, 0.52) 62%, rgba(2, 6, 20, 0.12));
+  position: absolute; top: calc(var(--globe) * 0.1); left: calc(var(--globe) * 0.36); display: grid; gap: 1px; white-space: nowrap;
+  text-shadow: 0 0 4px #04051a, 0 0 10px #04051a, 0 0 16px #04051a;
 }
-.orbi-expedition-node-copy strong { font-size: clamp(12.5px, 1.35vw, 17px); font-weight: 900; letter-spacing: 0.04em; }
-.orbi-expedition-node-copy span { display: flex; align-items: center; gap: 4px; font-size: clamp(11px, 1vw, 13px); line-height: 1.25; color: #e2e8f0; white-space: nowrap; }
-.orbi-expedition-node-copy span[data-mission] { color: #a5f3fc; }
-.orbi-expedition-node-copy em { position: absolute; top: 6px; right: 9px; font-style: normal; font-size: clamp(12px, 1.1vw, 15px); font-weight: 800; color: #fde68a; text-shadow: 0 1px 4px #000; }
+.orbi-expedition-node[data-reachable="true"] .orbi-expedition-node-copy { left: calc(var(--globe) * 0.5); }
+.orbi-expedition-node[data-boss="true"] .orbi-expedition-node-copy { left: 0; top: calc(var(--globe) * 0.62); justify-items: center; translate: -50% 0; text-align: center; }
+.orbi-expedition-node-copy strong { display: flex; align-items: baseline; gap: 8px; font-size: clamp(13px, 2.3vh, 19px); font-weight: 900; line-height: 1.15; }
+.orbi-expedition-node-copy em { font-style: normal; font-weight: 800; color: #ffd166; font-variant-numeric: tabular-nums; }
+.orbi-expedition-node-copy span { font-size: clamp(12px, 1.8vh, 15px); font-weight: 600; line-height: 1.25; color: #dbe4f6; }
+.orbi-expedition-node-copy span[data-mission] { color: #9fe8ff; }
 
-.orbi-expedition-foot { display: flex; gap: clamp(10px, 1.6vw, 24px); align-items: stretch; }
-.orbi-expedition-facts { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 0; padding: 0; list-style: none; }
-.orbi-expedition-facts li { padding: 2px 14px; border-left: 2px solid rgba(103, 232, 249, 0.4); font-size: clamp(12.5px, 1.2vw, 16px); font-weight: 700; line-height: 1.25; }
-.orbi-expedition-facts li span { display: block; font-size: 11.5px; font-weight: 600; color: #67e8f9; }
-.orbi-expedition-facts li small { display: block; margin-top: 1px; font-size: clamp(11px, 1vw, 13px); font-weight: 500; color: #cbd5e1; }
-.orbi-expedition-actions { display: flex; gap: 10px; align-items: stretch; }
-.orbi-expedition-actions button { display: flex; align-items: center; gap: 9px; min-height: 48px; padding: 8px 18px; border-radius: 12px; font-size: clamp(13px, 1.2vw, 16px); font-weight: 800; cursor: pointer; }
-.orbi-expedition-go { border: 0; background: linear-gradient(90deg, #fcd34d, #f5b935); color: #1c1206; }
-.orbi-expedition-go:disabled { background: rgba(51, 65, 85, 0.75); color: #cbd5e1; cursor: default; }
-.orbi-expedition-home { border: 1px solid #4ade80; background: rgba(6, 44, 28, 0.7); color: #dcfce7; text-align: left; }
+.orbi-expedition-foot { display: flex; gap: clamp(14px, 2.4vw, 40px); align-items: center; }
+.orbi-expedition-foot h3 { flex: 0 0 auto; margin: 0; font-size: clamp(20px, 4.4vh, 38px); font-weight: 900; line-height: 1; letter-spacing: -0.02em; }
+.orbi-expedition-foot h3 span { display: block; margin-top: 5px; font-size: clamp(14px, 2.2vh, 18px); font-weight: 800; letter-spacing: 0; color: #ffd166; }
+.orbi-expedition-facts { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 1.8vw, 30px); margin: 0; padding: 0; list-style: none; }
+.orbi-expedition-facts li { display: grid; align-content: start; gap: 1px; }
+.orbi-expedition-facts span { font-size: 13px; font-weight: 700; color: #b9c6e0; }
+.orbi-expedition-facts strong { font-size: clamp(14px, 2.3vh, 18px); font-weight: 800; line-height: 1.2; }
+.orbi-expedition-facts small { font-size: clamp(12px, 1.8vh, 14.5px); line-height: 1.35; color: #c6d2ea; text-wrap: pretty; }
+.orbi-expedition-actions { display: flex; gap: 10px; align-items: center; }
+.orbi-expedition-actions button { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 6px 24px; border: 0; border-radius: 999px; font: 800 clamp(15px, 2.2vh, 18px)/1.15 Inter, system-ui, sans-serif; cursor: pointer; }
+.orbi-expedition-go { background: #ffd166; color: #1a1305; box-shadow: 0 0 30px rgba(255, 196, 80, 0.4); }
+.orbi-expedition-go:hover { background: #ffe09a; }
+.orbi-expedition-actions .orbi-expedition-go:disabled { background: rgba(130, 150, 255, 0.18); color: #cfd9f2; box-shadow: none; cursor: default; }
+.orbi-expedition-home { background: rgba(126, 240, 178, 0.16); box-shadow: inset 0 0 0 1.5px rgba(126, 240, 178, 0.6); color: #eafff4; text-align: left; }
+.orbi-expedition-home:hover { background: rgba(126, 240, 178, 0.3); }
 .orbi-expedition-home span { display: grid; }
-.orbi-expedition-home small { font-size: 11px; font-weight: 500; color: #bbf7d0; }
-.orbi-expedition-actions button:focus-visible { outline: 3px solid #67e8f9; outline-offset: 2px; }
-
-@media (max-width: 760px) and (orientation: portrait) {
-  .orbi-expedition { overflow-y: auto; }
-  .orbi-expedition-head, .orbi-expedition-foot { flex-direction: column; }
-  .orbi-expedition-board { flex: 0 0 auto; height: 360px; }
-  .orbi-expedition-node { width: 19%; }
-  .orbi-expedition-node-copy { padding: 5px; }
-  .orbi-expedition-facts { grid-template-columns: 1fr; gap: 6px; }
+.orbi-expedition-home small { font-size: 12.5px; font-weight: 600; color: #bdf5d8; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .orbi-expedition-head p { margin-top: 2px; }
+  .orbi-expedition-foot h3 { display: none; }
+  .orbi-expedition-node-copy strong { gap: 6px; }
 }
+
+/* Upright the journey climbs: the first worlds next to the thumb, the boss on top. */
+@media (orientation: portrait) {
+  .orbi-expedition { --globe: clamp(52px, 7.6vh, 104px); }
+  .orbi-expedition-head h2 { font-size: 34px; }
+  .orbi-expedition-board { min-height: 300px; margin-top: 22px; }
+  .orbi-expedition-node-copy, .orbi-expedition-node[data-reachable="true"] .orbi-expedition-node-copy { left: 0; top: calc(var(--globe) * 0.36); justify-items: center; gap: 0; translate: -50% 0; text-align: center; }
+  .orbi-expedition-node[data-reachable="true"] .orbi-expedition-node-copy { top: calc(var(--globe) * 0.46); }
+  .orbi-expedition-node-copy strong { gap: 5px; font-size: 13px; }
+  .orbi-expedition-node-copy span { font-size: 12px; line-height: 1.2; }
+  .orbi-expedition-node[data-boss="true"] .orbi-expedition-node-copy { top: 0; left: calc(var(--globe) * 0.8); justify-items: start; translate: 0 -50%; text-align: left; }
+  .orbi-expedition-node:not([data-boss="true"]) .orbi-expedition-node-copy span[data-mission] { display: none; }
+  .orbi-expedition-foot { flex-direction: column; align-items: stretch; gap: 10px; }
+  .orbi-expedition-foot h3 { display: flex; align-items: baseline; justify-content: space-between; font-size: 28px; }
+  .orbi-expedition-foot h3 span { margin: 0; font-size: 18px; }
+  .orbi-expedition-facts { grid-template-columns: 1fr; gap: 6px; }
+  .orbi-expedition-facts li { grid-template-columns: 78px minmax(0, 1fr); column-gap: 10px; }
+  .orbi-expedition-facts li span { grid-row: 1 / span 2; padding-top: 2px; }
+  .orbi-expedition-facts strong { font-size: 15px; }
+  .orbi-expedition-facts small { font-size: 13px; }
+  .orbi-expedition-actions button { flex: 1; padding: 6px 14px; }
+}
+@media (orientation: portrait) and (min-width: 700px) {
+  .orbi-expedition-node-copy strong { font-size: 17px; }
+  .orbi-expedition-node-copy span { font-size: 15px; }
+}
+@media (orientation: portrait) and (max-height: 720px) {
+  .orbi-expedition-facts small { display: none; }
+  .orbi-expedition-node:not([data-reachable="true"], [data-boss="true"]) .orbi-expedition-node-copy span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .orbi-expedition *, .orbi-expedition *::after { animation: none !important; transition: none !important; } }
 
 /* How the trip ended. */
 .orbi-expedition-result h2 { margin: 0; font-size: clamp(20px, 2.6vw, 27px); font-weight: 900; color: #6ee7b7; }
 .orbi-expedition-result[data-outcome="LOST"] h2 { color: #fda4af; }
 .orbi-expedition-result ol { display: flex; justify-content: center; align-items: center; gap: 9px; margin: 9px 0; padding: 0; list-style: none; }
-.orbi-expedition-result li { width: 15px; height: 15px; border: 2px solid #475569; border-radius: 50%; }
+.orbi-expedition-result li { width: 15px; height: 15px; border: 2px solid rgba(176, 190, 240, 0.5); border-radius: 50%; }
 .orbi-expedition-result li:last-child { width: 21px; height: 21px; }
-.orbi-expedition-result li[data-state="done"] { border-color: #4ade80; background: #22c55e; }
+.orbi-expedition-result li[data-state="done"] { border-color: #fff1c4; background: #ffd166; box-shadow: 0 0 10px rgba(255, 196, 80, 0.7); }
 .orbi-expedition-result li[data-state="fallen"] { border-color: #fb7185; background: #e11d48; }
-.orbi-expedition-result p { margin: 0; font-size: 13px; color: #cbd5e1; }
+.orbi-expedition-result p { margin: 0; font-size: 15px; color: #d3ddf2; }
 .orbi-expedition-result strong { display: block; margin-top: 3px; font-size: 17px; font-weight: 800; color: #fde68a; }
 
 /* Five modes on one row; the one with three doors gets a little more room. */

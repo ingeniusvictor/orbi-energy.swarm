@@ -14,7 +14,9 @@ const html=read("../index.html");
 test("ANDROID UX01 remains touch-scoped while WEB UX01 adds isolated fine-pointer landscape",()=>{
   const policy=read("../src/game/immersiveBattlefieldPolicy.ts");
   assert.match(policy,/profile\.orientation === "LANDSCAPE" &&\s*profile\.touchControlsRecommended/);
-  assert.match(policy,/!profile\.coarsePointer && profile\.width >= 800/);
+  assert.match(policy,/!profile\.coarsePointer && profile\.width >= 480/);
+  // ES-20D: held upright it fills the screen as well.
+  assert.match(policy,/profile\.orientation === "PORTRAIT" &&\s*profile\.touchControlsRecommended/);
   assert.match(game,/projectImmersiveBattlefieldMode\(viewportProfile\)/);
   assert.match(game,/data-immersive-landscape=\{isPlaying && immersiveLandscapeMode/);
   assert.match(game,/data-mobile-panel=\{isPlaying && immersiveLandscapeMode \? mobilePanel : "closed"\}/);

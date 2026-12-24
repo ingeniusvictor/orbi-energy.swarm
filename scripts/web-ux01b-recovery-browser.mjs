@@ -102,7 +102,12 @@ async function run(name,width,height,denyWebgl,skewRaf=false){
   await page.keyboard.down("d");await sleep(550);await page.keyboard.up("d");
   await screenshot(page,name+"-real-gameplay");
   await page.keyboard.press("F10");
-  await sleep(2700);
+  // ES-20D: the picture really leaves the game.
+  await page.locator("#photo-lens-solar_film").click();
+  const [photo]=await Promise.all([page.waitForEvent("download",{timeout:15_000}),page.locator("#photo-save").click()]);
+  check(photo.suggestedFilename()==="orbi-energy-swarm.png",name+": the photo was not saved");
+  await photo.saveAs(output+"/"+name+"-photo.png").catch(()=>{});
+  await sleep(5700);
   const hidden=await state("photo-after-hint-fades");
   check(hidden.photo==="true"&&!hidden.hudVisible,name+": photo mode did not hide HUD");
   const recovery=page.locator('[data-testid="orbi-web-photo-return"]');

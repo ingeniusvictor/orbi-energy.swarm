@@ -1,26 +1,25 @@
 /* ES-18: the swarm as a power plant, and what is agreed before a boss. */
 .orbi-plants { display: grid; gap: 8px; grid-column: 1 / -1; padding-top: 6px; }
 .orbi-plants h3 {
-  margin: 0; font-size: 13px; font-weight: 800; letter-spacing: 0.02em; color: #ffffff;
+  margin: 0; font-size: 15px; font-weight: 800; color: #ffd166;
 }
-.orbi-plants-list { display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.orbi-plants-list { display: grid; gap: 4px 18px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+/* ES-20D: a constellation of three and its words, on open sky. Lit, its own light surrounds it. */
 .orbi-plant {
-  display: flex; gap: 10px; align-items: center; padding: 8px 10px; text-align: left; cursor: pointer;
-  color: #dbe4f0; border: 0; border-radius: 14px;
-  background: radial-gradient(120% 140% at 0% 50%, color-mix(in srgb, var(--plant) 20%, transparent), rgba(8, 13, 30, 0.72) 62%);
+  display: flex; gap: 14px; align-items: center; padding: 8px 4px; text-align: left; cursor: pointer;
+  color: #dbe4f0; border: 0; border-radius: 40px; background: none;
 }
-.orbi-plant:hover, .orbi-plant:focus-visible {
-  background: radial-gradient(130% 160% at 0% 50%, color-mix(in srgb, var(--plant) 38%, transparent), rgba(8, 13, 30, 0.72) 72%);
-}
+.orbi-plant:hover { background: radial-gradient(60% 100% at 12% 50%, color-mix(in srgb, var(--plant) 34%, transparent), transparent); }
 .orbi-plant:focus-visible { outline: 2px solid var(--plant); outline-offset: 2px; }
-.orbi-plant[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--plant), 0 0 22px color-mix(in srgb, var(--plant) 34%, transparent); }
-.orbi-plant svg { flex: 0 0 auto; width: 44px; height: 40px; overflow: visible; }
+.orbi-plant[aria-pressed="true"] { background: radial-gradient(74% 120% at 12% 50%, color-mix(in srgb, var(--plant) 56%, transparent), transparent); }
+.orbi-plant svg { flex: 0 0 auto; width: 58px; height: 53px; overflow: visible; }
 .orbi-plant path { fill: none; stroke: var(--plant); stroke-width: 1.4; opacity: 0.75; }
+.orbi-plant[aria-pressed="true"] path { stroke-width: 2.4; opacity: 1; filter: drop-shadow(0 0 6px var(--plant)); }
 .orbi-plant circle { filter: drop-shadow(0 0 4px currentColor); }
-.orbi-plant > span { display: grid; gap: 1px; font-size: 12px; line-height: 1.32; }
-.orbi-plant strong { display: flex; gap: 8px; align-items: baseline; font-size: 13.5px; color: #ffffff; }
-.orbi-plant em { font-style: normal; font-size: 11.5px; color: var(--plant); }
-.orbi-plant small { font-size: 11px; font-weight: 700; color: var(--plant); }
+.orbi-plant > span { display: grid; gap: 1px; font-size: 13.5px; line-height: 1.35; }
+.orbi-plant strong { display: flex; gap: 8px; align-items: baseline; font-size: 16px; font-weight: 800; color: #ffffff; }
+.orbi-plant em { font-style: normal; font-size: 13px; font-weight: 700; color: #ffd166; }
+.orbi-plant small { font-size: 12px; font-weight: 700; color: var(--plant); }
 /* ES-18B — a breath to let go: a small lens that appears only when it is earned. */
 .orbi-breath {
   position: absolute; right: 18px; bottom: 22px; z-index: 34; display: grid; justify-items: center; gap: 1px;

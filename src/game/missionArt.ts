@@ -398,13 +398,13 @@ export const drawMissionCue = (
 /** An arrow at the edge when the next goal is out of sight. */
 export const drawMissionGuide = (
   ctx: CanvasRenderingContext2D, state: MissionState, player: MissionPoint, view: View, time: number,
-  thumbs: number,
+  thumbs: number, below = 0,
 ): void => {
   const goal = projectMissionGoal(state, player.x, player.y);
   if (!goal) return;
-  if (goal.x > view.left + 20 && goal.x < view.right - 20 && goal.y > view.top + 20 && goal.y < view.bottom - 20) return;
+  if (goal.x > view.left + 20 && goal.x < view.right - 20 && goal.y > view.top + 20 && goal.y < view.bottom - 20 - below * 0.5) return;
   const x = Math.max(view.left + 46, Math.min(view.right - 46 - thumbs, goal.x));
-  const y = Math.max(view.top + 84, Math.min(view.bottom - 46, goal.y));
+  const y = Math.max(view.top + 84, Math.min(view.bottom - 46 - below, goal.y));
   const angle = Math.atan2(goal.y - y, goal.x - x);
   const push = 4 + Math.sin(time * 0.009) * 4;
   ctx.save();

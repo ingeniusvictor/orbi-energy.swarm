@@ -694,3 +694,30 @@
 .orbi-run-creatures ul { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0; padding: 0; list-style: none; }
 .orbi-run-creatures li { display: grid; justify-items: center; width: 84px; font-size: 13px; font-weight: 600; line-height: 1.15; text-align: center; color: #e4ebfa; }
 .orbi-run-creatures .orbi-foe-portrait { position: static; translate: none; width: 72px; height: 72px; }
+
+/* ES-20D — photo mode: the whole picture, five lenses and a shutter. */
+.orbi-game-root[data-immersive-landscape="true"][data-photo-mode="true"] .orbi-battlefield > div:has(> .orbi-game-stage) { inset: 0; }
+.orbi-game-root[data-immersive-landscape="true"][data-photo-mode="true"] :is(.orbi-game-shell, .orbi-game-workspace, .orbi-battlefield) { width: 100%; max-width: none; margin: 0; padding: 0; }
+.orbi-game-root[data-immersive-landscape="true"][data-photo-mode="true"] #game-canvas { object-fit: cover; cursor: default; }
+.orbi-photo-mode-controls {
+  position: fixed; inset: auto 0 0; z-index: 70; display: flex; align-items: center; justify-content: center; gap: clamp(16px, 4vw, 54px); color: #f8fafc; font-family: Inter, system-ui, sans-serif;
+  padding: 74px max(16px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: linear-gradient(0deg, rgba(3, 4, 20, 0.88), rgba(3, 4, 20, 0.5) 46%, transparent); animation: sector-arrive 220ms ease-out both; pointer-events: none;
+}
+.orbi-photo-mode-controls button { pointer-events: auto; cursor: pointer; font-family: inherit; }
+.orbi-photo-mode-controls :focus-visible { outline: 3px solid #ffd166; outline-offset: 3px; }
+.orbi-photo-mode-controls #photo-mode-exit { display: grid; place-items: center; width: 50px; height: 50px; border: 0; border-radius: 50%; color: #f8fafc; background: rgba(130, 150, 255, 0.24); box-shadow: 0 0 0 1.5px rgba(190, 206, 255, 0.5); }
+.orbi-photo-lenses { display: grid; grid-template-columns: repeat(5, 56px); justify-items: center; gap: 8px 10px; }
+.orbi-photo-lenses button { width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: none; transition: transform 220ms cubic-bezier(0.2, 1.4, 0.4, 1); }
+.orbi-photo-lenses button[aria-checked="true"] { transform: scale(1.12); box-shadow: 0 0 0 3px #ffd166, 0 0 24px rgba(255, 196, 80, 0.6); }
+.orbi-photo-lenses i { display: block; width: 100%; height: 100%; border-radius: 50%; background-position: 62% 40%; background-size: 420%; box-shadow: inset -6px -8px 14px rgba(3, 4, 20, 0.7), inset 3px 4px 8px rgba(255, 255, 255, 0.3); }
+.orbi-photo-lenses strong { grid-column: 1 / -1; font-size: 16px; font-weight: 800; text-shadow: 0 1px 8px #02030f; }
+#photo-save { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 26px; border: 0; border-radius: 999px; font-size: 17px; font-weight: 800; color: #1a1305; background: #ffd166; box-shadow: 0 0 28px rgba(255, 196, 80, 0.4); white-space: nowrap; }
+#photo-save:hover { background: #ffe09a; }
+@media (max-width: 640px) {
+  .orbi-photo-mode-controls { flex-wrap: wrap; gap: 16px; }
+  .orbi-photo-lenses { flex: 0 0 100%; justify-content: center; }
+  .orbi-photo-mode-controls #photo-mode-exit { order: 1; }
+  #photo-save { order: 2; flex: 1; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) { .orbi-photo-mode-controls, .orbi-photo-lenses button { animation: none; transition: none; } }

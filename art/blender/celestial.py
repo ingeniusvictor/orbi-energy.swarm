@@ -1,6 +1,6 @@
 """Celestial bodies: what the pilot lights, guards and frees in space, and the relics of every upgrade.
 
-usage: celestial.py OUT PIECE|ALL|MISSIONS|LAWS|RELICS [SAMPLES]
+usage: celestial.py OUT PIECE|ALL|MISSIONS|LAWS|RELICS|WORLDS [SAMPLES]
 Nothing here stands on a floor: every piece floats and reads from its own silhouette.
 """
 import math
@@ -619,11 +619,96 @@ def mitotic_mitosis():
         t.rotation_euler = n.to_track_quat("Z", "Y").to_euler()
 
 
+def scatter(count, seed):
+    """Directions spread evenly over a sphere, then shaken a little."""
+    dice = random.Random(seed)
+    for i in range(count):
+        z = 1 - 2 * (i + .5) / count
+        a = i * 2.399963 + dice.uniform(-.25, .25)
+        r = math.sqrt(max(0, 1 - z * z))
+        yield Vector((r * math.cos(a), r * math.sin(a), z)).normalized(), dice
+
+
+def tilted(objects, rot):
+    """Turns a group around the center of its world."""
+    m = Euler(rot).to_matrix().to_4x4()
+    for o in objects:
+        bpy.context.view_layer.update()
+        o.matrix_world = m @ o.matrix_world
+
+
+def world_asteria():
+    """ES-20D: seas and clouds, islands that never fell and a gate of light around them."""
+    scene(width=4.1, sun=(34, -40), power=4.4, fill="#59d5ff", ambient=.2)
+    ball(1.2, mat=ramped("sea", [(.36, "#0d3f8f"), (.46, "#1f7fc4"), (.53, "#3fc6c9"), (.57, "#6fae5a"), (.64, "#d9e7c0")], 1.5, distortion=.9, bump=.35, rough=.42), seg=128)
+    clouds = ramped("clouds", [(.50, "#ffffff"), (.7, "#ffffff")], 2.1, (1, 1, 2.4), 2.2, .2)
+    nt = clouds.node_tree
+    b, n = nt.nodes["Principled BSDF"], next(x for x in nt.nodes if x.type == "TEX_NOISE")
+    cover = nt.nodes.new("ShaderNodeMapRange")
+    cover.inputs["From Min"].default_value, cover.inputs["From Max"].default_value = .54, .70
+    cover.inputs["To Max"].default_value = .9
+    nt.links.new(n.outputs[0], cover.inputs["Value"]); nt.links.new(cover.outputs[0], b.inputs["Alpha"])
+    ball(1.225, mat=clouds, seg=128)
+    air("#8fe9ff", 1.27, 2.6, 1.0)
+    spin = (math.radians(101), math.radians(-17), 0)
+    band(1.72, .05, glow("gate", "#7fe8ff", 1.2), spin)
+    band(1.84, .02, glow("gate2", "#d9f8ff", 1.0), spin)
+    band(1.94, .07, metal("gold", "#d9a640", .3), spin, .5, 2.4)
+    band(1.94, .07, metal("gold2", "#d9a640", .3), spin, 3.6, 5.2)
+    rock, grass = metal("rock", "#7d7aa0", .8, 0, .3), metal("grass", "#6fc07a", .8, 0, .3)
+    for x, y, z, r in ((-1.36, 1.02, 1.1, .24), (1.30, -.98, 1.5, .27), (1.20, 1.16, 1.2, .15), (-1.02, -1.14, 1.5, .17)):
+        cyl(r * .1, r * 1.3, (x, y - r * .45, z), (math.radians(-90), 0, 0), rock, 9, r2=r)
+        ball(r, (x, y + r * .22, z), grass, (1, .3, 1), 24)
+
+
+def world_ferrum():
+    """ES-20D: a planet that is one machine, with its gear and its lit streets."""
+    scene(width=4.1, sun=(40, -42), power=6.4, fill="#6fa0ff", ambient=.34)
+    steel = metal("steel", "#5a6072", .42, .9, .22, 5)
+    ball(1.1, mat=steel, seg=128)
+    dark, plate = metal("dark", "#2a2f3f", .5, .9, .2, 7), metal("plate", "#8a90a4", .34, .95, .2, 6)
+    lamp, hot = glow("lamp", "#ffb648", 1.5), glow("hot", "#ff7a2a", 1.5)
+    for d, dice in scatter(300, 7):
+        w, h, t = dice.uniform(.09, .22), dice.uniform(.07, .17), dice.uniform(.04, .13)
+        o = box((w, h, t), d * (1.09 + t * .3), d.to_track_quat("Z", "Y").to_euler(), dice.choice((dark, plate, steel, steel)), .012)
+        if dice.random() < .5:
+            box((w * .5, .022, .02), d * (1.10 + t * .82), o.rotation_euler, lamp)
+    for z, r in ((.0, 1.13), (.55, .97), (-.55, .97)):
+        torus(r, .022, (0, z, 0), (math.radians(90), 0, 0), hot, 128)
+    gear = [torus(1.66, .085, mat=metal("brass", "#c98a35", .3, 1, .15), n=128), torus(1.52, .02, mat=hot, n=128)]
+    for i in range(22):
+        a = i * TAU / 22
+        gear.append(box((.17, .13, .15), (1.79 * math.cos(a), 1.79 * math.sin(a), 0), (0, 0, a), metal("tooth", "#a9743a", .34, 1), .02))
+    tilted(gear, (math.radians(99), math.radians(17), 0))
+
+
+def world_pyra():
+    """ES-20D: a crust that is coming apart over a heart of fire."""
+    scene(width=4.1, sun=(38, -46), power=3.6, fill="#ff6a3a", ambient=.16)
+    body = ball(1.22, mat=cracked("crust", [(.34, "#1d1216"), (.52, "#4a2a26"), (.7, "#8a5140")], "#ff5a14", 1.7, .075, 1.5), seg=128)
+    body.modifiers.new("fine", "SUBSURF").render_levels = 1
+    swell = body.modifiers.new("swell", "DISPLACE")
+    tex = bpy.data.textures.new("swell", "CLOUDS"); tex.noise_scale = .55
+    swell.texture, swell.strength, swell.mid_level = tex, .12, .5
+    air("#ff7a30", 1.30, 4.6, .9)
+    stone = cracked("stone", [(.34, "#1d1216"), (.7, "#6a3a30")], "#ff7a24", 3.2, .08, 1.5)
+    pieces = []
+    for i in range(34):
+        dice = random.Random(i + 3)
+        a, r = i * TAU / 34 + dice.uniform(-.1, .1), dice.uniform(1.62, 1.96)
+        o = ball(dice.uniform(.03, .105), (r * math.cos(a), r * math.sin(a), dice.uniform(-.06, .06)), stone,
+                 (1, dice.uniform(.6, 1), dice.uniform(.6, 1)), 10)
+        pieces.append(o)
+    pieces.append(torus(1.78, .012, mat=glow("trail", "#ffb060", 1.3), n=128))
+    tilted(pieces, (math.radians(98), math.radians(-15), 0))
+
+
 MISSIONS = [star_off, star_on, sun, ark, prison, fragment, magma]
 LAWS = [meteor, gate, rift]
 RELICS = [solar_overcharge, hydro_regenesis, wind_acceleration, thermal_expansion, nuclear_density, quantum_fracture,
           foton_integrity, swarm_cohesion, formation_synchronizer, fusion_resonance, command_velocity, mitotic_mitosis]
-GROUPS = {"MISSIONS": MISSIONS, "LAWS": LAWS, "RELICS": RELICS, "ALL": MISSIONS + LAWS + RELICS}
+WORLDS = [world_asteria, world_ferrum, world_pyra]
+GROUPS = {"WORLDS": WORLDS, "MISSIONS": MISSIONS, "LAWS": LAWS, "RELICS": RELICS, "ALL": MISSIONS + LAWS + RELICS}
 os.makedirs(OUT, exist_ok=True)
 for build in GROUPS.get(PIECE) or [f for f in GROUPS["ALL"] if f.__name__ == PIECE]:
     build()

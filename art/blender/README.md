@@ -13,7 +13,7 @@ Requiere un Python con los módulos `bpy` (Blender), `opencv-python-headless` y 
 | `ferrum_orbital.py` | Las 3 capas de FERRUM: una fundición en órbita |
 | `pyra_orbital.py` | Las 3 capas de PYRA, un planeta de fuego roto, y sus 6 monumentos flotantes |
 | `energy.py` + `pack_energy.py` | ENERGY desde su propio GLB, de respaldo si no hay 3D |
-| `celestial.py` | Cuerpos celestes: misiones, leyes de los mundos y las 14 mejoras |
+| `celestial.py` | Cuerpos celestes: misiones, leyes de los mundos, las 14 mejoras y los tres mundos de la expedición (`WORLDS`, que empaqueta `pack_portraits.py`) |
 | `blackhole.c` + `cosmos2d.py` | Agujeros negros trazados con su gravedad, galaxia, agujero de gusano, plasma |
 | `pack_celestial.py` | Une todo lo anterior en los archivos que carga el juego |
 | `energy_echo.py` | El Eco: ENERGY corrompido, desde su propio GLB |

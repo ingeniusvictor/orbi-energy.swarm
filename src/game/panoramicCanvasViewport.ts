@@ -6,6 +6,8 @@ import { CANVAS_HEIGHT, CANVAS_WIDTH } from "./constants";
  * projectile and hazard sizes. The *additional* width exposes more world.
  * The compact HUD is outside the stage and consumes 42/45 visual CSS pixels.
  * Sizing follows the same visual viewport as UX01's fullscreen stage.
+ * ES-20D: held upright, the short side is the width, and it is the one that
+ * shows 480 units; the extra height shows more world.
  */
 export const projectPanoramicCanvasViewport = ({
   width,
@@ -22,6 +24,9 @@ export const projectPanoramicCanvasViewport = ({
   }
   const hud = height <= 390 ? 42 : 45;
   const stageHeight = Math.max(1, height - hud);
+  if (stageHeight > width) {
+    return { width: CANVAS_HEIGHT, height: Math.round(CANVAS_HEIGHT * stageHeight / width) };
+  }
   return {
     // A wider viewport draws more *world*, never scales one world unit
     // differently on X/Y; keep a fixed 480-unit vertical field of view.
@@ -38,15 +43,16 @@ const BACKDROP_MAX_WIDTH = 2400;
  * square window (tablet, game beside another panel) shows less than that and
  * an ultra-wide one more: the first sees the middle, the second a closer look.
  */
-export const projectBackdropFrame = (viewWidth: number): {
+export const projectBackdropFrame = (viewWidth: number, viewHeight = CANVAS_HEIGHT): {
   width: number; scale: number; x: number; y: number;
 } => {
   const view = Number.isFinite(viewWidth) && viewWidth > 0 ? viewWidth : CANVAS_WIDTH;
   const width = Math.min(BACKDROP_MAX_WIDTH, Math.max(BACKDROP_MIN_WIDTH, view));
-  const scale = Math.max(1, view / width);
+  const tall = Number.isFinite(viewHeight) && viewHeight > 0 ? viewHeight : CANVAS_HEIGHT;
+  const scale = Math.max(1, view / width, tall / CANVAS_HEIGHT);
   return {
     width, scale,
     x: (view - width * scale) / 2,
-    y: (CANVAS_HEIGHT - CANVAS_HEIGHT * scale) / 2,
+    y: (tall - CANVAS_HEIGHT * scale) / 2,
   };
 };
