@@ -49,7 +49,7 @@ const pages = [
   { key: "hangar", Icon: Cpu, tab: "MAIN", section: "HANGAR", es: "Hangar", en: "Hangar", esSub: "Tu historia y tus récords", enSub: "Your story and records", id: "orbi-mobile-menu-main-hangar" },
   { key: "tactics", Icon: Compass, tab: "HOW_TO", section: "PLAY", es: "Táctica", en: "Tactics", esSub: "Seis formaciones y cómo se juega", enSub: "Six formations and how to play", id: "orbi-mobile-menu-how_to-info" },
   { key: "codex", Icon: BookOpen, tab: "CODEX", section: "PLAY", es: "Códice", en: "Codex", esSub: "Energías, criaturas y hallazgos", enSub: "Energies, creatures and findings", id: "orbi-mobile-menu-codex-info" },
-  { key: "controls", Icon: Shield, tab: "CONTROLS", section: "PLAY", es: "Controles", en: "Controls", esSub: "Teclado, mouse y pantalla táctil", enSub: "Keyboard, mouse and touch", id: "orbi-mobile-menu-controls-info" },
+  { key: "controls", Icon: Shield, tab: "CONTROLS", section: "PLAY", es: "Controles", en: "Controls", esSub: "Teclado, táctil y mando", enSub: "Keyboard, touch and controller", id: "orbi-mobile-menu-controls-info" },
   { key: "settings", Icon: Settings, tab: "SETTINGS", section: "PLAY", es: "Ajustes", en: "Settings", esSub: "Sonido, imagen e idioma", enSub: "Sound, picture and language", id: "orbi-mobile-menu-settings-info" },
   { key: "about", Icon: Info, tab: "ABOUT", section: "PLAY", es: "Acerca de", en: "About", esSub: "El universo de ENERGY", enSub: "The universe of ENERGY", id: "orbi-mobile-menu-about-info" },
 ] as const;

@@ -266,6 +266,9 @@ import {
 } from "./infiniteWorldDirector";
 import { drawAsteriaAtmosphere, drawForgedSpace, drawQuietStars, forgedSkyId, prewarmWorldArt, type BackdropView } from "./forgedWorlds";
 import { BattleTactics } from "../components/command/BattleTactics";
+import { useGamepad } from "../components/useGamepad";
+import { HyperJump } from "../components/HyperJump";
+import { cycleFormation } from "./formationCycle";
 import { FoePortrait, foePortraitTone } from "../components/command/FoePortrait";
 import { drawGlow } from "./forgedArt";
 import { setSoftGlow } from "./softGlow";
@@ -593,6 +596,9 @@ export const EnergySwarmGame: React.FC = () => {
   // --- REACT VIEWPORT GAME STATES (Low-frequency updates) ---
   const [isPlaying, setIsPlaying] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
+  const [pauseAsksRestart, setPauseAsksRestart] = useState(false);
+  /** ES-20E: one more every time ENERGY arrives somewhere new. */
+  const [jumps, setJumps] = useState(0);
   const [isPhotoMode, setIsPhotoMode] = useState(false);
   const [photoHintVisible, setPhotoHintVisible] = useState(false);
   const [photoSaved, setPhotoSaved] = useState<"YES" | "NO" | null>(null);
@@ -1721,7 +1727,8 @@ export const EnergySwarmGame: React.FC = () => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!isPlaying) {
-        if (e.key === "Enter") {
+        // Enter on a button belongs to that button; anywhere else it means "play".
+        if (e.key === "Enter" && !(e.target instanceof Element && e.target.closest("button, a, input, select, summary, [role='radio']"))) {
           startCampaignGame();
         }
         return;
@@ -1876,7 +1883,12 @@ export const EnergySwarmGame: React.FC = () => {
       } else if (key === "M") {
         toggleMute();
       } else if (key === "R") {
-        rebootGame();
+        // Next to the Dash key: it asks before throwing a run away.
+        if (isGameOver) rebootGame();
+        else {
+          setPauseAsksRestart(true);
+          if (!isPausedRef.current) togglePause();
+        }
       } else if (["1", "2", "3", "4", "5", "6"].includes(key)) {
         const idx = parseInt(key, 10);
         const forms = [
@@ -2093,6 +2105,7 @@ export const EnergySwarmGame: React.FC = () => {
       scoreAttackActivationRef.current;
     initAudio();
     setIsPlaying(true);
+    setJumps((count) => count + 1);
     setIsPhotoMode(false);
     setPhotoHintVisible(false);
     setPausedState(false);
@@ -2490,6 +2503,7 @@ export const EnergySwarmGame: React.FC = () => {
     
     if (isPausedRef.current) {
       playUnpauseSound();
+      setPauseAsksRestart(false);
       setPausedState(false);
       lastTimeRef.current = performance.now();
       // Resume background music based on current combat tension
@@ -3165,6 +3179,7 @@ export const EnergySwarmGame: React.FC = () => {
 
   /** The run goes on in another world: scenery, natives, law and boss. */
   const arriveInWorld = (world: ReturnType<typeof getInfiniteWorld>, routeKey: string) => {
+    setJumps((count) => count + 1);
     const current = worldRouteRunActiveRef.current ? worldRouteThemeRef.current : "RIFT";
     if (world !== "RIFT") worldRouteThemeRef.current = world;
     worldRouteRunActiveRef.current = world !== "RIFT";
@@ -12389,6 +12404,14 @@ export const EnergySwarmGame: React.FC = () => {
     analogJoystickRef.current = projectAnalogMotion(vector);
   };
 
+  // ES-20E: a controller speaks the words of the keyboard, so every rule of a key is a rule of its button.
+  useGamepad({
+    fighting: () => isPlaying && !isPausedRef.current && !isGameOver && !isPhotoMode && !isUpgradeSelectionOpenRef.current &&
+      !contractOfferRef.current && !activeThreatIntel && mobilePanel === "closed" && bossIntroTimeRef.current === null && !readsExpeditionMap(),
+    onVector: setMobileAnalogVector,
+    onFormation: (step) => triggerFormationChange(cycleFormation(activeFormationRef.current, step)),
+  });
+
   const getFormationMostUsed = (): RunArchiveEntry["mostUsedFormation"] => {
     let best: RunArchiveEntry["mostUsedFormation"] = "none";
     let max = 0;
@@ -12530,6 +12553,7 @@ export const EnergySwarmGame: React.FC = () => {
       {/* PAUSE MENU DRAWERS */}
       {isPlaying && isPaused && !isPhotoMode && mobilePanel === "closed" && !activeThreatIntel && (
         <PauseMenu
+          asksRestart={pauseAsksRestart}
           anatomy={anatomyPlaces}
           onCycleAnatomy={cycleAnatomy}
           ownedEnergies={swarmRef.current.map((member) => member.energyId ?? "")}
@@ -12620,6 +12644,8 @@ export const EnergySwarmGame: React.FC = () => {
         <ExpeditionMap expedition={expeditionRef.current} language={language} day={dailyRef.current}
           onTravel={travelTo} onReturn={returnFromExpedition} onLeave={exitToMenu} />
       )}
+
+      {isPlaying && jumps > 0 && <HyperJump key={jumps} quiet={stats.flashIntensity === "REDUCED"} />}
 
       {/* MID-RUN UPGRADE CARD SELECTION SELECTOR POPUP OVERLAY */}
       {contractOffer && !isGameOver && (

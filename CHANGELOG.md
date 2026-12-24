@@ -5,6 +5,39 @@ All notable changes to ORBI Energy Swarm are recorded here.
 The project uses Semantic Versioning for repository release metadata. Pre-release
 channels remain explicit until their certification gates are satisfied.
 
+## Sin publicar — ES-20
+
+### Se juega en vertical
+- Con el teléfono parado, la batalla ocupa toda la pantalla: antes aparecía un panel antiguo con el campo de juego en un recuadro. Los pulgares quedan abajo, la cámara puede mirar más allá del borde para que ENERGY nunca quede tapado, y nadie aparece de la nada en un lado visible.
+- Las tabletas grandes y las ventanas angostas del computador usan la misma pantalla.
+
+### La expedición es un mapa de estrellas
+- Las tarjetas dejaron su lugar a trece mundos dibujados en 3D (ASTERIA, FERRUM y PYRA), unidos por rutas de luz, con el jefe esperando dentro de un eclipse. En vertical el viaje sube.
+
+### Pantallas
+- Hangar, Controles, Ajustes, Acerca de, Cómo se juega, Archivo Blackout, Pausa, Estado, Táctica, Equipo, resultado y Códice comparten el mismo espacio, sin recuadros y con una sola letra que funciona sin conexión.
+- Criaturas: el Códice recuerda a cada enemigo que viste y cómo se vence.
+- Modo foto: cinco lentes, imagen limpia sin flechas ni textos, y un botón que guarda o comparte la foto.
+- El pacto antes del jefe muestra al jefe.
+
+### Sonido
+- Cada energía dispara con una voz propia. Los golpes tienen cuerpo, las explosiones tienen cola y todo suena hacia el lado donde ocurre. Los cristales seguidos suben una escala.
+- Todos los efectos y la música pasan por una sola mezcla con limitador: muchas explosiones juntas ya no se rompen.
+
+### Mando
+- Cualquier control compatible con el navegador vuela, manda al enjambre, vibra y recorre todos los menús.
+
+### Llegada
+- Hay algo que ver desde el primer instante, antes de que cargue el juego; al empezar y entre mundos hay un salto por el hiperespacio; y el enlace compartido muestra una imagen del juego.
+
+### Rendimiento
+- ENERGY se dibuja desde poses ya preparadas y el motor 3D solo se carga donde hace falta: el código inicial bajó de 1,78 a 1,19 MB. Los resplandores ya no usan sombras del navegador.
+
+### Correcciones
+- La tecla R reiniciaba la partida sin preguntar, al lado de la tecla del Dash. Ahora pregunta.
+- Enter sobre un botón del menú además iniciaba la campaña.
+- El Dash decía «recarga 0 s» o «1 s» estando listo.
+
 ## Sin publicar — ES-19
 
 ### Las misiones se explican solas

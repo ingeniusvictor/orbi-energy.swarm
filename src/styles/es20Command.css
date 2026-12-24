@@ -721,3 +721,9 @@
   #photo-save { order: 2; flex: 1; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) { .orbi-photo-mode-controls, .orbi-photo-lenses button { animation: none; transition: none; } }
+
+/* ES-20E — the jump between places, and the light that walks with a controller. */
+.orbi-hyperjump { position: fixed; inset: 0; z-index: 44; width: 100%; height: 100%; pointer-events: none; }
+html[data-input="pad"] :is(button, a, summary, [role="radio"]):focus { outline: 3px solid #ffd166 !important; outline-offset: 4px !important; }
+html[data-input="pad"] .orbi-expedition-node:focus { outline: none !important; }
+html[data-input="pad"] .orbi-expedition-node:focus .orbi-expedition-globe { filter: drop-shadow(0 0 16px #ffd166); }

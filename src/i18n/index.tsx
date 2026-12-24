@@ -81,6 +81,9 @@ const LanguageContext = createContext<{
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLang] = useState<SupportedLanguage>(globalLanguage);
 
+  // Screen readers and translators read the page in the language it is written in.
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+
   useEffect(() => {
     const handleUpdate = () => {
       setLang(globalLanguage);

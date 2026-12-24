@@ -44,6 +44,27 @@ const TOUCH: readonly Group[] = [
   ] },
 ];
 
+const PAD: readonly Group[] = [
+  { title: say("Volar", "Fly"), actions: [
+    { keys: ["STICK"], name: say("Mover a ENERGY", "Move ENERGY"), about: say("Con la palanca izquierda o la cruz", "Left stick or the directional pad") },
+    { keys: ["A"], name: say("Dash", "Dash"), about: say("Un impulso que empuja lo que toca", "A burst that shoves whatever it touches") },
+  ] },
+  { title: say("Mandar al enjambre", "Lead the swarm"), actions: [
+    { keys: ["LB", "RB"], name: say("Formaciones", "Formations"), about: say("La anterior y la siguiente", "The previous one and the next") },
+    { keys: ["RT"], name: say("Señal", "Signal"), about: say("Manda a tus ORBI a la misión o al enemigo más cercano", "Sends your ORBI to the mission or to the nearest foe") },
+    { keys: ["Y"], name: say("Convergencia", "Convergence"), about: say("Todo el enjambre en un solo ataque", "The whole swarm in a single attack") },
+    { keys: ["X"], name: say("Overdrive", "Overdrive"), about: say("Más daño por unos segundos, cuando está listo", "More damage for a few seconds, once it is ready") },
+    { keys: ["B"], name: say("Respiro", "Breath"), about: say("Suelta el tiempo lento que ganaste", "Lets out the slow time you earned") },
+  ] },
+  { title: say("En los menús", "In the menus"), actions: [
+    { keys: ["A", "B"], name: say("Elegir y volver", "Choose and go back"), about: say("La palanca pasa de un botón a otro", "The stick walks from button to button") },
+    { keys: ["START"], name: say("Pausa", "Pause"), about: say("Y otra vez para seguir", "And again to resume") },
+  ] },
+];
+
+type Hands = "KEYS" | "TOUCH" | "PAD";
+const GUIDES: Readonly<Record<Hands, readonly Group[]>> = { KEYS: KEYBOARD, TOUCH, PAD };
+
 const DRAWN: Readonly<Record<string, React.ReactNode>> = {
   MOUSE: <><rect x="13" y="5" width="22" height="38" rx="11" /><path d="M24 5 v14 M13 19 h22" /><path d="M13.6 18.4 V16 A10.4 10.4 0 0 1 23.4 5.6 V18.4 Z" className="solid" /></>,
   STICK: <><circle cx="24" cy="24" r="19" /><circle cx="30" cy="19" r="8" className="solid" /><path d="M36 11 l4 -4" /></>,
@@ -59,23 +80,25 @@ const Key: React.FC<{ id: string }> = ({ id }) => DRAWN[id]
   ? <svg className="orbi-key-drawn" viewBox="0 0 48 48" aria-hidden="true">{DRAWN[id]}</svg>
   : <kbd data-wide={id.length > 1}>{id}</kbd>;
 
-const touches = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+const handsNow = (): Hands => typeof window === "undefined" ? "KEYS"
+  : typeof navigator.getGamepads === "function" && [...navigator.getGamepads()].some(Boolean) ? "PAD"
+    : window.matchMedia("(pointer: coarse)").matches ? "TOUCH" : "KEYS";
 
 /** ES-20B: what each key or gesture does, for the hands that are actually playing. */
 export const ControlsGuide: React.FC<{ language: Language }> = ({ language }) => {
   const es = language === "es";
-  const [touch, setTouch] = useState(touches);
+  const [hands, setHands] = useState(handsNow);
   return (
     <div className="orbi-keys" data-testid="orbi-controls-guide">
       <div className="orbi-set-choice" role="group" aria-label={es ? "Cómo juegas" : "How you play"}>
-        {([[false, es ? "Teclado y mouse" : "Keyboard and mouse"], [true, es ? "Pantalla táctil" : "Touch screen"]] as const)
+        {([["KEYS", es ? "Teclado y mouse" : "Keyboard and mouse"], ["TOUCH", es ? "Pantalla táctil" : "Touch screen"], ["PAD", es ? "Mando" : "Controller"]] as const)
           .map(([value, text]) => (
-            <button key={text} type="button" aria-pressed={touch === value}
-              onClick={() => { playClickSound(); setTouch(value); }}>{text}</button>
+            <button key={value} type="button" aria-pressed={hands === value}
+              onClick={() => { playClickSound(); setHands(value); }}>{text}</button>
           ))}
       </div>
       <div className="orbi-keys-groups">
-        {(touch ? TOUCH : KEYBOARD).map(({ title, actions }) => (
+        {GUIDES[hands].map(({ title, actions }) => (
           <section key={title.en}>
             <h3>{title[language]}</h3>
             {actions.map(({ keys, join, name, about }) => (

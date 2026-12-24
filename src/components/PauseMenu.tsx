@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ArrowLeft, Camera, Keyboard, LogOut, Orbit, Play, RotateCcw, Settings, Volume2, VolumeX } from "lucide-react";
 import { playClickSound } from "../game/audio";
 import type { PlantId } from "../game/powerPlants";
@@ -31,6 +31,8 @@ interface PauseMenuProps {
   /** ES-18A: which energies are on board, and wiring a whole power plant. */
   ownedEnergies: readonly string[];
   onLightPlant: (id: PlantId) => void;
+  /** The R key opens the pause on this question. */
+  asksRestart?: boolean;
 }
 
 type View = "MENU" | "ANATOMY" | "SETTINGS" | "CONTROLS" | "RESTART" | "EXIT";
@@ -39,11 +41,12 @@ type View = "MENU" | "ANATOMY" | "SETTINGS" | "CONTROLS" | "RESTART" | "EXIT";
 export const PauseMenu: React.FC<PauseMenuProps> = ({
   onResume, onRestart, onExitToMenu, onEnterPhotoMode,
   audioMuted, musicEnabled, soundEffectsEnabled, onToggleMute, onToggleMusic, onToggleEffects,
-  stats, onChangeSettings, sector, score, anatomy, onCycleAnatomy, ownedEnergies, onLightPlant,
+  stats, onChangeSettings, sector, score, anatomy, onCycleAnatomy, ownedEnergies, onLightPlant, asksRestart = false,
 }) => {
   const { language, setLanguage } = useGameTranslation();
   const es = language === "es";
-  const [view, setView] = useState<View>("MENU");
+  const [view, setView] = useState<View>(asksRestart ? "RESTART" : "MENU");
+  useEffect(() => { if (asksRestart) setView("RESTART"); }, [asksRestart]);
   const go = (next: View) => { playClickSound(); setView(next); };
   const back = es ? "Volver a la pausa" : "Back to the pause";
   const title: Readonly<Record<View, string>> = {
