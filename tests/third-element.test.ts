@@ -3,7 +3,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import test from "node:test";
 import { ENERGY_REACTIONS } from "../src/game/energyReactions";
 import {
-  CHAIN_GAP_MS, CHAIN_REST_MS, CLOUD_BIRTH_MS, CLOUD_LIFE_MS, createThirdElement, leaveCloud, MAX_CLOUDS,
+  CHAIN_GAP_MS, CHAIN_REST_MS, CLOUD_BIRTH_MS, CLOUD_LIFE_MS, CLOUD_SHOT_MS, createThirdElement, leaveCloud, MAX_CLOUDS,
   stepThirdElement, THIRD_ELEMENTS, type ThirdElementId, type ThirdStep,
 } from "../src/game/thirdElement";
 
@@ -67,8 +67,10 @@ test("an ORBI inside or a shot crossing completes it; the wrong energy does noth
   assert.equal(state.clouds.length, 0);
   const other = world();
   leaveCloud(other.state, "RAIL", 800, 480, ALL);
-  other.run(CLOUD_BIRTH_MS);
+  other.run(CLOUD_SHOT_MS - 60);
   const shot = { x: 810, y: 480, vx: 0, vy: 0, damage: 4, life: 500, color: "#fff", energyId: "TERMO" };
+  assert.equal(other.run(20, { shots: [{ ...shot, fromPlayer: true }] }).started.length, 0, "the pilot goes first");
+  other.run(60);
   assert.equal(other.run(20, { shots: [{ ...shot, fromPlayer: false }] }).started.length, 0);
   assert.equal(other.run(20, { shots: [{ ...shot, fromPlayer: true }] }).started.length, 1);
 });

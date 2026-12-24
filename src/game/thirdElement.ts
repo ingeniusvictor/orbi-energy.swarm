@@ -70,11 +70,13 @@ export const THIRD_BY_ID: ReadonlyMap<ThirdElementId, ThirdElement> =
 export const CLOUD_LIFE_MS = 3_600;
 /** Long enough to see what was left before anything can complete it. */
 export const CLOUD_BIRTH_MS = 320;
+/** The pilot has the first chance to walk into it; a stray shot only counts later. */
+export const CLOUD_SHOT_MS = 1_300;
 export const CLOUD_REACH = 78;
 export const MAX_CLOUDS = 2;
 /** One chain in the whole field in this time, and each recipe rests longer. */
 export const CHAIN_GAP_MS = 420;
-export const CHAIN_REST_MS = 6_500;
+export const CHAIN_REST_MS = 11_000;
 
 export interface ReactionCloud {
   from: EnergyReactionId;
@@ -280,6 +282,7 @@ const completes = (cloud: ReactionCloud, input: ThirdInput): OrbiEnergyId | null
   for (const { x, y, energyId } of input.members) {
     if (energyId && cloud.waits.includes(energyId) && gapTo({ x, y }, cloud.x, cloud.y) < CLOUD_REACH) return energyId;
   }
+  if (cloud.ageMs < CLOUD_SHOT_MS) return null;
   for (const shot of input.shots) {
     if (shot.fromPlayer && shot.life > 0 && shot.energyId && cloud.waits.includes(shot.energyId) &&
       gapTo(shot, cloud.x, cloud.y) < CLOUD_REACH * 0.7) return shot.energyId;
