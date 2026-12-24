@@ -32,7 +32,7 @@ const GLYPHS: Readonly<Record<AttackGlyph, React.ReactNode>> = {
   COLLAPSE: <><circle cx="28" cy="28" r="4.5" /><path d="M12 12 a22 22 0 0 0 0 32 M44 12 a22 22 0 0 1 0 32" strokeWidth="5" /><path d="M14 28 h6 l-3 -3 M42 28 h-6 l3 3" /></>,
 };
 
-const Glyph: React.FC<{ kind: AttackGlyph }> = ({ kind }) => (
+export const AttackDrawing: React.FC<{ kind: AttackGlyph }> = ({ kind }) => (
   <svg viewBox="0 0 56 56" aria-hidden="true">{GLYPHS[kind]}</svg>
 );
 
@@ -59,13 +59,13 @@ export const BossContract: React.FC<BossContractProps> = ({ bossName, foe, color
         {clauses.map(({ veto, boost }, index) => (
           <button key={veto.id} type="button" className="orbi-seal" data-testid={`orbi-contract-${index}`}
             style={{ "--order": index } as React.CSSProperties} onClick={() => onSign(index)}>
-            <span className="orbi-seal-veto"><Glyph kind={veto.glyph} /></span>
+            <span className="orbi-seal-veto"><AttackDrawing kind={veto.glyph} /></span>
             <span className="orbi-seal-words">
               <em>{es ? "Borra" : "Erase"}</em>
               <strong>{veto.name[language]}</strong>
             </span>
             <span className="orbi-seal-boost">
-              <Glyph kind={boost.glyph} />
+              <AttackDrawing kind={boost.glyph} />
               <span>
                 <strong>{boost.name[language]}</strong>
                 <em>{es ? `+${extra} % de daño y más seguido` : `+${extra}% damage, more often`}</em>

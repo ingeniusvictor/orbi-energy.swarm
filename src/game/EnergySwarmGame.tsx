@@ -311,6 +311,12 @@ import {
 import {
   chargeAll, createCircuit, knowsCircuit, learnCircuit, stepCircuit, syncCircuit, takeCharge, type Wire,
 } from "./swarmCircuit";
+import {
+  beatSummitBoss, borrowAttack, choosesLoan, createSummit, loanDamage, LOANS, saveSummitRun, stepLoan, SUMMIT_HEALTH,
+  type SummitRecord, type SummitState,
+} from "./bossSummit";
+import { SummitClimb } from "../components/SummitClimb";
+import { drawLoan, drawLoanCharge, drawLoanTag } from "./bossSummitArt";
 import { CIRCUIT_NOTICE_MS, drawCircuit, drawCircuitNotice } from "./swarmCircuitArt";
 import { drawThirdElement, drawThirdNotice, THIRD_NOTICE_MS, type ThirdNotice } from "./thirdElementArt";
 import { clearLogbook, loadLogbook, noteFinding, type Finding, type FindingId } from "./logbook";
@@ -358,7 +364,7 @@ import { BreathButton } from "../components/BreathButton";
 import { BossContract as BossContractScreen } from "../components/BossContract";
 import {
   chooseBossAttack, CONTRACT_CREDITS, CONTRACT_SCORE, contractDamage, contractPattern,
-  offerClauses, PHASED_ATTACKS, type BossContract, type ContractClause,
+  nameOfAttack, offerClauses, PHASED_ATTACKS, type BossContract, type ContractClause,
 } from "./bossContract";
 import { drawPlant, drawPlantNotice, PLANT_NOTICE_MS, type PlantNotice } from "./powerPlantArt";
 import { drawDisplacedMarks, drawOmens } from "./omenArt";
@@ -541,6 +547,9 @@ type InfiniteBossRematchProfile = Extract<
 /** Matching cores granted to each energy in a direct Infinite run (reaches E3). */
 const DIRECT_INFINITE_CORES = 3;
 const DIRECT_INFINITE_UPGRADES = 3;
+/** ES-21C: what a climb to the Summit starts with, and what each rest repairs. */
+const SUMMIT_UPGRADES = 2;
+const SUMMIT_REPAIR = 35;
 const STRAGGLER_GRACE_MS = 6000;
 
 /** ES-18C: a pact on the table, and the boss that waits behind it. */
@@ -719,6 +728,11 @@ export const EnergySwarmGame: React.FC = () => {
   /** ES-16D: the trip in course; every other mode leaves it empty. */
   const expeditionRef = useRef<ExpeditionState | null>(null);
   const [, refreshExpedition] = useState(0);
+  /** ES-21C: the climb being fought, if this run is the Summit. */
+  const summitRef = useRef<SummitState | null>(null);
+  const [summitRecord, setSummitRecord] = useState<SummitRecord | null>(null);
+  const duelName = (climb: SummitState) => language === "es"
+    ? `Duelo ${climb.duel + 1} de ${climb.duels.length}` : `Duel ${climb.duel + 1} of ${climb.duels.length}`;
   const readsExpeditionMap = () => expeditionRef.current?.choosing === true &&
     expeditionRef.current.outcome === "TRAVELLING";
   const introLawId = projectWorldLaw(worldRouteRunActiveRef.current, worldRouteThemeRef.current);
@@ -1357,7 +1371,7 @@ export const EnergySwarmGame: React.FC = () => {
       completedAt: new Date(completedAtMs).toISOString(),
       outcome: workingLedger.campaignVictoryCommitted
         ? "CAMPAIGN_CLEARED"
-        : expeditionRef.current?.outcome === "RETURNED"
+        : expeditionRef.current?.outcome === "RETURNED" || summitRef.current?.outcome === "TOP"
           ? "RETURNED"
           : "DEFEAT",
       score: currentScore,
@@ -1421,7 +1435,7 @@ export const EnergySwarmGame: React.FC = () => {
     const runtime = runtimeProgressionRef.current;
     return runtime.mode === "INFINITE"
       ? `INFINITE:${getRuntimeSector(runtime)}:${getRuntimeWaveNumber(runtime)}`
-      : `CAMPAIGN:${currentWaveRef.current}`;
+      : `CAMPAIGN:${currentWaveRef.current}:${summitRef.current?.duel ?? 0}`;
   };
 
   // UX14-B: real target scan only on activation; no target, no cost.
@@ -1825,6 +1839,11 @@ export const EnergySwarmGame: React.FC = () => {
 
       // The map answers its own keys.
       if (readsExpeditionMap()) return;
+
+      if (choosesLoan(summitRef.current)) {
+        if (["1", "2", "3"].includes(key)) takeLoan(Number(key) - 1);
+        return;
+      }
 
       if (contractOfferRef.current) {
         if (["1", "2", "3"].includes(key)) signBossContract(Number(key) - 1);
@@ -2391,6 +2410,7 @@ export const EnergySwarmGame: React.FC = () => {
 
     pendingUpgradePicksRef.current = 0;
     if (directInfiniteStartRef.current) beginDirectInfiniteRun();
+    else if (summitRef.current) beginSummitRun();
 
     setActiveBiome(BiomeType.SOLAR_PLAINS);
     activeFormationRef.current = FormationType.LINE;
@@ -2414,7 +2434,7 @@ export const EnergySwarmGame: React.FC = () => {
   const startGameWithMode = (
     mode: ScoreAttackLiveEngineStartMode,
     worldRoute: boolean = worldRouteRunActiveRef.current || (mode === "CAMPAIGN" && asteriaLiveQaRequested),
-    expedition = false, daily = false,
+    expedition = false, daily = false, summit = false,
   ) => {
     const activation = resolveScoreAttackLiveEngineActivation(mode);
     if (mode === "SCORE_ATTACK" && !activation) return false;
@@ -2423,12 +2443,14 @@ export const EnergySwarmGame: React.FC = () => {
     worldRouteRunActiveRef.current = mode === "CAMPAIGN" && worldRoute;
     if (mode !== "CAMPAIGN") directInfiniteStartRef.current = false;
     runOriginRef.current = {
-      route: worldRouteRunActiveRef.current, theme: worldRouteThemeRef.current, expedition, daily };
+      route: worldRouteRunActiveRef.current, theme: worldRouteThemeRef.current, expedition, daily, summit };
     dailyRef.current = daily ? createDailyUniverse(dayKey(new Date())) : null;
     dailyDrawRef.current = { draw: 0, reroll: 0 };
     setDailyResult(null);
     expeditionRef.current = expedition
       ? createExpedition(dailyRef.current?.seed ?? Math.floor(Math.random() * 4_294_967_296)) : null;
+    summitRef.current = summit ? createSummit(Math.floor(Math.random() * 4_294_967_296)) : null;
+    if (summitRef.current) worldRouteThemeRef.current = summitRef.current.duels[0].world ?? worldRouteThemeRef.current;
     if(isAsteria(worldRouteRunActiveRef.current,worldRouteThemeRef.current)) preloadAsteriaPremiumWorld();
     prewarmWorldArt(worldRouteRunActiveRef.current,worldRouteThemeRef.current);
     setWorldRouteSelected(worldRouteRunActiveRef.current);
@@ -2448,6 +2470,7 @@ export const EnergySwarmGame: React.FC = () => {
     worldRouteRunActiveRef.current = false;
     setWorldRouteSelected(false);
     expeditionRef.current = null;
+    summitRef.current = null;
     dailyRef.current = null;
     setPausedState(false);
   };
@@ -2457,6 +2480,7 @@ export const EnergySwarmGame: React.FC = () => {
     worldRouteRunActiveRef.current = runOriginRef.current.route;
     worldRouteThemeRef.current = runOriginRef.current.theme;
     if (runOriginRef.current.daily) startDailyGame();
+    else if (runOriginRef.current.summit) startSummitGame();
     else if (runOriginRef.current.expedition) startExpeditionGame();
     else void startGameWithMode(presentationMode);
   };
@@ -2485,6 +2509,10 @@ export const EnergySwarmGame: React.FC = () => {
   const startDailyGame = () => {
     directInfiniteStartRef.current = false;
     void startGameWithMode("CAMPAIGN", true, true, true);
+  };
+  const startSummitGame = () => {
+    directInfiniteStartRef.current = false;
+    void startGameWithMode("CAMPAIGN", true, false, false, true);
   };
   const startFerrumWorldRouteGame = () => {
     directInfiniteStartRef.current = false;
@@ -2728,7 +2756,7 @@ export const EnergySwarmGame: React.FC = () => {
   const pendingUpgradePicksRef = useRef(0);
   const stragglerMsRef = useRef(0);
   /** World the run was started in; Infinite travel must not leak into restarts. */
-  const runOriginRef = useRef<{ route: boolean; theme: PlayableWorld; expedition: boolean; daily?: boolean }>({
+  const runOriginRef = useRef<{ route: boolean; theme: PlayableWorld; expedition: boolean; daily?: boolean; summit?: boolean }>({
     route: false, theme: ASTERIA_WORLD_CHOICE, expedition: false });
   /** ES-19E: today's universe while it is being played, and what has been offered in it. */
   const dailyRef = useRef<DailyUniverse | null>(null);
@@ -3131,6 +3159,11 @@ export const EnergySwarmGame: React.FC = () => {
     const trip = expeditionRef.current;
     if (trip) bankCargo(settleExpedition(trip, won ? "COMPLETE" : "LOST"));
     const cameHome = trip?.outcome === "RETURNED";
+    const climb = summitRef.current;
+    if (climb) {
+      if (!won) climb.outcome = "FALLEN";
+      setSummitRecord(saveSummitRun(climb, timeElapsedRef.current));
+    }
 
     runEndTimeRef.current = Date.now();
     if (bossActiveRef.current && bossSessionEndTimeRef.current === 0) {
@@ -3142,7 +3175,7 @@ export const EnergySwarmGame: React.FC = () => {
       postDialogue("COMPANION", say("De vuelta en casa, con toda la carga.", "Back home with the whole cargo."));
     } else if (won) {
       playVictorySound();
-      postDialogue("COMPANION", COMPANION.won());
+      postDialogue("COMPANION", climb ? COMPANION.summitTop() : COMPANION.won());
     } else {
       playGameOverSound();
       postDialogue("COMPANION", COMPANION.lost());
@@ -3159,7 +3192,7 @@ export const EnergySwarmGame: React.FC = () => {
       setDailyResult({ ...record, improved });
     }
     setRunStory(composeRunStory(won));
-    if (!won && !cameHome && !dailyRef.current) {
+    if (!won && !cameHome && !dailyRef.current && !climb) {
       const lost = [...swarmRef.current,
         ...enemiesRef.current.flatMap((enemy) => enemy.thief?.captive ?? [])];
       const record = createEchoRecord(lost, (getFormationMostUsed() as FormationType) in FORMATIONS
@@ -3172,7 +3205,8 @@ export const EnergySwarmGame: React.FC = () => {
     }
 
     // Persist scores
-    commitStats(won, scoreRef.current);
+    // The Summit has its own record: reaching it does not finish the Campaign.
+    commitStats(won && !climb, scoreRef.current);
   };
 
   /** Scenery and natives of the world this Infinite sector belongs to. */
@@ -3224,7 +3258,7 @@ export const EnergySwarmGame: React.FC = () => {
   };
 
   /** Going home from the map happens before the next sector is fought. */
-  const lastSectorFought = () => currentWaveRef.current -
+  const lastSectorFought = () => summitRef.current ? summitRef.current.beaten : currentWaveRef.current -
     (expeditionRef.current?.outcome === "RETURNED" ? 1 : 0);
 
   const travelTo = (lane: number) => {
@@ -3270,13 +3304,8 @@ export const EnergySwarmGame: React.FC = () => {
     triggerGameOver(false);
   };
 
-  /** Direct Infinite: a veteran swarm and two upgrades, no campaign replay. */
-  const beginDirectInfiniteRun = () => {
-    const runtime = createInfiniteRuntimeState(createInfiniteSession(
-      `orbi-run-${runStartTimeRef.current}`, NEUTRAL_INFINITE_RUN_CONTEXT));
-    runtimeProgressionRef.current = runtime;
-    currentWaveRef.current = getRuntimeSector(runtime);
-    setCurrentWave(currentWaveRef.current);
+  /** The nine energies, already grown, for the modes that start late. */
+  const gatherVeterans = () => {
     swarmRef.current = [];
     gaiaEvolutionRef.current = createGaiaEvolutionState();
     gaiaMemberRef.current = null;
@@ -3287,10 +3316,113 @@ export const EnergySwarmGame: React.FC = () => {
     }
     floatingTextsRef.current = [];
     gaiaMomentMsRef.current = 0;
+  };
+
+  /** Direct Infinite: a veteran swarm and two upgrades, no campaign replay. */
+  const beginDirectInfiniteRun = () => {
+    const runtime = createInfiniteRuntimeState(createInfiniteSession(
+      `orbi-run-${runStartTimeRef.current}`, NEUTRAL_INFINITE_RUN_CONTEXT));
+    runtimeProgressionRef.current = runtime;
+    currentWaveRef.current = getRuntimeSector(runtime);
+    setCurrentWave(currentWaveRef.current);
+    gatherVeterans();
     pendingUpgradePicksRef.current = DIRECT_INFINITE_UPGRADES;
     worldRouteRunActiveRef.current = false;
     enterInfiniteWorld(currentWaveRef.current);
     persistInfiniteReach(currentWaveRef.current, getRuntimeWaveNumber(runtime));
+  };
+
+  // --- THE SUMMIT OF THE BOSSES (ES-21C) ---
+  /** Straight to the first boss, with a crew that already knows how to fight. */
+  const beginSummitRun = () => {
+    currentWaveRef.current = BOSS_WAVE_NUMBER;
+    runtimeProgressionRef.current = createCampaignRuntimeState(BOSS_WAVE_NUMBER);
+    setCurrentWave(BOSS_WAVE_NUMBER);
+    gatherVeterans();
+    pendingUpgradePicksRef.current = SUMMIT_UPGRADES;
+  };
+
+  /** The duel is over: everything of that boss leaves the arena. */
+  const clearDuel = () => {
+    bossActiveRef.current = false;
+    bossRef.current = null;
+    returnEveryCaptive();
+    enemiesRef.current = [];
+    projectilesRef.current = [];
+    hazardZonesRef.current = [];
+    shieldNodesRef.current = [];
+    bossCurrentAttackRef.current = null;
+    bossIntroTimeRef.current = null;
+    setBossAttackName(null);
+    setBossIntroTime(null);
+    setBossTransitionName(null);
+    setBossShieldNodes(0);
+    setIsCoreExposed(false);
+  };
+
+  /** A boss fell. At the top the climb ends; before it, the pilot takes one of its attacks. */
+  const climbSummit = () => {
+    const summit = summitRef.current;
+    if (!summit) return;
+    bankCargo(beatSummitBoss(summit));
+    clearDuel();
+    if (summit.outcome === "TOP") { triggerGameOver(true); return; }
+    waveActiveRef.current = false;
+    setUpgradeSelectionOpen(true);
+    playEnergyOverloadSound();
+    refreshExpedition((version) => version + 1);
+  };
+
+  const takeLoan = (index: number) => {
+    const summit = summitRef.current;
+    const taken = summit && borrowAttack(summit, index);
+    if (!summit || !taken) return;
+    const { world } = summit.duels[summit.duel];
+    setUpgradeSelectionOpen(false);
+    playOrbiConvergenceSound("FIRE");
+    touch("GAIN");
+    prewarmWorldArt(world !== null, world ?? worldRouteThemeRef.current);
+    arriveInWorld(world ?? "RIFT", `summit-${summit.seed}-${summit.duel}`);
+    restoreShield(SUMMIT_REPAIR);
+    waveBudgetSpawnedRef.current = 0;
+    waveTimeRemainingRef.current = 0;
+    waveBreakTimerRef.current = 2_600;
+    setIsWaveBreak(true);
+    setWaveBreakTimeLeft(3);
+    lastTimeRef.current = performance.now();
+    triggerUpgradeSelection();
+  };
+
+  /** ES-21C: the attack on loan loads and fires by itself; the engine resolves what it touches. */
+  const updateLoan = (delta: number) => {
+    const loan = summitRef.current?.loan;
+    if (!loan) return;
+    const fighting = bossActiveRef.current && bossIntroTimeRef.current === null && !bossDefeatedSequenceActiveRef.current;
+    const step = stepLoan(loan, {
+      deltaMs: delta, pilot: playerPosRef.current, boss: fighting ? bossRef.current : null,
+      foes: enemiesRef.current, shots: projectilesRef.current,
+    });
+    const { color } = LOANS[loan.id];
+    if (step.cast) {
+      playBossChargeSound();
+      pushShockwave(shockwavesRef.current, playerPosRef.current.x, playerPosRef.current.y, color, 90, 360, 6);
+    }
+    for (const { foe, share } of step.impacts) pushSwarmImpact("loan", foe, loanDamage(foe, share), color);
+    for (const { x, y, radius } of step.bursts) {
+      pushShockwave(shockwavesRef.current, x, y, color, radius * 1.3, 420, 9);
+      screenShakeRef.current = Math.max(screenShakeRef.current, 8);
+      playHeavyImpactSound();
+    }
+    for (const shot of step.erased) {
+      shot.life = 0;
+      pushShockwave(shockwavesRef.current, shot.x, shot.y, color, 22, 220, 3);
+    }
+    for (const shot of step.turned) {
+      Object.assign(shot, {
+        fromPlayer: true, color, vx: shot.vx * -1.35, vy: shot.vy * -1.35, damage: shot.damage * 1.5,
+        life: Math.max(shot.life, 1_200),
+      });
+    }
   };
 
   const enterInfiniteAfterCampaignVictory = () => {
@@ -3334,23 +3466,10 @@ export const EnergySwarmGame: React.FC = () => {
       Math.ceil(INTER_WAVE_DURATION / 1000),
     );
 
-    bossActiveRef.current = false;
-    bossRef.current = null;
     bossRematchGateRef.current =
       createRuntimeBossRematchGateState();
     activeBossRematchProfileRef.current = null;
-    returnEveryCaptive();
-    enemiesRef.current = [];
-    projectilesRef.current = [];
-    hazardZonesRef.current = [];
-    shieldNodesRef.current = [];
-    bossCurrentAttackRef.current = null;
-    bossIntroTimeRef.current = null;
-    setBossAttackName(null);
-    setBossIntroTime(null);
-    setBossTransitionName(null);
-    setBossShieldNodes(0);
-    setIsCoreExposed(false);
+    clearDuel();
 
     if (handoff.descriptor.biomeIntent) {
       setActiveBiome(handoff.descriptor.biomeIntent);
@@ -3831,7 +3950,7 @@ export const EnergySwarmGame: React.FC = () => {
           : solfernaxWaveIntro ? "Solfernax" : descriptor.display.name;
         setWaveName(activeWaveName);
 
-        postDialogue("COMPANION", COMPANION.sector(currentWaveRef.current, cfg
+        postDialogue("COMPANION", COMPANION.sector(summitRef.current ? duelName(summitRef.current) : currentWaveRef.current, cfg
           ? describeWaveIntro({ ...cfg, displayName: activeWaveName }, getActiveLanguage()).title : localizeBossText(activeWaveName, getActiveLanguage())));
 
         // Set up hazards if applicable
@@ -3873,7 +3992,9 @@ export const EnergySwarmGame: React.FC = () => {
         }, 2500);
 
         if (descriptor.completionPolicy.type === "BOSS_DEFEAT") {
-          if (!offerBossContract()) spawnBoss();
+          // The Summit keeps the pact for the last one: before, the choice is what to borrow.
+          const climb = summitRef.current;
+          if ((climb && climb.duel < climb.duels.length - 1) || !offerBossContract()) spawnBoss();
         } else {
           // Increase background tracks
           if (currentWaveRef.current >= 5) {
@@ -4655,7 +4776,7 @@ export const EnergySwarmGame: React.FC = () => {
       raidProfile?.healthMultiplier ??
       rematchProfile?.healthMultiplier ??
       // ES-21A: the last boss of a trip is as strong as what the Devourer fed it.
-      hungerHealth(expeditionRef.current);
+      (summitRef.current ? SUMMIT_HEALTH[summitRef.current.duel] : hungerHealth(expeditionRef.current));
     const health = chassisProfile.baseHealth * healthMultiplier * BOSS_RESILIENCE;
     const damageMultiplier =
       raidProfile?.damageMultiplier ?? rematchProfile?.damageMultiplier;
@@ -6352,7 +6473,8 @@ export const EnergySwarmGame: React.FC = () => {
       }
 
       // An expedition ends at home; every other victory flies on.
-      if (expeditionRef.current) completeExpedition();
+      if (summitRef.current) climbSummit();
+      else if (expeditionRef.current) completeExpedition();
       else enterInfiniteAfterCampaignVictory();
     }
   };
@@ -6672,6 +6794,7 @@ export const EnergySwarmGame: React.FC = () => {
     updateThirdElement(delta);
     updateSignal(delta);
     updateCircuit(delta);
+    updateLoan(delta);
     updateAnomaly(delta, Math.hypot(walkedX, walkedY));
     const gain = dashStep?.activeDuringFrame ? 0 : breathPilotGain(breathRef.current);
     if (gain > 0) {
@@ -9419,7 +9542,9 @@ export const EnergySwarmGame: React.FC = () => {
       score: scoreRef.current,
       sector: lastSectorFought(),
       ...(dailyRef.current ? { daily: { key: dailyRef.current.key, name: dailyRef.current.name } } : {}),
-      worldName: expeditionRef.current ? (language === "es" ? "Expedición" : "Expedition")
+      ...(summitRef.current ? { summit: summitRef.current.beaten } : {}),
+      worldName: summitRef.current ? (language === "es" ? "Cumbre de jefes" : "Boss Summit")
+        : expeditionRef.current ? (language === "es" ? "Expedición" : "Expedition")
         : scene === "RIFT" ? (language === "es" ? "Enjambre infinito" : "Infinite Swarm")
         : scene === "CAMPAIGN" ? (language === "es" ? "Campaña" : "Campaign") : scene,
       formation,
@@ -11631,6 +11756,8 @@ export const EnergySwarmGame: React.FC = () => {
       timeElapsedRef.current, stats.qualityPreset === "LOW");
     drawAnomaly(ctx, anomalyRef.current, nightView, playerPosRef.current, timeElapsedRef.current, language,
       smallScreen, stats.qualityPreset === "LOW");
+    if (bossActiveRef.current && !isPhotoMode) drawLoanCharge(ctx, summitRef.current?.loan ?? null, playerPosRef.current, timeElapsedRef.current);
+    drawLoan(ctx, summitRef.current?.loan ?? null, bossRef.current, timeElapsedRef.current, stats.qualityPreset === "LOW");
     drawCircuit(ctx, circuitRef.current, swarmRef.current, playerPosRef.current, timeElapsedRef.current,
       stats.qualityPreset === "LOW");
     drawSignal(ctx, signalRef.current, playerPosRef.current, swarmRef.current, language,
@@ -12241,6 +12368,10 @@ export const EnergySwarmGame: React.FC = () => {
       radarReach(statsRef.current?.minimapMode || stats.minimapMode || "COMPACT"), playerPosRef.current);
     }
 
+    const loan = summitRef.current?.loan;
+    if (loan && !isPhotoMode && !bossDefeatedSequenceActiveRef.current) {
+      drawLoanTag(ctx, loan, nameOfAttack(loan.id, language), 14, 12 + (smallScreen ? 20 : 17), smallScreen);
+    }
     if (anomalyRef.current.id && waveActiveRef.current && !bossActiveRef.current && !isPhotoMode) {
       const touchy = smallScreen;
       const under = missionRef.current?.outcome === "ACTIVE" ? (62 + (missionOvertimeMsRef.current > 0 ? 18 : 0)) * (touchy ? 1.22 : 1) : 0;
@@ -12430,7 +12561,7 @@ export const EnergySwarmGame: React.FC = () => {
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
       triggerUpgradeSelection, relicFallRef, logbookRef, runFindingsRef, trailPointsRef, expeditionRef, startExpeditionGame, startDailyGame, dailyRef, dailyDrawRef, upgradeChoices, travelTo, defendFromMap, returnFromExpedition, readsExpeditionMap,
-      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
+      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, summitRef, startSummitGame, takeLoan, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,
@@ -12568,6 +12699,7 @@ export const EnergySwarmGame: React.FC = () => {
           onStartInfinite={startInfiniteGame}
           onStartExpedition={startExpeditionGame}
           onStartDaily={startDailyGame}
+          onStartSummit={startSummitGame}
           onStartScoreAttack={() => {
             void startGameWithMode("SCORE_ATTACK");
           }}
@@ -12668,6 +12800,7 @@ export const EnergySwarmGame: React.FC = () => {
             worldRouteRunActiveRef.current = false;
             setWorldRouteSelected(false);
             expeditionRef.current = null;
+            summitRef.current = null;
           }}
           activeRunUpgrades={activeRunUpgrades}
           strongestAffinity={getStrongestAffinity()}
@@ -12687,6 +12820,7 @@ export const EnergySwarmGame: React.FC = () => {
           creatures={creaturesRef.current.news}
           echoSector={echoSector}
           expedition={expeditionRef.current}
+          summit={summitRef.current} summitRecord={summitRecord} summitMs={timeElapsedRef.current}
           firstVictoryUnlocked={victory && !(stats.bossVictories && stats.bossVictories > 0)}
         />
       )}
@@ -12704,7 +12838,11 @@ export const EnergySwarmGame: React.FC = () => {
           clauses={contractOffer.clauses} language={language} onSign={signBossContract} />
       )}
 
-      {isUpgradeSelectionOpen && !contractOffer && (
+      {isPlaying && !isGameOver && summitRef.current && choosesLoan(summitRef.current) && (
+        <SummitClimb key={summitRef.current.duel} summit={summitRef.current} language={language} onTake={takeLoan} />
+      )}
+
+      {isUpgradeSelectionOpen && !contractOffer && !choosesLoan(summitRef.current) && (
         <UpgradeSelector
           choices={upgradeChoices}
           onSelect={selectUpgrade}
@@ -12720,7 +12858,8 @@ export const EnergySwarmGame: React.FC = () => {
           {/* ES-20B: the name of the place written over space, never a card over the fight. */}
           <div className="orbi-wave-intro-card" style={{ "--tone": waveIntroConfig.introColor } as React.CSSProperties}>
             <span>
-              {expeditionRef.current
+              {summitRef.current ? duelName(summitRef.current)
+                : expeditionRef.current
                 ? `${language === "es" ? "Parada" : "Stop"} ${stopOfSector(currentWave)} ${language === "es" ? "de" : "of"} ${EXPEDITION_STOPS}`
                 : `Sector ${currentWave}`}
               {waveIntroText.modifier && <em>{waveIntroText.modifier}</em>}
@@ -12784,6 +12923,7 @@ export const EnergySwarmGame: React.FC = () => {
                 shieldMax={SHIELD_MAX + (upgradesLevel.hydrogen_deflector || 0) * 15 + (activeRunUpgrades.foton_integrity || 0) * 30}
                 swarmSize={swarmSize}
                 currentWave={currentWave}
+                placeName={summitRef.current ? duelName(summitRef.current) : undefined}
                 waveName={waveName}
                 isWaveBreak={isWaveBreak}
                 waveBreakTimeLeft={waveBreakTimeLeft}

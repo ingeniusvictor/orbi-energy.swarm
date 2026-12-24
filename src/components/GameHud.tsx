@@ -16,6 +16,8 @@ interface GameHudProps {
   shieldMax: number;
   swarmSize: number;
   currentWave: number;
+  /** What to call this place when it is not a sector, such as a duel of the Summit. */
+  placeName?: string;
   waveName: string;
   isWaveBreak: boolean;
   waveBreakTimeLeft: number; // in seconds
@@ -58,7 +60,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   shield,
   shieldMax,
   swarmSize,
-  currentWave,
+  currentWave, placeName = `Sector ${currentWave}`,
   waveName,
   isWaveBreak,
   waveBreakTimeLeft,
@@ -223,7 +225,7 @@ export const GameHud: React.FC<GameHudProps> = ({
               <span data-shield-band={shieldThreat.band} style={shieldFillStyle} />
             </div>
             <span style={{ color: shieldThreat.text }}>{Math.round(shieldPercent)}%</span>
-            <strong>{isWaveBreak ? `${language === "es" ? "Empieza en" : "Starts in"} ${waveBreakTimeLeft}s` : scoreAttackActive ? "Score Attack" : `Sector ${currentWave}`}</strong>
+            <strong>{isWaveBreak ? `${language === "es" ? "Empieza en" : "Starts in"} ${waveBreakTimeLeft}s` : scoreAttackActive ? "Score Attack" : placeName}</strong>
           </div>
           <div className="orbi-immersive-actions">
             <button type="button" className="orbi-immersive-action orbi-skill orbi-overdrive-action"
@@ -329,7 +331,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                 aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.max(0,Math.min(100,shieldPercent)))}>
                 <span data-shield-band={shieldThreat.band} style={shieldFillStyle}/>
               </div>
-              <h3>{scoreAttackActive ? "Score Attack" : `Sector ${currentWave}`}</h3>
+              <h3>{scoreAttackActive ? "Score Attack" : placeName}</h3>
               <strong>{getLocalizedWaveDetails()}</strong>
               <p>{activeObjective || (language === "es" ? "Supera la oleada" : "Clear the wave")}</p>
             </div>
@@ -407,7 +409,7 @@ export const GameHud: React.FC<GameHudProps> = ({
           </span>
         ) : (
           <span className="text-amber-500 uppercase">
-            Sector {currentWave} · <span className="text-slate-300 font-medium">{getLocalizedWaveDetails()}</span>
+            {placeName} · <span className="text-slate-300 font-medium">{getLocalizedWaveDetails()}</span>
           </span>
         )}
       </div>

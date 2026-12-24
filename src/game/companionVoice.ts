@@ -36,6 +36,7 @@ export const COMPANION = {
 
   won: () => say("El Devorador cayó. Mira cuánta luz.", "The Devourer has fallen. Look at all that light."),
   lost: () => say("Perdimos el enjambre. Lo que descubriste sigue contigo.", "We lost the swarm. What you discovered stays with you."),
+  summitTop: () => say("Los cuatro cayeron. Desde aquí se ve todo.", "All four have fallen. You can see everything from here."),
   onwards: () => say("El Devorador cayó, pero el viaje sigue.", "The Devourer has fallen, but the voyage goes on."),
   infinite: (sector: number, wave: number, waves: number) => say(
     `El viaje Infinito está abierto: sector ${sector}, oleada ${wave} de ${waves}.`, `The Infinite voyage is open: sector ${sector}, wave ${wave} of ${waves}.`),
@@ -45,7 +46,7 @@ export const COMPANION = {
     eaten === 1 ? `Miro atrás y ${name} ya no está. El Devorador nos sigue.` : `${name} se apagó. El Devorador ya se tragó ${eaten} mundos.`,
     eaten === 1 ? `I look back and ${name} is gone. The Devourer is following us.` : `${name} went dark. The Devourer has swallowed ${eaten} worlds.`),
   nextSector: (sector: number) => say(`Oleada superada. Nos espera el sector ${sector}.`, `Wave cleared. Sector ${sector} awaits.`),
-  sector: (sector: number, name: string) => say(`Sector ${sector}: ${name}.`, `Sector ${sector}: ${name}.`),
+  sector: (sector: number | string, name: string) => typeof sector === "string" ? `${sector}: ${name}.` : say(`Sector ${sector}: ${name}.`, `Sector ${sector}: ${name}.`),
 
   bossNear: (world: "PYRA" | "FERRUM" | "ASTERIA" | null) =>
     world === "PYRA" ? say("Solfernax despierta en el núcleo. Quédate en los pasillos que marca.", "Solfernax wakes in the core. Keep to the lanes it marks.")

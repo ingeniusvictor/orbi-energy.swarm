@@ -2,6 +2,8 @@ import React from "react";
 import { Home, RotateCcw } from "lucide-react";
 import { playClickSound } from "../game/audio";
 import type { ExpeditionState } from "../game/expedition";
+import type { SummitRecord, SummitState } from "../game/bossSummit";
+import { SummitHeading } from "./SummitClimb";
 import type { EnemyType } from "../game/types";
 import type { Finding } from "../game/logbook";
 import type { ScoreAttackLiveEngineStartMode } from "../game/scoreAttackLiveEngineLifecycle";
@@ -56,6 +58,10 @@ interface ResultScreenProps {
   dailyResult?: { best: number; tries: number; improved: boolean } | null;
   echoSector?: number | null;
   expedition?: ExpeditionState | null;
+  summit?: SummitState | null;
+  summitRecord?: SummitRecord | null;
+  /** Time played, without pauses. */
+  summitMs?: number;
 }
 
 const AFFINITIES: Readonly<Record<string, Readonly<Record<"es" | "en", string>>>> = {
@@ -84,7 +90,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
   activeRunUpgrades, strongestAffinity, formationMostUsed, bestOrbiType, bossResult, wasRerollUsed = false,
   runDuration = 0, followersRemaining = 0, bossDamageDealt = 0, shieldNodesDestroyed = 0, damageTaken = 0,
   phaseReached = 1, firstVictoryUnlocked = false,
-  shareRun = null, dailyResult = null, findings = [], creatures = [], echoSector = null, expedition = null,
+  shareRun = null, dailyResult = null, findings = [], creatures = [], echoSector = null, expedition = null, summit = null, summitRecord = null, summitMs = 0,
 }) => {
   const { language, t } = useGameTranslation();
   const es = language === "es";
@@ -139,7 +145,8 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
     <div className="orbi-end" data-won={victory} role="dialog" aria-modal="true" aria-labelledby="run-result-title">
       <div className="orbi-end-stage" data-run-result="true">
         <div className="orbi-end-words">
-          {expedition ? <ExpeditionHeading expedition={expedition} language={language} /> : victory ? (
+          {summit ? <SummitHeading summit={summit} record={summitRecord} ms={summitMs} language={language} />
+            : expedition ? <ExpeditionHeading expedition={expedition} language={language} /> : victory ? (
             <header>
               <h2 id="run-result-title">{es ? "El universo vuelve a brillar" : "The universe shines again"}</h2>
               <p>{shareRun && ROUTE_BOSSES[shareRun.worldName]
@@ -160,7 +167,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
               : (es ? `Tu récord: ${formatNumber(highScore)}` : `Your record: ${formatNumber(highScore)}`)}</p>
           </div>
           <Facts items={[
-            [String(waveReached), "sector"],
+            summit ? [`${summit.beaten}/4`, es ? "jefes" : "bosses"] : [String(waveReached), "sector"],
             [formatNumber(maxSwarmSize), es ? "ORBI a la vez" : "ORBI at once"],
             [formatNumber(enemiesDestroyed), es ? "vencidos" : "defeated"],
             [`+${formatNumber(nanoCreditsGained)}`, es ? "créditos" : "credits"],

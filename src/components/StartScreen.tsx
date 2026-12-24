@@ -24,6 +24,7 @@ interface StartScreenProps {
   onStartInfinite: () => void;
   onStartExpedition: () => void;
   onStartDaily: () => void;
+  onStartSummit: () => void;
   onStartWorldRoute: () => void;
   onStartFerrumRoute: () => void;
   onStartPyraRoute: () => void;
@@ -41,6 +42,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
   onStartInfinite,
   onStartExpedition,
   onStartDaily,
+  onStartSummit,
   onStartWorldRoute,
   onStartFerrumRoute,
   onStartPyraRoute,
@@ -110,6 +112,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
         onInfinite={() => { playClickSound(); onStartInfinite(); }}
         onExpedition={() => { playClickSound(); onStartExpedition(); }}
         onDaily={() => { playClickSound(); onStartDaily(); }}
+        onSummit={() => { playClickSound(); onStartSummit(); }}
         onWorldRoute={() => { playClickSound(); onStartWorldRoute(); }}
         onFerrumRoute={() => { playClickSound(); onStartFerrumRoute(); }}
         onPyraRoute={() => { playClickSound(); onStartPyraRoute(); }}

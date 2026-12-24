@@ -116,3 +116,37 @@
 @media (prefers-reduced-motion: reduce) {
   .orbi-seal, .orbi-contract-eclipse, .orbi-seal-veto::before { animation: none; }
 }
+
+/* ES-21C — the summit: four bosses on their way up, and what the last one left. */
+.orbi-summit .orbi-contract-eclipse { display: none; }
+#orbi-contract.orbi-summit { background: radial-gradient(70% 60% at 78% 12%, color-mix(in srgb, var(--boss) 34%, transparent), transparent), rgba(3, 3, 18, 0.9); }
+.orbi-summit-climb { display: flex; align-items: flex-end; justify-content: center; gap: clamp(18px, 5vw, 76px); margin: 0; padding: 0 0 2px; list-style: none; }
+.orbi-summit-climb li { position: relative; z-index: 0; display: grid; justify-items: center; gap: 2px; translate: 0 calc(var(--step) * -1.6vh); }
+.orbi-summit-climb .orbi-foe-portrait { position: static; width: clamp(48px, 13vh, 106px); height: auto; aspect-ratio: 1; max-height: none; translate: none; animation: none; filter: brightness(0.32) saturate(0.6); }
+.orbi-summit-climb li span { font: 700 clamp(12px, 1.9vh, 15px)/1.15 Inter, system-ui, sans-serif; color: #9fb0d8; text-align: center; }
+.orbi-summit-climb li[data-state="next"] .orbi-foe-portrait { filter: none; scale: 1.18; }
+.orbi-summit-climb li[data-state="next"]::after { content: ""; position: absolute; z-index: -1; left: 50%; top: 40%; width: 190%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--boss) 62%, transparent), transparent 66%); }
+.orbi-summit-climb li[data-state="next"] span { color: #ffffff; margin-top: 6px; }
+.orbi-summit-climb li[data-state="beaten"] .orbi-foe-portrait { filter: grayscale(1) brightness(0.5); }
+.orbi-summit-climb li[data-state="beaten"] span { color: #7ef0b2; }
+/* The trail that joins them: gold where it is already climbed. */
+.orbi-summit-climb li + li::before { content: ""; position: absolute; right: calc(100% + clamp(2px, 0.6vw, 10px)); top: 46%; width: clamp(12px, 4vw, 60px); height: 3px; border-radius: 2px; rotate: -9deg; background: repeating-linear-gradient(90deg, rgba(176, 190, 240, 0.5) 0 5px, transparent 5px 11px); }
+.orbi-summit-climb li:is([data-state="next"], [data-state="beaten"])::before { background: #ffd166; box-shadow: 0 0 10px rgba(255, 196, 80, 0.8); }
+.orbi-loan .orbi-seal-veto { color: var(--tone); background: radial-gradient(circle, color-mix(in srgb, var(--tone) 30%, transparent), rgba(12, 12, 50, 0.45) 58%, transparent 71%); width: clamp(76px, 21vh, 164px); }
+.orbi-loan .orbi-seal-veto::after { display: none; }
+.orbi-loan .orbi-seal-veto svg { filter: drop-shadow(0 0 8px var(--tone)); }
+.orbi-loan:hover .orbi-seal-veto svg, .orbi-loan:focus-visible .orbi-seal-veto svg { opacity: 1; }
+.orbi-loan .orbi-seal-words { gap: 4px; }
+.orbi-loan .orbi-seal-words em { font-size: clamp(12.5px, 2vh, 15.5px); font-weight: 500; line-height: 1.32; color: #dbe4f6; text-wrap: balance; }
+@media (orientation: portrait) and (max-width: 620px) {
+  .orbi-summit-climb { gap: 26px; padding-top: 30px; }
+  .orbi-summit-climb li { width: 62px; }
+  .orbi-summit-climb .orbi-foe-portrait { width: 60px; }
+  .orbi-loan .orbi-seal-veto { width: 104px; }
+  .orbi-loan .orbi-seal-words { align-self: center; grid-row: 1 / span 2; }
+}
+.orbi-summit-result .orbi-summit-climb { justify-content: flex-start; gap: clamp(20px, 2.4vw, 40px); margin: 18px 0 10px; }
+.orbi-summit-result[data-top="true"] li[data-state="beaten"] .orbi-foe-portrait { filter: none; }
+.orbi-summit-result[data-top="true"] li[data-state="beaten"] span { color: #ffd166; }
+.orbi-summit-result .orbi-foe-portrait { width: clamp(44px, 8vh, 74px); }
+.orbi-summit-result li + li::before { width: clamp(10px, 1.4vw, 24px); }

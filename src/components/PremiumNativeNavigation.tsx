@@ -5,6 +5,7 @@ import { forgedImage, forgedUrl, publicImage } from "./command/forgedUrl";
 import { CreatureLog } from "./CreatureLog";
 import { SkyLog } from "./SkyLog";
 import { PremiumMissionArtwork } from "./presentation/PremiumMissionArtwork";
+import { loadSummitRecord } from "../game/bossSummit";
 import { SCORE_ATTACK_DURATION_MS } from "../game/scoreAttackTimeboxProjection";
 import { FormationDiagram, getFormationBrief, TACTICAL_FORMATION_IDS } from "./FormationDiagram";
 import { FormationType } from "../game/types";
@@ -35,6 +36,7 @@ export interface LaunchNavigationProps {
   onScoreAttack: () => void;
   onExpedition: () => void;
   onDaily: () => void;
+  onSummit: () => void;
   onWorldRoute: () => void;
   onFerrumRoute: () => void;
   onPyraRoute: () => void;
@@ -69,7 +71,7 @@ const modes = [
     descEs: "Cinco paradas en un mapa que eliges tú. Trae la carga a casa o arriésgala por más.",
     descEn: "Five stops on a map you choose. Bring the cargo home or risk it for more.",
     testId: "orbi-mobile-expedition", lock: false },
-  { key: "score", Icon: Gauge, es: "Score Attack", en: "Score Attack", descEs: "Un minuto. Consigue la mejor puntuación que puedas.", descEn: "One minute. Get the best score you can.", testId: "orbi-mobile-score-attack", lock: false },
+  { key: "score", Icon: Gauge, es: "Desafíos", en: "Challenges", descEs: "Un minuto para hacer puntos, o los cuatro jefes seguidos.", descEn: "One minute to score, or the four bosses in a row.", testId: "orbi-mobile-score-attack", lock: false },
   { key: "route", Icon: Compass, es: "Travesía de mundos", en: "World voyage",
     descEs: "Cada mundo tiene sus criaturas, su paisaje y su propio jefe.",
     descEn: "Each world has its own creatures, scenery and boss.",
@@ -92,11 +94,12 @@ const worldArt = (world: "asteria" | "ferrum" | "pyra") =>
 
 export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
   layer, section, tab, language, onLanguage, onEnter, onBack, onOpen,
-  onPlay, onScoreAttack, onExpedition, onDaily, onWorldRoute, onFerrumRoute, onPyraRoute, nanoCredits = 0, purifiedEnergy = 0, hasInfiniteRecord, onInfinite,
+  onPlay, onScoreAttack, onExpedition, onDaily, onSummit, onWorldRoute, onFerrumRoute, onPyraRoute, nanoCredits = 0, purifiedEnergy = 0, hasInfiniteRecord, onInfinite,
 }) => {
   const es = language === "es";
   const today = createDailyUniverse(dayKey(new Date()));
   const bestToday = loadDailyRecord(today.key).best;
+  const summit = loadSummitRecord();
   const [codexPage, setCodexPage] = useState<"ENERGIES" | "CREATURES" | "SKY">("ENERGIES");
   const [selectedMode, setSelectedMode] = useState("campaign");
   const [selectedFormation, setSelectedFormation] = useState<FormationType>(FormationType.LINE);
@@ -234,7 +237,7 @@ export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
                     <span className="orbi-ux11f-mode-progress">
                       {mode.key === "campaign" ? (es ? "10 sectores" : "10 sectors") :
                         mode.key === "expedition" ? (es ? "Unos 10 min" : "About 10 min") :
-                        mode.key === "score" ? `${SCORE_ATTACK_DURATION_MS / 1000}s` :
+                        mode.key === "score" ? (es ? "De 1 a 6 min" : "1 to 6 min") :
                         mode.key === "route" ? (es ? "3 mundos, 3 jefes" : "3 worlds, 3 bosses") :
                         (es ? "Sin final" : "No end")}
                     </span>
@@ -279,12 +282,26 @@ export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
                     ) : (
                       <>
                         <button type="button" data-testid={mode.testId}
-                          className={"orbi-ux10c-mode-start" + (mode.key === "route" ? " orbi-es14-world" : "")}
-                          style={mode.key === "route" ? worldArt("asteria") : undefined}
+                          className={"orbi-ux10c-mode-start" + (mode.key === "campaign" ? "" : " orbi-es14-world")}
+                          style={mode.key === "route" ? worldArt("asteria") : mode.key === "score" ? { "--orbi-es14-world": forgedImage("menu/mode-score") } as React.CSSProperties : undefined}
                           onClick={mode.key === "campaign" ? onPlay : mode.key === "route" ? onWorldRoute : onScoreAttack}
                           onFocus={() => setSelectedMode(mode.key)}><Play size={15} fill="currentColor" />{mode.key === "route"
                             ? <span className="orbi-es14-world-name"><b>ASTERIA</b><small>{es ? "Umbral Orbital" : "Orbital Threshold"}</small></span>
+                            : mode.key === "score"
+                            ? <span className="orbi-es14-world-name"><b>Score Attack</b><small>{es ? `${SCORE_ATTACK_DURATION_MS / 1000} segundos` : `${SCORE_ATTACK_DURATION_MS / 1000} seconds`}</small></span>
                             : es ? "Volar" : "Fly"}<ChevronRight size={16}/></button>
+                        {mode.key === "score" && (
+                          <button type="button" data-testid="orbi-mobile-summit" className="orbi-ux10c-mode-start orbi-es14-world"
+                            style={{ "--orbi-es14-world": forgedImage("menu/summit") } as React.CSSProperties}
+                            onClick={onSummit} onFocus={() => setSelectedMode("score")}>
+                            <Play size={15} fill="currentColor"/>
+                            <span className="orbi-es14-world-name"><b>{es ? "Cumbre de jefes" : "Boss Summit"}</b>
+                              <small>{summit.bestMs > 0 ? `${es ? "Tu mejor" : "Your best"}: ${Math.floor(summit.bestMs / 60_000)}:${String(Math.floor(summit.bestMs / 1000) % 60).padStart(2, "0")}`
+                                : summit.best > 0 ? `${es ? "Tu mejor subida" : "Your best climb"}: ${summit.best}/4`
+                                : es ? "Cuatro duelos" : "Four duels"}</small></span>
+                            <ChevronRight size={16}/>
+                          </button>
+                        )}
                         {mode.key === "route" && (
                           <>
                             <button type="button" data-testid="orbi-mobile-ferrum-world"

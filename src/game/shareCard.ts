@@ -18,6 +18,8 @@ export interface ShareRun {
   sector: number;
   worldName: string;
   /** ES-19E: which day this universe belongs to. */
+  /** ES-21C: bosses beaten in the Summit, out of four. */
+  summit?: number;
   daily?: { key: string; name: Readonly<Record<"es" | "en", string>> };
   formation: FormationType;
   formationName: string;
@@ -57,6 +59,11 @@ export const composeShareText = (run: ShareRun, language: "es" | "en"): string =
     return language === "es"
       ? `Universo del ${day} de ORBI Energy Swarm, «${name}»: ${score} puntos. Hoy es el mismo para todos, ¿me superas?`
       : `ORBI Energy Swarm universe of ${day}, “${name}”: ${score} points. It is the same for everyone today, can you beat me?`;
+  }
+  if (run.summit !== undefined) {
+    return language === "es"
+      ? `Vencí a ${run.summit} de los 4 jefes de la Cumbre de ORBI Energy Swarm con ${score} puntos. ¿Cuántos caen contigo?`
+      : `I beat ${run.summit} of the 4 bosses of the ORBI Energy Swarm Summit with ${score} points. How many can you beat?`;
   }
   return language === "es"
     ? `Mi enjambre llegó al sector ${run.sector} de ORBI Energy Swarm con ${score} puntos. ¿Hasta dónde llega el tuyo?`
@@ -169,7 +176,7 @@ export const renderShareCard = async (
     : run.cameHome ? (es ? "Volví a casa con la carga" : "I came home with the cargo")
     : (es ? "Mi enjambre resistió hasta aquí" : "My swarm held until here"), 60, 206, 700, 27, 430);
   ctx.fillStyle = "#ffffff";
-  fit(ctx, `Sector ${run.sector}`, 58, 296, 900, 92, 430);
+  fit(ctx, run.summit === undefined ? `Sector ${run.sector}` : es ? `${run.summit} de 4 jefes` : `${run.summit} of 4 bosses`, 58, 296, 900, 92, 430);
   ctx.fillStyle = "#93c5fd";
   fit(ctx, run.daily ? `${dayLabel(run.daily.key, language)} · ${run.daily.name[language]}` : run.worldName, 60, 338, 700, 28, 430);
   ctx.fillStyle = "#fde047";

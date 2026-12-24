@@ -52,6 +52,10 @@ export const PHASED_ATTACKS: Partial<Record<BossChassisId, readonly [ContractAtt
   ],
 };
 
+/** The name of any attack, from its id. */
+export const nameOfAttack = (id: string, language: "es" | "en"): string =>
+  [...SHARED_ATTACKS, ...Object.values(PHASED_ATTACKS).flat()].find((item) => item?.id === id)?.name[language] ?? id;
+
 export interface ContractClause { veto: ContractAttack; boost: ContractAttack }
 export interface BossContract { chassis: BossChassisId; veto: string; boost: string }
 

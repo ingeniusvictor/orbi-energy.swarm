@@ -33,7 +33,7 @@ export const drawNebula = (
   ctx.restore();
 };
 
-const law = (
+export const drawLawCell = (
   ctx: CanvasRenderingContext2D, cell: keyof typeof LAW_CELLS, x: number, y: number, size: number, turn: number,
 ) => {
   const art = getForgedArt("laws");
@@ -197,7 +197,7 @@ const PAINT: Readonly<Record<ThirdElementId, Painter>> = {
     if (item.ageMs < 1_900) {
       const grow = Math.min(1, item.ageMs / 420);
       drawNebula(ctx, "spiral", color, item.x, item.y, 400 * grow, -time * 0.003, 0.9 * grow);
-      law(ctx, "hole", item.x, item.y, 132 * grow * (1 + 0.03 * Math.sin(time * 0.02)), time * 0.0009);
+      drawLawCell(ctx, "hole", item.x, item.y, 132 * grow * (1 + 0.03 * Math.sin(time * 0.02)), time * 0.0009);
       return;
     }
     const burst = Math.min(1, (item.ageMs - 1_900) / 300);
@@ -232,7 +232,7 @@ const PAINT: Readonly<Record<ThirdElementId, Painter>> = {
       ctx.globalAlpha = 1;
       const px = fall.x + (1 - near) * 150, py = fall.y - (1 - near) * 330;
       for (let puff = 1; puff < 5; puff += 1) drawGlow(ctx, px + puff * 9, py - puff * 20, 26 - puff * 4, "#fb923c", 0.8);
-      law(ctx, "meteor", px, py, 62, time * 0.004);
+      drawLawCell(ctx, "meteor", px, py, 62, time * 0.004);
     }
   },
   SHOCK_FRONT: (ctx, item, color, share, time) => {

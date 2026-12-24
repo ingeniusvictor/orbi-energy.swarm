@@ -679,7 +679,7 @@
   .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-modes { display: grid; grid-template-columns: minmax(0, 1fr); flex: 0 0 auto; gap: 14px; }
   .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-modes > .orbi-ux10c-mode { min-height: 270px; }
   .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-modes > .orbi-ux10c-mode--route { min-height: 430px; }
-  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-modes > .orbi-ux10c-mode--expedition { min-height: 390px; }
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-modes > .orbi-ux10c-mode--expedition, .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-modes > .orbi-ux10c-mode--score { min-height: 390px; }
   .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode .orbi-ux10c-mode-art .orbi-es14-key-art { height: 82%; }
   .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode-body, .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode--route .orbi-ux10c-mode-body { padding: 18px; }
   .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode-body h3 { font-size: 27px; }

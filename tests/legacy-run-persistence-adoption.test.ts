@@ -61,7 +61,7 @@ test("final run termination still commits telemetry exactly once", () => {
 
   const triggerBlock = game.slice(start, end);
   assert.match(triggerBlock, /setIsGameOver\(true\)/);
-  assert.match(triggerBlock, /commitStats\(won, scoreRef\.current\)/);
+  assert.match(triggerBlock, /commitStats\(won && !climb, scoreRef\.current\)/);
 });
 
 test("campaign victory handoff does not execute the final run commit", () => {

@@ -15,6 +15,7 @@
  *   npm run sim -- --signals=1                     the pilot marks a point every three seconds
  *   npm run sim -- --plant=NUCLEAR                 swarm wired as that power plant from its third ORBI
  *   npm run sim -- --pact=1                        signs the second clause before every boss
+ *   npm run sim -- --world=SUMMIT                  the four bosses in a row, borrowing an attack each time
  *   npm run sim -- --world=EXPEDITION --home=3   five-stop trip; --home goes back at that stop
  *   npm run sim -- --tactical                    bot puts enemies in each other's line
  *   npm run sim -- --view=900x900                 another window shape, painting as it plays
@@ -32,7 +33,7 @@ const args = Object.fromEntries(process.argv.slice(2).map((raw) => {
   return [key, value];
 }));
 const CAMPAIGNS = ["CAMPAIGN", "ASTERIA", "FERRUM", "PYRA"];
-const WORLDS = [...CAMPAIGNS, "INFINITE", "EXPEDITION", "DAILY"];
+const WORLDS = [...CAMPAIGNS, "INFINITE", "EXPEDITION", "DAILY", "SUMMIT"];
 const worlds = !args.world || args.world === "ALL"
   ? CAMPAIGNS : args.world.toUpperCase().split(",");
 const unknown = worlds.filter((world) => !WORLDS.includes(world));
@@ -92,6 +93,7 @@ const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant =
     INFINITE: sim().startInfiniteGame,
     EXPEDITION: sim().startExpeditionGame,
     DAILY: sim().startDailyGame,
+    SUMMIT: sim().startSummitGame,
   })[world]();
   const log = { sectors: [], enemies: {}, seen: new Set(), sector: 0, bossOut: false,
     minShield: {} };
@@ -355,13 +357,21 @@ try {
           }
         }
         if (game.activeThreatIntel) game.setActiveThreatIntel(null);
-        if (game.contractOfferRef.current) game.signBossContract(pact);
+        const climb = game.summitRef.current;
+        if (climb?.offers.length > 0) {
+          const pick = Math.floor(Math.random() * climb.offers.length), log = window.__simLog;
+          const fought = game.timeElapsedRef.current;
+          (log.duels ??= []).push(`${climb.duels[climb.duel].boss.split("_")[0]}:${Math.round((fought - (log.duelFrom ?? 0)) / 1000)}s`);
+          log.duelFrom = fought;
+          (log.loans ??= []).push(climb.offers[pick].id);
+          game.takeLoan(pick);
+        } else if (game.contractOfferRef.current) game.signBossContract(pact);
         else if (game.isUpgradeSelectionOpenRef.current) game.selectUpgradeByIndex(0);
         if (game.isPausedRef.current && !game.isGameOver) game.setPausedState(false);
         if (game.combatResonanceRef.current.resonance >= 100) game.handleOverdriveActivation();
         return {
           over: game.isGameOver, victory: game.victory,
-          sector: game.currentWaveRef.current,
+          sector: game.currentWaveRef.current + (game.summitRef.current?.duel ?? 0) / 10,
           infinite: game.runtimeProgressionRef.current.mode === "INFINITE",
           minutes: game.timeElapsedRef.current / 60000,
           boss: game.bossActiveRef.current,
@@ -401,6 +411,8 @@ try {
         plantActs: game.plantRef.current.acts,
         anomalies: window.__simLog.anomalies ?? 0,
         signals: game.signalRef?.current.given ?? 0,
+        climb: game.summitRef?.current && { beaten: game.summitRef.current.beaten, duels: log.duels, loans: log.loans,
+          total: Math.round(game.timeElapsedRef.current / 1000), shield: Math.round(game.shieldRef.current) },
         circuit: game.circuitRef?.current.fired ?? 0,
         chains: game.thirdRef?.current.done ?? 0, chainKinds: game.thirdFoundRef?.current.size ?? 0,
         bossAttacks: log.bossAttacks, pact: log.pact,
@@ -419,6 +431,7 @@ try {
       `${summary.pact ? ` pact=-${summary.pact.veto}+${summary.pact.boost} used=${Object.keys(summary.bossAttacks ?? {})}` : ""}` +
       `${summary.anomalies ? ` anomalies=${summary.anomalies}` : ""}` +
       `${summary.signals ? ` signals=${summary.signals}` : ""}` +
+      `${summary.climb ? ` climb=${summary.climb.beaten}/4 ${summary.climb.duels ?? ""} loans=${summary.climb.loans ?? "none"} shield=${summary.climb.shield}` : ""}` +
       `${summary.circuit ? ` circuit=${summary.circuit}` : ""}` +
       `${summary.chains ? ` chains=${summary.chains}/${summary.chainKinds}` : ""}` +
       `${summary.plantSeconds ? ` plant=${summary.plant}:${summary.plantSeconds}s/${summary.plantActs}` : ""}` +
