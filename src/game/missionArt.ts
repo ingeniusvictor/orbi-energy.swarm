@@ -5,7 +5,7 @@ import { drawOrbiFace } from "./orbiFeelings";
 import { getCollectibleEnergyDefinition } from "./orbiEnergyCanon";
 import {
   CAGE_REACH, ESCORT_REACH, LIGHT_GRACE_MS, LIGHT_RADIUS, MISSION_TEXT, PAD_REACH,
-  projectMissionCount, projectMissionGoal, projectMissionProgress, REACTOR_REPAIR_REACH,
+  projectMissionCount, projectMissionGoal, projectMissionHint, projectMissionProgress, REACTOR_REPAIR_REACH,
   TOWER_REACH, ZONE_REACH, type MissionPoint, type MissionState,
 } from "./sectorMissions";
 import type { OrbiEnergyId } from "./types";
@@ -296,7 +296,7 @@ const FACE = "Inter, system-ui, sans-serif";
 /** The order itself: large for a moment, then a small panel in the corner. */
 export const drawMissionWords = (
   ctx: CanvasRenderingContext2D, state: MissionState, view: View, language: Language,
-  compact: boolean, overtime: boolean, banner: boolean, radar = 0,
+  compact: boolean, overtime: boolean, banner: boolean, radar = 0, player?: MissionPoint,
 ): void => {
   const text = MISSION_TEXT[state.kind];
   const size = compact ? 1.22 : 1;
@@ -315,7 +315,8 @@ export const drawMissionWords = (
     ctx.globalAlpha = 1;
   }
   if (state.outcome !== "ACTIVE" || state.ageMs < 700) { ctx.restore(); return; }
-  const width = 214 * size, height = 46 * size;
+  const hint = player ? projectMissionHint(state, player.x, player.y) : null;
+  const width = (hint ? 252 : 214) * size, height = (hint ? 62 : 46) * size;
   const x = view.left + 12, y = view.top + 12;
   ctx.globalAlpha = Math.min(1, (state.ageMs - 700) / 300);
   ctx.fillStyle = "rgba(3,7,18,0.74)";
@@ -346,11 +347,49 @@ export const drawMissionWords = (
     ctx.roundRect(x + 10 * size, y + 29 * size, bar * Math.min(1, progress), 6 * size, 3 * size);
     ctx.fill();
   }
+  if (hint) {
+    ctx.textAlign = "left";
+    ctx.fillStyle = hint.working ? "#bbf7d0" : "#fde68a";
+    ctx.font = `700 ${11.5 * size}px ${FACE}`;
+    ctx.fillText(hint.text[language], x + 10 * size, y + 51 * size, bar);
+  }
   if (overtime) {
     ctx.textAlign = "left";
     outlined(ctx, language === "es" ? "Tiempo extra" : "Overtime", x + 2, y + height + 16 * size,
       `800 ${12 * size}px ${FACE}`, "#fca5a5", 4);
   }
+  ctx.restore();
+};
+
+/** The action, written on the thing itself, and the light that joins it to ENERGY. */
+export const drawMissionCue = (
+  ctx: CanvasRenderingContext2D, state: MissionState, player: MissionPoint, time: number,
+  language: Language, compact: boolean,
+): void => {
+  const hint = projectMissionHint(state, player.x, player.y);
+  if (!hint?.at) return;
+  const { x, y } = hint.at;
+  // What charges by staying close shows ENERGY's light going in.
+  if (hint.working && (state.kind === "TOWERS" || state.kind === "ZONES" || state.kind === "CAGES")) {
+    const gap = Math.hypot(x - player.x, y - player.y);
+    if (gap > 26) {
+      const nx = -(y - player.y) / gap, ny = (x - player.x) / gap;
+      for (let bead = 0; bead < 7; bead += 1) {
+        const t = (time * 0.0011 + bead / 7) % 1;
+        const bow = Math.sin(t * Math.PI) * 16 * (bead % 2 ? 1 : -1);
+        drawGlow(ctx, player.x + (x - player.x) * t + nx * bow, player.y + (y - player.y) * t + ny * bow,
+          11 + 9 * t, "#fde68a", 0.95);
+      }
+    }
+  }
+  if (!hint.cue) return;
+  const size = compact ? 1.22 : 1;
+  const lift = state.kind === "SPARKS" ? 34 : state.kind === "HAUL" && !hint.working ? 54 : 84;
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.globalAlpha = hint.working ? 1 : 0.82 + 0.18 * Math.sin(time * 0.007);
+  outlined(ctx, hint.cue[language], x, y - lift + (hint.working ? 0 : Math.sin(time * 0.006) * 3),
+    `900 ${17 * size}px ${FACE}`, hint.working ? "#bbf7d0" : "#fef08a", 6);
   ctx.restore();
 };
 

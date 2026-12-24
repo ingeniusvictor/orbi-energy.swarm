@@ -227,6 +227,60 @@ export const projectMissionGoal = (state: MissionState, x: number, y: number): M
     !best || far(item, x, y) < far(best, x, y) ? item : best, null);
 };
 
+/** What to do this very moment, and the one word that belongs next to the goal. */
+export interface MissionHint { text: Bilingual; cue: Bilingual | null; at: MissionPoint | null; working: boolean }
+const say = (es: string, en: string): Bilingual => ({ es, en });
+
+/**
+ * ES-19A — a mission explains itself while it is played: the line follows what
+ * the pilot is doing instead of repeating the rule.
+ */
+export const projectMissionHint = (state: MissionState, x: number, y: number): MissionHint | null => {
+  if (state.outcome !== "ACTIVE") return null;
+  const goal = projectMissionGoal(state, x, y);
+  if (!goal) return null;
+  const gap = far(goal, x, y);
+  const hint = (text: Bilingual, cue: Bilingual | null = null, working = false): MissionHint =>
+    ({ text, cue, at: goal, working });
+  const percent = (value: number) => say(`${Math.round(value * 100)} %`, `${Math.round(value * 100)}%`);
+  const { progress = 0 } = goal as Partial<MissionNode>;
+  switch (state.kind) {
+    case "TOWERS":
+      if (gap <= TOWER_REACH) return hint(say("¡Así! No te alejes: está despertando", "That's it! Stay close: it is waking up"), percent(progress), true);
+      if (progress > 0) return hint(say("Vuelve a su círculo: quedó a medias", "Go back to its circle: it is half awake"), say("VUELVE", "COME BACK"));
+      if (gap < 420) return hint(say("Entra en el círculo de la estrella", "Step inside the star's circle"), say("ENTRA AQUÍ", "STEP IN"));
+      return hint(say("Sigue la flecha hasta una estrella apagada", "Follow the arrow to a dark star"));
+    case "ZONES":
+      if (gap <= ZONE_REACH) return hint(say("Aguanta dentro: si sales, se descarga", "Hold inside: leaving drains it"), percent(progress), true);
+      return hint(say("Entra en el círculo amarillo", "Step inside the yellow circle"), say("ENTRA AQUÍ", "STEP IN"));
+    case "CAGES":
+      if (gap <= CAGE_REACH) return hint(say("Haz Dash, o espera a su lado", "Dash, or wait beside it"), percent(progress), true);
+      if (gap < 420) return hint(say("Atraviesa la jaula con el Dash", "Dash through the cage"), say("DASH", "DASH"));
+      return hint(say("Sigue la flecha hasta un ORBI preso", "Follow the arrow to a captive ORBI"));
+    case "SPARKS":
+      if ((goal as MissionNode).clockMs < 0) return hint(say("¡Ahora! Está cansada: tócala", "Now! It is tired: touch it"), say("¡AHORA!", "NOW!"), true);
+      if (gap < 420) return hint(say("Síguela hasta que se canse, o usa el Dash", "Chase it until it tires, or Dash"));
+      return hint(say("Sigue la flecha hasta una chispa", "Follow the arrow to a spark"));
+    case "HAUL": {
+      const carried = state.nodes.filter((item) => item.carried).length;
+      if (goal === state.anchor) return hint(say("Llévalos al portal verde", "Take them to the green portal"), say("ENTREGA AQUÍ", "DELIVER HERE"), true);
+      if (carried > 0) return hint(say(`Llevas ${carried}: busca otro o entrégalos en el portal`, `Carrying ${carried}: find another or deliver them`), say("TÓMALO", "TAKE IT"));
+      return hint(say("Toca un fragmento azul para llevártelo", "Touch a blue fragment to carry it"), say("TÓMALO", "TAKE IT"));
+    }
+    case "LIGHT":
+      if (gap > LIGHT_RADIUS) return hint(say("¡Vuelve a la luz! Afuera pierdes escudo", "Back to the light! Outside you lose shield"), say("VUELVE", "COME BACK"));
+      return hint(say("Muévete con la luz", "Move with the light"), null, true);
+    case "ESCORT":
+      if (state.halted === "BLOCKED") return hint(say("Despeja a los enemigos que la frenan", "Clear the enemies that hold it"), say("BLOQUEADA", "BLOCKED"));
+      if (state.halted === "FAR") return hint(say("Acércate al arca para que avance", "Get close to the ark so it moves"), say("ACÉRCATE", "COME CLOSER"));
+      return hint(say("Avanza: no te separes del arca", "It moves: stay with the ark"), null, true);
+    case "REACTOR":
+      if (state.underAttack) return hint(say("¡Lo atacan! Elimina a los que lo rodean", "Under attack! Clear those around it"), say("DEFIÉNDELO", "DEFEND IT"));
+      if (gap <= REACTOR_REPAIR_REACH) return hint(say("Tu cercanía lo recupera", "Being near heals it"), null, true);
+      return hint(say("Quédate cerca del sol para protegerlo", "Stay near the sun to protect it"));
+  }
+};
+
 const walkPath = (state: MissionState, distance: number, loop: boolean): boolean => {
   let left = distance;
   while (left > 0) {

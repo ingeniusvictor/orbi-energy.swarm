@@ -297,7 +297,7 @@ import {
 } from "./expedition";
 import { ExpeditionMap } from "../components/ExpeditionMap";
 import { drawRelicFall } from "./relicFallArt";
-import { drawMission, drawMissionGuide, drawMissionNight, drawMissionWords } from "./missionArt";
+import { drawMission, drawMissionCue, drawMissionGuide, drawMissionNight, drawMissionWords } from "./missionArt";
 import { createSwarmFeelings, feelAlone, feelTogether } from "./orbiFeelings";
 import { drawRaiderGuides } from "./raiderArt";
 import {
@@ -11537,6 +11537,8 @@ export const EnergySwarmGame: React.FC = () => {
       bottom: lawCamera.cameraY + lawCamera.viewportHeight / lawCamera.zoom,
     });
     if (mission && showsMission && waveActiveRef.current) {
+      drawMissionCue(ctx, mission, playerPosRef.current, timeElapsedRef.current, language,
+        viewportProfile.touchControlsRecommended);
       drawMissionGuide(ctx, mission, playerPosRef.current, nightView, timeElapsedRef.current,
         viewportProfile.touchControlsRecommended ? (nightView.right - nightView.left) * 0.14 : 0);
     }
@@ -11909,7 +11911,7 @@ export const EnergySwarmGame: React.FC = () => {
       }, language, viewportProfile.touchControlsRecommended, missionOvertimeMsRef.current > 0,
       // On large screens the sector card already carries the order.
       viewportProfile.touchControlsRecommended || runtimeProgressionRef.current.mode === "INFINITE",
-      radarReach(statsRef.current?.minimapMode || stats.minimapMode || "COMPACT"));
+      radarReach(statsRef.current?.minimapMode || stats.minimapMode || "COMPACT"), playerPosRef.current);
     }
 
     // 12. Draw a tactical minimap (radar overlay) in the top-right corner if mode is not OFF

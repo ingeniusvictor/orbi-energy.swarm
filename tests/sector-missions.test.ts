@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   closeMission, createMission, holdsSectorOpen, huntsReactor, MISSION_TEXT, planMission,
-  projectMissionGoal, projectMissionProgress, stepMission,
+  projectMissionGoal, projectMissionHint, projectMissionProgress, stepMission,
   type MissionInput, type MissionKind, type MissionScene, type MissionState,
 } from "../src/game/sectorMissions";
 import { getWaveConfig } from "../src/game/waveDirector";
@@ -135,6 +135,29 @@ test("the capsule waits for ENERGY and only slows down when it is surrounded", (
   assert.equal(travel(60, []), 0);
   const blocked = travel(800, [{ x: 740, y: 430, size: 12, isDead: false }]);
   assert.ok(blocked > 0 && blocked < free);
+});
+
+test("ES-19A: the line under the mission follows what the pilot is doing", () => {
+  const state = createMission("TOWERS", 3, "k", { x: 800, y: 480 });
+  const star = state.nodes[0];
+  const at = (x: number, y: number) => projectMissionHint(state, x, y);
+  assert.match(at(star.x + 60, star.y)?.text.es ?? "", /No te alejes/);
+  assert.equal(at(star.x + 60, star.y)?.working, true);
+  assert.equal(at(star.x + 200, star.y)?.cue?.es, "ENTRA AQUÍ");
+  star.progress = 0.4;
+  assert.equal(at(star.x + 150, star.y)?.cue?.es, "VUELVE");
+  assert.equal(at(star.x + 60, star.y)?.cue?.es, "40 %");
+  for (const kind of KINDS) {
+    const mission = createMission(kind, 5, "k", { x: 800, y: 480 });
+    for (const [x, y] of [[800, 480], [60, 60], [1500, 900]]) {
+      const hint = projectMissionHint(mission, x, y);
+      if (!hint) continue;
+      assert.ok(hint.text.es.length <= 52 && hint.text.en.length <= 52, hint.text.es);
+      assert.ok(!hint.cue || hint.cue.es.length <= 14, hint.cue?.es);
+    }
+    mission.outcome = "DONE";
+    assert.equal(projectMissionHint(mission, 800, 480), null);
+  }
 });
 
 test("orders are short, bilingual and the rules stay pure", () => {
