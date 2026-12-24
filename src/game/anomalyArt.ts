@@ -31,19 +31,19 @@ export const drawAnomaly = (
   const wide = view.right - view.left, tall = view.bottom - view.top;
   const wake = Math.min(1, state.ageMs / 900);
   ctx.save();
-  // Its sky leaks in through two corners.
-  const size = Math.max(wide, tall) * 0.85;
+  // Its sky leaks in through two corners; modest devices only get the smaller one.
+  const size = Math.max(wide, tall) * (lite ? 0.34 : 0.7);
   drawNebula(ctx, "loose", color, view.left + wide * 0.05, view.bottom - tall * 0.02, size, time * 0.00003, 0.3 * wake);
   if (!lite) drawNebula(ctx, "torn", color, view.right - wide * 0.04, view.top + tall * 0.1, size, -time * 0.00004, 0.26 * wake);
   const { x, y } = pilot;
   if (state.id === "HEAVY_LIGHT") {
-    for (let index = 0; index < (lite ? 5 : 10); index += 1) {
+    for (let index = 0; index < (lite ? 4 : 9); index += 1) {
       const px = view.left + ((index * 0.618) % 1) * wide;
       const py = view.top + ((index * 0.377 + time * 0.00022) % 1) * tall;
       streak(ctx, px, py, 90, Math.PI / 2, 0.3 * wake);
     }
   } else if (state.id === "CENTRE") {
-    for (let index = 0; index < (lite ? 6 : 12); index += 1) {
+    for (let index = 0; index < (lite ? 4 : 10); index += 1) {
       const angle = index * 2.399;
       const reach = 330 * (1 - (time * 0.00045 + index * 0.137) % 1) + 60;
       streak(ctx, x + Math.cos(angle) * reach, y + Math.sin(angle) * reach, 74, angle, 0.42 * Math.min(1, (390 - reach) / 120) * wake);
