@@ -26,7 +26,7 @@ channels remain explicit until their certification gates are satisfied.
 - El Dash lanza el último que llevas. Estalla donde cae, y si cae en el portal queda entregado.
 
 ### Correcciones
-- Táctica y Equipo usaban menos de la mitad del panel en los teléfonos. Ahora ocupan todo.
+- Táctica usaba menos de la mitad de su panel en los teléfonos. Ahora lo ocupa todo.
 - El retrato de ENERGY en Estado salía cortado mientras cargaba el modelo.
 
 ## Sin publicar — ES-20
