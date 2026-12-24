@@ -1,4 +1,5 @@
 import React from "react";
+import { OrbiMini } from "./command/OrbiMini";
 import { buildablePlants, findPlant, type PlantId } from "../game/powerPlants";
 import { playClickSound } from "../game/audio";
 import { getCollectibleEnergyDefinition } from "../game/orbiEnergyCanon";
@@ -80,12 +81,12 @@ export const SwarmAnatomyPanel: React.FC<SwarmAnatomyPanelProps> = ({ places, la
           key={place}
           type="button"
           className="orbi-anatomy-place"
-          style={{ borderColor: color }}
+          style={{ "--seat": color } as React.CSSProperties}
           disabled={!energy}
           data-testid={`orbi-anatomy-${place.toLowerCase()}`}
           onClick={() => { playClickSound(); onCycle(place); }}
         >
-          <span className="orbi-anatomy-dot" style={{ background: color }} aria-hidden="true" />
+          {energy ? <OrbiMini energy={energy} /> : <span className="orbi-anatomy-empty" aria-hidden="true" />}
           <span className="orbi-anatomy-copy">
             <strong>
               {PLACE_TEXT[place].name[language]}

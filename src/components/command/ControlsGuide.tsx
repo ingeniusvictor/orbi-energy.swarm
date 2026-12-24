@@ -1,0 +1,93 @@
+import React, { useState } from "react";
+import { playClickSound } from "../../game/audio";
+
+type Language = "es" | "en";
+type Words = Readonly<Record<Language, string>>;
+const say = (es: string, en: string): Words => ({ es, en });
+
+interface Action { keys: readonly string[]; join?: "+" | "–"; name: Words; about: Words }
+interface Group { title: Words; actions: readonly Action[] }
+
+const KEYBOARD: readonly Group[] = [
+  { title: say("Volar", "Fly"), actions: [
+    { keys: ["W", "A", "S", "D"], name: say("Mover a ENERGY", "Move ENERGY"), about: say("También con las flechas", "Arrow keys work too") },
+    { keys: ["MOUSE"], name: say("Clic para viajar", "Click to travel"), about: say("Déjalo apretado y ENERGY sigue el cursor", "Hold it and ENERGY follows the cursor") },
+    { keys: ["E"], name: say("Dash", "Dash"), about: say("Un impulso que empuja lo que toca", "A burst that shoves whatever it touches") },
+  ] },
+  { title: say("Mandar al enjambre", "Lead the swarm"), actions: [
+    { keys: ["1", "6"], join: "–", name: say("Formaciones", "Formations"), about: say("Si cambias justo antes del golpe, ganas un Respiro", "Switch right before a hit and you earn a Breath") },
+    { keys: ["G"], name: say("Señal", "Signal"), about: say("O clic derecho: manda a tus ORBI a ese lugar", "Or right click: sends your ORBI to that spot") },
+    { keys: ["Q"], name: say("Convergencia", "Convergence"), about: say("Todo el enjambre en un solo ataque", "The whole swarm in a single attack") },
+    { keys: ["O"], name: say("Overdrive", "Overdrive"), about: say("Más daño por unos segundos, cuando la barra está llena", "More damage for a few seconds, once the bar is full") },
+    { keys: ["F"], name: say("Respiro", "Breath"), about: say("Suelta el tiempo lento que ganaste", "Lets out the slow time you earned") },
+  ] },
+  { title: say("Partida", "Run"), actions: [
+    { keys: ["P"], name: say("Pausa", "Pause"), about: say("También con Escape", "Escape works too") },
+    { keys: ["M"], name: say("Silencio", "Mute"), about: say("Apaga o enciende el sonido", "Turns sound off or on") },
+    { keys: ["F10"], name: say("Modo foto", "Photo mode"), about: say("Limpia la pantalla para una captura", "Clears the screen for a picture") },
+  ] },
+];
+
+const TOUCH: readonly Group[] = [
+  { title: say("Pulgar izquierdo", "Left thumb"), actions: [
+    { keys: ["STICK"], name: say("Mover a ENERGY", "Move ENERGY"), about: say("Desliza desde el círculo hacia donde quieras ir", "Slide from the circle towards where you want to go") },
+    { keys: ["TAP"], name: say("Señal", "Signal"), about: say("Toca un lugar del espacio y tus ORBI van para allá", "Tap a spot in space and your ORBI go there") },
+  ] },
+  { title: say("Pulgar derecho", "Right thumb"), actions: [
+    { keys: ["DASH"], name: say("Dash", "Dash"), about: say("Un impulso que empuja lo que toca", "A burst that shoves whatever it touches") },
+    { keys: ["Q"], name: say("Convergencia", "Convergence"), about: say("Todo el enjambre en un solo ataque", "The whole swarm in a single attack") },
+    { keys: ["OD"], name: say("Overdrive", "Overdrive"), about: say("Más daño por unos segundos, cuando está listo", "More damage for a few seconds, once it is ready") },
+  ] },
+  { title: say("Cuando aparecen", "When they show up"), actions: [
+    { keys: ["SWIPE"], name: say("Formaciones", "Formations"), about: say("Cámbialas en el carrusel, sin soltar el movimiento", "Change them in the carousel while you keep moving") },
+    { keys: ["LENS"], name: say("Respiro", "Breath"), about: say("El lente morado: suelta el tiempo lento que ganaste", "The purple lens: lets out the slow time you earned") },
+  ] },
+];
+
+const DRAWN: Readonly<Record<string, React.ReactNode>> = {
+  MOUSE: <><rect x="13" y="5" width="22" height="38" rx="11" /><path d="M24 5 v14 M13 19 h22" /><path d="M13.6 18.4 V16 A10.4 10.4 0 0 1 23.4 5.6 V18.4 Z" className="solid" /></>,
+  STICK: <><circle cx="24" cy="24" r="19" /><circle cx="30" cy="19" r="8" className="solid" /><path d="M36 11 l4 -4" /></>,
+  TAP: <><circle cx="24" cy="24" r="6" className="solid" /><circle cx="24" cy="24" r="12" /><circle cx="24" cy="24" r="19" className="faint" /></>,
+  SWIPE: <><path d="M8 30 H40 M14 23 L7 30 L14 37 M34 23 L41 30 L34 37" /><circle cx="24" cy="13" r="5" className="solid" /></>,
+  LENS: <><circle cx="24" cy="24" r="18" /><path d="M24 24 V13 M24 24 L32 28" /></>,
+};
+
+const Key: React.FC<{ id: string }> = ({ id }) => DRAWN[id]
+  ? <svg className="orbi-key-drawn" viewBox="0 0 48 48" aria-hidden="true">{DRAWN[id]}</svg>
+  : <kbd data-wide={id.length > 1}>{id}</kbd>;
+
+const touches = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+
+/** ES-20B: what each key or gesture does, for the hands that are actually playing. */
+export const ControlsGuide: React.FC<{ language: Language }> = ({ language }) => {
+  const es = language === "es";
+  const [touch, setTouch] = useState(touches);
+  return (
+    <div className="orbi-keys" data-testid="orbi-controls-guide">
+      <div className="orbi-set-choice" role="group" aria-label={es ? "Cómo juegas" : "How you play"}>
+        {([[false, es ? "Teclado y mouse" : "Keyboard and mouse"], [true, es ? "Pantalla táctil" : "Touch screen"]] as const)
+          .map(([value, text]) => (
+            <button key={text} type="button" aria-pressed={touch === value}
+              onClick={() => { playClickSound(); setTouch(value); }}>{text}</button>
+          ))}
+      </div>
+      <div className="orbi-keys-groups">
+        {(touch ? TOUCH : KEYBOARD).map(({ title, actions }) => (
+          <section key={title.en}>
+            <h3>{title[language]}</h3>
+            {actions.map(({ keys, join, name, about }) => (
+              <div className="orbi-key-row" key={name.en}>
+                <span className="orbi-key-caps" data-many={keys.length > 2}>
+                  {keys.map((id, index) => (
+                    <React.Fragment key={id}>{index > 0 && join && <i>{join}</i>}<Key id={id} /></React.Fragment>
+                  ))}
+                </span>
+                <span className="orbi-set-words"><strong>{name[language]}</strong><span>{about[language]}</span></span>
+              </div>
+            ))}
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+};

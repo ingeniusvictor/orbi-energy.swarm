@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 const read = (path: string) =>
@@ -9,9 +9,6 @@ const read = (path: string) =>
   );
 
 const css = read("src/styles/index.css");
-const start = read("src/components/StartScreen.tsx");
-const result = read("src/components/ResultScreen.tsx");
-const game = read("src/game/EnergySwarmGame.tsx");
 
 const es10aStart = css.indexOf(
   "/* ES-10A — Reduced-motion presentation completion.",
@@ -58,18 +55,12 @@ test("shell utility animations become static under reduced motion", () => {
   );
 });
 
-test("the covered UI actually uses Tailwind animation utilities", () => {
-  const combined = [start, result, game].join("\n");
-  for (const animationClass of [
-    "animate-fadeIn",
-    "animate-pulse",
-    "animate-bounce",
-    "animate-ping",
-  ]) {
-    assert.match(
-      combined,
-      new RegExp(animationClass),
-    );
+test("every sheet that moves something forever also knows how to stand still", () => {
+  const sheets = readdirSync(new URL("../src/styles/", import.meta.url)).filter((name) => /^es(1[6-9]|2\d)/.test(name));
+  assert.ok(sheets.length >= 5);
+  for (const name of sheets) {
+    const sheet = read(`src/styles/${name}`);
+    if (/animation:[^;]*infinite/.test(sheet)) assert.match(sheet, /prefers-reduced-motion: reduce/, name);
   }
 });
 

@@ -22,7 +22,7 @@ test("every look has its picture, and the sheet has exactly those pictures", () 
   assert.equal(sheet.readUIntLE(at, 3) + 1, POSE_COLUMNS * POSE_CELL);
   assert.equal(sheet.readUIntLE(at + 3, 3) + 1, POSE_ROWS * POSE_CELL);
   const maker = read("art/blender/energy_poses.mjs");
-  assert.match(maker, new RegExp(`COLUMNS = ${POSE_COLUMNS}, ROWS = ${POSE_ROWS}, CELL = ${POSE_CELL}`));
+  assert.match(maker, new RegExp(`\\[${POSE_COLUMNS}, ${POSE_ROWS}, ${POSE_CELL}\\]`));
 });
 
 test("ENERGY turns its head little by little, and never while paused", () => {

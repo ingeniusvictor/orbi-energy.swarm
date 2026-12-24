@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from "react";
-import { Play, Cpu, Volume2, VolumeX, Globe } from "lucide-react";
+import { Play, Globe } from "lucide-react";
 import { GameStats, QualityPreset } from "../game/types";
 import { playClickSound } from "../game/audio";
 import { getAdditionalGameModeProfile } from "../game/scoreAttackModeContract";
 import { SCORE_ATTACK_DURATION_MS } from "../game/scoreAttackTimeboxProjection";
 import { useGameTranslation, formatNumber } from "../i18n";
+import { WhenSeen } from "./presentation/WhenSeen";
 import PremiumBackdrop from "./presentation/PremiumBackdrop";
 import CampaignArc from "./CampaignArc";
 import RecentRunArchivePanel from "./RecentRunArchivePanel";
+import { CommandPage, commandPageOf } from "./command/CommandPage";
+import type { GameSettings } from "./command/SettingsPanel";
 import { MobileLaunchNavigation, type MobileLaunchLayer, type MobileLaunchSection, type MobileLaunchTab } from "./MobileLaunchNavigation";
 
 const LazyFoton3DHero = React.lazy(
@@ -25,11 +28,10 @@ interface StartScreenProps {
   onStartFerrumRoute: () => void;
   onStartPyraRoute: () => void;
   onResetStats: () => void;
-  onChangePreset: (preset: QualityPreset) => void;
   onToggleMute: () => void;
   onToggleMusic: () => void;
   onToggleEffects: () => void;
-  onToggleBossLabelsMode?: (mode: "FULL" | "IMPORTANT" | "OFF") => void;
+  onChangeSettings: GameSettings["onChange"];
 }
 
 export const StartScreen: React.FC<StartScreenProps> = ({
@@ -43,11 +45,10 @@ export const StartScreen: React.FC<StartScreenProps> = ({
   onStartFerrumRoute,
   onStartPyraRoute,
   onResetStats,
-  onChangePreset,
   onToggleMute,
   onToggleMusic,
   onToggleEffects,
-  onToggleBossLabelsMode
+  onChangeSettings,
 }) => {
   const { language, setLanguage, t } = useGameTranslation();
   const [activeTab, setActiveTab] = useState<MobileLaunchTab>("MAIN");
@@ -79,6 +80,23 @@ export const StartScreen: React.FC<StartScreenProps> = ({
     return () => window.removeEventListener("keydown", onEscape);
   }, [mobileLayer]);
 
+  // ES-20B: records, controls, settings and credits have a scene of their own.
+  const page = mobileLayer === "DETAIL" ? commandPageOf(activeTab, mobileSection) : null;
+  if (page) {
+    return (
+      <div className="orbi-premium-entry absolute inset-0 z-50" data-mobile-layer={mobileLayer}
+        data-mobile-tab={activeTab} data-mobile-section={mobileSection}>
+        <CommandPage page={page} stats={stats} language={language}
+          onLanguage={setLanguage} onBack={backMobileMenu} onResetStats={onResetStats}
+          settings={{
+            stats, audioMuted: stats.audioMuted, musicEnabled: stats.musicEnabled !== false,
+            soundEffectsEnabled: stats.soundEffectsEnabled !== false,
+            onToggleMute, onToggleMusic, onToggleEffects, onChange: onChangeSettings,
+          }} />
+      </div>
+    );
+  }
+
   return (
     <div className="orbi-premium-entry absolute inset-0 z-50 flex flex-col items-center justify-start xl:justify-center p-4 md:p-6 text-white select-none overflow-y-auto"
       data-mobile-layer={mobileLayer} data-mobile-tab={activeTab} data-mobile-section={mobileSection}>
@@ -96,9 +114,6 @@ export const StartScreen: React.FC<StartScreenProps> = ({
         onFerrumRoute={() => { playClickSound(); onStartFerrumRoute(); }}
         onPyraRoute={() => { playClickSound(); onStartPyraRoute(); }}
         hasInfiniteRecord={hasInfiniteRecord}
-        audioMuted={stats.audioMuted} musicEnabled={stats.musicEnabled !== false}
-        soundEffectsEnabled={stats.soundEffectsEnabled !== false}
-        onAudioToggle={onToggleMute} onMusicToggle={onToggleMusic} onEffectsToggle={onToggleEffects}
         nanoCredits={stats.totalNanoCredits} purifiedEnergy={stats.totalPurifiedEnergy} />
       {/* GLOWING HEADER */}
       <div className="orbi-start-header relative z-10 text-center mb-5">
@@ -308,13 +323,15 @@ export const StartScreen: React.FC<StartScreenProps> = ({
                   </div>
                 </div>
 
-                {stats.qualityPreset !== QualityPreset.LOW && (
-                  <React.Suspense fallback={null}>
-                    <LazyFoton3DHero
-                      qualityPreset={stats.qualityPreset}
-                    />
-                  </React.Suspense>
-                )}
+                <WhenSeen className="absolute inset-0">
+                  {stats.qualityPreset !== QualityPreset.LOW && (
+                    <React.Suspense fallback={null}>
+                      <LazyFoton3DHero
+                        qualityPreset={stats.qualityPreset}
+                      />
+                    </React.Suspense>
+                  )}
+                </WhenSeen>
 
                 <div className="absolute left-4 top-4 z-20 rounded-full border border-cyan-500/20 bg-slate-950/75 px-3 py-1 text-[9px] font-mono uppercase tracking-[0.16em] text-cyan-300">
                   ENERGY // COMMAND CORE
@@ -532,220 +549,6 @@ export const StartScreen: React.FC<StartScreenProps> = ({
                 {t("startScreen.howToStep5")}
               </li>
             </ol>
-            <div className="pt-2">
-              <button onClick={() => clickTab("MAIN")} className="px-3 py-1.5 bg-slate-800 rounded font-mono hover:bg-slate-700 text-slate-200">
-                &larr; {t("general.back")}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 3: CONTROLS MAP */}
-        {activeTab === "CONTROLS" && (
-          <div className="space-y-4 text-xs font-mono text-slate-300 animate-fadeIn">
-            <h3 className="text-sm text-amber-400 border-b border-slate-800 pb-1">{t("startScreen.controlKeybindings")}</h3>
-            <div className="grid grid-cols-2 gap-2 text-[11px]">
-              <div className="bg-slate-950/50 p-2 rounded flex justify-between border border-slate-800/40">
-                <span className="text-slate-400">WASD / ARROWS</span>
-                <span className="text-amber-400 font-bold">{t("startScreen.keys.movement")}</span>
-              </div>
-              <div className="bg-slate-950/50 p-2 rounded flex justify-between border border-slate-800/40">
-                <span className="text-slate-400">Mouse pointer</span>
-                <span className="text-amber-400 font-bold">{t("startScreen.keys.followCursor")}</span>
-              </div>
-              <div className="bg-slate-950/50 p-2 rounded flex justify-between border border-slate-800/40 col-span-2">
-                <span className="text-slate-400">Keys 1 - 6</span>
-                <span className="text-cyan-400 font-bold">{t("startScreen.keys.formations")}</span>
-              </div>
-              <div className="bg-slate-950/50 p-2 rounded flex justify-between border border-slate-800/40">
-                <span className="text-slate-400">P / Escape</span>
-                <span className="text-pink-400 font-bold">{t("startScreen.keys.pause")}</span>
-              </div>
-              <div className="bg-slate-950/50 p-2 rounded flex justify-between border border-slate-800/40">
-                <span className="text-slate-400">M Key</span>
-                <span className="text-cyan-400 font-bold">{t("startScreen.keys.mute")}</span>
-              </div>
-              <div className="bg-slate-950/50 p-2 rounded flex justify-between border border-slate-800/40">
-                <span className="text-slate-400">R Key</span>
-                <span className="text-rose-400 font-bold">{t("results.restartRun")}</span>
-              </div>
-              <div className="bg-slate-950/50 p-2 rounded flex justify-between border border-slate-800/40 col-span-2">
-                <span className="text-slate-400">Touch Device / D-Pad</span>
-                <span className="text-white">{t("startScreen.keys.mobile")}</span>
-              </div>
-            </div>
-            <div className="pt-2">
-              <button onClick={() => clickTab("MAIN")} className="px-3 py-1.5 bg-slate-800 rounded hover:bg-slate-700 text-slate-200">
-                &larr; {t("general.back")}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 4: SETTINGS */}
-        {activeTab === "SETTINGS" && (
-          <div className="space-y-4 animate-fadeIn">
-            <h3 className="font-mono text-sm text-amber-400 border-b border-slate-800 pb-1">{t("startScreen.simulationParams")}</h3>
-            
-            {/* EXPLICIT LANGUAGE SELECTOR WITHIN SETTINGS */}
-            <div className="space-y-2 pb-2 border-b border-slate-800/60">
-              <label className="text-xs font-mono text-slate-400 flex items-center gap-1.5">
-                <Globe size={12} className="text-amber-400" /> {t("settings.languageLabel").toUpperCase()}
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => {
-                    playClickSound();
-                    setLanguage("es");
-                  }}
-                  className={`py-1.5 rounded font-mono text-xs transition border ${
-                    language === "es"
-                      ? "bg-amber-500 text-black border-amber-500 font-bold"
-                      : "bg-slate-950 text-slate-400 border-slate-800 hover:bg-slate-800"
-                  }`}
-                >
-                  ESPAÑOL
-                </button>
-                <button
-                  onClick={() => {
-                    playClickSound();
-                    setLanguage("en");
-                  }}
-                  className={`py-1.5 rounded font-mono text-xs transition border ${
-                    language === "en"
-                      ? "bg-amber-500 text-black border-amber-500 font-bold"
-                      : "bg-slate-950 text-slate-400 border-slate-800 hover:bg-slate-800"
-                  }`}
-                >
-                  ENGLISH
-                </button>
-              </div>
-            </div>
-
-            {/* QUALITY PRESETS */}
-            <div className="space-y-2">
-              <label className="text-xs font-mono text-slate-400 flex items-center gap-1.5 uppercase">
-                <Cpu size={12} /> {t("startScreen.graphicsLabel")}
-              </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {([QualityPreset.LOW, QualityPreset.MEDIUM, QualityPreset.HIGH, QualityPreset.ULTRA]).map((preset) => (
-                  <button
-                    key={preset}
-                    onClick={() => {
-                      playClickSound();
-                      onChangePreset(preset);
-                    }}
-                    className={`py-2 rounded font-mono text-xs font-semibold transition ${
-                      stats.qualityPreset === preset
-                        ? "bg-amber-500 text-black shadow-md font-bold"
-                        : "bg-slate-850 hover:bg-slate-800 text-slate-300"
-                    }`}
-                  >
-                    {t(`settings.options.${preset.toLowerCase()}` as any) || preset}
-                  </button>
-                ))}
-              </div>
-              <p className="text-[10px] text-slate-500 font-mono italic leading-normal">
-                {t("startScreen.graphicsDesc")}
-              </p>
-            </div>
-
-            {/* MUTE CONTROL */}
-            <div className="flex justify-between items-center py-2 border-y border-slate-800/60">
-              <span className="text-xs font-mono text-slate-300 flex items-center gap-1.5 uppercase">
-                {stats.audioMuted ? <VolumeX size={14} className="text-rose-400" /> : <Volume2 size={14} className="text-cyan-400" />}
-                {t("startScreen.audioLabel")}
-              </span>
-              <button
-                onClick={onToggleMute}
-                className={`px-3 py-1 text-xs font-mono rounded ${
-                  stats.audioMuted ? "bg-rose-500/20 text-rose-400 border border-rose-500/40" : "bg-cyan-500/20 text-cyan-400 border border-cyan-500/40"
-                }`}
-              >
-                {stats.audioMuted ? t("startScreen.audioMuted") : t("startScreen.audioActive")}
-              </button>
-            </div>
-
-            {/* UX12: three distinct persisted audio switches; menu remains silent until play. */}
-            <div className="grid grid-cols-2 gap-2" data-testid="orbi-audio-settings">
-              <button type="button" onClick={onToggleMusic}
-                aria-pressed={stats.musicEnabled !== false}
-                data-testid="orbi-settings-music"
-                className="min-h-[38px] rounded-lg border border-cyan-500/30 bg-slate-950/60 px-2 py-1.5 text-xs text-cyan-100">
-                {language === "es" ? "MÚSICA" : "MUSIC"} · {stats.musicEnabled !== false ? "ON" : "OFF"}
-              </button>
-              <button type="button" onClick={onToggleEffects}
-                aria-pressed={stats.soundEffectsEnabled !== false}
-                data-testid="orbi-settings-effects"
-                className="min-h-[38px] rounded-lg border border-amber-500/30 bg-slate-950/60 px-2 py-1.5 text-xs text-amber-100">
-                {language === "es" ? "EFECTOS" : "EFFECTS"} · {stats.soundEffectsEnabled !== false ? "ON" : "OFF"}
-              </button>
-            </div>
-            <p className="text-[10px] text-slate-400">{language === "es" ?
-              "La música y los efectos se controlan por separado; AUDIO silencia ambos." :
-              "Music and effects can be disabled independently; AUDIO mutes both."}</p>
-
-            {/* BOSS LABELS MODE ACCESSIBILITY ACCENT */}
-            <div className="flex justify-between items-center py-2 border-b border-slate-800/60">
-              <span className="text-xs font-mono text-slate-300 flex flex-col">
-                <span className="uppercase">{t("settings.bossAttackLabels")}</span>
-                <span className="text-[10px] text-slate-500 italic font-sans">{t("startScreen.bossWarningsDesc")}</span>
-              </span>
-              <div className="flex gap-1">
-                {(["FULL", "IMPORTANT", "OFF"] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    onClick={() => {
-                      playClickSound();
-                      onToggleBossLabelsMode?.(mode);
-                    }}
-                    className={`px-2 py-1 text-[10px] font-mono rounded transition ${
-                      (stats.bossLabelsMode || "FULL") === mode
-                        ? "bg-amber-500 text-black font-bold border border-amber-500"
-                        : "bg-slate-950 text-slate-400 border border-slate-800 hover:bg-slate-800"
-                    }`}
-                  >
-                    {t(`settings.options.${mode.toLowerCase()}` as any) || mode}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* HARD RESET */}
-            <div className="pt-2 flex justify-between items-center">
-              <button
-                onClick={() => {
-                  if (confirm(language === "es" ? "¿Restablecer estadísticas permanentes y récords?" : "Reset permanent high scores and statistics?")) {
-                    onResetStats();
-                  }
-                }}
-                className="px-3 py-1.5 bg-red-950 text-red-400 border border-red-900 hover:bg-red-900 rounded font-mono text-[10px] uppercase"
-              >
-                {t("startScreen.resetStats")}
-              </button>
-              <button onClick={() => clickTab("MAIN")} className="px-3 py-1.5 bg-slate-800 rounded font-mono hover:bg-slate-700 text-slate-200 text-xs">
-                &larr; {t("general.back")}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 5: ABOUT */}
-        {activeTab === "ABOUT" && (
-          <div className="space-y-4 text-xs leading-relaxed text-slate-300 animate-fadeIn">
-            <h3 className="font-mono text-sm text-amber-400 border-b border-slate-800 pb-1 uppercase">{t("startScreen.aboutTitle")}</h3>
-            <p>
-              {t("startScreen.aboutDesc1")}
-            </p>
-            <p>
-              {t("startScreen.aboutDesc2")}
-            </p>
-            <div className="bg-slate-950/60 p-2.5 rounded border border-slate-800/80 font-mono text-[10px] text-slate-400 space-y-1">
-              <div>{t("startScreen.aboutEngine")}</div>
-              <div>{t("startScreen.aboutRenderer")}</div>
-              <div>{t("startScreen.aboutAudio")}</div>
-              <div>{t("startScreen.aboutDev")}</div>
-            </div>
             <div className="pt-2">
               <button onClick={() => clickTab("MAIN")} className="px-3 py-1.5 bg-slate-800 rounded font-mono hover:bg-slate-700 text-slate-200">
                 &larr; {t("general.back")}

@@ -32,12 +32,6 @@ interface Props {
   onPyraRoute: () => void;
   hasInfiniteRecord: boolean;
   onInfinite: () => void;
-  audioMuted: boolean;
-  musicEnabled: boolean;
-  soundEffectsEnabled: boolean;
-  onAudioToggle: () => void;
-  onMusicToggle: () => void;
-  onEffectsToggle: () => void;
   nanoCredits?: number;
   purifiedEnergy?: number;
 }
@@ -45,7 +39,6 @@ interface Props {
 export const MobileLaunchNavigation: React.FC<Props> = ({
   layer, section, tab, language, onLanguage, onEnter, onBack,
   onOpen, onPlay, onScoreAttack, onExpedition, onDaily, onWorldRoute, onFerrumRoute, onPyraRoute, hasInfiniteRecord, onInfinite,
-  audioMuted, musicEnabled, soundEffectsEnabled, onAudioToggle, onMusicToggle, onEffectsToggle,
   nanoCredits = 0, purifiedEnergy = 0,
 }) => {
   const es = language === "es";
@@ -115,8 +108,6 @@ export const MobileLaunchNavigation: React.FC<Props> = ({
       onLanguage={onLanguage} onEnter={onEnter} onBack={onBack} onOpen={onOpen}
       onPlay={onPlay} onScoreAttack={onScoreAttack} onExpedition={onExpedition} onDaily={onDaily} onWorldRoute={onWorldRoute}
       onFerrumRoute={onFerrumRoute} onPyraRoute={onPyraRoute} hasInfiniteRecord={hasInfiniteRecord} onInfinite={onInfinite}
-      audioMuted={audioMuted} musicEnabled={musicEnabled} soundEffectsEnabled={soundEffectsEnabled}
-      onAudioToggle={onAudioToggle} onMusicToggle={onMusicToggle} onEffectsToggle={onEffectsToggle}
       nanoCredits={nanoCredits} purifiedEnergy={purifiedEnergy}/>
   );
   return (
@@ -174,19 +165,6 @@ export const MobileLaunchNavigation: React.FC<Props> = ({
             <h2>{tab === "MAIN" ? (section === "PLAY" ? (es ? "MODOS DE JUEGO" : "GAME MODES") : (es ? "HANGAR Y REGISTROS" : "HANGAR & RECORDS")) : choices.find(x => x.tab === tab)?.label}</h2>
             <button onClick={onBack} data-testid="orbi-mobile-menu-back" aria-label={es ? "Volver al centro de mando" : "Back to command center"}><ArrowLeft size={24}/></button>
           </div>
-          {tab === "SETTINGS" && section === "PLAY" && (
-            <div className="orbi-ux12-launch-audio" data-testid="orbi-portrait-audio-settings">
-              <button type="button" onClick={onMusicToggle} aria-pressed={musicEnabled} data-testid="orbi-portrait-music">
-                {es ? "MÚSICA" : "MUSIC"} · {musicEnabled ? "ON" : "OFF"}
-              </button>
-              <button type="button" onClick={onEffectsToggle} aria-pressed={soundEffectsEnabled} data-testid="orbi-portrait-effects">
-                {es ? "EFECTOS" : "EFFECTS"} · {soundEffectsEnabled ? "ON" : "OFF"}
-              </button>
-              <button type="button" onClick={onAudioToggle} aria-pressed={!audioMuted} data-testid="orbi-portrait-master-audio">
-                {es ? "AUDIO GENERAL" : "MASTER AUDIO"} · {!audioMuted ? "ON" : "OFF"}
-              </button>
-            </div>
-          )}
           {/* Upright, the codex used to open an empty page. */}
           {tab === "CODEX" && section === "PLAY" && (
             <div className="orbi-portrait-codex">

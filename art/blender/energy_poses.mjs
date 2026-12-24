@@ -7,6 +7,8 @@
 // pose only depends on where ENERGY looks, so all of them fit in one sheet:
 // 13 yaws x 7 pitches, same model, camera and lights, four times oversampled.
 // Convert with art/blender/pack_energy_poses.py.
+//
+// ES-20B: ORBI_HERO=1 bakes one large portrait instead, for the menus.
 import { createServer } from "node:http";
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -15,7 +17,8 @@ import { chromium } from "playwright";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const [, , output = "energy-poses.png", chrome = process.env.ORBI_CHROME_PATH] = process.argv;
-const COLUMNS = 13, ROWS = 7, CELL = 144;
+const hero = process.env.ORBI_HERO === "1";
+const [COLUMNS, ROWS, CELL] = hero ? [1, 1, 900] : [13, 7, 144];
 // Wider than the live camera, so the antenna is never cut when ENERGY looks up.
 const MARGIN = 1.2;
 
@@ -23,7 +26,7 @@ const page = `
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-const CELL = ${CELL}, SCALE = 4, COLUMNS = ${COLUMNS}, ROWS = ${ROWS};
+const CELL = ${CELL}, SCALE = ${hero ? 2 : 4}, COLUMNS = ${COLUMNS}, ROWS = ${ROWS};
 window.bake = async () => {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
   renderer.setClearColor(0x000000, 0);
@@ -62,7 +65,7 @@ window.bake = async () => {
   const soft = half.getContext("2d");
   ink.imageSmoothingQuality = soft.imageSmoothingQuality = "high";
   for (let row = 0; row < ROWS; row += 1) for (let column = 0; column < COLUMNS; column += 1) {
-    const dx = column / (COLUMNS - 1) * 2 - 1, dy = row / (ROWS - 1) * 2 - 1;
+    const dx = ${hero ? "-0.12" : "column / (COLUMNS - 1) * 2 - 1"}, dy = ${hero ? "-0.18" : "row / (ROWS - 1) * 2 - 1"};
     root.rotation.set(-0.08 - dy * 0.34, 0.42 + dx * 0.72, 0.04 - dx * dy * 0.08);
     camera.position.set(dx * 0.035, 0.04 - dy * 0.02, 4);
     camera.lookAt(0, 0.02, 0);

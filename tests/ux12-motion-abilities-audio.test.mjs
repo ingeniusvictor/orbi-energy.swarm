@@ -63,18 +63,13 @@ test("UX12 music and sound effects have independent persistable mixer lanes and 
  assert.match(game,/setSoundEffectsEnabled\(loaded\.soundEffectsEnabled !== false\)/);
  assert.match(game,/updateStatsAndSave\(\{ \.\.\.\(statsRef\.current \?\? stats\), musicEnabled: enabled \}\)/);
  assert.match(game,/updateStatsAndSave\(\{ \.\.\.\(statsRef\.current \?\? stats\), soundEffectsEnabled: enabled \}\)/);
- const native=read("src/components/PremiumNativeNavigation.tsx");
- const router=read("src/components/MobileLaunchNavigation.tsx");
- assert.match(native,/data-testid="orbi-native-audio-settings"/);
- assert.match(native,/data-testid="orbi-native-music"/);
- assert.match(native,/data-testid="orbi-native-effects"/);
- assert.match(native,/data-testid="orbi-native-master-audio"/);
- assert.match(router,/onMusicToggle=\{onMusicToggle\}/);
- assert.match(css,/data-mobile-tab="SETTINGS"/);
- assert.match(start,/data-testid="orbi-settings-music"/);
- assert.match(start,/data-testid="orbi-settings-effects"/);
- assert.match(pause,/data-testid="orbi-pause-music"/);
- assert.match(pause,/data-testid="orbi-pause-effects"/);
+ const panel=read("src/components/command/SettingsPanel.tsx");
+ assert.match(start,/onToggleMute, onToggleMusic, onToggleEffects/);
+ // ES-20B: one settings panel, the same in the menu and in the pause.
+ assert.match(panel,/data-testid=\{`\$\{place\}-audio-settings`\}/);
+ for(const lane of ["music","effects","master-audio"])assert.ok(panel.includes("testId={`${place}-"+lane+"`}"),lane);
+ assert.match(read("src/components/command/CommandPage.tsx"),/place="orbi-native"/);
+ assert.match(pause,/<SettingsPanel place="orbi-pause"/);
  assert.match(hud,/data-testid="orbi-immersive-music-toggle"/);
  assert.match(hud,/onClick=\{onToggleMusic\}/);
  assert.match(read("src/game/storage.ts"),/musicEnabled: true/);

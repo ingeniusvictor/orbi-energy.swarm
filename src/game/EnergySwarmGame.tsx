@@ -264,6 +264,7 @@ import {
   grantsInfiniteUpgrade, selectInfiniteWorldBoss,
 } from "./infiniteWorldDirector";
 import { drawAsteriaAtmosphere, drawForgedSpace, drawQuietStars, forgedSkyId, prewarmWorldArt, type BackdropView } from "./forgedWorlds";
+import { FoePortrait, foePortraitTone } from "../components/command/FoePortrait";
 import { drawGlow } from "./forgedArt";
 import { setSoftGlow } from "./softGlow";
 import { drawCombatTexts, localizeBossText, localizeCombatText, pushCombatText } from "./combatText";
@@ -1966,6 +1967,11 @@ export const EnergySwarmGame: React.FC = () => {
     setStats(next);
     saveGameStats(next);
     playClickSound();
+  };
+
+  /** ES-20B: the menu and the pause change the same settings the same way. */
+  const changeSettings = (change: Partial<GameStats>) => {
+    updateStatsAndSave({ ...(statsRef.current ?? stats), ...change });
   };
 
   const changeQualityPreset = (preset: QualityPreset) => {
@@ -12558,7 +12564,14 @@ export const EnergySwarmGame: React.FC = () => {
             void startGameWithMode("SCORE_ATTACK");
           }}
           onResetStats={() => {
-            const defaults = resetGameStats();
+            // Starting from scratch forgets the records, not how this pilot likes to play.
+            const defaults = {
+              ...resetGameStats(),
+              audioMuted: stats.audioMuted, musicEnabled: stats.musicEnabled, soundEffectsEnabled: stats.soundEffectsEnabled,
+              qualityPreset: stats.qualityPreset, screenShakeMode: stats.screenShakeMode, flashIntensity: stats.flashIntensity,
+              coreLabelsMode: stats.coreLabelsMode, bossLabelsMode: stats.bossLabelsMode,
+            };
+            saveGameStats(defaults);
             clearLogbook();
             setStats(defaults);
             setHighScore(0);
@@ -12571,24 +12584,15 @@ export const EnergySwarmGame: React.FC = () => {
             });
             postDialogue("SYSTEM", "Archivos permanentes purgados y reiniciados.");
           }}
-          onChangePreset={(preset) => {
-            const next = { ...stats, qualityPreset: preset };
-            saveGameStats(next);
-            setStats(next);
-          }}
           onToggleMute={toggleMute}
           onToggleMusic={toggleMusic}
           onToggleEffects={toggleEffects}
-          onToggleBossLabelsMode={(mode) => {
-            const next = { ...stats, bossLabelsMode: mode };
-            saveGameStats(next);
-            setStats(next);
-          }}
+          onChangeSettings={changeSettings}
         />
       )}
 
       {/* PAUSE MENU DRAWERS */}
-      {isPlaying && isPaused && !isPhotoMode && mobilePanel === "closed" && (
+      {isPlaying && isPaused && !isPhotoMode && mobilePanel === "closed" && !activeThreatIntel && (
         <PauseMenu
           anatomy={anatomyPlaces}
           onCycleAnatomy={cycleAnatomy}
@@ -12604,24 +12608,10 @@ export const EnergySwarmGame: React.FC = () => {
           onToggleMute={toggleMute}
           onToggleMusic={toggleMusic}
           onToggleEffects={toggleEffects}
-          screenShakeMode={stats.screenShakeMode || "FULL"}
-          onSetScreenShakeMode={(mode) => {
-            const next = { ...stats, screenShakeMode: mode };
-            setStats(next);
-            saveGameStats(next);
-          }}
-          flashIntensity={stats.flashIntensity || "FULL"}
-          onSetFlashIntensity={(intensity) => {
-            const next = { ...stats, flashIntensity: intensity };
-            setStats(next);
-            saveGameStats(next);
-          }}
-          coreLabelsMode={stats.coreLabelsMode || "PROXIMITY"}
-          onSetCoreLabelsMode={(mode) => {
-            const next = { ...stats, coreLabelsMode: mode };
-            setStats(next);
-            saveGameStats(next);
-          }}
+          stats={stats}
+          onChangeSettings={changeSettings}
+          sector={currentWave}
+          score={score}
         />
       )}
 
@@ -13260,57 +13250,44 @@ export const EnergySwarmGame: React.FC = () => {
       {/* THREAT INTEL SYSTEM DIAGNOSTIC OVERLAY */}
       {activeThreatIntel && (
         <div
-          className="orbi-threat-intel-overlay fixed inset-0 bg-slate-950/90 flex items-center justify-center p-4 z-50 animate-fadeIn backdrop-blur-sm"
+          className="orbi-threat-intel-overlay"
           role="dialog"
           aria-modal="true"
           aria-labelledby="threat-intel-title"
           aria-describedby="threat-intel-description"
+          style={{ "--foe": foePortraitTone(activeThreatIntel) } as React.CSSProperties}
         >
-          <div className="orbi-threat-intel-dialog bg-slate-900 border border-cyan-500/40 rounded-xl p-5 max-w-md w-full shadow-2xl relative space-y-4 font-mono text-white text-xs">
-            <div className="orbi-threat-intel-heading flex items-center gap-2 border-b border-cyan-950/60 pb-3">
-              <span className="w-3 h-3 bg-cyan-500 rounded-full animate-ping" />
-              <div className="flex-1">
-                <span className="text-[10px] text-cyan-400 font-bold uppercase tracking-wider">{language === "es" ? "AMENAZA DETECTADA" : "THREAT DETECTED"}</span>
-                <h3 id="threat-intel-title" className="text-base font-extrabold tracking-tight text-white uppercase mt-0.5">
-                  {threatIntelText?.name}
-                </h3>
+          {/* ES-20B: whoever arrives is met in person, not on a form. */}
+          <div className="orbi-threat-intel-dialog">
+            <FoePortrait type={activeThreatIntel} />
+            <div className="orbi-threat-intel-words">
+              <div className="orbi-threat-intel-heading">
+                <span>{language === "es" ? "Alguien nuevo se acerca" : "Someone new approaches"}</span>
+                <h3 id="threat-intel-title">{threatIntelText?.name}</h3>
+                <p id="threat-intel-description">{threatIntelText?.description}</p>
               </div>
-            </div>
-
-            <div className="orbi-threat-intel-details space-y-3.5 leading-relaxed text-[11px]">
-              <div className="bg-slate-950/50 p-2.5 rounded border border-slate-800">
-                <span className="text-slate-500 text-[10px] uppercase font-bold">{language === "es" ? "QUÉ ES" : "WHAT IT IS"}</span>
-                <p id="threat-intel-description" className="text-slate-300 mt-1">
-                  {threatIntelText?.description}
-                </p>
-              </div>
-
-              <div className="bg-slate-950/50 p-2.5 rounded border border-rose-950/30">
-                <span className="text-rose-400 text-[10px] uppercase font-bold">{language === "es" ? "CÓMO AVISA SU ATAQUE" : "HOW IT WARNS YOU"}</span>
-                <p className="text-rose-300 mt-1">
+              <div className="orbi-threat-intel-details">
+                <p data-kind="warning">
+                  <strong>{language === "es" ? "Así avisa" : "How it warns you"}</strong>
                   {threatIntelText?.telegraph}
                 </p>
-              </div>
-
-              <div className="bg-slate-950/50 p-2.5 rounded border border-cyan-950/30">
-                <span className="text-cyan-400 text-[10px] uppercase font-bold">{language === "es" ? "CÓMO VENCERLO" : "HOW TO BEAT IT"}</span>
-                <p className="text-cyan-300 mt-1 font-semibold">
+                <p data-kind="answer">
+                  <strong>{language === "es" ? "Así se vence" : "How to beat it"}</strong>
                   {threatIntelText?.counter}
                 </p>
               </div>
+              <button type="button"
+                autoFocus
+                onClick={() => {
+                  setActiveThreatIntel(null);
+                  setPausedState(false);
+                  playClickSound();
+                }}
+                className="orbi-threat-intel-continue"
+              >
+                {language === "es" ? "A pelear" : "Let's fight"}
+              </button>
             </div>
-
-            <button
-              autoFocus
-              onClick={() => {
-                setActiveThreatIntel(null);
-                setPausedState(false);
-                playClickSound();
-              }}
-              className="orbi-threat-intel-continue w-full bg-cyan-500 hover:bg-cyan-400 text-black py-2.5 rounded font-bold transition duration-200 active:scale-[0.98] shadow-lg shadow-cyan-500/20 text-center text-xs tracking-wider uppercase border border-cyan-300/30 cursor-pointer"
-            >
-              {language === "es" ? "ENTENDIDO, SEGUIR" : "GOT IT, RESUME"}
-            </button>
           </div>
         </div>
       )}

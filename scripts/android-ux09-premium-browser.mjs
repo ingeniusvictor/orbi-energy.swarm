@@ -152,7 +152,7 @@ async function run(width,height,mobile,dpr=1){
    await page.getByTestId("orbi-mobile-menu-settings-info").click();
    const settings=page.getByTestId("orbi-native-audio-settings");
    ensure(await settings.isVisible(),id+": native audio settings missing");
-   const settingSizeES=await box(page,".orbi-ux10c[data-layer='DETAIL']");
+   const settingSizeES=await box(page,".orbi-cmd[data-page='SETTINGS']");
    ensure(settingSizeES.height>=height*.62,id+": native audio Settings collapsed");
    const musicButton=page.getByTestId("orbi-native-music");
    const effectsButton=page.getByTestId("orbi-native-effects");
@@ -163,9 +163,9 @@ async function run(width,height,mobile,dpr=1){
    ensure(await effectsButton.getAttribute("aria-pressed")==="false",id+": sound-effects toggle inert");
    await shot(page,id+"-05d-audio-settings-es");
    await page.getByRole("button",{name:"English"}).click();
-   const settingSizeEN=await box(page,".orbi-ux10c[data-layer='DETAIL']");
+   const settingSizeEN=await box(page,".orbi-cmd[data-page='SETTINGS']");
    same(settingSizeES,settingSizeEN,id+" audio settings shell");
-   ensure((await musicButton.innerText()).includes("BACKGROUND MUSIC"),id+": bilingual audio missing");
+   ensure(await musicButton.getAttribute("aria-label")==="Music",id+": bilingual audio missing");
    await musicButton.click();
    await effectsButton.click();
    await page.getByRole("button",{name:"Español"}).click();
