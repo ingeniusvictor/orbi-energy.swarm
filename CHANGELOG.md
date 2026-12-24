@@ -14,6 +14,11 @@ channels remain explicit until their certification gates are satisfied.
 - Alrededor de ENERGY, tres estrellas del color de tus energías y un aro dicen qué central eres y cuánto falta para que actúe.
 - Sin un trío completo nada cambia.
 
+### Respiro: tiempo lento que se gana jugando bien
+- Un Cambio Perfecto (cambiar de formación justo antes de un golpe) te da un Respiro; puedes guardar dos.
+- Al soltarlo, con F o con su botón, enemigos, ORBI, disparos y leyes del mundo van lentos casi tres segundos y ENERGY conserva dos tercios de su velocidad. Sirve para leer el Presagio y colocarte.
+- El botón solo aparece cuando tienes uno.
+
 ## Sin publicar — ES-17
 
 ### Todo pasa en el espacio

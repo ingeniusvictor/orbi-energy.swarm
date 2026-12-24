@@ -319,6 +319,9 @@ import {
   buildablePlants, createPlant, POWER_PLANTS, plantOnBlow, plantOnHit, plantOnKill, plantOnSpareShield,
   stepPlant, wirePlant, type PlantId,
 } from "./powerPlants";
+import { breathPilotGain, createBreath, earnBreath, releaseBreath, stepBreath } from "./breath";
+import { drawBreath } from "./breathArt";
+import { BreathButton } from "../components/BreathButton";
 import { drawPlant, drawPlantNotice, PLANT_NOTICE_MS, type PlantNotice } from "./powerPlantArt";
 import { drawDisplacedMarks, drawOmens } from "./omenArt";
 import { isInsideOmen, isRushing, projectBossOmens, projectEnemyOmens, rankOmens, RIFT_LOCK_MS, type Omen } from "./omens";
@@ -1407,6 +1410,15 @@ export const EnergySwarmGame: React.FC = () => {
     return true;
   };
 
+  const handleBreath = () => {
+    if (!isPlaying || isGameOver || isPausedRef.current || isPhotoMode ||
+        isUpgradeSelectionOpenRef.current || !releaseBreath(breathRef.current)) return false;
+    setBreathCharges(breathRef.current.charges);
+    playBiomeChangeSound();
+    touch("GAIN");
+    return true;
+  };
+
   const handleOverdriveActivation = () => {
     if (isConvergenceChanneling(convergenceRef.current)) return false;
     if (
@@ -1767,6 +1779,11 @@ export const EnergySwarmGame: React.FC = () => {
       if (key === "E") {
         e.preventDefault();
         if (!e.repeat) handleDashActivation();
+        return;
+      }
+      if (key === "F") {
+        e.preventDefault();
+        if (!e.repeat) handleBreath();
         return;
       }
       if (key === "Q") {
@@ -2134,6 +2151,8 @@ export const EnergySwarmGame: React.FC = () => {
     anatomyRef.current = createAnatomy();
     anatomyNoticesRef.current = [];
     plantRef.current = createPlant();
+    breathRef.current = createBreath();
+    setBreathCharges(0);
     plantNoticesRef.current = [];
     plantsToldRef.current = new Set();
     setAnatomyPlaces(anatomyRef.current.places);
@@ -2522,6 +2541,9 @@ export const EnergySwarmGame: React.FC = () => {
   const anatomyNoticesRef = useRef<AnatomyNotice[]>([]);
   /** ES-18A: the power plant the three places form, if any. */
   const plantRef = useRef(createPlant());
+  /** ES-18B: slow time earned with Perfect Shifts. */
+  const breathRef = useRef(createBreath());
+  const [breathCharges, setBreathCharges] = useState(0);
   const plantNoticesRef = useRef<PlantNotice[]>([]);
   const plantsToldRef = useRef(new Set<PlantId>());
   const pilotMovingRef = useRef(false);
@@ -5840,6 +5862,9 @@ export const EnergySwarmGame: React.FC = () => {
       delta *= 0.35;
     }
 
+    // ES-18B: one slow clock for enemies, ORBI, shots and laws alike.
+    delta = stepBreath(breathRef.current, delta);
+
     // GAIA awakens: time nearly stops, nothing can hurt ENERGY, then it blooms.
     if (gaiaMomentMsRef.current > 0) {
       gaiaMomentMsRef.current -= delta;
@@ -6492,6 +6517,12 @@ export const EnergySwarmGame: React.FC = () => {
     const walkedX = playerPosRef.current.x - preMotionX, walkedY = playerPosRef.current.y - preMotionY;
     updateAnatomy(delta, walkedX, walkedY, dashStep?.activeDuringFrame === true);
     updatePlant(delta, walkedX, walkedY, dashStep?.activeDuringFrame === true);
+    const gain = dashStep?.activeDuringFrame ? 0 : breathPilotGain(breathRef.current);
+    if (gain > 0) {
+      const pilot = playerPosRef.current;
+      pilot.x = Math.max(16, Math.min(WORLD_WIDTH - 16, pilot.x + walkedX * gain));
+      pilot.y = Math.max(16, Math.min(WORLD_HEIGHT - 16, pilot.y + walkedY * gain));
+    }
     updateFeelings(delta, Math.hypot(playerPosRef.current.x - preMotionX, playerPosRef.current.y - preMotionY));
 
     // 4. Align and smooth swarm followers following Foton leader
@@ -10550,6 +10581,14 @@ export const EnergySwarmGame: React.FC = () => {
     return true;
   };
 
+  /** ES-18B: what a Perfect Shift leaves behind. */
+  const gainBreath = () => {
+    earnBreath(breathRef.current);
+    setBreathCharges(breathRef.current.charges);
+    addFloatingText(language === "es" ? "+1 RESPIRO" : "+1 BREATH",
+      playerPosRef.current.x, playerPosRef.current.y - 62, "#c7d2fe");
+  };
+
   // --- DAMAGE PLAYER CORE ENGINE ---
   const damagePlayer = (dmg: number) => {
     if (invincibilityTimerRef.current > 0) return;
@@ -10559,6 +10598,7 @@ export const EnergySwarmGame: React.FC = () => {
       lastFormationChangeMsRef.current = null;
       invincibilityTimerRef.current = PERFECT_SHIFT_GRACE_MS;
       slowMotionMsRef.current = 420;
+      gainBreath();
       combatResonanceRef.current = {
         ...combatResonanceRef.current,
         resonance: Math.min(100,
@@ -11200,6 +11240,8 @@ export const EnergySwarmGame: React.FC = () => {
         nightView, resourcesRef.current, timeElapsedRef.current);
     }
 
+    // Under the fighters and the warnings: both have to stay readable.
+    drawBreath(ctx, breathRef.current, playerPosRef.current, nightView, stats.qualityPreset === "LOW");
     drawAnatomy(ctx, anatomyRef.current, playerPosRef.current, timeElapsedRef.current,
       stats.qualityPreset === "LOW");
     drawPlant(ctx, plantRef.current, anatomyRef.current, playerPosRef.current, timeElapsedRef.current,
@@ -11966,7 +12008,7 @@ export const EnergySwarmGame: React.FC = () => {
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
       triggerUpgradeSelection, relicFallRef, expeditionRef, startExpeditionGame, travelTo, returnFromExpedition, readsExpeditionMap,
-      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, plantRef, lightPlant, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
+      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, plantRef, lightPlant, breathRef, handleBreath, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,
@@ -12715,6 +12757,10 @@ export const EnergySwarmGame: React.FC = () => {
                   />
                 )}
 
+                {!isPaused && !isGameOver && !isPhotoMode && !isUpgradeSelectionOpen && (
+                  <BreathButton charges={breathCharges} language={language}
+                    touch={viewportProfile.touchControlsRecommended} onRelease={handleBreath} />
+                )}
                 {/* MOBILE / ANDROID THUMB-ZONE CONTROLS */}
                 <MobileTouchOverlay onVectorChange={setMobileAnalogVector}
                   onDash={handleDashActivation} dashActive={dashView.active}
