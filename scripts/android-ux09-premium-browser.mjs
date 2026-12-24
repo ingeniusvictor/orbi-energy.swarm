@@ -30,7 +30,7 @@ async function scene(page,viewport){
  const art=page.locator(".orbi-ux10c-scene");
  ensure(await art.isVisible(),viewport+": native scenic backdrop missing");
  const values=await art.evaluate(el=>({background:getComputedStyle(el).backgroundImage,size:getComputedStyle(el).backgroundSize,position:getComputedStyle(el).backgroundPosition}));
- ensure(values.background.includes("ux09/orbi-command-world.svg"),viewport+": wrong clean artwork");
+ ensure(values.background.includes("assets/forged/space-"),viewport+": the forged sky is not behind the menu");
  ensure(values.size==="cover",viewport+": background does not fill frame");
  ensure(await page.locator(".orbi-ux09b-illustration").count()===0,viewport+": baked screenshot still mounted");
  ensure(await page.locator(".orbi-ux10c [data-premium-art='world-clean']").count()===0 || true,"noop");
@@ -110,7 +110,7 @@ async function run(width,height,mobile,dpr=1){
    await page.getByRole("button",{name:"Español"}).click();
    caseReport.tacticsResponsive=true;
    await page.getByTestId("orbi-ux09b-formation-manual").click();
-   ensure(await page.locator(".orbi-start-deck").isVisible(),id+": tactical manual route broken");
+   ensure(await page.locator(".orbi-cmd[data-page='MANUAL']").isVisible(),id+": tactical manual route broken");
    await page.getByTestId("orbi-mobile-menu-back").click();
    await page.getByTestId("orbi-mobile-menu-codex-info").click();
    const codex=page.getByTestId("orbi-ux11c-codex");
@@ -120,15 +120,16 @@ async function run(width,height,mobile,dpr=1){
    ensure(codexBoundsES.height>=height*.65,id+": Codex collapsed into top strip");
    ensure(await codex.locator(".orbi-ux11c-choice[data-energy='FOTON']").getAttribute("aria-pressed")==="true",
      id+": FOTON solar default absent");
-   ensure(await codex.locator(".orbi-ux11c-foton-tag").isVisible(),id+": FOTON green solar-panel identity absent");
-   ensure((await codex.locator(".orbi-ux11c-protagonist").innerText()).includes("ENERGY ≠ FOTON"),
+   const fotonArt=await codex.locator(".orbi-ux11c-art > i").evaluate(el=>getComputedStyle(el).backgroundImage);
+   ensure(fotonArt.includes("codex/orbi-foton.webp"),id+": FOTON green solar-panel identity absent "+fotonArt);
+   ensure((await codex.locator(".orbi-ux11c-protagonist").innerText()).includes("ENERGY es quien vuela"),
      id+": protagonist was incorrectly identified as FOTON");
    await codex.locator(".orbi-ux11c-choice[data-energy='HYDRO']").click();
    ensure(await codex.locator(".orbi-ux11f-signature--HYDRO").count()===1,
      id+": Codex signature HYDRO missing");
    ensure((await codex.locator(".orbi-ux11c-energy-title").innerText()).includes("HYDRO"),
      id+": individual energy selection failed");
-   await codex.locator(".orbi-ux11c-levels button").filter({hasText:"E8"}).click();
+   await codex.locator(".orbi-ux11c-levels button").nth(7).click();
    ensure((await codex.locator(".orbi-ux11c-facts").first().innerText()).includes("29"),
      id+": EVO8 acquisition cap wrong");
    await codex.locator(".orbi-ux11c-choice[data-energy='GAIA']").click();
@@ -143,8 +144,15 @@ async function run(width,height,mobile,dpr=1){
    ensure((await codex.locator(".orbi-ux11c-gaia-rule").innerText()).includes("nine"),
      id+": missing English GAIA synthesis");
    await codex.locator(".orbi-ux11c-choice[data-energy='FOTON']").click();
-   ensure(await codex.locator(".orbi-ux11c-foton-tag").isVisible(),id+": English FOTON illustration absent");
+   ensure((await codex.locator(".orbi-ux11c-energy-title").innerText()).includes("Photovoltaic"),id+": English FOTON illustration absent");
    await shot(page,id+"-05c-codex-foton-en");
+   // ES-20D: a new pilot knows nobody yet, and every shadow still says where to look.
+   await page.getByTestId("orbi-codex-creatures").click();
+   const creatures=page.getByTestId("orbi-creatures");
+   ensure(await creatures.locator("[data-creature]").count()===7,id+": Blackout creatures missing");
+   ensure(await creatures.locator(".orbi-show-roster [data-met='false']").count()===7,id+": unmet creatures are not shadows");
+   ensure((await creatures.innerText()).includes("Where to look"),id+": unmet creature gives no lead");
+   await shot(page,id+"-05c2-creatures-en");
    await page.getByRole("button",{name:"Español"}).click();
    await page.getByTestId("orbi-mobile-menu-back").click();
    caseReport.energyCodex=true;
@@ -203,13 +211,21 @@ async function run(width,height,mobile,dpr=1){
    caseReport.sameComposition=true;
    caseReport.commandCards=7;
   } else {
-   // Portrait retains accessible live UX09 cards (not baked artwork).
+   // ES-20B: upright phones get the same menu, laid out in one column.
    ensure(await page.getByTestId("orbi-mobile-enter").isVisible(),id+": portrait ENTER hidden");
    await page.getByRole("button",{name:"English"}).click();
    ensure((await page.getByTestId("orbi-mobile-enter").innerText()).includes("ENTER"),id+": portrait EN missing");
    await shot(page,id+"-01-portrait-en");
    await page.getByTestId("orbi-mobile-enter").click();
    ensure(await page.getByTestId("orbi-mobile-menu-main-play").isVisible(),id+": portrait hub missing");
+   const upright=await page.locator(".orbi-ux10c-tile").evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return r.x>=-1&&r.right<=innerWidth+1&&r.height>=120;}));
+   ensure(upright.length===7&&upright.every(Boolean),id+": portrait cards cut or collapsed");
+   await shot(page,id+"-02-portrait-hub");
+   for(const [route,seen] of [["main-play",".orbi-ux10c-mode"],["how_to-info",".orbi-ux10c-formation"],["codex-info",".orbi-show-figure"],["controls-info",".orbi-cmd"],["settings-info",".orbi-cmd"],["main-hangar",".orbi-cmd"]]){
+     await page.getByTestId("orbi-mobile-menu-"+route).click();
+     ensure(await page.locator(seen).first().isVisible(),id+": portrait page empty "+route);
+     await page.getByTestId("orbi-mobile-menu-back").first().click();
+   }
    caseReport.portraitFallback=true;
   }
   ensure(errors.length===0,id+": page JS errors "+errors.join("; "));

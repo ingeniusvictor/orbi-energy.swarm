@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createDailyUniverse, dayKey, dayLabel, loadDailyRecord } from "../game/dailyUniverse";
 import { EnergyCodex } from "./EnergyCodex";
+import { forgedImage, forgedUrl, publicImage } from "./command/forgedUrl";
 import { CreatureLog } from "./CreatureLog";
 import { SkyLog } from "./SkyLog";
 import { PremiumMissionArtwork } from "./presentation/PremiumMissionArtwork";
@@ -85,9 +86,9 @@ const HUB_ART = {
   modes: "mode-campaign", hangar: "hub-hangar", tactics: "hub-tactics",
   codex: "hub-codex", controls: "hub-controls", settings: "hub-settings", about: "hub-about",
 } as const;
-const keyArt = (name: string) => `${import.meta.env.BASE_URL}assets/forged/menu/${name}.webp`;
+const keyArt = (name: string) => forgedUrl(`menu/${name}`);
 const worldArt = (world: "asteria" | "ferrum" | "pyra") =>
-  ({ "--orbi-es14-world": `url('${keyArt(`world-${world}`)}')` }) as React.CSSProperties;
+  ({ "--orbi-es14-world": forgedImage(`menu/world-${world}`) }) as React.CSSProperties;
 
 export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
   layer, section, tab, language, onLanguage, onEnter, onBack, onOpen,
@@ -99,10 +100,10 @@ export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
   const [codexPage, setCodexPage] = useState<"ENERGIES" | "CREATURES" | "SKY">("ENERGIES");
   const [selectedMode, setSelectedMode] = useState("campaign");
   const [selectedFormation, setSelectedFormation] = useState<FormationType>(FormationType.LINE);
-  const cleanArt = "url('" + import.meta.env.BASE_URL + "ux09/orbi-command-world.svg')";
+  const cleanArt = publicImage("ux09/orbi-command-world.svg");
   // Crop ONLY the text-free left illustrated region of the approved cinematic WebP.
   // All interactive copy and controls stay native and identical in ES/EN.
-  const cinematicPortrait = "url('" + import.meta.env.BASE_URL + "ux09/premium/welcome.webp')";
+  const cinematicPortrait = publicImage("ux09/premium/welcome.webp");
   const current = pages.find(item => item.tab === tab && item.section === section);
   const langPicker = (
     <div className="orbi-ux10c-language" role="group" aria-label={es ? "Idioma" : "Language"}>
@@ -122,7 +123,7 @@ export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
   const isTactics = layer === "DETAIL" && tab === "HOW_TO" && section === "PLAY";
   const isCodex = layer === "DETAIL" && tab === "CODEX" && section === "PLAY";
   const nativeBackgroundStyle = { "--ux10c-clean-art": cleanArt, "--ux10c-hero-art": cinematicPortrait, "--orbi-ux09-world": cleanArt,
-    "--orbi-es20-sky": `url('${import.meta.env.BASE_URL}assets/forged/${layer === "WELCOME" ? "space-deep-water" : isModes ? "space-quantum-nexus" : isTactics ? "space-deep-water" : isCodex ? "space-acid-swamp" : "space-cyber-void"}.webp')` } as React.CSSProperties;
+    "--orbi-es20-sky": forgedImage(layer === "WELCOME" ? "space-deep-water" : isModes ? "space-quantum-nexus" : isTactics ? "space-deep-water" : isCodex ? "space-acid-swamp" : "space-cyber-void") } as React.CSSProperties;
   const isInfo = layer === "DETAIL" && !isModes && !isTactics && !isCodex;
   return (
     <section
@@ -264,7 +265,7 @@ export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
                           <Play size={15} fill="currentColor" />{es ? "Volar" : "Fly"}<ChevronRight size={16}/>
                         </button>
                         <button type="button" data-testid="orbi-mobile-daily" className="orbi-ux10c-mode-start orbi-es14-world orbi-es19-daily"
-                          style={{ "--orbi-es14-world": `url('${keyArt("mode-infinite")}')` } as React.CSSProperties}
+                          style={{ "--orbi-es14-world": forgedImage("menu/mode-infinite") } as React.CSSProperties}
                           onClick={onDaily} onFocus={() => setSelectedMode("expedition")}>
                           <Play size={15} fill="currentColor" />
                           <span className="orbi-es14-world-name"><b>{es ? "Universo del día" : "Today's universe"}</b>

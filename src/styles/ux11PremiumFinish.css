@@ -104,7 +104,7 @@
   padding:5px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   color:#d6f7fa;border:1px solid rgba(112,221,239,.35);
   border-radius:6px;background:rgba(3,15,32,.82);
-  font:900 clamp(9px,.85vw,12px)/1 monospace;letter-spacing:.06em;
+  font:900 clamp(9px,.85vw,12px)/1 Inter,system-ui,sans-serif;letter-spacing:.06em;
 }
 .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode--infinite .orbi-ux11f-mode-progress {
   color:#e4ccff;border-color:rgba(188,154,252,.4);

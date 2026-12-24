@@ -21,7 +21,7 @@
   border-radius:50%;
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:0;isolation:isolate;user-select:none;-webkit-user-select:none;
-  color:#dff8ff;font:900 10px/1.02 "Space Grotesk",sans-serif;
+  color:#dff8ff;font:900 10px/1.02 Inter,system-ui,sans-serif;
   border:2px solid rgba(103,232,249,.72);
   background:radial-gradient(circle at 40% 21%,rgba(23,122,165,.76),rgba(4,15,39,.97));
   box-shadow:0 0 18px rgba(44,218,240,.24),inset 0 0 16px rgba(42,195,224,.14);

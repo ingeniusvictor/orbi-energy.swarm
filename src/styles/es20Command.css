@@ -523,6 +523,7 @@
 .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-manual { border: 0; color: #f8fafc; border-radius: 999px; background: rgba(130, 150, 255, 0.22); font: 700 15px/1 Inter, system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
 @media (orientation: landscape) and (max-height: 520px) {
   .orbi-ux10c .orbi-ux10c-formation-grid { grid-auto-rows: minmax(118px, auto); }
+  .orbi-ux10c .orbi-ux11b-formation-info { min-height: 4.1em; align-content: center; }
   .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-formation { grid-template-columns: 42% minmax(0, 1fr); min-height: 118px; }
 }
 
