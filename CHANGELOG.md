@@ -20,6 +20,9 @@ channels remain explicit until their certification gates are satisfied.
 - Se lee un solo número grande con lo que tienes y lo que tendrás, y una línea corta con el resto.
 - El cuerpo elegido cae en espiral dentro de ENERGY al volver a la pelea.
 
+### Imagen que se borraba
+- Con el juego detenido (pausa, elección de mejora o modo foto) la pelea podía desaparecer y dejar el fondo vacío si en ese momento cambiaba la resolución del dibujo. Ahora la imagen se conserva. La comprobación automática que debía detectarlo aceptaba una pantalla vacía; ya no.
+
 ## Sin publicar — ES-16
 
 ### Expedición: un viaje de unos diez minutos

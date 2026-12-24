@@ -21,7 +21,7 @@ import {
   OrbiMember, Enemy, Projectile, Resource, BiomeType, 
   FormationType, EnemyType, OrbiType, QualityPreset
 } from "./types";
-import { getCanvasBackingStoreSize } from "./canvasResolution";
+import { getCanvasBackingStoreSize, resizeKeepingPicture } from "./canvasResolution";
 import {
   createAdaptiveResolution, getAdaptiveCap, getDisplayDpr, sampleFrame,
 } from "./adaptiveResolution";
@@ -102,8 +102,7 @@ export const EnergySwarmCanvas: React.FC<EnergySwarmCanvasProps> = ({
         Math.min(maxDpr, getAdaptiveCap(adaptiveResolutionRef.current)),
       );
 
-      if (canvas.width !== width) canvas.width = width;
-      if (canvas.height !== height) canvas.height = height;
+      resizeKeepingPicture(canvas, width, height);
       canvas.dataset.logicalWidth = String(logicalWidth);
       canvas.dataset.logicalHeight = String(logicalHeight);
       canvas.dataset.pixelRatio = String(dpr);

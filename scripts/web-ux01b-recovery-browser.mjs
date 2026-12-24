@@ -16,7 +16,8 @@ async function screenshot(page,filename){
  const file=join(output,filename+".png");
  await page.screenshot({path:file,animations:"disabled",fullPage:false});
  const bytes=(await stat(file)).size;
- check(bytes>10000,filename+" screenshot blank");
+ // An empty stage with its HUD weighs ~10 KB; a drawn fight, more than 700 KB.
+ check(bytes>100000,filename+" screenshot blank");
  evidence.screenshots.push({filename,bytes});
 }
 async function boot(){
