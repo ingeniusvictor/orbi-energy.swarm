@@ -294,6 +294,7 @@ import {
   stopOfSector, unloadStop, type ExpeditionState,
 } from "./expedition";
 import { ExpeditionMap } from "../components/ExpeditionMap";
+import { drawRelicFall } from "./relicFallArt";
 import { drawMission, drawMissionGuide, drawMissionNight, drawMissionWords } from "./missionArt";
 import { createSwarmFeelings, feelAlone, feelTogether } from "./orbiFeelings";
 import { drawRaiderGuides } from "./raiderArt";
@@ -959,6 +960,7 @@ export const EnergySwarmGame: React.FC = () => {
       35
     );
 
+    relicFallRef.current = { id: card.id, category: card.category, startedMs: timeElapsedRef.current };
     addFloatingText(`ACQUIRED: ${translate(`upgrades.items.${card.id}.name`).toUpperCase()}`, playerPosRef.current.x, playerPosRef.current.y - 40, "#38bdf8");
 
     if (card.id === "foton_integrity") {
@@ -2175,6 +2177,7 @@ export const EnergySwarmGame: React.FC = () => {
 
     // Reset mid-run upgrades
     updateActiveRunUpgrades({});
+    relicFallRef.current = null;
     setUpgradeSelectionOpen(false);
     setRerollsRemaining(1);
     setWasRerollUsed(false);
@@ -2511,6 +2514,8 @@ export const EnergySwarmGame: React.FC = () => {
   const [anatomyPlaces, setAnatomyPlaces] = useState(anatomyRef.current.places);
   /** Laws tamed in this run: the hint beside each object stops after the first. */
   const lawsTamedRef = useRef(0);
+  /** ES-17B: the body just chosen, while it falls into ENERGY. */
+  const relicFallRef = useRef<{ id: string; category: UpgradeDefinition["category"]; startedMs: number } | null>(null);
   const raiderPlanRef = useRef<{ sector: number; clockMs: number; visits: RaiderVisit[] }>({
     sector: 0, clockMs: 0, visits: [] });
   const gaiaMomentMsRef = useRef(0);
@@ -11298,6 +11303,8 @@ export const EnergySwarmGame: React.FC = () => {
         viewportProfile.touchControlsRecommended);
     }
     drawWorldLawOverlay(ctx, worldLawRef.current, timeElapsedRef.current);
+    if (relicFallRef.current && !drawRelicFall(ctx, relicFallRef.current,
+      playerPosRef.current, timeElapsedRef.current)) relicFallRef.current = null;
     if (lawsTamedRef.current === 0 && waveActiveRef.current && !bossActiveRef.current) {
       drawLawTamingHint(ctx, worldLawRef.current, playerPosRef.current, nightView, language,
         viewportProfile.touchControlsRecommended);
@@ -11829,7 +11836,7 @@ export const EnergySwarmGame: React.FC = () => {
       activeFormationRef, bossRef, bossActiveRef, runEnemiesDestroyedRef,
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
-      expeditionRef, startExpeditionGame, travelTo, returnFromExpedition, readsExpeditionMap,
+      triggerUpgradeSelection, relicFallRef, expeditionRef, startExpeditionGame, travelTo, returnFromExpedition, readsExpeditionMap,
       worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
@@ -12098,7 +12105,7 @@ export const EnergySwarmGame: React.FC = () => {
       )}
 
       {/* CINEMATIC WAVE INTRODUCTION BANNER OVERLAY */}
-      {waveIntroConfig && waveIntroText && !isPhotoMode && !isPaused && !readsExpeditionMap() && (
+      {waveIntroConfig && waveIntroText && !isPhotoMode && !isPaused && !readsExpeditionMap() && !isUpgradeSelectionOpen && (
         <div className="orbi-wave-intro fixed inset-0 flex items-center justify-center z-40 pointer-events-none select-none" aria-live="polite">
           <div className="orbi-wave-intro-card bg-slate-950/85 border border-slate-900 rounded-xl p-6 shadow-[0_0_50px_rgba(0,0,0,0.85)] max-w-lg w-full text-center space-y-4 animate-scaleUp backdrop-blur-md">
             <span 

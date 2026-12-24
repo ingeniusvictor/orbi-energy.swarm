@@ -149,8 +149,8 @@ export const en: TranslationSchema = {
     }
   },
   upgrades: {
-    chooseTitle: "CHOOSE ONE EVOLUTION FOR THIS RUN",
-    reroll: "REROLL",
+    chooseTitle: "Choose a power to absorb",
+    reroll: "Look for others",
     rerollUsed: "REROLL USED",
     maxLevel: "MAX LEVEL",
     stack: "Level",

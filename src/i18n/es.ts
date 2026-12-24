@@ -149,8 +149,8 @@ export const es: TranslationSchema = {
     }
   },
   upgrades: {
-    chooseTitle: "ELIGE UNA EVOLUCIÓN PARA ESTA PARTIDA",
-    reroll: "REGENERAR OPCIONES",
+    chooseTitle: "Elige qué poder absorber",
+    reroll: "Buscar otros",
     rerollUsed: "REGENERACIÓN UTILIZADA",
     maxLevel: "NIVEL MÁXIMO",
     stack: "Nivel",

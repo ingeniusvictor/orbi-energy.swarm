@@ -15,6 +15,11 @@ channels remain explicit until their certification gates are satisfied.
 - FERRUM se ve ahora como una fundición en órbita y PYRA como un planeta de fuego roto, con sus seis monumentos flotando.
 - Los portales entre sectores son agujeros de gusano del color de lo que espera detrás.
 
+### Elegir una mejora
+- Las tarjetas desaparecen. Cada una de las 14 mejoras es un cuerpo celeste distinto que flota sobre la pelea: una supernova, un púlsar, un cometa, una galaxia.
+- Se lee un solo número grande con lo que tienes y lo que tendrás, y una línea corta con el resto.
+- El cuerpo elegido cae en espiral dentro de ENERGY al volver a la pelea.
+
 ## Sin publicar — ES-16
 
 ### Expedición: un viaje de unos diez minutos
