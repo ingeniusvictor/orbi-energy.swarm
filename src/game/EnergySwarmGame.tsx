@@ -8314,7 +8314,7 @@ export const EnergySwarmGame: React.FC = () => {
       (gaiaScale?.cooldownMultiplier ?? 1) *
       evo8Scale.cooldownMultiplier * upgradeEffects.cooldownMultiplier *
       biomeEffects.cooldownMultiplier;
-    playShootSound();
+    playShootSound(member.energyId, earOf(member.x));
 
     const recoilForce =
       Math.min(2.3, 1 + profile.speedMultiplier * 0.35);
@@ -8463,7 +8463,7 @@ export const EnergySwarmGame: React.FC = () => {
         }
 
         hostileBudgetState.count += projectileCount;
-        playEnemyShootSound();
+        playEnemyShootSound(earOf(enemy.x));
         return projectileCount > 0;
       }
     }
@@ -9091,7 +9091,7 @@ export const EnergySwarmGame: React.FC = () => {
                       pendingCommandLinkPulseRef.current = commandLinkPulseIntent;
                     }
                     
-                    playEnemyExplodeSound(otherEnemy.isBoss || otherEnemy.size > 14);
+                    playEnemyExplodeSound(otherEnemy.isBoss || otherEnemy.size > 14, earOf(otherEnemy.x));
 
                     triggerExplosion(
                       particlesRef.current,
@@ -9179,7 +9179,7 @@ export const EnergySwarmGame: React.FC = () => {
                 pendingCommandLinkPulseRef.current = commandLinkPulseIntent;
               }
 
-              playEnemyExplodeSound(enemy.isBoss || enemy.size > 14);
+              playEnemyExplodeSound(enemy.isBoss || enemy.size > 14, earOf(enemy.x));
 
               triggerExplosion(
                 particlesRef.current,
@@ -9801,6 +9801,13 @@ export const EnergySwarmGame: React.FC = () => {
       }
       screenShakeRef.current = Math.max(screenShakeRef.current, 26);
     }
+  };
+
+  /** Where something is heard: a little to the side it happens on. */
+  const earOf = (x: number): number => {
+    const camera = cameraStateRef.current;
+    const half = camera.viewportWidth / camera.zoom / 2;
+    return Math.max(-0.7, Math.min(0.7, (x - camera.cameraX - half) / half * 0.7));
   };
 
   const cameraView = () => {

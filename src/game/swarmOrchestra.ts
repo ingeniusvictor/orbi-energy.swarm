@@ -257,9 +257,9 @@ export const renderPassage = (
 
 export const createOrchestra = (
   ctx: AudioContext, world: ScoreWorld, intensity: ScoreIntensity,
-  ensemble: Ensemble, lite: boolean,
+  ensemble: Ensemble, lite: boolean, destination: AudioNode = ctx.destination,
 ): Orchestra => {
-  const bus = createBus(ctx, ctx.destination, lite);
+  const bus = createBus(ctx, destination, lite);
   bus.master.gain.setTargetAtTime(MUSIC_GAIN, ctx.currentTime, 0.35);
   let scene = { world, intensity };
   let pending: typeof scene | null = null;

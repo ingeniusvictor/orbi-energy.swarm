@@ -42,28 +42,12 @@ test("audio engine owns an extend-only tactical priority window", () => {
   );
 });
 
-test("shared createGain applies lane-aware mix without changing decay timing", () => {
-  const helper = section(
-    audio,
-    "function createGain(",
-    "// 1. Player/Swarm Shoot Sound",
-  );
-
-  assert.ok(
-    helper.includes(
-      'lane: AudioMixLane = "STANDARD"',
-    ),
-  );
-  assert.ok(
-    helper.includes(
-      "laneGain(ctx, startVal, lane)",
-    ),
-  );
-  assert.ok(
-    helper.includes(
-      "ctx.currentTime + duration",
-    ),
-  );
+test("every effect leaves through one door that applies its lane", () => {
+  // ES-20E: the layers of a sound live in soundRecipes.ts; its lane is still decided here.
+  const door = section(audio, "const emit = (", "// 1. Player/Swarm Shoot Sound");
+  assert.ok(door.includes('lane: AudioMixLane = "STANDARD"'));
+  assert.ok(door.includes("laneGain(ctx, options.gain ?? 1, lane)"));
+  assert.doesNotMatch(audio, /ctx\.destination|createOscillator|createBuffer/);
 });
 
 test("the orchestra keeps one mix level and applies the BGM lane on top", () => {
