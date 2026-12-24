@@ -925,6 +925,28 @@ export const playEnergyReactionSound = (id: string) => {
   });
 };
 
+/** ES-19B — the pair's interval, an octave lower, closed into a full chord by the third. */
+export const playThirdElementSound = (from: string) => {
+  const ctx = initAudio();
+  if (!ctx || isMuted || !soundEffectsEnabled) return;
+  const now = ctx.currentTime;
+  const root = (REACTION_ROOT_HZ[from] ?? 440) / 2;
+  [1, 1.5, 2, 2.5].forEach((ratio, index) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const start = now + index * 0.06;
+    osc.type = index === 0 ? "triangle" : "sine";
+    osc.frequency.setValueAtTime(root * ratio, start);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(index === 0 ? 0.09 : 0.055, start + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.62);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + 0.65);
+  });
+};
+
 /** ES-14B — rising chord for Elemental Overload, distinct from Overdrive. */
 export const playEnergyOverloadSound = () => {
   const ctx = initAudio();

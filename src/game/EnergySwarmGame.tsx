@@ -297,6 +297,10 @@ import {
 } from "./expedition";
 import { ExpeditionMap } from "../components/ExpeditionMap";
 import { drawRelicFall } from "./relicFallArt";
+import {
+  createThirdElement, leaveCloud, stepThirdElement, THIRD_ELEMENTS, type ThirdElementId,
+} from "./thirdElement";
+import { drawThirdElement, drawThirdNotice, THIRD_NOTICE_MS, type ThirdNotice } from "./thirdElementArt";
 import { drawMission, drawMissionCue, drawMissionGuide, drawMissionNight, drawMissionWords } from "./missionArt";
 import { createSwarmFeelings, feelAlone, feelTogether } from "./orbiFeelings";
 import { drawRaiderGuides } from "./raiderArt";
@@ -352,7 +356,7 @@ import {
   playCriticalHitSound,
   playBossArrivalSound, playBossPhaseTransitionSound, playBossChargeSound,
   playBossShardsSound, playBossPulseSound, playOverdriveActivationSound, playPropulsionDashSound, playOrbiConvergenceSound,
-  playEnergyReactionSound, playEnergyOverloadSound
+  playEnergyReactionSound, playEnergyOverloadSound, playThirdElementSound
 } from "./audio";
 
 import { 
@@ -2171,6 +2175,10 @@ export const EnergySwarmGame: React.FC = () => {
     anatomyRef.current = createAnatomy();
     anatomyNoticesRef.current = [];
     plantRef.current = createPlant();
+    thirdRef.current = createThirdElement();
+    thirdNoticeRef.current = null;
+    thirdFoundRef.current = new Set();
+    thirdHintsRef.current = 0;
     breathRef.current = createBreath();
     bossContractRef.current = null;
     closeContractOffer();
@@ -2563,6 +2571,10 @@ export const EnergySwarmGame: React.FC = () => {
   const anatomyNoticesRef = useRef<AnatomyNotice[]>([]);
   /** ES-18A: the power plant the three places form, if any. */
   const plantRef = useRef(createPlant());
+  const thirdRef = useRef(createThirdElement());
+  const thirdNoticeRef = useRef<ThirdNotice | null>(null);
+  const thirdFoundRef = useRef<Set<ThirdElementId>>(new Set());
+  const thirdHintsRef = useRef(0);
   /** ES-18B: slow time earned with Perfect Shifts. */
   const breathRef = useRef(createBreath());
   const [breathCharges, setBreathCharges] = useState(0);
@@ -6596,6 +6608,7 @@ export const EnergySwarmGame: React.FC = () => {
     const walkedX = playerPosRef.current.x - preMotionX, walkedY = playerPosRef.current.y - preMotionY;
     updateAnatomy(delta, walkedX, walkedY, dashStep?.activeDuringFrame === true);
     updatePlant(delta, walkedX, walkedY, dashStep?.activeDuringFrame === true);
+    updateThirdElement(delta);
     const gain = dashStep?.activeDuringFrame ? 0 : breathPilotGain(breathRef.current);
     if (gain > 0) {
       const pilot = playerPosRef.current;
@@ -10263,6 +10276,50 @@ export const EnergySwarmGame: React.FC = () => {
     if (step.leak > 0) damagePlayer(step.leak);
   };
 
+  // --- THIRD ELEMENT (ES-19B) ---
+  const leaveNebula = (from: EnergyReactionId, x: number, y: number) => {
+    const third = thirdRef.current;
+    const owned = new Set(swarmRef.current.map((member) => member.energyId ?? ""));
+    if (!leaveCloud(third, from, x, y, owned) || thirdHintsRef.current >= 2 || thirdFoundRef.current.size > 0) return;
+    const waits = third.clouds[third.clouds.length - 1].waits[0];
+    thirdHintsRef.current += 1;
+    thirdNoticeRef.current = {
+      chain: THIRD_ELEMENTS.find((item) => item.from === from && item.with === waits)!, found: false, ageMs: 0,
+    };
+  };
+
+  const updateThirdElement = (delta: number) => {
+    const notice = thirdNoticeRef.current;
+    if (notice && (notice.ageMs += delta) >= THIRD_NOTICE_MS) thirdNoticeRef.current = null;
+    const step = stepThirdElement(thirdRef.current, {
+      deltaMs: waveActiveRef.current || bossActiveRef.current ? delta : 0, nowMs: timeElapsedRef.current,
+      x: playerPosRef.current.x, y: playerPosRef.current.y,
+      members: swarmRef.current, enemies: enemiesRef.current, shots: projectilesRef.current,
+    });
+    for (const { chain, x, y } of step.started) {
+      const name = chain.name[language === "es" ? "es" : "en"].toUpperCase();
+      if (!thirdFoundRef.current.has(chain.id)) {
+        thirdFoundRef.current.add(chain.id);
+        thirdNoticeRef.current = { chain, found: true, ageMs: 0 };
+        plantNoticesRef.current = [];
+        anatomyNoticesRef.current = [];
+      } else addFloatingText(name, x, y - 46, chain.color);
+      pushShockwave(shockwavesRef.current, x, y, chain.color, 130, 520, 7);
+      screenShakeRef.current = Math.max(screenShakeRef.current, 7);
+      playThirdElementSound(chain.from);
+    }
+    groundStrikesRef.current.push(...step.strikes);
+    for (const { enemy, damage } of step.impacts) pushSwarmImpact("beam", enemy, damage, "#fde68a");
+    for (const [index, shot] of step.shots.entries()) {
+      if (projectilesRef.current.length >= MAX_PROJECTILES) break;
+      projectilesRef.current.push({
+        ...shot, id: `fan-${timeElapsedRef.current}-${index}`, color: "#fef08a", size: 5,
+        fromPlayer: true, life: 900, maxLife: 900, energyId: "FOTON", affinity: "solar", secondary: true,
+      });
+    }
+    if (step.heal > 0) restoreShield(step.heal);
+  };
+
   const lightPlant = (id: PlantId) => {
     const anatomy = anatomyRef.current;
     if (!wirePlant(anatomy, id)) return;
@@ -10521,6 +10578,7 @@ export const EnergySwarmGame: React.FC = () => {
     x: number,
     y: number,
   ) => {
+    leaveNebula(energyReaction.id, x, y);
     const first = !discoveredReactionsRef.current.has(energyReaction.id);
     discoveredReactionsRef.current.add(energyReaction.id);
     const label = energyReaction.name[language === "es" ? "es" : "en"];
@@ -11324,6 +11382,8 @@ export const EnergySwarmGame: React.FC = () => {
     drawBreath(ctx, breathRef.current, playerPosRef.current, nightView, stats.qualityPreset === "LOW");
     drawAnatomy(ctx, anatomyRef.current, playerPosRef.current, timeElapsedRef.current,
       stats.qualityPreset === "LOW");
+    drawThirdElement(ctx, thirdRef.current, nightView, timeElapsedRef.current,
+      stats.qualityPreset === "LOW", stats.flashIntensity === "REDUCED");
     drawPlant(ctx, plantRef.current, anatomyRef.current, playerPosRef.current, timeElapsedRef.current,
       stats.qualityPreset === "LOW");
     // ES-16B: danger is written on the ground, before anything stands on it.
@@ -11549,6 +11609,9 @@ export const EnergySwarmGame: React.FC = () => {
     }
     if (plantNoticesRef.current[0]) {
       drawPlantNotice(ctx, plantNoticesRef.current[0], nightView, language,
+        viewportProfile.touchControlsRecommended);
+    } else if (thirdNoticeRef.current) {
+      drawThirdNotice(ctx, thirdNoticeRef.current, nightView, language,
         viewportProfile.touchControlsRecommended);
     } else if (anatomyNoticesRef.current[0]) {
       drawAnatomyNotice(ctx, anatomyNoticesRef.current[0], nightView, language,
@@ -12090,7 +12153,7 @@ export const EnergySwarmGame: React.FC = () => {
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
       triggerUpgradeSelection, relicFallRef, expeditionRef, startExpeditionGame, travelTo, returnFromExpedition, readsExpeditionMap,
-      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
+      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, thirdRef, thirdFoundRef, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,

@@ -6,6 +6,7 @@
 const FILES = {
   energy: "assets/forged/energy.webp",
   laws: "assets/forged/laws.webp",
+  clouds: "assets/forged/clouds.webp",
   missions: "assets/forged/missions.webp",
   relics: "assets/forged/relics.webp",
   orbis: "assets/forged/orbis.webp",
@@ -59,11 +60,12 @@ export const prewarmForgedArt = (ids: readonly ForgedArtId[]): void => {
 
 const tints = new Map<string, HTMLCanvasElement>();
 
-/** One cell of an atlas in another colour, painted once and kept. */
+/** One cell of an atlas in another colour, painted once and kept. White art takes the colour with "multiply". */
 export const getTintedCell = (
   id: ForgedArtId, cell: readonly [number, number, number, number], color: string, strength = 1,
+  mode: "color" | "multiply" = "color",
 ): HTMLCanvasElement | null => {
-  const key = `${id}/${cell.join()}/${color}/${strength}`;
+  const key = `${id}/${cell.join()}/${color}/${strength}/${mode}`;
   const known = tints.get(key);
   if (known) return known;
   const art = getForgedArt(id);
@@ -75,7 +77,7 @@ export const getTintedCell = (
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
   ctx.drawImage(art, sx, sy, sw, sh, 0, 0, sw, sh);
-  ctx.globalCompositeOperation = "color";
+  ctx.globalCompositeOperation = mode;
   ctx.globalAlpha = strength;
   ctx.fillStyle = color;
   ctx.fillRect(0, 0, sw, sh);
