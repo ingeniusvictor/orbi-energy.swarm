@@ -23,6 +23,7 @@
  *   npm run sim -- --world=LAB                     plays the stored solution of the twenty puzzles (--only=rail,two)
  *   npm run sim -- --world=EXPEDITION --home=3   five-stop trip; --home goes back at that stop
  *   npm run sim -- --tactical                    bot puts enemies in each other's line
+ *   npm run sim -- --hand=1 --view=393x852         a phone in the hand: touch controls and the closer camera
  *   npm run sim -- --view=900x900                 another window shape, painting as it plays
  *
  * Needs Chromium through Playwright: `npm install --no-save playwright`.
@@ -347,7 +348,8 @@ try {
   });
   for (const world of worlds) for (let index = 0; index < runs; index += 1) {
     const context = await browser.newContext({
-      viewport: { width: viewWidth, height: viewHeight }, serviceWorkers: "block" });
+      viewport: { width: viewWidth, height: viewHeight }, serviceWorkers: "block",
+      ...(args.hand ? { isMobile: true, hasTouch: true } : {}) });
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (error) => errors.push(String(error)));

@@ -23,6 +23,7 @@ import './styles/es19SkyLog.css';
 import './styles/es20Command.css';
 import './styles/es20Upright.css';
 import './styles/es22Lab.css';
+import './styles/es24Close.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

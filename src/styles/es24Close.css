@@ -1,0 +1,31 @@
+/* ES-24A — the fight takes the whole window; the indicators float over it. */
+:root { --orbi-safe-top: env(safe-area-inset-top, 0px); --orbi-hud-strip: calc(45px + var(--orbi-safe-top)); }
+
+.orbi-game-root[data-immersive-landscape="true"] .orbi-battlefield > div:has(> .orbi-game-stage) { inset: 0; }
+.orbi-game-root[data-immersive-landscape="true"] .orbi-game-hud {
+  height: var(--orbi-hud-strip);
+  flex-basis: var(--orbi-hud-strip);
+  padding-top: var(--orbi-safe-top);
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(3, 5, 20, 0.62), rgba(3, 5, 20, 0.3) 55%, transparent);
+  box-shadow: none;
+}
+.orbi-game-root[data-immersive-landscape="true"] .orbi-game-hud :is(button, .orbi-hud-detail-grid, .orbi-immersive-panel-heading, .orbi-immersive-backdrop) { pointer-events: auto; }
+.orbi-game-root[data-immersive-landscape="true"] .orbi-immersive-essential { height: 45px; }
+.orbi-game-root[data-immersive-landscape="true"] .orbi-immersive-vitals { text-shadow: 0 0 3px #03040f, 0 1px 8px rgba(3, 4, 20, 0.95); }
+
+/* Nobody needs the name of the game over the game while a hand covers part of the screen. */
+.orbi-game-root[data-immersive-landscape="true"][data-touch-controls="recommended"] .orbi-brand-footer { display: none; }
+
+/* What used to hang from the top of the stage now hangs from the strip. */
+.orbi-game-root[data-immersive-landscape="true"] .orbi-boss-hud { top: calc(var(--orbi-hud-strip) + 2px); }
+.orbi-game-root[data-immersive-landscape="true"] .orbi-lab-hud { margin-top: var(--orbi-hud-strip); }
+
+@media (orientation: landscape) and (max-height: 520px) {
+  /* On a short screen the boss is announced between the vitals and the buttons: the strip has that room. */
+  .orbi-game-root[data-immersive-landscape="true"] .orbi-boss-hud { top: calc(var(--orbi-safe-top) + 6px); width: min(400px, 40vw); }
+
+  /* The thumbs keep their size; what they cover is seen through. */
+  .orbi-touch-abilities { opacity: 0.82; }
+  .orbi-analog-joystick { opacity: 0.42; }
+}

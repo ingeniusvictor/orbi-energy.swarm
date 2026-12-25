@@ -198,6 +198,8 @@ export const drawCombatTexts = (
   ctx: CanvasRenderingContext2D, texts: readonly CombatText[],
   /** World Y below which nothing is covered by the HUD. */
   minY = Number.NEGATIVE_INFINITY,
+  /** World X on both sides of the screen: no word is cut by the edge. */
+  sides?: { left: number; right: number },
 ): void => {
   if (texts.length === 0) return;
   ctx.save();
@@ -215,15 +217,19 @@ export const drawCombatTexts = (
     // Older words keep their place; newer ones step up until nobody is covered.
     let y = Math.max(item.y, minY);
     const half = item.text.length * 2.9;
+    const x = sides && sides.right - sides.left > half * 2
+      ? Math.max(sides.left + half, Math.min(sides.right - half, item.x)) : item.x;
+    // Against the top there is no room to step up: they step down.
+    const step = y - LINE_HEIGHT < minY ? LINE_HEIGHT : -LINE_HEIGHT;
     for (let tries = 0; tries < placed.length; tries += 1) {
-      const under = placed.find((one) => Math.abs(one.y - y) < LINE_HEIGHT - 1 && Math.abs(one.x - item.x) < one.half + half);
+      const under = placed.find((one) => Math.abs(one.y - y) < LINE_HEIGHT - 1 && Math.abs(one.x - x) < one.half + half);
       if (!under) break;
-      y = under.y - LINE_HEIGHT;
+      y = under.y + step;
     }
-    placed.push({ x: item.x, y, half });
-    ctx.strokeText(item.text, item.x, y);
+    placed.push({ x, y, half });
+    ctx.strokeText(item.text, x, y);
     ctx.fillStyle = item.color;
-    ctx.fillText(item.text, item.x, y);
+    ctx.fillText(item.text, x, y);
   }
   ctx.restore();
 };

@@ -15,6 +15,7 @@ import { prewarmPremiumEnemySprites, disposePremiumEnemySprites, drawPremiumEnem
 import { drawOrbiFace, projectExpression, projectMoodMotion, type SwarmFeelings } from "./orbiFeelings";
 import { drawForgedDevourer, drawForgedEnemy, isForgedEnemyReady } from "./forgedEnemies";
 import { drawForgedEnergy } from "./forgedEnergy";
+import { figureOf } from "./closeUp";
 import { drawRaider } from "./raiderArt";
 import { drawForgedOrbi, drawForgedOrbiCore, isForgedOrbiReady } from "./forgedOrbis";
 import { drawGlow, orElse, prewarmForgedArt } from "./forgedArt";
@@ -239,7 +240,7 @@ export function drawFoton(
 
   if (drawEnergyPose(ctx, {
     x, y, time, paused: isPaused, lookX: threatDirection.x, lookY: threatDirection.y,
-    bankRadians: movementBankRadians, damageHighlightStrength, size: FOTON_GAMEPLAY_COMPOSITE_SIZE,
+    bankRadians: movementBankRadians, damageHighlightStrength, size: FOTON_GAMEPLAY_COMPOSITE_SIZE * figureOf("energy"),
   })) return;
 
   const request: FotonGameplay3DFrameRequest = {
@@ -430,6 +431,7 @@ export function drawSwarmRoster(
     // the historical member, still used until the art has loaded. It also covers
     // E8: the Lote 1 SVGs are provisional and read thinner than a modelled E7.
     if (isForgedOrbiReady(member.energyId)) {
+      ctx.scale(figureOf("orbi"), figureOf("orbi"));
       const wings = getEvo8WingCount(member.level);
       if (wings > 0) drawEnergyFins(ctx, wings, member.color, time, idx);
       if (isGaia) drawGaiaOrbits(ctx, 10.5, member.color, time);
@@ -799,6 +801,7 @@ export function drawResources(
     // Sinusoidal floating animation
     const bounce = Math.sin(time * 0.006 + res.x) * 2;
     ctx.translate(0, bounce);
+    ctx.scale(figureOf("loot"), figureOf("loot"));
 
     // ES-14C: cached light instead of a blur per pickup.
     const lit = drawGlow(ctx, 0, 0, res.size * (res.type === "ORBI" ? 3.6 : 2.6), res.color,

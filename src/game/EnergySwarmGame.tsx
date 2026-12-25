@@ -1,5 +1,5 @@
 import { getFormationBrief } from "../components/FormationDiagram";
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 
 import { 
   BiomeType, OrbiType, EnemyType, FormationType, ParticleType, 
@@ -9,7 +9,8 @@ import {
 } from "./types";
 import { projectWorldEnemyDeathAccent } from "./worldEnemyMotion";
 
-import { radarReach } from "./hudClearance";
+import { radarReach, radarSize } from "./hudClearance";
+import { HAND_MIN_ZOOM, HUD_STRIP, projectFigures, readSafeTop, setFigures } from "./closeUp";
 import { projectBackdropFrame, projectPanoramicCanvasViewport } from "./panoramicCanvasViewport";
 import { cameraReach, clampTo, pickSpawnSide, TALL_AIR, TALL_THUMBS, TALL_TOP } from "./tallView";
 import { createRouteCursor, projectRouteDistance } from "./worldRouteCore";
@@ -626,17 +627,21 @@ export const EnergySwarmGame: React.FC = () => {
       void document.documentElement.requestFullscreen().catch(() => {});
     }
   }, []);
-  // Shared visual viewport + reserved compact HUD: camera, Canvas and
-  // pointer projection must always use the same geometry.
+  // Camera, Canvas and pointer projection must always use the same geometry.
   const panoramicViewport = projectPanoramicCanvasViewport({
     width: viewportProfile.width,
     height: viewportProfile.height,
     immersive: immersiveLandscapeMode,
+    inHand: viewportProfile.touchControlsRecommended,
   });
   const tallView = panoramicViewport.height > panoramicViewport.width;
+  // ES-24A: the indicators float over the fight. Nothing important is written under them.
+  const safeTop = useMemo(readSafeTop, [viewportProfile.width, viewportProfile.height]);
+  const hudTop = immersiveLandscapeMode
+    ? (HUD_STRIP + safeTop) * panoramicViewport.height / Math.max(1, viewportProfile.height) : 0;
   // Words grow on a phone in the hand. A tablet already shows them large.
   const smallScreen = viewportProfile.touchControlsRecommended &&
-    Math.min(viewportProfile.width, viewportProfile.height) < 640;
+    viewportProfile.height / panoramicViewport.height < 0.86;
 
   // --- REACT VIEWPORT GAME STATES (Low-frequency updates) ---
   const [isPlaying, setIsPlaying] = useState(false);
@@ -6876,7 +6881,7 @@ export const EnergySwarmGame: React.FC = () => {
       targetZoom = 0.78 - ((swarmCount - 48) / 12) * 0.08;
     }
 
-    const MIN_CAMERA_ZOOM = 0.70;
+    const MIN_CAMERA_ZOOM = viewportProfile.touchControlsRecommended ? HAND_MIN_ZOOM : 0.70;
     const MAX_CAMERA_ZOOM = 1.08;
     cam.targetZoom = Math.max(MIN_CAMERA_ZOOM, Math.min(MAX_CAMERA_ZOOM, targetZoom));
     cam.zoom += (cam.targetZoom - cam.zoom) * 0.02 * (delta / 16.6);
@@ -6950,8 +6955,8 @@ export const EnergySwarmGame: React.FC = () => {
     // ES-20D: upright, it may look past the border so the thumbs never cover ENERGY.
     const reachX = cameraReach(WORLD_WIDTH, cam.viewportWidth / cam.zoom);
     const reachY = tallView
-      ? cameraReach(WORLD_HEIGHT, cam.viewportHeight / cam.zoom, TALL_TOP, viewportProfile.touchControlsRecommended ? TALL_THUMBS : TALL_AIR)
-      : cameraReach(WORLD_HEIGHT, cam.viewportHeight / cam.zoom);
+      ? cameraReach(WORLD_HEIGHT, cam.viewportHeight / cam.zoom, TALL_TOP + hudTop, viewportProfile.touchControlsRecommended ? TALL_THUMBS : TALL_AIR)
+      : cameraReach(WORLD_HEIGHT, cam.viewportHeight / cam.zoom, hudTop / cam.zoom);
 
     targetCamX = clampTo(targetCamX, reachX);
     targetCamY = clampTo(targetCamY, reachY);
@@ -10413,7 +10418,7 @@ export const EnergySwarmGame: React.FC = () => {
     const below = tallView && viewportProfile.touchControlsRecommended ? TALL_THUMBS / camera.zoom : 0;
     const bottom = camera.cameraY + camera.viewportHeight / camera.zoom - below;
     return {
-      left: camera.cameraX, top: tallView ? Math.max(0, camera.cameraY) : camera.cameraY,
+      left: camera.cameraX, top: Math.max(0, camera.cameraY + hudTop / camera.zoom),
       right: camera.cameraX + width - thumbs,
       bottom: tallView ? Math.min(WORLD_HEIGHT, bottom) : bottom,
     };
@@ -11806,9 +11811,9 @@ export const EnergySwarmGame: React.FC = () => {
     
     // Position minimap in the top right corner of the actual viewport
     const pad = 12;
-    const size = mode === "FULL" ? 130 : 90;
+    const size = radarSize(mode, viewportProfile.touchControlsRecommended);
     const rx = cam.viewportWidth - size - pad;
-    const ry = pad;
+    const ry = pad + hudTop;
 
     ctx.save();
     
@@ -12087,6 +12092,7 @@ export const EnergySwarmGame: React.FC = () => {
     const backingScaleX = canvas.width / panoramicViewport.width;
     const backingScaleY = canvas.height / panoramicViewport.height;
     ctx.setTransform(backingScaleX, 0, 0, backingScaleY, 0, 0);
+    setFigures(projectFigures(Math.min(panoramicViewport.width, panoramicViewport.height), viewportProfile.touchControlsRecommended));
 
     // UX15-C1: first opt-in playable ASTERIA environment. The authentic
     // live ENERGY GLB, 30-ORBI formation, enemies, loot, attacks and legacy
@@ -12622,10 +12628,12 @@ export const EnergySwarmGame: React.FC = () => {
         viewportProfile.touchControlsRecommended && !tallView ? (nightView.right - nightView.left) * 0.14 : 0,
         tallView && viewportProfile.touchControlsRecommended ? TALL_THUMBS / lawCamera.zoom : 0);
     }
-    const radar = radarReach(statsRef.current?.minimapMode || stats.minimapMode || "COMPACT") / lawCamera.zoom;
+    const radar = radarReach(statsRef.current?.minimapMode || stats.minimapMode || "COMPACT", viewportProfile.touchControlsRecommended) / lawCamera.zoom;
     // Upright, words stay above the thumbs.
-    const wordView = tallView && viewportProfile.touchControlsRecommended
-      ? { ...nightView, bottom: nightView.bottom - TALL_THUMBS * 1.35 / lawCamera.zoom } : nightView;
+    const wordView = {
+      ...nightView, top: nightView.top + hudTop / lawCamera.zoom,
+      bottom: nightView.bottom - (tallView && viewportProfile.touchControlsRecommended ? TALL_THUMBS * 1.35 / lawCamera.zoom : 0),
+    };
     if (firstNightRef.current && !isPhotoMode) {
       drawFirstNightWords(ctx, firstNightRef.current, wordView, language,
         viewportProfile.touchControlsRecommended, radar);
@@ -12692,7 +12700,8 @@ export const EnergySwarmGame: React.FC = () => {
 
     // 8. Draw active floating text feedback (such as CRITICAL or BLOCK)
     if (!isPhotoMode) drawCombatTexts(ctx, floatingTextsRef.current, cameraStateRef.current.cameraY +
-      (bossActiveRef.current ? 58 : 14) / cameraStateRef.current.zoom);
+      (hudTop + (bossActiveRef.current ? 58 : 14)) / cameraStateRef.current.zoom,
+      { left: nightView.left + 6, right: nightView.right - 6 });
 
     ctx.restore(); // Restore camera transformation matrix context
 
@@ -12853,13 +12862,13 @@ export const EnergySwarmGame: React.FC = () => {
       const warden = localizeCombatText("⚠ BLACKOUT WARDEN INBOUND", language);
       const advice = language === "es" ? "Su frente está blindado: ve por los lados" : "Its front is armored: go for the sides";
       ctx.font = `900 17px ${COMBAT_FONT}`;
-      ctx.strokeText(warden, middle, 56);
+      ctx.strokeText(warden, middle, 56 + hudTop);
       ctx.fillStyle = `rgba(251, 191, 36, ${pulse})`;
-      ctx.fillText(warden, middle, 56);
+      ctx.fillText(warden, middle, 56 + hudTop);
       ctx.font = `600 10px ${COMBAT_FONT}`;
-      ctx.strokeText(advice, middle, 71);
+      ctx.strokeText(advice, middle, 71 + hudTop);
       ctx.fillStyle = "rgba(255, 240, 200, 0.95)";
-      ctx.fillText(advice, middle, 71);
+      ctx.fillText(advice, middle, 71 + hudTop);
       ctx.restore();
     }
 
@@ -13009,22 +13018,22 @@ export const EnergySwarmGame: React.FC = () => {
 
     if (missionRef.current && waveActiveRef.current && !bossActiveRef.current && !isPhotoMode) {
       drawMissionWords(ctx, missionRef.current, {
-        left: 0, top: 0, right: cameraStateRef.current.viewportWidth,
+        left: 0, top: hudTop, right: cameraStateRef.current.viewportWidth,
         bottom: cameraStateRef.current.viewportHeight,
       }, language, smallScreen, missionOvertimeMsRef.current > 0,
       // On large screens the sector card already carries the order.
       viewportProfile.touchControlsRecommended || runtimeProgressionRef.current.mode === "INFINITE",
-      radarReach(statsRef.current?.minimapMode || stats.minimapMode || "COMPACT"), playerPosRef.current);
+      radarReach(statsRef.current?.minimapMode || stats.minimapMode || "COMPACT", viewportProfile.touchControlsRecommended), playerPosRef.current);
     }
 
     const loan = summitRef.current?.loan;
     if (loan && !isPhotoMode && !bossDefeatedSequenceActiveRef.current) {
-      drawLoanTag(ctx, loan, nameOfAttack(loan.id, language), 14, 12 + (smallScreen ? 20 : 17), smallScreen);
+      drawLoanTag(ctx, loan, nameOfAttack(loan.id, language), 14, hudTop + 12 + (smallScreen ? 20 : 17), smallScreen);
     }
     if (anomalyRef.current.id && waveActiveRef.current && !bossActiveRef.current && !isPhotoMode) {
       const touchy = smallScreen;
       const under = missionRef.current?.outcome === "ACTIVE" ? (62 + (missionOvertimeMsRef.current > 0 ? 18 : 0)) * (touchy ? 1.22 : 1) : 0;
-      drawAnomalyTag(ctx, anomalyRef.current, 14, 12 + under + (touchy ? 20 : 17), language, touchy);
+      drawAnomalyTag(ctx, anomalyRef.current, 14, hudTop + 12 + under + (touchy ? 20 : 17), language, touchy);
     }
 
     // 12. Draw a tactical minimap (radar overlay) in the top-right corner if mode is not OFF

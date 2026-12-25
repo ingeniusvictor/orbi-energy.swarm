@@ -1,3 +1,4 @@
+import { figureOf } from "./closeUp";
 import { clipBrokenPlates, drawBrokenEdges } from "./bossBreakage";
 import { drawGlow, getForgedArt } from "./forgedArt";
 import { EnemyType, type Enemy } from "./types";
@@ -221,7 +222,8 @@ export const drawForgedEnemy = (
   if (enemy.type === EnemyType.BOSS_DEVOURER) return false;
   const atlas = getForgedArt(bossIndex === undefined ? "foes" : "bosses");
   if (!atlas) return false;
-  const size = enemy.size;
+  // ES-24A: seen a little larger in the hand; the body that collides does not change.
+  const size = enemy.size * figureOf(enemy.isBoss ? "boss" : "foe");
   const half = size * HALF_FRAME;
   const cue = getForgedCoreCue(enemy);
   ctx.save();

@@ -7,8 +7,10 @@ export interface HudView { left: number; top: number; right: number; bottom: num
 /** Space the radar takes from the top right corner, in view units; 0 when off. */
 export type RadarReach = number;
 export const RADAR_PAD = 12;
-export const radarReach = (mode: string): RadarReach =>
-  mode === "OFF" ? 0 : (mode === "FULL" ? 130 : 90) + RADAR_PAD;
+export const radarSize = (mode: string, inHand = false): number =>
+  mode === "FULL" ? (inHand ? 108 : 130) : (inHand ? 74 : 90);
+export const radarReach = (mode: string, inHand = false): RadarReach =>
+  mode === "OFF" ? 0 : radarSize(mode, inHand) + RADAR_PAD;
 
 /**
  * Baseline for a centred text of `halfWidth` whose lines go from `rise` above
