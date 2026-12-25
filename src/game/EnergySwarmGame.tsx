@@ -12708,6 +12708,9 @@ export const EnergySwarmGame: React.FC = () => {
       bottom: tallView && viewportProfile.touchControlsRecommended
         ? nightView.top + noticeFloor(lawCamera.viewportHeight, hudTop, smallScreen) / lawCamera.zoom : nightView.bottom,
     };
+    // Lying down in the hand, a notice fits between the stick and the buttons.
+    const noticeInset = viewportProfile.touchControlsRecommended && !tallView ? (nightView.right - nightView.left) * 0.2 : 0;
+    const noticeView = { ...wordView, left: wordView.left + noticeInset, right: wordView.right - noticeInset };
     if (firstNightRef.current && !isPhotoMode) {
       drawFirstNightWords(ctx, firstNightRef.current, wordView, language,
         viewportProfile.touchControlsRecommended, radar);
@@ -12715,32 +12718,32 @@ export const EnergySwarmGame: React.FC = () => {
     if (isPhotoMode) {
       // Nothing is announced.
     } else if (anomalyRef.current.id && anomalyRef.current.ageMs < ANOMALY_NOTICE_MS) {
-      drawAnomalyNotice(ctx, anomalyRef.current, wordView, language, smallScreen);
+      drawAnomalyNotice(ctx, anomalyRef.current, noticeView, language, smallScreen);
     } else if (postNoticeMsRef.current > 0) {
-      drawPostNotice(ctx, wordView, language, smallScreen, viewportProfile.touchControlsRecommended,
+      drawPostNotice(ctx, noticeView, language, smallScreen, viewportProfile.touchControlsRecommended,
         POST_NOTICE_MS - postNoticeMsRef.current);
     } else if (foodNoticeRef.current) {
-      drawFoodNotice(ctx, foodNoticeRef.current, wordView, language, smallScreen);
+      drawFoodNotice(ctx, foodNoticeRef.current, noticeView, language, smallScreen);
     } else if (spaceNoticeMsRef.current > 0) {
-      drawSpaceNotice(ctx, wordView, language, smallScreen, SPACE_NOTICE_MS - spaceNoticeMsRef.current);
+      drawSpaceNotice(ctx, noticeView, language, smallScreen, SPACE_NOTICE_MS - spaceNoticeMsRef.current);
     } else if (duoNoticeMsRef.current > 0) {
-      drawDuoNotice(ctx, wordView, language, smallScreen, DUO_NOTICE_MS - duoNoticeMsRef.current);
+      drawDuoNotice(ctx, noticeView, language, smallScreen, DUO_NOTICE_MS - duoNoticeMsRef.current);
     } else if (cargoHoldRef.current.notice) {
-      drawCargoNotice(ctx, cargoHoldRef.current, wordView, language, smallScreen);
+      drawCargoNotice(ctx, cargoHoldRef.current, noticeView, language, smallScreen);
     } else if (plantNoticesRef.current[0]) {
-      drawPlantNotice(ctx, plantNoticesRef.current[0], wordView, language,
+      drawPlantNotice(ctx, plantNoticesRef.current[0], noticeView, language,
         smallScreen);
     } else if (signalHintMsRef.current >= 0 && signalHintMsRef.current < SIGNAL_NOTICE_MS) {
-      drawSignalNotice(ctx, wordView, language, smallScreen,
+      drawSignalNotice(ctx, noticeView, language, smallScreen,
         viewportProfile.touchControlsRecommended, signalHintMsRef.current);
     } else if (thirdNoticeRef.current) {
-      drawThirdNotice(ctx, thirdNoticeRef.current, wordView, language,
+      drawThirdNotice(ctx, thirdNoticeRef.current, noticeView, language,
         smallScreen);
     } else if (circuitNoticeRef.current) {
-      drawCircuitNotice(ctx, circuitNoticeRef.current.wire, wordView, language, smallScreen,
+      drawCircuitNotice(ctx, circuitNoticeRef.current.wire, noticeView, language, smallScreen,
         circuitNoticeRef.current.ageMs);
     } else if (anatomyNoticesRef.current[0]) {
-      drawAnatomyNotice(ctx, anatomyNoticesRef.current[0], wordView, language,
+      drawAnatomyNotice(ctx, anatomyNoticesRef.current[0], noticeView, language,
         smallScreen);
     }
     drawWorldLawOverlay(ctx, worldLawRef.current, timeElapsedRef.current);
