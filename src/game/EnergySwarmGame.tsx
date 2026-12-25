@@ -247,7 +247,7 @@ import {
   type RunCommitLedger,
 } from "./runPersistence";
 import { beginInfiniteAfterCampaignVictory } from "./campaignInfiniteHandoff";
-import { createInfiniteSession } from "./infiniteSession";
+import { advanceInfiniteSession, createInfiniteSession } from "./infiniteSession";
 import { NEUTRAL_INFINITE_RUN_CONTEXT } from "./infinitePlanBuilder";
 import { UpgradeDefinition, generateUpgradeChoices } from "./upgrades";
 import { projectCommandUpgradeEffects, projectShotUpgradeEffects } from "./runUpgradeEffects";
@@ -13821,6 +13821,16 @@ export const EnergySwarmGame: React.FC = () => {
       setActiveThreatIntel, triggerFormationChange, handleOverdriveActivation,
       startCampaignGame, startWorldRouteGame, startFerrumWorldRouteGame,
       startPyraWorldRouteGame, startInfiniteGame,
+      // Walks the session to a later sector, through the same steps a pilot would.
+      jumpInfinite: (sector: number) => {
+        const runtime = runtimeProgressionRef.current;
+        if (runtime.mode !== "INFINITE") return;
+        let { session } = runtime;
+        while (session.currentSector < sector) session = advanceInfiniteSession(session);
+        runtimeProgressionRef.current = createInfiniteRuntimeState(session);
+        currentWaveRef.current = sector;
+        enterInfiniteWorld(sector);
+      },
       createEnemyIndex: (items: Enemy[]) => buildSpatialIndex(items, {
         cellSize: ENEMY_SPATIAL_CELL_SIZE,
         getX: (enemy) => enemy.x,

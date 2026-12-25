@@ -10,6 +10,7 @@
  *   npm run sim -- --mode=mortal                 bot can die (difficulty)
  *   npm run sim -- --until=16                    continue into Infinite
  *   npm run sim -- --world=INFINITE --until=21   direct Infinite start
+ *   npm run sim -- --world=INFINITE --from=60 --until=61   starts at a later sector
  *   npm run sim -- --anatomy=CORE:HYDRO           seats an energy as soon as it is owned
  *   npm run sim -- --anomaly=HEAVY_LIGHT           that rule in every sector from the second one
  *   npm run sim -- --guards=1                      leaves ORBI on guard around the centre
@@ -442,6 +443,7 @@ try {
     }
     await page.evaluate(BOT, { world, formation, mortal, tactical, anatomy, plant, signals, anomaly, plans, guards, food, plays, truce, kin, duels });
     await page.waitForTimeout(120);
+    if (world === "INFINITE" && Number(args.from) > 11) await page.evaluate((sector) => window.__ORBI_SIM__.jumpInfinite(sector), Number(args.from));
     let outcome = "timeout", stall = null, stallSector = 0, stallFrom = 0;
     for (;;) {
       await page.evaluate((paint) => {

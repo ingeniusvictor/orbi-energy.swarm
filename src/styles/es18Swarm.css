@@ -149,7 +149,7 @@
   .orbi-loan .orbi-seal-veto { width: 104px; }
   .orbi-loan .orbi-seal-words { align-self: center; grid-row: 1 / span 2; }
 }
-.orbi-summit-result .orbi-summit-climb { justify-content: flex-start; gap: clamp(20px, 2.4vw, 40px); margin: 18px 0 10px; }
+.orbi-summit-result .orbi-summit-climb { justify-content: flex-start; gap: clamp(20px, 2.4vw, 40px); margin: calc(8px + 8vh) 0 10px; }
 @media (orientation: portrait) and (max-width: 620px) { .orbi-summit-result .orbi-summit-climb { gap: 11px; padding-top: 58px; margin: 0 0 34px; } }
 .orbi-summit-result[data-top="true"] li[data-state="beaten"] .orbi-foe-portrait { filter: none; }
 .orbi-summit-result[data-top="true"] li[data-state="beaten"] span { color: #ffd166; }
