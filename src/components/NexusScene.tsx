@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Play } from "lucide-react";
 import { playClickSound, playCrystalSound, playRecruitSound } from "../game/audio";
+import { createAdaptiveResolution, getAdaptiveCap, sampleFrame } from "../game/adaptiveResolution";
 import { loadBestiary } from "../game/bestiary";
 import { loadSummitRecord } from "../game/bossSummit";
 import { loadLogbook } from "../game/logbook";
@@ -30,6 +31,7 @@ interface Props {
 
 const FRAME_MS = 1000 / 30;
 const LIGHT_MS = 1_500;
+const RELIEF_FRAMES = 24;
 const readTime = (text: string): number => 1_500 + text.length * 48;
 
 /** Everything saved that can light a lamp. */
@@ -135,15 +137,19 @@ export const NexusScene: React.FC<Props> = ({ language, runs, bestSector, devour
     if (!canvas || !ctx) return;
     const started = performance.now(), warm = new Map(fresh.map(({ id }, index) => [id as string, started + 350 + Math.min(index, 8) * 170]));
     const actors = new Map<OrbiEnergyId, NexusActor & { at: boolean }>();
-    let frame = 0, last = 0;
+    // A phone that struggles gives up pixels, never the place.
+    const relief = createAdaptiveResolution();
+    let frame = 0, last = 0, before = 0;
     const paint = (now: number) => {
       frame = requestAnimationFrame(paint);
+      if (before > 0) sampleFrame(relief, now - before, RELIEF_FRAMES);
+      before = now;
       if (now - last < FRAME_MS - 2 || document.hidden) return;
       const delta = Math.min(100, now - last);
       last = now;
       const { layout: map, near: under, talk: words, queue: waiting } = live.current;
       if (!map) return;
-      const ratio = Math.min(2, window.devicePixelRatio || 1), width = canvas.clientWidth, height = canvas.clientHeight;
+      const ratio = Math.min(getAdaptiveCap(relief), window.devicePixelRatio || 1), width = canvas.clientWidth, height = canvas.clientHeight;
       if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
         canvas.width = Math.round(width * ratio);
         canvas.height = Math.round(height * ratio);

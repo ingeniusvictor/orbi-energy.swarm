@@ -26,13 +26,13 @@ export const getAdaptiveCap = (state: AdaptiveResolutionState): number =>
 
 /** Feeds one frame interval. Returns true when the cap changed. */
 export const sampleFrame = (
-  state: AdaptiveResolutionState, frameMs: number,
+  state: AdaptiveResolutionState, frameMs: number, samples: number = SAMPLE_FRAMES,
 ): boolean => {
   // Hidden tabs and loading hitches say nothing about drawing cost.
   if (state.locked || !(frameMs > 0) || frameMs > 250) return false;
   state.count += 1;
   state.totalMs += frameMs;
-  if (state.count < SAMPLE_FRAMES) return false;
+  if (state.count < samples) return false;
   const average = state.totalMs / state.count;
   state.count = 0;
   state.totalMs = 0;

@@ -62,7 +62,10 @@ async function run(width,height,mobile,dpr=1){
    await page.getByTestId("orbi-mobile-menu-main-play").waitFor({state:"visible"});
    // ES-25C: the seven modules are the seven places of the Nexus.
    ensure(await page.locator(".orbi-nexus .orbi-nexus-place").count()===7,id+": fewer than seven genuine places");
-   ensure(await page.locator(".orbi-nexus > canvas").evaluate(el=>{const data=el.getContext("2d").getImageData(0,0,el.width,el.height).data;let painted=0;for(let i=3;i<data.length;i+=400)if(data[i]>40)painted++;return painted/(data.length/400);})>.12,
+   // Its two pictures arrive over the network, so it is looked at until it is there.
+   ensure(await page.waitForFunction(()=>{const el=document.querySelector(".orbi-nexus > canvas");if(!el||!el.width)return false;
+     const data=el.getContext("2d").getImageData(0,0,el.width,el.height).data;let painted=0;
+     for(let i=3;i<data.length;i+=400)if(data[i]>40)painted++;return painted/(data.length/400)>.12;},null,{timeout:12000,polling:250}).then(()=>true,()=>false),
      id+": the Nexus was not painted");
    ensure(await page.getByRole("heading",{name:"The Nexus"}).isVisible(),id+": old English hub loaded");
    ensure(await page.getByTestId("orbi-nexus-fly").isVisible(),id+": no way to play from home");
