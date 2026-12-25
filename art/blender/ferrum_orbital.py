@@ -16,7 +16,8 @@ SCALE = float(sys.argv[3]) if len(sys.argv) > 3 else .75
 SAMPLES = int(sys.argv[4]) if len(sys.argv) > 4 else 36
 rng = random.Random(29)
 
-setup(SAMPLES, (int(2880 * SCALE), int(960 * SCALE)))
+if LAYER != "PARTS":  # ascent.py borrows the pieces and sets its own stage
+    setup(SAMPLES, (int(2880 * SCALE), int(960 * SCALE)))
 warm, amber, cyan = glow("w1", "#ffb454", 1.4), glow("w2", "#ff7a2e", 1.4), glow("w3", "#58d6ff", 1.4)
 steel, dark = metal("steel", "#7c8aa8", .4, .8, .12, 3), metal("dark", "#3a4460", .5, .8, .12, 3)
 brass, rust = metal("brass", "#d79a45", .32, .95, .08, 4), metal("rust", "#8b4a2b", .65, .45, .2, 5)
@@ -94,6 +95,18 @@ def city(n=9):
                 tube([(x, 0, sgn * (h + .1)), (x, 0, sgn * (h + .8))], .025, steel)
 
 
+ore = cracked("ore", [(.34, "#23283a"), (.52, "#454e68"), (.68, "#7f8aa6")], "#ff8a2a", .55, .05, 1.35)
+
+def captured():
+    rock(1.9, (0, 0, 0), ore, rng, (1.25, .9, .85), 5)
+    for i in range(4):
+        a = TAU * i / 4 + .5
+        p, q = Vector((math.cos(a) * 3.1, -.5, math.sin(a) * 2.6)), Vector((math.cos(a) * 1.7, -.8, math.sin(a) * 1.35))
+        tube([tuple(p), tuple(p.lerp(q, .5) + Vector((0, -.5, 0))), tuple(q)], .13, brass)
+        box((.7, .6, .7), tuple(p), (0, a, 0), dark, .08)
+        ball(.13, tuple(p + Vector((0, -.4, 0))), cyan, seg=16)
+
+
 if LAYER == "far":
     def planet():
         p = ball(9.4, (-13.5, 46, -3.2), ramped("iron", [(.32, "#2a1c26"), (.46, "#6e3a30"), (.56, "#b56a42"), (.66, "#e0a06a")], 1.1, (.10, .10, .34), 1.4, .25, detail=12), seg=160)
@@ -109,16 +122,6 @@ if LAYER == "far":
     tiled(lambda: [assembly(lambda: cogwheel(r, t), at, rot) for r, t, at, rot in (
         (1.9, 20, (10.2, 26, 3.4), (80, 18, 0)), (1.1, 16, (22.6, 30, 11.8), (66, -24, 0)))])
 elif LAYER == "mid":
-    ore = cracked("ore", [(.34, "#23283a"), (.52, "#454e68"), (.68, "#7f8aa6")], "#ff8a2a", .55, .05, 1.35)
-
-    def captured():
-        rock(1.9, (0, 0, 0), ore, rng, (1.25, .9, .85), 5)
-        for i in range(4):
-            a = TAU * i / 4 + .5
-            p, q = Vector((math.cos(a) * 3.1, -.5, math.sin(a) * 2.6)), Vector((math.cos(a) * 1.7, -.8, math.sin(a) * 1.35))
-            tube([tuple(p), tuple(p.lerp(q, .5) + Vector((0, -.5, 0))), tuple(q)], .13, brass)
-            box((.7, .6, .7), tuple(p), (0, a, 0), dark, .08)
-            ball(.13, tuple(p + Vector((0, -.4, 0))), cyan, seg=16)
     tiled(lambda: (assembly(lambda: cogwheel(3.1, 24), (-15.5, 2, 10.4), (72, -26, 0)),
                    assembly(furnace, (-3.2, 0, 4.6), (0, -9, 0)),
                    assembly(captured, (9.6, 1, 9.6), (0, 0, 0)),
@@ -126,7 +129,7 @@ elif LAYER == "mid":
                    assembly(lambda: cogwheel(1.5, 18), (3.6, 3, 12.6), (58, 30, 0)),
                    assembly(lambda: city(7), (-22.4, 1, 3.6), (0, 6, 0), .9)))
 elif LAYER == "near":
-    ore = cracked("ore", [(.34, "#1b2030"), (.52, "#353d55"), (.68, "#66718e")], "#ff7a22", .8, .045, 1.25)
+    ore = cracked("ore2", [(.34, "#1b2030"), (.52, "#353d55"), (.68, "#66718e")], "#ff7a22", .8, .045, 1.25)
     plain = ramped("plain", [(.34, "#1d2333"), (.52, "#39425b"), (.68, "#6c7793")], .9, bump=.7)
 
     def belt():
@@ -137,9 +140,10 @@ elif LAYER == "near":
         for i in range(60):
             rock(.05 + rng.random() * .10, (rng.uniform(-W / 2, W / 2), rng.uniform(-4, 2), rng.random() ** 1.5 * 4.4), plain, rng, sub=1)
     tiled(belt)
-if LAYER != "far":
+if LAYER not in ("far", "PARTS"):
     for x in (-W, 0, W):
         area((x - 9, -18, 17), (x, 0, 6), 9, 2600, "#a9c4ff")
         area((x + 10, 8, -3), (x + 10, 0, 6), 10, 2600, "#ff7a30")
         area((x - 12, 8, -3), (x - 12, 0, 6), 10, 2200, "#ff7a30")
-render(f"{OUT}/orbital_{LAYER}.png")
+if LAYER != "PARTS":
+    render(f"{OUT}/orbital_{LAYER}.png")

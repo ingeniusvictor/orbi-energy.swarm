@@ -1,5 +1,5 @@
 import { clearOfRadar } from "./hudClearance";
-import { WORLD_HEIGHT, WORLD_WIDTH } from "./constants";
+import { isTallWorld, WORLD_HEIGHT, WORLD_WIDTH } from "./constants";
 import { drawGlow } from "./forgedArt";
 
 /**
@@ -48,8 +48,8 @@ export const createFirstNight = (startSwarm: number): FirstNightState => ({
 /** Three lights around ENERGY, near enough to be seen in the dark. */
 export const placeFirstLights = (x: number, y: number): { x: number; y: number }[] =>
   [-0.35, Math.PI + 0.35, Math.PI / 2].map((angle, index) => ({
-    x: Math.max(60, Math.min(WORLD_WIDTH - 60, x + Math.cos(angle) * (index === 2 ? 200 : 340))),
-    y: Math.max(60, Math.min(WORLD_HEIGHT - 60, y + Math.sin(angle) * (index === 2 ? 185 : 190))),
+    x: Math.max(60, Math.min(WORLD_WIDTH - 60, x + Math.cos(angle) * (index === 2 ? 200 : isTallWorld() ? 150 : 340))),
+    y: Math.max(60, Math.min(WORLD_HEIGHT - 60, y + Math.sin(angle) * (index === 2 ? 185 : isTallWorld() ? 420 : 190))),
   }));
 
 /** Returns the beat that just began, if any. */

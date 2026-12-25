@@ -192,11 +192,12 @@ const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant =
           if (d > 210) { ax -= (dx / d) * 2.2; ay -= (dy / d) * 2.2; }
           push(enemy.x, enemy.y, 170, 3);
           // Bosses enter from above; only leaving AFTER arriving is a defect.
-          const inside = enemy.x >= 0 && enemy.x <= 1600 && enemy.y >= 0 && enemy.y <= 960;
+          const { width, height } = game.arena();
+          const inside = enemy.x >= 0 && enemy.x <= width && enemy.y >= 0 && enemy.y <= height;
           const settled = enemy.y >= 60 && enemy.y <= 900 && inside;
           if (settled) log.bossArrived = enemy.id;
           else if (!inside && log.bossArrived === enemy.id && !(game.huntRef?.current?.fleeMs >= 0)) {
-            const by = Math.max(-enemy.x, enemy.x - 1600, -enemy.y, enemy.y - 960);
+            const by = Math.max(-enemy.x, enemy.x - width, -enemy.y, enemy.y - height);
             log.bossOut ||= { type: enemy.type, by: 0, frames: 0, x: 0, y: 0 };
             log.bossOut.frames += 1;
             if (by > log.bossOut.by) Object.assign(log.bossOut, {

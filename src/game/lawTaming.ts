@@ -11,7 +11,7 @@
  * When it ends the law resumes exactly where it was. Pure simulation: no DOM,
  * no Math.random, no damage of its own; it only reports ground strikes.
  */
-import { WORLD_HEIGHT, WORLD_WIDTH } from "./constants";
+import { standing, WORLD_HEIGHT, WORLD_WIDTH } from "./constants";
 import type { OrbiEnergyId } from "./types";
 import type {
   GroundStrike, IndustrialPress, LawDrift, WorldLawId, WorldLawInput, WorldLawSignal, WorldLawState,
@@ -64,7 +64,7 @@ const CALDERAS = [[420, 300], [1180, 300], [420, 690], [1180, 690]] as const;
 
 export const createLawTaming = (law: WorldLawId, sector: number): LawTaming => {
   // The first PYRA sector only teaches heat.
-  const place = CALDERAS[(sector * 3 + 1) % CALDERAS.length];
+  const [x, y] = CALDERAS[(sector * 3 + 1) % CALDERAS.length], place = standing(x, y);
   return {
     charge: [], active: null, restMs: 0, times: 0,
     caldera: law === "HEAT" && sector >= 2 ? { x: place[0], y: place[1] } : null,

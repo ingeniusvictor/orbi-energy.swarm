@@ -1,5 +1,6 @@
 import { paintAsteriaGrade } from "./asteriaPremiumRenderer";
 import { drawGlow, getForgedArt, isForgedArtArriving, prewarmForgedArt, type ForgedArtId } from "./forgedArt";
+import { prewarmAscent } from "./ascentSky";
 import { BiomeType } from "./types";
 
 /**
@@ -257,8 +258,14 @@ export const drawForgedPyra = (
 export const forgedSkyId = (biome: BiomeType): ForgedArtId => `space_${biome}`;
 
 /** Asks for a world's layers before its first frame needs them. */
-export const prewarmWorldArt = (route: boolean, world: string): void => {
+export const prewarmWorldArt = (route: boolean, world: string, upright = false): void => {
   prewarmForgedArt(["laws", "missions", "relics"]);
+  if (upright) {
+    // ES-24B: a phone held upright asks for its own sky, and only for that one.
+    if (route) prewarmAscent(world.startsWith("FERRUM") ? "FERRUM" : world.startsWith("PYRA") ? "PYRA" : "ASTERIA");
+    else Object.values(BiomeType).forEach(prewarmAscent);
+    return;
+  }
   if (!route) prewarmForgedArt(Object.values(BiomeType).map(forgedSkyId));
   else if (world.startsWith("FERRUM")) prewarmForgedArt(FERRUM_ART);
   else if (world.startsWith("PYRA")) prewarmForgedArt(PYRA_ART);

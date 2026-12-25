@@ -1,4 +1,4 @@
-import { WORLD_HEIGHT, WORLD_WIDTH } from "./constants";
+import { isTallWorld, standing, WORLD_HEIGHT, WORLD_WIDTH } from "./constants";
 import { CARGO, cargoOf, THROW_DISTANCE, type CargoKind } from "./liveCargo";
 
 /**
@@ -160,13 +160,22 @@ const node = (x: number, y: number): MissionNode => ({
 });
 
 /** Deterministic spread: the same sector always lays out the same mission. */
-const scatter = (count: number, seed: number, radiusX: number, radiusY: number): MissionNode[] =>
-  Array.from({ length: count }, (_, index) => {
+const scatter = (count: number, seed: number, along: number, across: number): MissionNode[] => {
+  const [radiusX, radiusY] = standing(along, across);
+  return Array.from({ length: count }, (_, index) => {
     const angle = seed * 1.37 + (index / count) * Math.PI * 2;
     const wobble = 0.86 + 0.14 * Math.sin(seed * 5.1 + index * 2.3);
     return node(WORLD_WIDTH / 2 + Math.cos(angle) * radiusX * wobble,
       WORLD_HEIGHT / 2 + Math.sin(angle) * radiusY * wobble);
   });
+};
+
+/** ES-24B: standing up, whoever is accompanied climbs: always ahead, swaying from side to side. */
+const climb = (side: number): MissionPoint[] => [
+  { x: clampX(WORLD_WIDTH / 2 + side * 130), y: clampY(WORLD_HEIGHT * 0.56) },
+  { x: clampX(WORLD_WIDTH / 2 - side * 170), y: clampY(WORLD_HEIGHT * 0.4) },
+  { x: clampX(WORLD_WIDTH / 2 + side * 90), y: clampY(WORLD_HEIGHT * 0.24) },
+];
 
 export const createMission = (
   kind: MissionKind, sector: number, key: string, player: MissionPoint,
@@ -195,8 +204,10 @@ export const createMission = (
       { x: clampX(WORLD_WIDTH / 2 + side * 430), y: clampY(WORLD_HEIGHT / 2 + rise * 60) },
       { x: clampX(WORLD_WIDTH / 2 + side * 520), y: clampY(WORLD_HEIGHT / 2 - rise * 250) },
     ];
+    if (isTallWorld()) state.path = [start, ...climb(side)];
     if (kind === "LIGHT") {
-      state.path.push({ x: clampX(WORLD_WIDTH / 2 - side * 120), y: clampY(WORLD_HEIGHT / 2 - rise * 200) });
+      if (isTallWorld()) state.path.push({ x: clampX(WORLD_WIDTH / 2 - side * 210), y: clampY(WORLD_HEIGHT * 0.44) });
+      else state.path.push({ x: clampX(WORLD_WIDTH / 2 - side * 120), y: clampY(WORLD_HEIGHT / 2 - rise * 200) });
       state.path.push(start);
     }
     state.anchor = { ...start };

@@ -29,6 +29,19 @@ const FILES = {
   space_ACID_SWAMP: "assets/forged/space-acid-swamp.webp",
   space_MAGMA_CHAMBER: "assets/forged/space-magma-chamber.webp",
   space_QUANTUM_NEXUS: "assets/forged/space-quantum-nexus.webp",
+  // ES-24B: only a screen held upright ever asks for these.
+  ascent_SOLAR_PLAINS: "assets/forged/ascent-solar-plains.webp",
+  ascent_DEEP_WATER: "assets/forged/ascent-deep-water.webp",
+  ascent_CYBER_VOID: "assets/forged/ascent-cyber-void.webp",
+  ascent_ACID_SWAMP: "assets/forged/ascent-acid-swamp.webp",
+  ascent_MAGMA_CHAMBER: "assets/forged/ascent-magma-chamber.webp",
+  ascent_QUANTUM_NEXUS: "assets/forged/ascent-quantum-nexus.webp",
+  ascent_ASTERIA: "assets/forged/ascent-asteria.webp",
+  ascent_FERRUM: "assets/forged/ascent-ferrum.webp",
+  ascent_PYRA: "assets/forged/ascent-pyra.webp",
+  ascentIslands: "assets/forged/ascent-islands.webp",
+  ascentFoundry: "assets/forged/ascent-foundry.webp",
+  ascentRocks: "assets/forged/ascent-rocks.webp",
 } as const;
 
 export type ForgedArtId = keyof typeof FILES;
@@ -96,7 +109,7 @@ export const getTintedCell = (
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = "destination-in";
   ctx.drawImage(art, sx, sy, sw, sh, 0, 0, sw, sh);
-  if (tints.size > 24) tints.clear();
+  if (tints.size > 36) tints.clear();
   tints.set(key, canvas);
   return canvas;
 };

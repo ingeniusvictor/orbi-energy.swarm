@@ -32,7 +32,7 @@ const layer = (width: number, height: number): Layer | null => {
   return ctx && { canvas, ctx };
 };
 const openStudio = (scale: number): Studio | null => {
-  if (studio?.scale === scale) return studio;
+  if (studio?.scale === scale && studio.mask.canvas.width === SPACE_COLS) return studio;
   if (typeof document === "undefined") return null;
   const width = WORLD_WIDTH * scale, height = WORLD_HEIGHT * scale;
   const mask = layer(SPACE_COLS, SPACE_ROWS), soft = layer(width, height), sheet = layer(width, height);

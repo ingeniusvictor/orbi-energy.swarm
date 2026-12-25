@@ -17,8 +17,9 @@ type Bilingual = Readonly<Record<"es" | "en", string>>;
 const say = (es: string, en: string): Bilingual => ({ es, en });
 
 export const SPACE_CELL = 40;
-export const SPACE_COLS = WORLD_WIDTH / SPACE_CELL;
-export const SPACE_ROWS = WORLD_HEIGHT / SPACE_CELL;
+/** 40 × 24, or 24 × 40 with the arena standing up: always the same 960 cells. */
+export let SPACE_COLS = WORLD_WIDTH / SPACE_CELL;
+export let SPACE_ROWS = WORLD_HEIGHT / SPACE_CELL;
 export const SPACE_CELLS = SPACE_COLS * SPACE_ROWS;
 export const SPACE_TICK_MS = 100;
 
@@ -92,10 +93,14 @@ export interface LivingSpace {
   /** Grows with every tick, so the drawing knows when to paint again. */
   version: number;
 }
-export const createLivingSpace = (): LivingSpace => ({
+export const createLivingSpace = (): LivingSpace => {
+  SPACE_COLS = WORLD_WIDTH / SPACE_CELL;
+  SPACE_ROWS = WORLD_HEIGHT / SPACE_CELL;
+  return {
   kind: new Uint8Array(SPACE_CELLS), soak: new Float32Array(SPACE_CELLS), leftMs: new Float32Array(SPACE_CELLS),
   count: [SPACE_CELLS, 0, 0, 0, 0], clockMs: 0, tick: 0, rest: {}, pending: [], recent: [], version: 0,
-});
+};
+};
 
 export const cellAt = (x: number, y: number): number => {
   const col = Math.floor(x / SPACE_CELL), row = Math.floor(y / SPACE_CELL);

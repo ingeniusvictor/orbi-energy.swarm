@@ -30,7 +30,7 @@ const TILE = 480;
 /** Accelerator rings the current runs through, at fixed places of the map. */
 const GATES = [160, 580, 1_020, 1_440] as const;
 const STREAKS = 15;
-const STREAK_LOOP = WORLD_WIDTH + 300;
+const streakLoop = () => WORLD_WIDTH + 300;
 const wrap = (value: number, size: number) => ((value % size) + size) % size;
 
 /** The clock of a current only counts forward: this remembers which way each stretch went. */
@@ -102,7 +102,7 @@ const drawCurrent = (
     ctx.globalAlpha = turning ? 0.35 : 0.9;
     for (let index = 0; index < (lite ? 8 : STREAKS); index += 1) {
       const length = 74 + (index * 37) % 62;
-      const x = wrap(index * 431 + offset * (2.1 + (index % 4) * 0.45), STREAK_LOOP) - 150;
+      const x = wrap(index * 431 + offset * (2.1 + (index % 4) * 0.45), streakLoop()) - 150;
       if (x + length < left || x - length > right) continue;
       const y = belt.y + (((index * 53) % 100) / 100 - 0.5) * belt.half * 1.6;
       ctx.save();

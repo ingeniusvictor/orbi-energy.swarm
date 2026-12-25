@@ -10,7 +10,7 @@
  * Pure simulation: no DOM, no Math.random, no damage of its own. It reports
  * where ground hits land and the engine resolves them in its usual pipeline.
  */
-import { WORLD_HEIGHT, WORLD_WIDTH } from "./constants";
+import { standing, WORLD_HEIGHT, WORLD_WIDTH } from "./constants";
 import {
   ASTERIA_WORLD_CHOICE, FERRUM_WORLD_ID, PYRA_WORLD_ID, type PlayableWorld,
 } from "./ferrumWorld";
@@ -125,7 +125,7 @@ export const createWorldLaw = (law: WorldLawId, sector: number): WorldLawState =
       .sort((a, b) => a.order - b.order);
     const count = sector <= 1 ? 1 : sector <= 4 ? 2 : 3;
     for (let index = 0; index < count; index += 1) {
-      const [x, y] = anchors[index].anchor;
+      const [x, y] = standing(anchors[index].anchor[0], anchors[index].anchor[1]);
       state.wells.push({
         x: x + (next(state) - 0.5) * 90, y: y + (next(state) - 0.5) * 60,
         radius: WELL_RADIUS, spin: index % 2 === 0 ? 1 : -1,

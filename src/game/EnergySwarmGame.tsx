@@ -9,6 +9,8 @@ import {
 } from "./types";
 import { projectWorldEnemyDeathAccent } from "./worldEnemyMotion";
 
+import { createAscent, driftLoot, driftWorldLaw, flightLine, fromAhead, sectorClimb, stepAscent, type AscentGoal } from "./ascent";
+import { drawAscentSky, drawClimbGauge, type AscentPlace } from "./ascentSky";
 import { radarReach, radarSize } from "./hudClearance";
 import { HAND_MIN_ZOOM, HUD_STRIP, projectFigures, readSafeTop, setFigures } from "./closeUp";
 import { projectBackdropFrame, projectPanoramicCanvasViewport } from "./panoramicCanvasViewport";
@@ -73,7 +75,7 @@ import {
 import { projectImmersiveBattlefieldMode } from "./immersiveBattlefieldPolicy";
 import { nonNegativeAnimationFrameDelta } from "./animationFrameDelta";
 import { 
-  CANVAS_HEIGHT, WORLD_WIDTH, WORLD_HEIGHT, MAX_ENEMIES, 
+  CANVAS_HEIGHT, WORLD_WIDTH, WORLD_HEIGHT, isTallWorld, shapeWorld, MAX_ENEMIES, 
   MAX_PROJECTILES, MAX_RESOURCES, PLAYER_BASE_SPEED, 
   PLAYER_HIT_COOLDOWN, SHIELD_MAX, WORLD_BOUNDS, UPGRADE_REWARD_WAVES
 } from "./constants";
@@ -2250,8 +2252,11 @@ export const EnergySwarmGame: React.FC = () => {
     if(worldRouteThemeRef.current===PYRA_WORLD_ID)
       asteriaLiveCursorRef.current = createRouteCursor("pyra-world-03");
     // Initial cleanups
-    playerPosRef.current = { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2 };
-    pointerRef.current = { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2 };
+    // ES-24B: held upright, the arena stands up. The laboratory never does: its pieces have a place.
+    shapeWorld(tallView && !labRef.current);
+    ascentRef.current = createAscent();
+    playerPosRef.current = { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT * (isTallWorld() ? 0.62 : 0.5) };
+    pointerRef.current = { ...playerPosRef.current };
     touchDirectionsRef.current = createTouchDirectionState();
     shieldRef.current = SHIELD_MAX + (upgradesLevel.hydrogen_deflector || 0) * 15;
     scoreRef.current = 0;
@@ -2526,7 +2531,7 @@ export const EnergySwarmGame: React.FC = () => {
     summitRef.current = summit ? createSummit(Math.floor(Math.random() * 4_294_967_296)) : null;
     if (summitRef.current) worldRouteThemeRef.current = summitRef.current.duels[0].world ?? worldRouteThemeRef.current;
     if(isAsteria(worldRouteRunActiveRef.current,worldRouteThemeRef.current)) preloadAsteriaPremiumWorld();
-    prewarmWorldArt(worldRouteRunActiveRef.current,worldRouteThemeRef.current);
+    prewarmWorldArt(worldRouteRunActiveRef.current,worldRouteThemeRef.current,tallView);
     setWorldRouteSelected(worldRouteRunActiveRef.current);
     scoreAttackActivationRef.current = activation;
     setPresentationMode(mode);
@@ -2794,6 +2799,10 @@ export const EnergySwarmGame: React.FC = () => {
   /** ES-23B: what the enemies of this world are eating, and how the next wave arrives. */
   const foodRef = useRef(createFoodChain());
   const foodNoticeRef = useRef<FoodNotice | null>(null);
+  /** ES-24B: how far the battle has climbed, held upright. */
+  const ascentRef = useRef(createAscent());
+  /** The whole clock of the sector being fought, to know how much of it is left. */
+  const waveDurationRef = useRef(0);
   /** ES-23C: the meeting with the boss of the expedition, while it lasts. */
   const huntRef = useRef<Meeting | null>(null);
   const foodTallyRef = useRef({ open: 0, cut: 0, fed: 0, thin: 0 });
@@ -3317,7 +3326,7 @@ export const EnergySwarmGame: React.FC = () => {
     const world = getInfiniteWorld(sector);
     // Two sectors per world: the next one loads while this one is played.
     for (const next of [world, getInfiniteWorld(sector + 2)]) {
-      prewarmWorldArt(next !== "RIFT", next);
+      prewarmWorldArt(next !== "RIFT", next, tallView);
     }
     arriveInWorld(world, `infinite-${sector}-${world.toLowerCase()}`);
   };
@@ -3357,6 +3366,46 @@ export const EnergySwarmGame: React.FC = () => {
     const safe = unloadStop(trip, mission?.key === `C${sector}` && mission.outcome === "DONE");
     bankCargo(safe);
     refreshExpedition((version) => version + 1);
+  };
+
+  // --- THE WAY UP (ES-24B) ---
+  /** Turning the phone never breaks a fight: the arena takes the new shape when the next sector begins. */
+  const turnWorld = () => {
+    const width = WORLD_WIDTH, height = WORLD_HEIGHT;
+    if (!shapeWorld(tallView && !labRef.current)) return;
+    const move = (thing: { x: number; y: number }) => {
+      thing.x = Math.max(24, Math.min(WORLD_WIDTH - 24, thing.x / width * WORLD_WIDTH));
+      thing.y = Math.max(24, Math.min(WORLD_HEIGHT - 24, thing.y / height * WORLD_HEIGHT));
+    };
+    const { x, y } = playerPosRef.current;
+    move(playerPosRef.current);
+    const dx = playerPosRef.current.x - x, dy = playerPosRef.current.y - y;
+    // The swarm keeps its place around ENERGY; the rest keeps its place in the arena.
+    for (const member of swarmRef.current) {
+      member.x += dx; member.y += dy;
+      member.targetX += dx; member.targetY += dy;
+    }
+    pointerRef.current = { ...playerPosRef.current };
+    clickToMoveTargetRef.current = null;
+    for (const thing of [...enemiesRef.current, ...resourcesRef.current]) move(thing);
+    projectilesRef.current = [];
+    trailPointsRef.current = [];
+    spaceRef.current = createLivingSpace();
+    worldLawRef.current = createWorldLaw("NONE", 1);
+    const camera = cameraStateRef.current;
+    camera.cameraX += dx;
+    camera.cameraY += dy;
+  };
+  const ascentPlace = (): AscentPlace => !worldRouteRunActiveRef.current ? activeBiome
+    : isFerrum(true, worldRouteThemeRef.current) ? "FERRUM" : isPyra(true, worldRouteThemeRef.current) ? "PYRA" : "ASTERIA";
+  const updateAscent = (delta: number) => {
+    if (!isTallWorld()) return;
+    const goal: AscentGoal = bossActiveRef.current ? (bossIntroTimeRef.current !== null ? "ENTRANCE" : "DUEL")
+      : bossDefeatedSequenceActiveRef.current ? "DUEL" : waveActiveRef.current ? "CRUISE" : "TRAVEL";
+    const down = stepAscent(ascentRef.current, goal, delta);
+    if (bossActiveRef.current) return;
+    driftWorldLaw(worldLawRef.current, down);
+    for (const resource of resourcesRef.current) resource.y = driftLoot(resource.y, playerPosRef.current.y, down);
   };
 
   // --- THE HUNT (ES-23C) ---
@@ -3436,7 +3485,7 @@ export const EnergySwarmGame: React.FC = () => {
     if (!trip || !node) return;
     const { x, y } = playerPosRef.current;
     const offer = PORTAL_OFFERS[node.route];
-    prewarmWorldArt(true, node.world);
+    prewarmWorldArt(true, node.world, tallView);
     arriveInWorld(node.world, `expedition-${trip.seed}-${node.stop}`);
     if (falling) {
       postDialogue("COMPANION", COMPANION.worldEaten(
@@ -3549,7 +3598,7 @@ export const EnergySwarmGame: React.FC = () => {
     setUpgradeSelectionOpen(false);
     playOrbiConvergenceSound("FIRE");
     touch("GAIN");
-    prewarmWorldArt(world !== null, world ?? worldRouteThemeRef.current);
+    prewarmWorldArt(world !== null, world ?? worldRouteThemeRef.current, tallView);
     arriveInWorld(world ?? "RIFT", `summit-${summit.seed}-${summit.duel}`);
     restoreShield(SUMMIT_REPAIR);
     waveBudgetSpawnedRef.current = 0;
@@ -3842,6 +3891,7 @@ export const EnergySwarmGame: React.FC = () => {
     runtimeProgressionRef.current = createCampaignRuntimeState(LAB_SECTOR);
     setCurrentWave(LAB_SECTOR);
     firstNightRef.current = null;
+    shapeWorld(false);
     playerPosRef.current = { ...LAB_CENTRE };
     pointerRef.current = { ...LAB_CENTRE };
     clickToMoveTargetRef.current = null;
@@ -4226,6 +4276,7 @@ export const EnergySwarmGame: React.FC = () => {
       if (waveBreakTimerRef.current <= 0) {
         // Start the wave!
         portalsRef.current = closedPortals();
+        turnWorld();
         waveActiveRef.current = true;
         const descriptor = getCurrentRuntimeDescriptor();
         const cfg =
@@ -4236,6 +4287,7 @@ export const EnergySwarmGame: React.FC = () => {
           descriptor.completionPolicy.type === "TIMEBOX"
             ? descriptor.completionPolicy.durationMs
             : (cfg?.duration ?? 0);
+        waveDurationRef.current = waveTimeRemainingRef.current;
         waveBudgetSpawnedRef.current = 0;
         enemyFormationDirectorRef.current =
           createLiveEnemyFormationDirectorState();
@@ -4609,6 +4661,13 @@ export const EnergySwarmGame: React.FC = () => {
     } else if (originalFoeSpawn) {
       ex = originalFoeSpawn.x;
       ey = originalFoeSpawn.y;
+    }
+
+    // ES-24B: on the way up, whoever attacks comes from ahead.
+    if (isTallWorld()) {
+      const ahead = fromAhead({ x: ex, y: ey }, playerPosRef.current,
+        { top: cam.cameraY, bottom: cam.cameraY + cam.viewportHeight / cam.zoom }, Math.random());
+      if (Math.hypot(ahead.x - playerPosRef.current.x, ahead.y - playerPosRef.current.y) >= spawnSafetyRadius) { ex = ahead.x; ey = ahead.y; }
     }
 
     // Class Attributes
@@ -5334,8 +5393,11 @@ export const EnergySwarmGame: React.FC = () => {
       setBossIntroTime(Math.max(0, bossIntroTimeRef.current));
 
       // Slow vertical hover entry
-      boss.y = -80 + (1 - Math.max(0, bossIntroTimeRef.current) / chassisProfile.introDurationMs) * 230;
-      boss.x = WORLD_WIDTH / 2;
+      const entered = 1 - Math.max(0, bossIntroTimeRef.current) / chassisProfile.introDurationMs;
+      // ES-24B: standing up, it comes down to meet the pilot instead of waiting far above.
+      const rest = isTallWorld() ? Math.max(150, playerPosRef.current.y - 300) : 150;
+      boss.y = rest - (1 - entered) * 230 - (isTallWorld() ? (1 - entered) * 240 : 0);
+      boss.x = isTallWorld() ? Math.max(200, Math.min(WORLD_WIDTH - 200, playerPosRef.current.x)) : WORLD_WIDTH / 2;
 
       // Center camera gradually between Foton and Boss
       const cam = cameraStateRef.current;
@@ -6890,12 +6952,15 @@ export const EnergySwarmGame: React.FC = () => {
     const screenPx = (playerPosRef.current.x - cam.cameraX) * cam.zoom;
     const screenPy = (playerPosRef.current.y - cam.cameraY) * cam.zoom;
 
+    // ES-24B: standing up, ENERGY flies low and the way ahead stays open.
+    const tallTop = TALL_TOP + hudTop, tallThumbs = viewportProfile.touchControlsRecommended ? TALL_THUMBS : TALL_AIR;
+    const climbs = tallView && isTallWorld();
     const dxScreen = screenPx - cam.viewportWidth / 2;
-    const dyScreen = screenPy - cam.viewportHeight / 2;
+    const dyScreen = screenPy - (climbs ? flightLine(cam.viewportHeight, tallTop, tallThumbs) : cam.viewportHeight / 2);
 
     // Dead zone: 15% of screen size
-    const deadZoneW = cam.viewportWidth * 0.15;
-    const deadZoneH = cam.viewportHeight * 0.15;
+    const deadZoneW = cam.viewportWidth * (climbs ? 0.1 : 0.15);
+    const deadZoneH = cam.viewportHeight * (climbs ? 0.045 : 0.15);
 
     let targetCamX = cam.cameraX;
     let targetCamY = cam.cameraY;
@@ -6955,7 +7020,7 @@ export const EnergySwarmGame: React.FC = () => {
     // ES-20D: upright, it may look past the border so the thumbs never cover ENERGY.
     const reachX = cameraReach(WORLD_WIDTH, cam.viewportWidth / cam.zoom);
     const reachY = tallView
-      ? cameraReach(WORLD_HEIGHT, cam.viewportHeight / cam.zoom, TALL_TOP + hudTop, viewportProfile.touchControlsRecommended ? TALL_THUMBS : TALL_AIR)
+      ? cameraReach(WORLD_HEIGHT, cam.viewportHeight / cam.zoom, tallTop, tallThumbs)
       : cameraReach(WORLD_HEIGHT, cam.viewportHeight / cam.zoom, hudTop / cam.zoom);
 
     targetCamX = clampTo(targetCamX, reachX);
@@ -7121,6 +7186,7 @@ export const EnergySwarmGame: React.FC = () => {
     updateSpace(delta);
     updateFood(delta, walkedX, walkedY, dashStep?.activeDuringFrame === true);
     updateHunt(delta);
+    updateAscent(delta);
     updateLoan(delta);
     updateAnomaly(delta, Math.hypot(walkedX, walkedY));
     const gain = dashStep?.activeDuringFrame ? 0 : breathPilotGain(breathRef.current);
@@ -12108,6 +12174,13 @@ export const EnergySwarmGame: React.FC = () => {
         Math.max(1, WORLD_HEIGHT - backdropCamera.viewportHeight / backdropCamera.zoom),
       time: timeElapsedRef.current,
     };
+    // ES-24B: held upright there is one sky that never ends, whatever the world.
+    const climbedSky = tallView && isTallWorld() && drawAscentSky(ctx, ascentPlace(), {
+      width: panoramicViewport.width, height: panoramicViewport.height, panX: Math.max(0, Math.min(1, backdropView.panX)),
+      climbed: ascentRef.current.climbed, pace: ascentRef.current.pace, time: timeElapsedRef.current,
+      danger: bossActiveRef.current, lite: stats.qualityPreset === "LOW", planets: true,
+      thumbs: viewportProfile.touchControlsRecommended ? TALL_THUMBS : 0,
+    });
     if (asteriaCombatVisualActive) {
       const backdropFrame = projectBackdropFrame(panoramicViewport.width, panoramicViewport.height);
       ctx.save();
@@ -12116,7 +12189,7 @@ export const EnergySwarmGame: React.FC = () => {
       const ferrumActive=isFerrum(worldRouteRunActiveRef.current,worldRouteThemeRef.current);
       const pyraActive=isPyra(worldRouteRunActiveRef.current,worldRouteThemeRef.current);
       if(pyraActive){
-        drawPyraWorld(ctx,projectRouteDistance(asteriaLiveCursorRef.current),
+        if(!climbedSky)drawPyraWorld(ctx,projectRouteDistance(asteriaLiveCursorRef.current),
           backdropFrame.width,asteriaLiveCursorRef.current.segmentOrdinal,backdropView);
         canvas.dataset.ux15Visual="pyra-magma-canvas";
         const pyraScene=pyraSceneAt(asteriaLiveCursorRef.current.segmentOrdinal);
@@ -12124,15 +12197,15 @@ export const EnergySwarmGame: React.FC = () => {
         canvas.dataset.pyraLandmark=PYRA_LANDMARK_IDENTITIES[pyraScene];
         canvas.dataset.ux15World=PYRA_WORLD_ID;
       }else if(ferrumActive){
-        drawFerrumWorld(ctx,projectRouteDistance(asteriaLiveCursorRef.current),
+        if(!climbedSky)drawFerrumWorld(ctx,projectRouteDistance(asteriaLiveCursorRef.current),
           backdropFrame.width,asteriaLiveCursorRef.current.segmentOrdinal,backdropView);
         canvas.dataset.ux15Visual="ferrum-industrial-canvas";
         canvas.dataset.ux15Scene=ferrumSceneAt(asteriaLiveCursorRef.current.segmentOrdinal);
         canvas.dataset.ux15World=FERRUM_WORLD_ID;
       }else{
-        const asteriaPremiumReady = drawAsteriaPremiumWorld(
+        const asteriaPremiumReady = climbedSky || drawAsteriaPremiumWorld(
           ctx, asteriaLiveCursorRef.current, backdropFrame.width, false);
-        if (asteriaPremiumReady) {
+        if (asteriaPremiumReady && !climbedSky) {
           drawAsteriaAtmosphere(ctx, backdropFrame.width, backdropView);
         }
         if (!asteriaPremiumReady) {
@@ -12294,9 +12367,9 @@ export const EnergySwarmGame: React.FC = () => {
       delete canvas.dataset.ferrumOxideModulatorCount;
       // Stable existing background for all default and other-mode sessions.
       const quality = getQualityConfig(stats.qualityPreset);
-      if (!quality.drawNebula || !drawForgedSpace(ctx, activeBiome,
+      if (!climbedSky && (!quality.drawNebula || !drawForgedSpace(ctx, activeBiome,
         cameraStateRef.current.viewportWidth, cameraStateRef.current.viewportHeight,
-        backdropView, quality.drawPlanets, bossActiveRef.current)) backgroundRenderer.render(
+        backdropView, quality.drawPlanets, bossActiveRef.current))) backgroundRenderer.render(
         ctx,
         timeElapsedRef.current,
         activeBiome,
@@ -13036,6 +13109,16 @@ export const EnergySwarmGame: React.FC = () => {
       drawAnomalyTag(ctx, anomalyRef.current, 14, hudTop + 12 + under + (touchy ? 20 : 17), language, touchy);
     }
 
+    if (tallView && isTallWorld() && waveActiveRef.current && !bossActiveRef.current && !isPhotoMode && !summitRef.current && !labRef.current) {
+      const under = hudTop + TALL_TOP + 34, floor = cameraStateRef.current.viewportHeight -
+        (viewportProfile.touchControlsRecommended ? TALL_THUMBS : TALL_AIR) - 26;
+      drawClimbGauge(ctx, {
+        top: under, bottom: Math.min(floor, under + 300), share: sectorClimb(waveTimeRemainingRef.current, waveDurationRef.current),
+        sector: currentWaveRef.current, bossNext: currentWaveRef.current + 1 === BOSS_WAVE_NUMBER && runtimeProgressionRef.current.mode !== "INFINITE",
+        time: timeElapsedRef.current,
+      });
+    }
+
     // 12. Draw a tactical minimap (radar overlay) in the top-right corner if mode is not OFF
     const minimapMode = statsRef.current?.minimapMode || stats.minimapMode || "COMPACT";
     if (minimapMode !== "OFF" && !isPhotoMode) {
@@ -13235,7 +13318,7 @@ export const EnergySwarmGame: React.FC = () => {
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
       triggerUpgradeSelection, relicFallRef, logbookRef, runFindingsRef, trailPointsRef, expeditionRef, startExpeditionGame, startDailyGame, dailyRef, dailyDrawRef, upgradeChoices, travelTo, defendFromMap, returnFromExpedition, readsExpeditionMap,
-      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, cargoHoldRef, duoRef, duoNoticeMsRef, postsRef, holdAt, postNoticeMsRef, spaceRef, spaceNamedRef, touchSpace, floodSpace, foodRef, foodTallyRef, huntRef, prowlsAt, summitRef, startSummitGame, takeLoan, labRef, startLab, labPuzzles: LAB_PUZZLES, propulsionDashRef, handleConvergenceActivation, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
+      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, cargoHoldRef, duoRef, duoNoticeMsRef, postsRef, holdAt, postNoticeMsRef, spaceRef, spaceNamedRef, touchSpace, floodSpace, foodRef, foodTallyRef, huntRef, prowlsAt, ascentRef, arena: () => ({ width: WORLD_WIDTH, height: WORLD_HEIGHT }), summitRef, startSummitGame, takeLoan, labRef, startLab, labPuzzles: LAB_PUZZLES, propulsionDashRef, handleConvergenceActivation, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,

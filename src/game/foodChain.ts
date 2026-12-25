@@ -10,6 +10,7 @@
  * Simulation only: no DOM and no Math.random. The engine creates the guests and
  * resolves their deaths; here they are only moved while they eat.
  */
+import { standing } from "./constants";
 import { EnemyType, type Enemy } from "./types";
 import type { WorldLawId } from "./worldLaws";
 
@@ -85,7 +86,7 @@ export const placeFood = (
     const crowd = Math.min(400, ...avoid.map((thing) => Math.hypot(thing.x - x, thing.y - y)));
     return Math.abs(gap - 500) + Math.max(0, 230 - crowd) * 3 + ((index * 7 + sector * 3) % 6) * 12;
   };
-  const [x, y] = PLACES.map((place, index) => ({ place, value: score(place, index) })).sort((a, b) => a.value - b.value)[0].place;
+  const [x, y] = PLACES.map(([px, py]) => standing(px, py)).map((place, index) => ({ place, value: score(place, index) })).sort((a, b) => a.value - b.value)[0].place;
   return { x, y };
 };
 
