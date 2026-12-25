@@ -128,7 +128,7 @@ test("ES-22B two close together form a line, and a pair that reacts burns more",
 test("ES-22B the engine keeps them safe between sectors and out of the shooting", () => {
   const engine = readFileSync(new URL("../src/game/EnergySwarmGame.tsx", import.meta.url), "utf8");
   assert.match(engine, /guards\.posts\.length > 0 && \(!fighting \|\| bossDefeatedSequenceActiveRef\.current/);
-  assert.match(engine, /if \(guard\) return;/);
+  assert.match(engine, /if \(guard \|\| labRef\.current\?\.puzzle\?\.unarmed\) return;/);
   assert.match(engine, /onPointerCancel=\{\(\) => \{ holdRef\.current = null; \}\}/);
 });
 

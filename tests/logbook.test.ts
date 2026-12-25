@@ -79,5 +79,5 @@ test("it gives no strength: nothing that fights reads the logbook", () => {
   for (const line of uses) {
     assert.match(line, /useRef\(loadLogbook|= loadLogbook\(\)|noteFinding\(|drawTrail\(|startsWith\("CHAINS\/"\)|logbookRef, runFindingsRef/, line);
   }
-  assert.match(engine, /const note = \(id: FindingId\): boolean => \{[^}]*\}[^}]*addFloatingText/s);
+  assert.match(engine, /const note = \(id: FindingId\): boolean => \{(?:\s*if \(labRef\.current\) \{[^}]*\})?[^}]*\}[^}]*addFloatingText/s);
 });
