@@ -20,6 +20,8 @@ interface GameHudProps {
   placeName?: string;
   /** Who waits there, when it is not what the sector says. */
   placeTitle?: string;
+  /** What to do there, when the campaign does not say it. */
+  placeGoal?: string;
   waveName: string;
   isWaveBreak: boolean;
   waveBreakTimeLeft: number; // in seconds
@@ -62,7 +64,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   shield,
   shieldMax,
   swarmSize,
-  currentWave, placeName = `Sector ${currentWave}`, placeTitle,
+  currentWave, placeName = `Sector ${currentWave}`, placeTitle, placeGoal,
   waveName,
   isWaveBreak,
   waveBreakTimeLeft,
@@ -106,7 +108,7 @@ export const GameHud: React.FC<GameHudProps> = ({
     : getCampaignObjective(currentWave, language);
   const activeObjective = scoreAttackActive
     ? (language === "es" ? "MAXIMIZA LA PUNTUACIÓN" : "MAXIMIZE SCORE")
-    : campaignObjective;
+    : placeGoal ?? campaignObjective;
 
   // One four-stage palette shared by compact HUD, immersive HUD and Status.
   const shieldThreat = projectShieldThreat(shield, shieldMax);

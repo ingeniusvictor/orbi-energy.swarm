@@ -11,12 +11,14 @@ export const LAB_SOLVER = (index) => {
       const foes = game.enemiesRef.current.filter((enemy) => !enemy.isDead);
       lab.puzzle.solution.forEach((move, order) => {
         if (lab.ageMs < move.at || log.done.has(order)) return;
+        // A formation is asked for until the swarm takes it.
+        if (move.do === "FORM" && game.activeFormationRef.current !== move.formation) { game.triggerFormationChange(move.formation); return; }
         log.done.add(order);
         const mx = move.x ?? 0, my = move.y ?? 0;
         const x = C.x + (lab.upright ? -my : mx), y = C.y + (lab.upright ? mx : my);
         if (move.do === "MOVE") log.goal = { x, y };
         else if (move.do === "GUARD") game.holdAt(x, y);
-        else if (move.do === "FORM") game.triggerFormationChange(move.formation);
+        else if (move.do === "FORM") return;
         else if (move.do === "LIGHT") game.lightPlant(move.plant);
         else if (move.do === "SIGNAL") {
           const target = foes.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
@@ -48,7 +50,8 @@ export const LAB_SOLVER = (index) => {
           // Line up with the portal at the distance of a throw, and go.
           const { anchor } = mission, dx = player.x - anchor.x, dy = player.y - anchor.y, d = Math.hypot(dx, dy) || 1;
           log.goal = { x: anchor.x + dx / d * 178, y: anchor.y + dy / d * 178 };
-          if (Math.abs(d - 178) < 24) { log.goal = { x: anchor.x, y: anchor.y }; log.aimed = (log.aimed ?? 0) + 1; if (log.aimed > 3) game.handleDashActivation(); }
+          const ready = game.propulsionDashRef.current.cooldownUntilMs <= game.timeElapsedRef.current;
+          if (Math.abs(d - 178) < 24 && ready) { log.goal = { x: anchor.x, y: anchor.y }; log.aimed = (log.aimed ?? 0) + 1; if (log.aimed > 3) game.handleDashActivation(); }
           else log.aimed = 0;
         }
       }

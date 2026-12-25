@@ -3810,6 +3810,10 @@ export const EnergySwarmGame: React.FC = () => {
       bringVisitors(lab);
       refreshLab((version) => version + 1);
     }
+    // Every fragment was carried in by hand: there are more.
+    if (lab.puzzle?.cargo && lab.solvedMs < 0 && missionRef.current?.outcome !== "ACTIVE") {
+      missionRef.current = createMission("HAUL", LAB_SECTOR, "LAB", playerPosRef.current);
+    }
     // Nobody is left without something to try on, and a plan that was carried out is agreed again.
     const asked = lab.puzzle ? lab.puzzle.foes.length : 1, duo = duoRef.current;
     const over = lab.puzzle?.plan ? duo.finished > 0 && !duo.plan : enemiesRef.current.every(({ isDead }) => isDead);
@@ -13030,7 +13034,14 @@ export const EnergySwarmGame: React.FC = () => {
     getCurrentRuntimeDescriptor();
 
   const sectorKey = `waves.${currentThreatDescriptor.sector}`;
-  const sectorBrief = summitRef.current
+  /** What to call this place when it is not a sector: a duel of the Summit, or the laboratory. */
+  const placeName = summitRef.current ? duelName(summitRef.current) : labRef.current ? (language === "es" ? "Laboratorio" : "Laboratory") : undefined;
+  const placeTitle = summitRef.current ? duelRival(summitRef.current) : labRef.current
+    ? labRef.current.puzzle?.title[language] ?? (language === "es" ? "Espacio libre" : "Free space") : undefined;
+  const placeGoal = labRef.current ? labRef.current.puzzle?.goal[language] ?? (language === "es"
+    ? "Prueba lo que quieras: aquí nadie cae" : "Try whatever you like: nobody falls here") : undefined;
+  const sectorBrief = labRef.current ? { title: `${placeName} · ${placeTitle}`, advice: placeGoal! }
+    : summitRef.current
     ? { title: `${duelName(summitRef.current)} · ${duelRival(summitRef.current)}`, advice: language === "es"
         ? "Mira dónde avisa cada ataque y castiga el núcleo cuando quede expuesto. El ataque prestado se lanza solo."
         : "Watch where each attack warns and punish the core when it is exposed. The attack on loan fires by itself." }
@@ -13163,6 +13174,7 @@ export const EnergySwarmGame: React.FC = () => {
           stats={stats}
           onChangeSettings={changeSettings}
           sector={currentWave}
+          place={placeName}
           score={score}
         />
       )}
@@ -13332,8 +13344,9 @@ export const EnergySwarmGame: React.FC = () => {
                 shieldMax={SHIELD_MAX + (upgradesLevel.hydrogen_deflector || 0) * 15 + (activeRunUpgrades.foton_integrity || 0) * 30}
                 swarmSize={swarmSize}
                 currentWave={currentWave}
-                placeName={summitRef.current ? duelName(summitRef.current) : labRef.current ? (language === "es" ? "Laboratorio" : "Laboratory") : undefined}
-                placeTitle={summitRef.current ? duelRival(summitRef.current) : labRef.current ? labRef.current.puzzle?.title[language] ?? (language === "es" ? "Espacio libre" : "Free space") : undefined}
+                placeName={placeName}
+                placeTitle={placeTitle}
+                placeGoal={placeGoal}
                 waveName={waveName}
                 isWaveBreak={isWaveBreak}
                 waveBreakTimeLeft={waveBreakTimeLeft}

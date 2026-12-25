@@ -24,6 +24,8 @@ interface PauseMenuProps {
   stats: GameStats;
   onChangeSettings: GameSettings["onChange"];
   sector: number;
+  /** What to call this place when it is not a sector. */
+  place?: string;
   score: number;
   /** ES-16C: who sits in the Heart, the Halo and the Trail of this run. */
   anatomy: AnatomyState["places"];
@@ -41,7 +43,7 @@ type View = "MENU" | "ANATOMY" | "SETTINGS" | "CONTROLS" | "RESTART" | "EXIT";
 export const PauseMenu: React.FC<PauseMenuProps> = ({
   onResume, onRestart, onExitToMenu, onEnterPhotoMode,
   audioMuted, musicEnabled, soundEffectsEnabled, onToggleMute, onToggleMusic, onToggleEffects,
-  stats, onChangeSettings, sector, score, anatomy, onCycleAnatomy, ownedEnergies, onLightPlant, asksRestart = false,
+  stats, onChangeSettings, sector, place = `Sector ${sector}`, score, anatomy, onCycleAnatomy, ownedEnergies, onLightPlant, asksRestart = false,
 }) => {
   const { language, setLanguage } = useGameTranslation();
   const es = language === "es";
@@ -83,7 +85,7 @@ export const PauseMenu: React.FC<PauseMenuProps> = ({
           )}
           <h2 id="pause-menu-title">{title[view]}</h2>
           <p id="pause-menu-state">
-            {es ? `Sector ${sector} · ${score.toLocaleString("es-CL")} puntos` : `Sector ${sector} · ${score.toLocaleString("en-US")} points`}
+            {es ? `${place} · ${score.toLocaleString("es-CL")} puntos` : `${place} · ${score.toLocaleString("en-US")} points`}
           </p>
         </header>
 

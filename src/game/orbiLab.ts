@@ -111,7 +111,7 @@ export const LAB_PUZZLES: readonly LabPuzzle[] = [
   { id: "return", title: say("Devuelto al remitente", "Return to sender"),
     goal: say("Devuelve tres disparos", "Send three shots back"),
     hint: say("Una de las seis formaciones refleja lo que toca. Búscala en Estado › Táctica y ponte en el camino", "One of the six formations reflects what it touches. Find it in Status › Tactics and stand in the way"),
-    crew: ["FOTON", "TERMO", "ATON", "FOTON", "TERMO", "ATON"], formation: LINE, foes: [gunner(230, 0), gunner(-230, 40)],
+    crew: ["FOTON", "TERMO", "ATON", "FOTON", "TERMO", "ATON", "FOTON", "TERMO"], formation: LINE, foes: [gunner(200, 100), gunner(-200, -100)],
     need: { event: "RETURNED", times: 3 }, unarmed: true, solution: [{ at: 0, do: "FORM", formation: V_SHAPE }] },
   { id: "crossfire", title: say("Que se peguen entre ellos", "Let them hit each other"),
     goal: say("Haz que un enemigo dispare a otro tres veces", "Make one enemy shoot another three times"),
