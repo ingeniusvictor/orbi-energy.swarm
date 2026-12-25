@@ -3388,7 +3388,7 @@ export const EnergySwarmGame: React.FC = () => {
       setBossAttackName(null);
       hazardZonesRef.current = [];
       shieldNodesRef.current = [];
-      projectilesRef.current = projectilesRef.current.filter((shot) => shot.fromPlayer);
+      compactArrayInPlace(projectilesRef.current, (shot) => shot.fromPlayer);
       enemiesRef.current = enemiesRef.current.filter((enemy) => enemy === boss);
       setHuntSeconds(0);
       setBossTransitionName(null);

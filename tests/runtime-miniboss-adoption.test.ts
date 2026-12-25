@@ -342,7 +342,7 @@ test("campaign Devourer runtime remains isolated from miniboss metadata", () => 
   );
   assert.match(
     boss,
-    /if \(!isRematch\)[\s\S]*bossAttempts/,
+    /if \(!isRematch && !meeting\)[\s\S]*bossAttempts/,
   );
   assert.match(
     boss,
