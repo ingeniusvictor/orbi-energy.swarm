@@ -177,11 +177,3 @@ for name, art, boss in (("asteria", cover(f"{ASTERIA}/asteria-arrival.webp", 640
     a = np.asarray(art.convert("RGB")).astype(np.float32)
     a *= np.clip(np.linspace(.30, 1.15, 640), 0, 1)[None, :, None]
     cv2.imwrite(f"{OUT}/world-{name}.webp", cv2.cvtColor(a.clip(0, 255).astype(np.uint8), cv2.COLOR_RGB2BGR), [cv2.IMWRITE_WEBP_QUALITY, 82])
-
-# The hangar.
-im = world("ferrum", W, H, .78)
-im = glow(im, 380, 290, 330, (255, 190, 90), .6)
-put(im, energy, 380, 285, 560)
-for k, x, y, size in (("KINETRIX", 95, 300, 130), ("TERMO", 665, 300, 130)):
-    put(im, orbi(k, 4), x, y, size)
-finish(im, "hub-hangar")

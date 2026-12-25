@@ -79,7 +79,7 @@ const TOPICS: readonly Topic[] = [
     [["A", "Saber cuándo volver. Eso no se lo enseña nadie a un ORBI.", "Knowing when to turn back. Nobody teaches an ORBI that."]],
   ] },
   { id: "LOST_KILLER", weight: 76, open: ({ voyage }) => voyage.outcome === "LOST" && voyage.killer && voyage.back.length > 0 ? { values: { foe: foeName(voyage.killer), sector: voyage.sector } } : null, talks: [
-    [["A", "Fue {foe}. Le vi la cara.", "It was {foe}. I saw its face."], ["E", "Yo también. La próxima vez la verá él primero.", "So did I. Next time it will see mine first."]],
+    [["A", "Fue {foe}. Le vi la cara.", "It was {foe}. I saw its face."], ["E", "Yo también. La próxima vez verá la mía primero.", "So did I. Next time it will see mine first."]],
     [["A", "En el sector {sector} nos alcanzó {foe}.", "In sector {sector} {foe} caught us."], ["E", "Ya sé de dónde viene. Eso también es avanzar.", "Now I know where it comes from. That is progress too."]],
     [["A", "¿Qué fue lo último que viste?", "What was the last thing you saw?"], ["E", "A {foe}. Demasiado cerca.", "I saw {foe}. Too close."]],
     [["A", "Sigo pensando en el último golpe. Fue {foe}.", "I keep thinking about the last blow. It was {foe}."], ["E", "Piensa mejor en el próximo.", "Think about the next one instead."]],
@@ -92,7 +92,7 @@ const TOPICS: readonly Topic[] = [
     [["A", "Fue corto.", "That was short."], ["E", "Fue un ensayo.", "It was a rehearsal."], ["A", "Entonces salió perfecto.", "Then it went perfectly."]],
     [["A", "Apenas alcancé a calentar.", "I had barely warmed up."], ["E", "Guarda ese calor para el próximo.", "Save that warmth for the next one."]],
   ] },
-  { id: "LOST_CREW", weight: 72, open: ({ voyage }) => voyage.lost.length > 0 && voyage.back.length > 0 ? { a: voyage.back[0], values: { x: voyage.lost[0], n: voyage.lost.length } } : null, talks: [
+  { id: "LOST_CREW", weight: 72, open: ({ voyage }) => voyage.lost.length > 0 && voyage.back.length === 1 ? { a: voyage.back[0], values: { x: voyage.lost[0], n: voyage.lost.length } } : null, talks: [
     [["A", "{x} no alcanzó a volver.", "{x} did not make it back."], ["E", "Lo vamos a encontrar.", "We will find it."]],
     [["A", "Dejé una luz encendida para {x}.", "I left a light on for {x}."]],
     [["A", "Volví solo. Me da vergüenza decirlo.", "I came back alone. I am ashamed to say it."], ["E", "Alguien tenía que contarme cómo fue.", "Somebody had to tell me how it was."]],
@@ -312,13 +312,17 @@ const heard = (spoken: readonly Spoken[], id: string, now: number): boolean => s
 
 export const TALKS_ABOUT_VOYAGE = 2;
 
-/** What there is to say on coming home: the voyage first, then a quiet word. */
+const isQuiet = (id: string): boolean => /^(QUIET|ALONE|TOGETHER)/.test(id);
+
+/** What there is to say on coming home: the voyage first, then a quiet word. Each return has its share, however many times the door opens. */
 export const planTalks = (book: NexusBook, lights: readonly NexusLight[]): Conversation[] => {
   const now = book.voyages, fresh = (id: string) => !heard(book.spoken, id, now);
   const home = book.residents.map(({ energy }) => energy);
+  const told = book.spoken.filter(({ at }) => at === now), toldQuiet = told.filter(({ id }) => isQuiet(id)).length;
   const talks: Conversation[] = [];
   const spokeAlready = new Set<OrbiEnergyId>();
   if (home.length === 0) {
+    if (told.length > 0) return [];
     const open = EMPTY.map((lines, index) => ({ lines, id: `EMPTY.${index}` })).filter(({ id }) => fresh(id));
     const pick = open[roll(now, "empty") % Math.max(1, open.length)];
     return pick ? [compose(pick.id, "EMPTY", pick.lines, null, null)] : [];
@@ -332,7 +336,7 @@ export const planTalks = (book: NexusBook, lights: readonly NexusLight[]): Conve
       return left.length > 0 ? [{ topic, cast, pick: left[roll(now, topic.id) % left.length] }] : [];
     }).sort((a, b) => b.topic.weight - a.topic.weight || a.topic.id.localeCompare(b.topic.id));
     for (const { topic, cast, pick } of open) {
-      if (talks.length >= TALKS_ABOUT_VOYAGE) break;
+      if (talks.length + told.length - toldQuiet >= TALKS_ABOUT_VOYAGE) break;
       const named = cast.values?.x;
       // Whoever tells it was there if someone was, and never talks about itself by name.
       const tellers = (last.back.length > 0 ? last.back : home).filter((one) => one !== named && home.includes(one));
@@ -343,6 +347,7 @@ export const planTalks = (book: NexusBook, lights: readonly NexusLight[]): Conve
       talks.push(compose(pick.id, topic.id, pick.lines, a, null, cast.values));
     }
   }
+  if (toldQuiet > 0) return talks;
   // One quiet word, from somebody who has not spoken if possible.
   const quiet = home.flatMap((energy) => (QUIET[energy] ?? []).map((lines, index) => ({ lines, id: `QUIET_${energy}.${index}`, a: energy, b: null as OrbiEnergyId | null })));
   const first = home[roll(now, "alone") % home.length], second = home.filter((one) => one !== first)[roll(now, "two") % Math.max(1, home.length - 1)];

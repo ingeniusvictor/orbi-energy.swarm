@@ -104,28 +104,3 @@ for i, (n, s) in enumerate((("CRAWLER", 170), ("DRONE", 190), ("SPLITTER", 170),
     put(im, foe(n), x, y, s, math.degrees(math.atan2(y - 285, 380 - x)))
 put(im, energy, 380, 270, 330)
 finish(im, "mode-score")
-
-# Command center tiles. The hangar lives in world_covers.py.
-im = cover(f"{SPACE}/space-deep_water.png", W, H, .7, 1.2)
-im = glow(im, 380, 300, 320, (90, 170, 255), .45)
-spots = [(380, 70)] + [(380 + s * d * 86, 70 + d * 105) for d in (1, 2, 3, 4) for s in ((-1, 1) if d < 4 else (-1, -.5, .5, 1))]
-lines = np.zeros((H * 2, W * 2, 4), np.uint8)
-tri = np.array([[760, 140], [760 - 688, 980], [760 + 688, 980]], np.int32)
-cv2.polylines(lines, [tri], True, (255, 220, 120, 210), 5, cv2.LINE_AA)
-im.alpha_composite(Image.fromarray(cv2.cvtColor(bloom(cv2.resize(lines, (W, H), interpolation=cv2.INTER_AREA), .9), cv2.COLOR_BGRA2RGBA)))
-for i, (x, y) in enumerate(spots):
-    put(im, orbi(KINDS[i % 9], 4 if i == 0 else 3), x, y, 132)
-put(im, energy, 380, 330, 270)
-finish(im, "hub-tactics")
-
-im = cover(f"{SPACE}/space-cyber_void.png", W, H, .3, 1.2)
-for i, k in enumerate(KINDS):
-    x, y = 170 + (i % 3) * 210, 105 + (i // 3) * 172
-    im = glow(im, x, y, 120, (120, 255, 190), .16)
-    put(im, orbi(k, 4), x, y, 215)
-finish(im, "hub-codex")
-
-im = cover(f"{SPACE}/space-magma_chamber.png", W, H, .2, 1.3)
-for n, x, y, size in (("gas", 250, 190, 520), ("ocean", 560, 330, 270), ("ember", 150, 430, 170), ("ice", 660, 110, 120), ("moon", 400, 470, 90)):
-    put(im, rgba(f"{SPACE}/{n}.png"), x, y, size, shadow=0)
-finish(im, "hub-about")

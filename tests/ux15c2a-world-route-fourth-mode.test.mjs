@@ -12,7 +12,9 @@ const browser = read("scripts/web-ux01-browser-evidence.mjs");
 
 test("UX15-C2A presents a genuine fourth World Traversal choice across all three launcher surfaces", () => {
   assert.match(start,/onStartWorldRoute: \(\) => void;/);
-  assert.match(start,/onWorldRoute=\{\(\) => \{ playClickSound\(\); onStartWorldRoute\(\); \}\}/);
+  // ES-25C: every way of playing leaves through `fly`, which remembers it for the Nexus.
+  assert.match(start,/onWorldRoute=\{\(\) => fly\("ASTERIA"\)\}/);
+  assert.match(start,/ASTERIA: onStartWorldRoute/);
   assert.match(start,/data-world-route-start-cta="true"/);
   assert.match(mobile,/<PremiumNativeNavigation \{\.\.\.props\}/);
   assert.match(cinematic,/key: "route"/);

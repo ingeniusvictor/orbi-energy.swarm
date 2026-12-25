@@ -100,6 +100,12 @@ export const remember = (memory: SwarmMemory, who: Actor | undefined, deed: Orbi
 export const traitOf = (memory: SwarmMemory, id: string): OrbiTrait | null => memory.byId.get(id)?.trait ?? null;
 export const hasTrait = (memory: SwarmMemory, id: string, trait: OrbiTrait): boolean => memory.byId.get(id)?.trait === trait;
 export const anyWith = (memory: SwarmMemory, trait: OrbiTrait): boolean => (memory.crowd[trait] ?? 0) > 0;
+/** Who already is somebody, in the order they fly. */
+export const heroesOf = (memory: SwarmMemory, members: readonly { id: string; energyId?: OrbiEnergyId; level: number }[]) =>
+  members.flatMap(({ id, energyId, level }) => {
+    const trait = traitOf(memory, id);
+    return trait && energyId ? [{ id, energy: energyId, level, trait, count: deedsOf(memory, id, TRAITS[trait].deed) }] : [];
+  });
 export const deedsOf = (memory: SwarmMemory, id: string, deed: OrbiDeed): number => Math.floor(memory.byId.get(id)?.deeds[deed] ?? 0);
 
 /** Whoever leaves the swarm for good frees its place among the heroes. */

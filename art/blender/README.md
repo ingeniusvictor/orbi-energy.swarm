@@ -21,6 +21,7 @@ Requiere un Python con los módulos `bpy` (Blender), `opencv-python-headless` y 
 | `space.py`, `nebula.py` | Planetas y un cielo por bioma |
 | `ascent_sky.py` | Los nueve cielos verticales sin costura del viaje hacia arriba |
 | `ascent.py` + `pack_ascent.py` | Lo que queda abajo en ese viaje: islas de ASTERIA, fundiciones de FERRUM y roca suelta |
+| `nexus.py` + `pack_nexus.py` | El Nexus: sus siete lugares, apagados y encendidos desde la misma cámara |
 | `pack_world.py` | Brillo, sombra de contacto y atlas finales |
 
 ```
@@ -37,6 +38,8 @@ python3 space.py RAW/space 48 && python3 nebula.py RAW/space
 python3 ascent_sky.py public/assets/forged
 for w in gate citadel garden crystal wheel furnace city captured; do python3 ascent.py RAW/asc $w 720 48; done
 python3 ascent.py RAW/asc rocks 900 48 && python3 pack_ascent.py RAW/asc public/assets/forged
+for p in reactor hangar tactics codex engine tower observatory; do for s in on off; do python3 nexus.py RAW/nexus $p $s 512 48; done; done
+python3 pack_nexus.py RAW/nexus public/assets/forged
 python3 pack_world.py RAW/foes RAW/space RAW/orbis public/assets/forged
 ```
 

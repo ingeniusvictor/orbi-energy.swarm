@@ -5,6 +5,24 @@ All notable changes to ORBI Energy Swarm are recorded here.
 The project uses Semantic Versioning for repository release metadata. Pre-release
 channels remain explicit until their certification gates are satisfied.
 
+## Sin publicar — ES-25
+
+### Los ORBI tienen memoria
+- Cada ORBI recuerda lo que hizo en la partida y, si hace bastante de algo, gana un rasgo para siempre. Uno por ORBI y dos iguales como máximo. Los mismos hechos dan siempre el mismo rasgo: no hay azar.
+- Son nueve: Superviviente (lo rescataste; ningún Ladrón se lo vuelve a llevar), Valiente (se quedó contigo cuando casi caes; con tu escudo bajo dispara el doble de rápido), Guardián (se cruza ante un disparo que iba hacia ti), Centinela (de guardia también dispara), Mensajero (acude a cualquier señal), Alquimista (sus reacciones no esperan turno), Rompejefes, Cazador y Veterano (quien llega nuevo empieza en nivel 2).
+- Quien ya tiene historia lleva una chispa dorada dando vueltas. La pausa, en Enjambre, dice quién es cada uno y por qué.
+
+### El Nexus se enciende
+- El menú ahora es un lugar: siete islas de una central apagada que flota en el espacio. Tus viajes la encienden: terminar uno prende el reactor, llegar al sector 5 el hangar, tres retos la sala táctica, diez hallazgos el Códice. Son veinte luces, con las lunas de ASTERIA, FERRUM y PYRA, la corona de la Cumbre y una lámpara por energía.
+- Cada isla sigue abriendo lo mismo que antes, y siempre dice cuál es la luz más cercana. Encender da historia y camino, nunca fuerza.
+- El botón Volar repite el último modo que jugaste: de la portada a la partida en dos toques. Al terminar una partida vuelves al Nexus, no a la portada.
+- Funciona parado, acostado, en tableta y en computador, y con el movimiento reducido se queda quieto.
+
+### Conversaciones que recuerdan
+- Si ganas o vuelves a tiempo, los ORBI que volaban contigo se quedan a vivir en el Nexus. Si pierdes, uno logra volver y lo cuenta.
+- Hablan de lo que pasó de verdad en tu último viaje: quién dio el último golpe a un jefe, cuántos disparos paró alguien, quién te alcanzó, con cuánto escudo te salvaste. Si no pasó, no se dice, y nada se repite en diez viajes seguidos.
+- Tócalos para hablar con ellos. Quien no tiene novedades te cuenta quién es.
+
 ## Sin publicar — ES-24.1
 
 - Cada partida empieza con ENERGY centrado. En vertical, la primera noche muestra enteras las tres luces que hay que buscar.

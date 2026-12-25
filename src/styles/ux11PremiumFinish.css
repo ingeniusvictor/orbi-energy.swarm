@@ -2,35 +2,16 @@
    and live Estado. Scope NEVER touches the approved UX10-C WELCOME layer. */
 
 /* Ten identity-specific, text-free vector scenes: no screenshot UI hotspots. */
-.orbi-ux10c[data-layer="HUB"] .orbi-ux10c-command-grid>.orbi-ux10c-tile {
-  position:relative;isolation:isolate;
-  border-color:rgba(115,232,255,.46);
-  box-shadow:0 12px 32px rgba(0,0,0,.51),inset 0 0 0 1px rgba(179,244,250,.035);
-}
-.orbi-ux10c[data-layer="HUB"] .orbi-ux10c-command-grid>.orbi-ux10c-tile::before {
-  content:"";position:absolute;left:0;right:0;top:0;height:2px;z-index:3;
-  background:linear-gradient(90deg,transparent,#7be8ff,transparent);opacity:.66;
-}
-.orbi-ux10c[data-layer="HUB"] .orbi-ux10c-tile--modes {--ux11f-card-accent:#f7d386;}
-.orbi-ux10c[data-layer="HUB"] .orbi-ux10c-tile--hangar {--ux11f-card-accent:#72edeb;}
-.orbi-ux10c[data-layer="HUB"] .orbi-ux10c-tile--tactics {--ux11f-card-accent:#8ea9ff;}
-.orbi-ux10c[data-layer="HUB"] .orbi-ux10c-tile--codex {--ux11f-card-accent:#8ef5b4;}
-.orbi-ux10c[data-layer="HUB"] .orbi-ux10c-tile--controls {--ux11f-card-accent:#71e2f3;}
-.orbi-ux10c[data-layer="HUB"] .orbi-ux10c-tile--settings {--ux11f-card-accent:#c0a8ff;}
-.orbi-ux10c[data-layer="HUB"] .orbi-ux10c-tile--about {--ux11f-card-accent:#7acffb;}
-.orbi-ux10c[data-layer="HUB"] .orbi-ux10c-tile-picture,
 .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode-art {
   position:relative;isolation:isolate;
   background:radial-gradient(ellipse at 50% 65%,rgba(52,154,184,.25),rgba(2,10,29,.97) 78%);
 }
-.orbi-ux10c[data-layer="HUB"] .orbi-ux10c-tile-picture::after {z-index:1;pointer-events:none;}
 .orbi-ux11f-scene {
   position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0;
   pointer-events:none;
   filter:saturate(1.13) contrast(1.06);
   transition:transform .28s ease,filter .28s ease;
 }
-.orbi-ux10c[data-layer="HUB"] .orbi-ux10c-tile-picture>.orbi-ux11f-scene,
 .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode-art>.orbi-ux11f-scene {
   position:absolute;z-index:0;width:100%;height:100%;
   filter:saturate(1.16) contrast(1.07);
@@ -41,28 +22,6 @@
   border-radius:8px;border:1px solid color-mix(in srgb,var(--ux11f-card-accent) 55%,transparent);
   color:var(--ux11f-card-accent);background:rgba(2,13,29,.76);
   backdrop-filter:blur(5px);
-}
-.orbi-ux10c[data-layer="HUB"] .orbi-ux10c-tile-picture>.orbi-ux11f-tile-icon>svg {
-  filter:drop-shadow(0 0 8px var(--ux11f-card-accent));
-}
-.orbi-ux10c[data-layer="HUB"] .orbi-ux10c-tile-copy {
-  position:relative;z-index:2;
-  border-top:1px solid color-mix(in srgb,var(--ux11f-card-accent) 29%,transparent);
-  background:linear-gradient(115deg,rgba(8,35,60,.97),rgba(2,13,32,.96));
-}
-.orbi-ux10c[data-layer="HUB"] .orbi-ux10c-tile-copy strong {
-  color:#f3fbff;
-  text-shadow:0 0 15px rgba(84,209,236,.16);
-}
-.orbi-ux10c[data-layer="HUB"] .orbi-ux10c-tile-index {color:var(--ux11f-card-accent);}
-.orbi-ux10c[data-layer="HUB"] .orbi-ux10c-tile:is(:hover,:focus-visible) {
-  border-color:var(--ux11f-card-accent);
-  outline:2px solid color-mix(in srgb,var(--ux11f-card-accent) 45%,transparent);
-  outline-offset:0;
-  box-shadow:0 0 26px color-mix(in srgb,var(--ux11f-card-accent) 19%,transparent),0 18px 40px rgba(0,0,0,.6);
-}
-.orbi-ux10c[data-layer="HUB"] .orbi-ux10c-tile:is(:hover,:focus-visible) .orbi-ux11f-scene {
-  transform:scale(1.055);filter:saturate(1.25) brightness(1.1);
 }
 /* Module artwork signatures are visibly different; FOTON's panel remains green. */
 .orbi-ux11f-solar,.orbi-ux11f-gate {transform-box:fill-box;transform-origin:center;}
@@ -168,15 +127,8 @@
   .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode-art {flex-basis:41%;}
   .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode-body {flex-basis:59%;}
 }
-
-@media (hover:none) {
-  .orbi-ux10c[data-layer="HUB"] .orbi-ux10c-tile:hover {transform:none;}
-  .orbi-ux10c[data-layer="HUB"] .orbi-ux10c-tile:hover .orbi-ux11f-scene {transform:none;}
-}
 @media (prefers-reduced-motion:reduce) {
-  .orbi-ux11f-scene,
-  .orbi-ux10c[data-layer="HUB"] .orbi-ux10c-command-grid>.orbi-ux10c-tile {
+  .orbi-ux11f-scene {
     transition:none!important;animation:none!important;
   }
-  .orbi-ux10c[data-layer="HUB"] .orbi-ux10c-tile:is(:hover,:focus-visible) .orbi-ux11f-scene {transform:none;}
 }

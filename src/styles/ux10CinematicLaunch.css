@@ -41,8 +41,7 @@
 .orbi-ux10c-scanline {position:absolute;pointer-events:none;inset:0;z-index:-1;background:repeating-linear-gradient(0deg,transparent 0 5px,rgba(22,211,246,.015) 5px 6px);opacity:.35;}
 .orbi-ux10c button {cursor:pointer;touch-action:manipulation;}
 .orbi-ux10c button:focus-visible {outline:3px solid #fff09c;outline-offset:3px;position:relative;z-index:10;}
-.orbi-ux10c .orbi-ux10c-overline,.orbi-ux10c-edition,.orbi-ux10c-eyebrow,.orbi-ux10c-tile-index,
-.orbi-ux10c-beta,.orbi-ux10c-coordinate,.orbi-ux10c-footnote,.orbi-ux10c-resource small,.orbi-ux10c-mode-body>span {
+.orbi-ux10c .orbi-ux10c-overline, .orbi-ux10c-edition, .orbi-ux10c-eyebrow, .orbi-ux10c-beta, .orbi-ux10c-coordinate, .orbi-ux10c-resource small, .orbi-ux10c-mode-body>span {
   font-family:Inter,system-ui,sans-serif;
   letter-spacing:.15em;
 }
@@ -110,39 +109,6 @@
   border-radius:10px;background:rgba(2,18,40,.85);color:#f4d68e;font:800 clamp(10px,1vw,15px)/1.1 Inter,system-ui,sans-serif;}
 .orbi-ux10c .orbi-ux10c-resource svg {color:#7be7ff;}
 .orbi-ux10c .orbi-ux10c-resource small {font-size:9px;color:#8bd9eb;}
-.orbi-ux10c .orbi-ux10c-command-grid {display:grid!important;flex:1 1 auto;min-height:0;
-  grid-template-columns:repeat(12,minmax(0,1fr))!important;
-  grid-template-rows:repeat(2,minmax(0,1fr))!important;
-  gap:clamp(6px,1.2vh,16px)!important;padding:0!important;margin:0!important;overflow:visible!important;}
-.orbi-ux10c .orbi-ux10c-command-grid>.orbi-ux10c-tile {grid-column:span 3!important;grid-row:auto!important;
-  display:flex!important;flex-direction:column;align-items:stretch;justify-content:stretch;
-  padding:0!important;min-width:0;min-height:0;overflow:hidden!important;
-  border:1px solid rgba(94,219,252,.55);border-radius:clamp(9px,1vw,16px);
-  background:linear-gradient(145deg,rgba(6,37,67,.93),rgba(1,12,30,.95));
-  box-shadow:0 9px 26px rgba(0,0,0,.38),inset 0 0 30px rgba(23,174,224,.07);
-  transition:border-color .15s,transform .15s,box-shadow .15s;}
-.orbi-ux10c .orbi-ux10c-command-grid>.orbi-ux10c-tile:nth-child(n+5) {grid-column:span 4!important;}
-.orbi-ux10c .orbi-ux10c-command-grid>.orbi-ux10c-tile:hover {border-color:#ffdb8a;transform:translateY(-2px);box-shadow:0 0 25px rgba(251,191,36,.14);}
-.orbi-ux10c .orbi-ux10c-tile-picture {position:relative;flex:1 1 auto;min-height:0;display:grid;place-items:center;overflow:hidden;
-  background:radial-gradient(ellipse at center,rgba(20,134,160,.4),rgba(2,15,36,.06) 70%),
-  var(--ux10c-clean-art) center 47% / cover no-repeat;
-  color:#b7f8ff;}
-.orbi-ux10c .orbi-ux10c-tile-picture::after {content:"";position:absolute;inset:0;
-  border-bottom:1px solid rgba(103,232,249,.26);background:linear-gradient(0deg,rgba(2,12,28,.61),transparent 50%);}
-.orbi-ux10c .orbi-ux10c-tile-picture>svg {position:relative;z-index:1;filter:drop-shadow(0 0 12px rgba(15,220,246,.6));}
-.orbi-ux10c .orbi-ux10c-tile-rune {position:absolute;z-index:1;right:8px;top:7px;font:900 clamp(9px,1vw,14px) Inter,system-ui,sans-serif;color:#fcd477;opacity:.7;}
-.orbi-ux10c .orbi-ux10c-tile-copy {flex:0 0 auto;display:flex;flex-direction:column;align-items:start;justify-content:center;
-  padding:clamp(6px,.9vh,13px) clamp(7px,1.05vw,17px);gap:clamp(2px,.35vh,5px);
-  min-height:clamp(51px,12vh,96px);background:linear-gradient(160deg,rgba(5,30,54,.9),rgba(2,13,29,.92));}
-.orbi-ux10c .orbi-ux10c-tile-index {display:flex;align-items:center;gap:6px;
-  font-size:clamp(8px,.75vw,11px);color:#f4cb75;font-weight:800;}
-.orbi-ux10c .orbi-ux10c-tile-copy strong {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  color:#eafcff;font:900 clamp(11px,1.4vw,22px)/1.1 Inter,system-ui,sans-serif;}
-.orbi-ux10c .orbi-ux10c-tile-copy small {color:#8cbfcd;font:700 clamp(8px,.8vw,13px)/1.1 Inter,system-ui,sans-serif;
-  overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%;}
-.orbi-ux10c .orbi-ux10c-footnote {flex:0 0 auto;display:flex;align-items:center;gap:8px;color:#88d8e9;
-  font-size:clamp(8px,.75vw,11px);font-weight:700;}
-.orbi-ux10c .orbi-ux10c-footnote span:last-child {margin-left:auto;color:#8399b1;}
 .orbi-ux10c .orbi-ux10c-detail {display:flex;flex-direction:column;min-height:0;gap:clamp(7px,1.2vh,15px);
   width:100%;height:100%;padding:clamp(8px,2vh,25px) clamp(13px,2.5vw,42px);}
 .orbi-ux10c .orbi-ux10c-detail-header {display:flex;flex:0 0 auto;justify-content:space-between;align-items:center;gap:14px;
@@ -212,12 +178,6 @@
   .orbi-ux10c .orbi-ux10c-language {padding:2px 3px;gap:3px;}
   .orbi-ux10c .orbi-ux10c-language button {min-width:34px;padding:4px 5px;}
   .orbi-ux10c .orbi-ux10c-back {width:34px;height:34px;}
-  .orbi-ux10c .orbi-ux10c-command-grid {gap:6px!important;}
-  .orbi-ux10c .orbi-ux10c-tile-copy {min-height:46px;padding:4px 7px;gap:2px;}
-  .orbi-ux10c .orbi-ux10c-tile-copy strong {font-size:clamp(10px,1.2vw,14px);}
-  .orbi-ux10c .orbi-ux10c-tile-copy small {font-size:8px;}
-  .orbi-ux10c .orbi-ux10c-tile-picture>svg {width:26px;height:26px;}
-  .orbi-ux10c .orbi-ux10c-footnote {font-size:8px;}
   .orbi-ux10c .orbi-ux10c-detail {padding:7px 12px;gap:5px;}
   .orbi-ux10c .orbi-ux10c-detail-header {padding:0 3px 5px;}
   .orbi-ux10c .orbi-ux10c-detail-header h2 {font-size:clamp(16px,2.4vw,26px);}
@@ -236,8 +196,6 @@
   .orbi-ux10c .orbi-ux10c-brand-copy h2 {font-size:clamp(12px,2.1vw,18px);}
   .orbi-ux10c .orbi-ux10c-brand-copy strong {font-size:clamp(10px,1.4vw,15px);}
   .orbi-ux10c .orbi-ux10c-resource:nth-child(2) {display:none;}
-  .orbi-ux10c .orbi-ux10c-tile-copy strong {font-size:10px;}
-  .orbi-ux10c .orbi-ux10c-tile-copy small {display:none;}
   .orbi-ux10c .orbi-ux10c-mode-body p {font-size:9px;line-height:1.14;}
 }
 /* Never animate expensive paint/motion on reduced-motion or Android low-power. */
@@ -263,14 +221,6 @@
 .orbi-ux10c[data-layer="HUB"] .orbi-ux10c-scene::before,
 .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-scene::before {opacity:.53;}
 /* Each genuine UI module has its own scenic crop, not seven copies of one screenshot. */
-.orbi-ux10c .orbi-ux10c-tile-picture {background-size:auto,195% auto!important;}
-.orbi-ux10c .orbi-ux10c-tile--modes .orbi-ux10c-tile-picture {background-position:center,0% 10%;}
-.orbi-ux10c .orbi-ux10c-tile--hangar .orbi-ux10c-tile-picture {background-position:center,20% 38%;}
-.orbi-ux10c .orbi-ux10c-tile--tactics .orbi-ux10c-tile-picture {background-position:center,70% 22%;}
-.orbi-ux10c .orbi-ux10c-tile--codex .orbi-ux10c-tile-picture {background-position:center,100% 75%;}
-.orbi-ux10c .orbi-ux10c-tile--controls .orbi-ux10c-tile-picture {background-position:center,18% 95%;}
-.orbi-ux10c .orbi-ux10c-tile--settings .orbi-ux10c-tile-picture {background-position:center,52% 2%;}
-.orbi-ux10c .orbi-ux10c-tile--about .orbi-ux10c-tile-picture {background-position:center,88% 91%;}
 
 /* UX10-C: clean responsive portrait fallback — no Spanish text rendered inside image. */
 @media (orientation:portrait) {

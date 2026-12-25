@@ -32,9 +32,10 @@ test("UX11-F artwork gives ENERGY gold and FOTON a separate green solar panel",(
 });
 
 test("UX11-F native Command Center and modes preserve all real callbacks, localization and gated modes",()=>{
-  assert.match(nav,/<PremiumMissionArtwork scene=\{item\.key\}/);
+  // ES-25C: the modules are the seven modelled places of the Nexus; only the modes keep a card.
+  assert.match(nav,/<NexusScene language=\{language\}/);
   assert.match(nav,/<PremiumMissionArtwork scene=\{mode\.key\}/);
-  assert.match(nav,/onClick=\{\(\) => onOpen\(item\.tab, item\.section\)\}/);
+  assert.match(nav,/go: \(\) => onOpen\(item\.tab, item\.section\)/);
   assert.match(nav,/onClick=\{mode\.key === "campaign" \? onPlay : mode\.key === "route" \? onWorldRoute : onScoreAttack\}/);
   assert.match(nav,/data-testid=\{mode\.testId\}/);
   assert.match(nav,/mode\.lock \? \(/);
@@ -62,7 +63,7 @@ test("UX11-F eight distinct Codex signatures remain decorative, not gameplay mut
 test("UX11-F premium finish scopes out WELCOME, preserves short landscape and reduced motion",()=>{
   assert.match(main,/ux11PremiumFinish\.css/);
   assert.doesNotMatch(css,/data-layer="WELCOME"/);
-  assert.match(css,/data-layer="HUB"/);
+  assert.match(read("src/styles/es25Nexus.css"),/\.orbi-ux10c-hub:has\(\.orbi-nexus\)/);
   assert.match(css,/data-layer="DETAIL"/);
   assert.match(css,/\.orbi-ux11f-scene/);
   assert.match(css,/\.orbi-ux11b-card-art/);
@@ -73,9 +74,9 @@ test("UX11-F premium finish scopes out WELCOME, preserves short landscape and re
 });
 
 test("UX11-F Chromium checks each actual scene, distinct modes and ES/EN native geometry",()=>{
-  for(const marker of ["seven distinct module art scenes","mode artwork missing",
+  for(const marker of ["fewer than seven genuine places","the Nexus was not painted","mode artwork missing",
     "each game mode must have unique art","Codex signature HYDRO missing",
-    "GAIA identity art missing","native premium illustration has baked text",
+    "GAIA identity art missing",
     "caseReport.premiumFinish=true"])assert.ok(browser.includes(marker),marker);
   assert.match(browser,/same\(hubEN,hubES/);
   assert.match(browser,/same\(codexBoundsES,codexBoundsEN/);

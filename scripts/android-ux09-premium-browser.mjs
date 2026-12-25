@@ -60,24 +60,22 @@ async function run(width,height,mobile,dpr=1){
    await shot(page,id+"-02-welcome-en");
    await page.getByTestId("orbi-mobile-enter").click();
    await page.getByTestId("orbi-mobile-menu-main-play").waitFor({state:"visible"});
-   ensure(await page.locator(".orbi-ux10c-command-grid .orbi-ux10c-tile").count()===7,id+": fewer than seven genuine cards");
-   const moduleArts=await page.locator(".orbi-ux10c-command-grid .orbi-ux11f-scene").evaluateAll(els=>els.map(el=>el.getAttribute("data-scene")));
-   ensure(moduleArts.join(",")==="modes,hangar,tactics,codex,controls,settings,about",
-     id+": seven distinct module art scenes missing "+moduleArts.join(","));
-   ensure(await page.locator(".orbi-ux11f-scene text").count()===0,
-     id+": native premium illustration has baked text");
-   const activeArts=await page.locator(".orbi-ux10c-command-grid .orbi-ux11f-scene").evaluateAll(els=>els.filter(el=>{const r=el.getBoundingClientRect();return r.width>30&&r.height>40;}).length);
-   ensure(activeArts===7,id+": illustrated cards collapsed");
-   ensure(await page.getByRole("heading",{name:"COMMAND CENTER"}).isVisible(),id+": old English hub loaded");
-   const hubEN=await box(page,".orbi-ux10c-command-grid");
-   const cardsEN=await page.locator(".orbi-ux10c-tile").evaluateAll(els=>els.map(el=>{let b=el.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height,bottom:b.bottom,right:b.right}}));
+   // ES-25C: the seven modules are the seven places of the Nexus.
+   ensure(await page.locator(".orbi-nexus .orbi-nexus-place").count()===7,id+": fewer than seven genuine places");
+   ensure(await page.locator(".orbi-nexus > canvas").evaluate(el=>{const data=el.getContext("2d").getImageData(0,0,el.width,el.height).data;let painted=0;for(let i=3;i<data.length;i+=400)if(data[i]>40)painted++;return painted/(data.length/400);})>.12,
+     id+": the Nexus was not painted");
+   ensure(await page.getByRole("heading",{name:"The Nexus"}).isVisible(),id+": old English hub loaded");
+   ensure(await page.getByTestId("orbi-nexus-fly").isVisible(),id+": no way to play from home");
+   const hubEN=await box(page,".orbi-nexus");
+   ensure(hubEN.width>=width-2&&hubEN.height>=height-2,id+": the Nexus does not fill the window");
+   const cardsEN=await page.locator(".orbi-nexus-place, .orbi-nexus-place > span, .orbi-nexus-fly").evaluateAll(els=>els.map(el=>{let b=el.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height,bottom:b.bottom,right:b.right}}));
    ensure(cardsEN.every(r=>r.x>=-1 && r.right<=width+2 && r.y>=-1 && r.bottom<=height+2),
-     id+": Command Center cards outside viewport");
+     id+": places outside viewport");
    await shot(page,id+"-03-command-en");
    await page.getByRole("button",{name:"Español"}).click();
-   ensure(await page.getByRole("heading",{name:"CENTRO DE MANDO"}).isVisible(),id+": Spanish hub absent");
+   ensure(await page.getByRole("heading",{name:"El Nexus"}).isVisible(),id+": Spanish hub absent");
    await scene(page,id+" ES hub");
-   const hubES=await box(page,".orbi-ux10c-command-grid");
+   const hubES=await box(page,".orbi-nexus");
    same(hubEN,hubES,id+" hub");
    await shot(page,id+"-04-command-es");
    // The EN/ES click path must preserve the same seven routes.
@@ -219,8 +217,8 @@ async function run(width,height,mobile,dpr=1){
    await shot(page,id+"-01-portrait-en");
    await page.getByTestId("orbi-mobile-enter").click();
    ensure(await page.getByTestId("orbi-mobile-menu-main-play").isVisible(),id+": portrait hub missing");
-   const upright=await page.locator(".orbi-ux10c-tile").evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return r.x>=-1&&r.right<=innerWidth+1&&r.height>=120;}));
-   ensure(upright.length===7&&upright.every(Boolean),id+": portrait cards cut or collapsed");
+   const upright=await page.locator(".orbi-nexus-place").evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return r.x>=-1&&r.right<=innerWidth+1&&r.height>=70;}));
+   ensure(upright.length===7&&upright.every(Boolean),id+": portrait places cut or collapsed");
    await shot(page,id+"-02-portrait-hub");
    for(const [route,seen] of [["main-play",".orbi-ux10c-mode"],["how_to-info",".orbi-ux10c-formation"],["codex-info",".orbi-show-figure"],["controls-info",".orbi-cmd"],["settings-info",".orbi-cmd"],["main-hangar",".orbi-cmd"]]){
      await page.getByTestId("orbi-mobile-menu-"+route).click();

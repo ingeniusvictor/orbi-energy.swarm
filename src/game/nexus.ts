@@ -129,6 +129,8 @@ export const nexusLights = (facts: NexusFacts): NexusLight[] => {
 /** What to light next: the place that is closest to it, places before lamps. */
 export const nextLight = (lights: readonly NexusLight[]): NexusLight | null => {
   const dark = lights.filter(({ lit }) => !lit);
+  // Without the reactor there is no light for anybody else.
+  if (dark[0]?.id === "FLY") return dark[0];
   const places = dark.filter(({ id }) => !id.startsWith("ORBI/"));
   return (places.length > 0 ? places : dark).reduce<NexusLight | null>((best, one) => !best || one.share > best.share ? one : best, null);
 };

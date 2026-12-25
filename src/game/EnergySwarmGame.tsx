@@ -457,11 +457,11 @@ import { ResultScreen } from "../components/ResultScreen";
 import { CompanionPanel } from "../components/CompanionPanel";
 import {
   anyWith, BRAVE_PACE, BRAVE_SHIELD, BRINK_SHIELD, createSwarmMemory, GUARDIAN_REST_MS, hasTrait, HUNTER_WOUND,
-  deedsOf, readyGuardian, remember, TAUGHT_LEVEL, threatens, TRAIT_NOTICE_MS, TRAITS, traitNoticeText,
+  deedsOf, heroesOf, readyGuardian, remember, TAUGHT_LEVEL, threatens, TRAIT_NOTICE_MS, traitOf, TRAITS, traitNoticeText,
   type OrbiDeed, type TraitNotice,
 } from "./orbiMemory";
 import { closeVoyage, createVoyageLog, voyageClock, type Homecomer, type VoyageLog } from "./voyage";
-import { comeHome, loadNexus, saveNexus } from "./nexus";
+import { clearNexus, comeHome, loadNexus, saveNexus } from "./nexus";
 import { UpgradeSelector } from "../components/UpgradeSelector";
 import { MobileTouchOverlay } from "../components/MobileTouchOverlay";
 import { createEnergyThrusterPose, projectEnergyThrusterPose, drawEnergyThrusterJets, drawEnergyDashStreaks } from "./energyThrusters";
@@ -8772,26 +8772,26 @@ export const EnergySwarmGame: React.FC = () => {
 
     const formationEffects = projectFormationShotEffects(activeFormationRef.current);
     const maxRange = 300 + formationEffects.rangeBonus;
-    const nearest = findNearestSpatialItem(
+    const closest = findNearestSpatialItem(
       enemyIndex,
       member.x,
       member.y,
       maxRange,
       (enemy) => !enemy.isDead,
     );
-    if (!nearest.item) return;
+    if (!closest.item) return;
 
     // ES-25A: a Boss breaker looks at the boss alone, and a Hunter at whoever is already wounded.
     const trait = memoryRef.current.byId.get(member.id)?.trait;
-    const chosen = trait !== "SLAYER" && trait !== "HUNTER" ? nearest : findNearestSpatialItem(
+    const chosen = trait !== "SLAYER" && trait !== "HUNTER" ? closest : findNearestSpatialItem(
       enemyIndex, member.x, member.y, maxRange,
       trait === "SLAYER" ? (enemy) => !enemy.isDead && enemy.isBoss
         : (enemy) => !enemy.isDead && !enemy.isBoss && enemy.health < enemy.maxHealth * HUNTER_WOUND);
-    const { item: preferred, distanceSquared } = chosen.item ? chosen : nearest;
-    const target = preferred ?? nearest.item;
+    const nearest = chosen.item ? chosen : closest;
+    const target = nearest.item ?? closest.item;
     const dx = target.x - member.x;
     const dy = target.y - member.y;
-    const dist = Math.max(0.001, Math.sqrt(distanceSquared));
+    const dist = Math.max(0.001, Math.sqrt(nearest.distanceSquared));
     const affinity = member.affinity || "solar";
     const signature =
       member.attackSignature ??
@@ -9130,9 +9130,6 @@ export const EnergySwarmGame: React.FC = () => {
 
   const registerCombatDefeat = (enemy: Enemy, affinity?: OrbiAffinity) => {
     beatCreature(creaturesRef.current, enemy.type);
-    deed(enemy.hurtBy, "KILL");
-    if (enemy.isBoss) voyageRef.current.bosses.push({
-      type: enemy.type, by: swarmRef.current.find(({ id }) => id === enemy.hurtBy)?.energyId ?? null });
     // Destruction instantly severs FERRUM Oxide protection even if the
     // Modulator dies to an ORBI splash. No interval or delayed cleanup.
     if(enemy.type===EnemyType.OXIDE_MODULATOR){
@@ -9149,6 +9146,9 @@ export const EnergySwarmGame: React.FC = () => {
     const commandLinkBreakIntent = enemy.enemyFormation
       ? resolveLiveCommandLinkBreakIntent(enemy.enemyFormation)
       : null;
+    deed(enemy.hurtBy, "KILL");
+    if (enemy.isBoss) voyageRef.current.bosses.push({
+      type: enemy.type, by: swarmRef.current.find(({ id }) => id === enemy.hurtBy)?.energyId ?? null });
     if (postsRef.current.posts.length > 0) fallenRef.current.push({ x: enemy.x, y: enemy.y });
     labNote("DEFEAT");
     if (commandLinkBreakIntent) {
@@ -12801,6 +12801,7 @@ export const EnergySwarmGame: React.FC = () => {
       !waveActiveRef.current && !bossActiveRef.current,
       feelingsRef.current,
       stats.screenShakeMode === "OFF",
+      (id) => traitOf(memoryRef.current, id) !== null,
     );
 
     // UX12: two independent RCS jets are rendered behind the ENERGY leader,
@@ -13637,6 +13638,7 @@ export const EnergySwarmGame: React.FC = () => {
             saveGameStats(defaults);
             clearLogbook();
             clearBestiary();
+            clearNexus();
             creaturesRef.current = createCreatureWatch();
             setStats(defaults);
             setHighScore(0);
@@ -13669,6 +13671,7 @@ export const EnergySwarmGame: React.FC = () => {
           onCycleAnatomy={cycleAnatomy}
           ownedEnergies={swarmRef.current.map((member) => member.energyId ?? "")}
           onLightPlant={lightPlant}
+          heroes={heroesOf(memoryRef.current, swarmRef.current)}
           onResume={togglePause}
           onRestart={restartRun}
           onEnterPhotoMode={enterPhotoMode}
