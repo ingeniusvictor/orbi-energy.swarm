@@ -5,6 +5,22 @@ All notable changes to ORBI Energy Swarm are recorded here.
 The project uses Semantic Versioning for repository release metadata. Pre-release
 channels remain explicit until their certification gates are satisfied.
 
+## Sin publicar — ES-26
+
+### Pacto de dos
+- Cuando dos ORBI de energías distintas pueden unirse, aparece el botón Pacto (tecla V, palanca derecha en un control). Se vuelven una estrella doble durante 20 segundos y después regresan siendo los mismos: igual afinidad, nivel y experiencia. Lo que recojas para ellos los espera.
+- Son seis: Estrella naciente (quema los disparos que se te acercan), Cometa (cruza el espacio y congela), Meteoro (embiste al más fuerte), Púlsar (dos haces que giran), Cuásar (un chorro que atraviesa la línea) y Mundo vivo (te devuelve escudo). El juego ofrece el que más ayuda en ese momento.
+- El precio es claro: mientras dura, el enjambre pierde a los dos. La Bitácora gana una constelación con los seis pactos.
+
+### Tu jugada, con un botón
+- Haz dos formaciones y un Dash seguidos: el enjambre aprende la jugada con tu ritmo y la repite con el botón Jugada (tecla C, palanca izquierda). Espera la recarga del Dash como siempre, y al terminar todos los ORBI disparan a la vez.
+- Se guarda entre partidas. Si cambias algo con la mano mientras corre, manda tu mano.
+
+### La deuda
+- Una vez por partida, una élite a punto de caer pide tregua. Si te quedas en su círculo la perdonas; un Dash la remata.
+- En el sector siguiente su cría queda atrapada en una grieta que se cierra. Si llegas, la élite vuelve a pelear a tu lado; si no, vuelve a cobrar. Siempre antes de cinco sectores, y nunca por suerte.
+- Los ORBI hablan en el Nexus de los pactos y de cómo terminó la deuda.
+
 ## Sin publicar — ES-25
 
 ### Los ORBI tienen memoria

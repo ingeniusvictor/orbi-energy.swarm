@@ -6,10 +6,10 @@
 import { projectAnalogJoystick, type AnalogVector } from "./analogJoystick";
 
 export type PadButton =
-  | "A" | "B" | "X" | "Y" | "LB" | "RB" | "LT" | "RT" | "START" | "UP" | "DOWN" | "LEFT" | "RIGHT";
+  | "A" | "B" | "X" | "Y" | "LB" | "RB" | "LT" | "RT" | "START" | "L3" | "R3" | "UP" | "DOWN" | "LEFT" | "RIGHT";
 /** The standard layout every browser reports, whatever is printed on the pad. */
 const STANDARD: Readonly<Record<PadButton, number>> = {
-  A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15,
+  A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, START: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15,
 };
 export interface PadLike {
   readonly axes: readonly number[];
@@ -42,7 +42,7 @@ export const justPressed = (before: PadFrame, now: PadFrame): PadButton[] =>
 
 /** What each button asks for in a fight, in the words the keyboard already uses. */
 export const FIGHT_KEYS: Readonly<Partial<Record<PadButton, string>>> = {
-  A: "E", X: "O", Y: "Q", B: "F", RT: "G", LT: "T", START: "P",
+  A: "E", X: "O", Y: "Q", B: "F", RT: "G", LT: "T", START: "P", L3: "C", R3: "V",
 };
 
 export type Heading = "UP" | "DOWN" | "LEFT" | "RIGHT";

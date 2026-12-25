@@ -11,13 +11,14 @@ import { ENERGY_REACTIONS } from "./energyReactions";
 import { getCollectibleEnergyDefinition } from "./orbiEnergyCanon";
 import { POWER_PLANTS } from "./powerPlants";
 import { GAS_TEXT, SPACE_MIXES } from "./livingSpace";
+import { PACTS } from "./orbiPact";
 import { THIRD_ELEMENTS } from "./thirdElement";
 import type { OrbiEnergyId } from "./types";
 import { WORLD_LAW_TEXT } from "./worldLaws";
 
 type Language = "es" | "en";
 type Bilingual = Readonly<Record<Language, string>>;
-export type SkyId = "REACTIONS" | "CHAINS" | "PLANTS" | "LAWS" | "ANOMALIES" | "SPACE";
+export type SkyId = "REACTIONS" | "CHAINS" | "PLANTS" | "LAWS" | "ANOMALIES" | "SPACE" | "PACTS";
 /** Kind and name: "REACTIONS/STEAM". */
 export type FindingId = `${SkyId}/${string}`;
 
@@ -100,6 +101,14 @@ export const LOGBOOK: readonly Sky[] = [
       id: `SPACE/${id}` as const, color, name, effect, energies: [energies[0]],
       hint: both(`${GAS_TEXT[gas].name.es}: golpea dentro con ${energies.join(" o ")}`,
         `${GAS_TEXT[gas].name.en}: hit inside it with ${energies.join(" or ")}`),
+    })),
+  },
+  {
+    id: "PACTS", name: both("Pactos", "Pacts"), trail: both("Estela doble", "Double trail"), color: "#ffb8dc",
+    findings: PACTS.map(({ id, pair, name, does, color }) => ({
+      id: `PACTS/${id}` as const, color, name, effect: does, energies: pair,
+      hint: both(`${pair[0]} busca con quién unirse: espera el botón Pacto en plena pelea`,
+        `${pair[0]} is looking for somebody to join: wait for the Pact button in a fight`),
     })),
   },
 ];

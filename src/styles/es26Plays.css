@@ -1,0 +1,32 @@
+/* ES-26A — two who could be one: they look out of the button while the pact is possible. */
+.orbi-pact {
+  position: absolute; right: 108px; bottom: 22px; z-index: 34; display: grid; justify-items: center; gap: 0;
+  width: 88px; height: 78px; padding: 4px 4px 7px; border: 0; border-radius: 40px; cursor: pointer; touch-action: none; color: #ffffff;
+  background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--pact) 46%, transparent), rgba(8, 10, 34, 0.84) 72%);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--pact) 80%, white), 0 0 28px color-mix(in srgb, var(--pact) 60%, transparent);
+  animation: pact-arrive 420ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.orbi-pact > span { display: flex; height: 46px; align-items: center; }
+.orbi-pact .orbi-mini { width: 50px; height: 50px; margin: 0 -6px; }
+.orbi-pact .orbi-mini:first-child { animation: pact-lean-right 1.5s ease-in-out infinite alternate; }
+.orbi-pact .orbi-mini:last-child { animation: pact-lean-left 1.5s ease-in-out infinite alternate; }
+.orbi-pact strong { font: 800 13px/1 Inter, system-ui, sans-serif; text-shadow: 0 1px 6px #04061a; }
+.orbi-pact kbd { position: absolute; top: -4px; left: 2px; display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: 11px; font: 800 12px/1 Inter, system-ui, sans-serif; background: #fff1c2; color: #1a1205; }
+.orbi-pact:focus-visible { outline: 3px solid #ffffff; outline-offset: 3px; }
+@keyframes pact-arrive { from { transform: scale(0.3); opacity: 0; } }
+@keyframes pact-lean-right { to { transform: translateX(3px) scale(1.05); } }
+@keyframes pact-lean-left { to { transform: translateX(-3px) scale(1.05); } }
+.orbi-pact[data-touch="true"] { right: calc(max(8px, env(safe-area-inset-right)) + 158px); bottom: calc(max(8px, env(safe-area-inset-bottom)) + 88px); width: 78px; height: 68px; }
+.orbi-pact[data-touch="true"] .orbi-mini { width: 43px; height: 43px; }
+.orbi-pact[data-touch="true"] > span { height: 39px; }
+@media (orientation: portrait) {
+  .orbi-pact[data-touch="true"] { right: max(10px, env(safe-area-inset-right)); bottom: calc(max(8px, env(safe-area-inset-bottom)) + 236px); }
+}
+@media (prefers-reduced-motion: reduce) { .orbi-pact, .orbi-pact .orbi-mini { animation: none !important; } }
+
+/* ES-26B — the learned play takes the seat beside Convergence. */
+.orbi-touch-abilities[data-play="true"] > .orbi-touch-convergence { grid-column: 1; justify-self: center; }
+.orbi-touch-abilities[data-play="true"] > .orbi-touch-play { grid-column: 2; justify-self: center; }
+.orbi-touch-abilities > .orbi-touch-play .orbi-play-mark { width: 38px; height: 38px; }
+.orbi-play-action .orbi-play-mark { width: 21px; height: 21px; flex: none; }
+.orbi-game-root[data-immersive-landscape="true"][data-touch-controls="recommended"] .orbi-immersive-actions .orbi-play-action { display: none !important; }

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { AnalogVector } from "../game/analogJoystick";
 import { ChevronsRight, Orbit, Zap } from "lucide-react";
 import { useGameTranslation } from "../i18n";
+import { PlayMark, playLabel, type PlayView } from "./PlayMark";
 import { projectAnalogJoystick, NEUTRAL_ANALOG_VECTOR } from "../game/analogJoystick";
 
 interface MobileTouchOverlayProps {
@@ -21,13 +22,16 @@ interface MobileTouchOverlayProps {
   dashCooldownRemainingMs: number;
   /** ES-20B: resonance gathered so far, which is what Overdrive waits for. */
   overdriveCharge?: number;
+  /** ES-26B: the learned play, once there is one. */
+  play?: PlayView;
+  onPlay?: () => void;
   disabled?: boolean;
 }
 
 export const MobileTouchOverlay: React.FC<MobileTouchOverlayProps> = ({
   onVectorChange, onDash, onOverdrive, onConvergence, convergenceReady, convergenceChanneling,
   convergenceUsedThisWave, convergenceCooldownRemainingMs,
-  overdriveReady, overdriveActive, overdriveRemainingMs, dashActive, dashReady, dashCooldownRemainingMs, overdriveCharge = 0, disabled = false,
+  overdriveReady, overdriveActive, overdriveRemainingMs, dashActive, dashReady, dashCooldownRemainingMs, overdriveCharge = 0, play, onPlay, disabled = false,
 }) => {
   const { language } = useGameTranslation();
   const dashStatus = dashActive ? (language === "es" ? "IMPULSO" : "BOOST")
@@ -102,7 +106,7 @@ export const MobileTouchOverlay: React.FC<MobileTouchOverlayProps> = ({
         </div>
       </div>
       {/* UX12: independent touch pointer IDs on joystick and abilities. */}
-      <div className="orbi-touch-abilities" data-testid="orbi-touch-abilities" role="group"
+      <div className="orbi-touch-abilities" data-testid="orbi-touch-abilities" data-play={play?.known ? "true" : undefined} role="group"
         aria-label={language === "es" ? "Habilidades de combate" : "Combat abilities"}>
         <button type="button" className="orbi-touch-skill orbi-touch-overdrive"
           style={{ "--ready": `${overdriveReady || overdriveActive ? 100 : Math.max(0, Math.min(100, overdriveCharge))}%`, "--tone": "#ff9d5c" } as React.CSSProperties}
@@ -164,6 +168,27 @@ export const MobileTouchOverlay: React.FC<MobileTouchOverlayProps> = ({
           <Orbit size={24} aria-hidden="true"/>
           <strong>{language === "es" ? "Convergencia" : "Convergence"}</strong>{convergenceCooldownRemainingMs > 0 && <span>{Math.ceil(convergenceCooldownRemainingMs / 1000)}</span>}
         </button>
+        {play?.known && onPlay && (
+          <button type="button" className="orbi-touch-skill orbi-touch-play"
+            style={{ "--ready": play.ready || play.step >= 0 ? "100%" : "0%", "--tone": "#ffd166" } as React.CSSProperties}
+            data-testid="orbi-touch-play" data-ready={play.ready ? "true" : "false"} data-active={play.step >= 0 ? "true" : "false"}
+            disabled={disabled || !play.ready}
+            onPointerDown={event => {
+              event.stopPropagation();
+              if (event.pointerType !== "mouse") {
+                event.preventDefault();
+                if (!disabled && play.ready) onPlay();
+              }
+            }}
+            onClick={event => {
+              event.stopPropagation();
+              if (event.detail === 0 || (event.nativeEvent as PointerEvent).pointerType === "mouse") onPlay();
+            }}
+            aria-label={playLabel(play, language)}>
+            <PlayMark step={play.step} />
+            <strong>{language === "es" ? "Jugada" : "Combo"}</strong>
+          </button>
+        )}
       </div>
     </div>
   );

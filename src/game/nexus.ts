@@ -58,7 +58,12 @@ export const parseNexus = (raw: string | null): NexusBook => {
     const { last } = value;
     if (last && typeof last === "object" && Array.isArray(last.back) && Array.isArray(last.lost) && Array.isArray(last.bosses) &&
         Array.isArray(last.traits) && Array.isArray(last.rescued) && Array.isArray(last.purified) && Array.isArray(last.gone) &&
-        Number.isFinite(last.missions) && Number.isFinite(last.n) && ["WON", "HOME", "LOST"].includes(last.outcome)) book.last = last;
+        Number.isFinite(last.missions) && Number.isFinite(last.n) && ["WON", "HOME", "LOST"].includes(last.outcome)) {
+      book.last = last;
+      // Voyages written before ES-26 say nothing about pacts.
+      if (!Array.isArray(last.pacts)) last.pacts = [];
+      if (last.debt !== "PAID" && last.debt !== "BETRAYED") last.debt = null;
+    }
     if (Array.isArray(value.spoken)) book.spoken = value.spoken.filter((one) => typeof one?.id === "string" && Number.isFinite(one.at)).slice(-80);
     if (Array.isArray(value.seen)) book.seen = value.seen.filter((one) => typeof one === "string").slice(0, 60);
     if ((NEXUS_WAYS as readonly unknown[]).includes(value.way)) book.way = value.way!;
