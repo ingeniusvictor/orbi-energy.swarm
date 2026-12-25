@@ -533,7 +533,7 @@ try {
       `${summary.hunt ? ` hunt=${summary.hunt.name}:${summary.hunt.world.split("_")[0]} broken=${summary.hunt.broken} met=${summary.hunt.met.join(",") || "none"}` : ""}` +
       `${summary.food ? ` food=${summary.food.open}:cut${summary.food.cut}/fed${summary.food.fed}/thin${summary.food.thin}` : ""}` +
       `${summary.duo ? ` plans=${summary.duo.given}/${summary.duo.broken}/${summary.duo.finished} hurt=${summary.duo.hurt}` : ""}` +
-      `${summary.climb ? ` climb=${summary.climb.beaten}/4 ${summary.climb.duels ?? ""} loans=${summary.climb.loans ?? "none"} shield=${summary.climb.shield}` : ""}` +
+      `${summary.climb ? ` climb=${summary.climb.beaten}/6 ${summary.climb.duels ?? ""} loans=${summary.climb.loans ?? "none"} shield=${summary.climb.shield}` : ""}` +
       `${summary.circuit ? ` circuit=${summary.circuit}` : ""}` +
       `${summary.memory ? ` traits=${summary.memory.traits.length}[${summary.memory.traits.join(" ")}] ${summary.memory.top.join(" ")}` : ""}` +
       `${summary.plays?.pacts.length ? ` pacts=${summary.plays.pacts.join("+")} back=${summary.plays.returned}${summary.plays.changed ? " CHANGED" : ""}` : ""}` +

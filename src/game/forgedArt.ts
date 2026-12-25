@@ -42,6 +42,8 @@ const FILES = {
   ascentIslands: "assets/forged/ascent-islands.webp",
   ascentFoundry: "assets/forged/ascent-foundry.webp",
   ascentRocks: "assets/forged/ascent-rocks.webp",
+  // ES-27: the two bosses of the duels, asked for when their duel comes.
+  duels: "assets/forged/duels.webp",
   // ES-25C: the Nexus, asleep and awake, and the worlds seen from it.
   nexusOff: "assets/forged/nexus-off.webp",
   nexusOn: "assets/forged/nexus-on.webp",

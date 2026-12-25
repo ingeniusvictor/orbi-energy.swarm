@@ -85,12 +85,20 @@ export const COMPANION = {
     : say("¡El núcleo del Devorador está abierto! Todo contra él.", "The Devourer's core is open! Everything on it."),
   hunters: () => say("El Devorador llama refuerzos. Despéjalos y vuelve al núcleo.", "The Devourer calls for help. Clear them and go back to the core."),
   bossAttack: (attack: string) => say(`Viene: ${boss(attack)}. Muévete.`, `Incoming: ${boss(attack)}. Move.`),
+  robbed: (energies: readonly string[]) => {
+    const list = (and: string) => energies.length < 2 ? energies.join() : `${energies.slice(0, -1).join(", ")} ${and} ${energies[energies.length - 1]}`;
+    return say(`Se llevó los instrumentos de ${list("y")}. Sin ellos no disparan: tócalos para recuperarlos.`,
+      `It took the instruments of ${list("and")}. Without them they cannot shoot: touch them to take them back.`);
+  },
+  mirrorGift: (energy: string) => say(`${energy} sale del espejo y se une a ti.`, `${energy} steps out of the mirror and joins you.`),
   firstDown: (next: string) => say(`Uno menos. Ahora entra ${boss(next)}.`, `One down. Now ${boss(next)} enters.`),
   bossDown: (name: string) => say(`${boss(name)} ha caído.`, `${boss(name)} has fallen.`),
   bossFalls: (type: EnemyType, rematch: boolean) =>
     rematch ? say("Se derrumba otra vez. Quédate cerca y remata.", "It crumbles once more. Stay close and finish it.")
     : type === EnemyType.BOSS_ARCHON ? say("El Arconte cayó. Los anillos se abren y ASTERIA respira.", "The Archon has fallen. The rings open and ASTERIA breathes.")
     : type === EnemyType.BOSS_SOLFERNAX ? say("Solfernax se enfría. PYRA vuelve a tener su calor.", "Solfernax cools down. PYRA has its warmth back.")
+    : type === EnemyType.BOSS_REVERSE ? say("El espejo se rompe. Lo que dejaste atrás vuelve a tener luz.", "The mirror breaks. What you left behind has light again.")
+    : type === EnemyType.BOSS_CACOPHONY ? say("Por fin, silencio. Tu orquesta vuelve a sonar entera.", "Silence at last. Your orchestra plays whole again.")
     : type === EnemyType.BOSS_OMEGA ? say("La Fundición Omega se detiene. FERRUM descansa.", "The Omega Foundry stops. FERRUM rests.")
     : say("El Devorador se deshace. Toda la luz que se comió está volviendo.", "The Devourer comes apart. All the light it ate is coming back."),
   fresh: () => say("Empezamos de cero. Todo está por descubrir.", "A fresh start. Everything is yet to be discovered."),

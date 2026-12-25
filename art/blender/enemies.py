@@ -595,6 +595,105 @@ def devourer():
     ball(.075, (0, 0, .54), mat=dark)
 
 
+def spin(pts, a):
+    return [(math.cos(a) * x - math.sin(a) * y, math.sin(a) * x + math.cos(a) * y) for x, y in pts]
+
+
+def pane(pts, z0, z1, tip, mat):
+    """A shard whose face leans: each one keeps a different piece of the light."""
+    n = len(pts)
+    cx, cy = sum(x for x, _ in pts) / n, sum(y for _, y in pts) / n
+    v = [(x, y, z0) for x, y in pts] + [(x, y, z1 + (x - cx) * tip[0] + (y - cy) * tip[1]) for x, y in pts]
+    f = [tuple(range(n))[::-1], tuple(range(n, 2 * n))] + [(k, (k + 1) % n, n + (k + 1) % n, n + k) for k in range(n)]
+    return mesh("pane", v, f, mat)
+
+
+def reverse():
+    """ES-27: ENERGY seen in a broken mirror. Nine shards, one for each energy that could have been there."""
+    paint("#0d0b18", "#c9d2ea", "#6d5fc0", "#a98bff", "#ffffff", .22)
+    glass = metal("glass", "#dfe6fb", .16, 1.0, .03, 3)
+    smoke = metal("smoke", "#5b4fa6", .2, 1.0, .03, 3)
+    black = metal("black", "#07060f", .08, 1.0)
+    back = metal("back", "#1c1738", .35, .7, .08, 6)
+    longs = (1.95, 1.34, 1.62, 1.22, 1.86, 1.40, 1.70, 1.26, 1.55)
+    for i in range(9):
+        a, long, side = TAU * i / 9 + .12 * math.sin(i * 2.3), longs[i], 1 if i % 2 else -1
+        shard = [(.64, -.21), (1.0, -.30 * (1 + .2 * side)), (long, side * .10), (1.02, .20), (.66, .17)]
+        poly(spin(shard, a), -.12, .04, back, .02)
+        # Each one is broken in two, and its halves do not agree.
+        cut = 1.0 + .10 * side
+        inner = [(.70, -.17), (cut - .04, -.24), (cut + .02, .15), (.72, .13)]
+        outer = [(cut + .05, -.235), (long - .10, side * .085), (cut + .10, .145)]
+        pane(spin(inner, a), .04, .15, (.34 * math.cos(i * 1.9), .34 * math.sin(i * 1.9)), glass if i % 3 else smoke)
+        pane(spin(outer, a), .04, .13, (.42 * math.cos(i * 2.7 + 1), .42 * math.sin(i * 2.7 + 1)), smoke if i % 3 else glass)
+        tube([(*q, .09) for q in spin([(cut + .02, -.27), (cut + .06, .17)], a)], .012, P["neon"])
+        for k in range(2):
+            x, y = at(a + .30 + .12 * k, 1.42 + .26 * ((i + k) % 3) / 2)
+            q = [(x + dx * (.42 - .14 * k), y + dy * (.42 - .14 * k)) for dx, dy in spin([(-.18, -.04), (.02, -.15), (.24, .05), (-.04, .10)], a * 2.3 + k)]
+            pane(q, .06, .12, (.4 * math.sin(i + k), .4 * math.cos(i * 1.3)), glass)
+    torus(.66, .085, (0, 0, .16), mat=P["trim"], n=96)
+    torus(.66, .022, (0, 0, .255), mat=P["neon"], n=96)
+    ball(.61, (0, 0, .12), black, (1, 1, .62), 64)
+    # The face of ENERGY, turned: where there was light there is a hollow with a cold rim, and the smile hangs down.
+    cold = glow("rim", "#e9e2ff", 2.0)
+    for side in (-1, 1):
+        x, y = side * .215, .10
+        poly([(x - .125, y + side * .035 + .02), (x - .02, y + .115), (x + .125, y - side * .035 + .02), (x + .04, y - .13), (x - .06, y - .13)][::-1], .40, .475, cold, .012)
+        poly([(x - .085, y + side * .025 + .01), (x - .015, y + .075), (x + .085, y - side * .025 + .01), (x + .028, y - .095), (x - .042, y - .095)][::-1], .40, .492, black, .008)
+    tube([(-.20, -.31, .43), (-.10, -.235, .465), (0, -.215, .475), (.10, -.235, .465), (.20, -.31, .43)], .021, cold)
+    for a0 in (.95, 2.9, 5.1):
+        tube([(*at(a0, .60), .24), (*at(a0 + .16, .45), .38), (*at(a0 - .05, .34), .43)], .009, P["neon"])
+
+
+def cacophony():
+    """ES-27: an orchestra swallowed by one mouth: horns that point everywhere and strings that never agree."""
+    paint("#2b1330", "#7a3d63", "#e2ab4e", "#ff5fc4", "#fff0c9", .4)
+    brass = metal("brass", "#d79a3a", .24, 1.0, .06, 7)
+    skin = metal("skin", "#a5786f", .62, .15, .12, 4)
+    worn = metal("worn", "#6d3f55", .6, .2, .12, 5)
+    inside = metal("inside", "#3a1016", .5, .6)
+    voice = glow("voice", "#ff4fb8", 1.5)
+    for i in range(7):
+        a = TAU * i / 7 + (.10 if i % 2 else -.06)
+        reach = 1.50 if i % 2 else 1.28
+        bend = .20 if i % 2 else -.16
+        path = [(.50, 0), (.78, bend * .55), (reach - .28, bend), (reach - .12, bend)]
+        tube([(*q, .16) for q in spin(path, a)], .085, brass)
+        x, y = spin([(reach, bend)], a)[0]
+        cyl(.10, .36, (x, y, .16), (0, math.pi / 2, a), brass, 40, r2=.27)
+        x, y = spin([(reach + .17, bend)], a)[0]
+        cyl(.22, .03, (x, y, .16), (0, math.pi / 2, a), inside, 40)
+        x, y = spin([(reach + .19, bend)], a)[0]
+        torus(.20, .018, (x, y, .20), (0, math.pi / 2, a), voice, 40)
+        torus(.265, .026, (x, y, .16), (0, math.pi / 2, a), brass, 40)
+        for k in (.62, .80):
+            x, y = spin([(k, bend * (k - .4))], a)[0]
+            cyl(.05, .16, (x, y, .27), mat=P["trim"], n=20, bevel=.01)
+    cyl(.74, .40, (0, 0, .10), mat=P["hull"], n=72, bevel=.05)
+    torus(.74, .055, (0, 0, .30), mat=brass, n=96)
+    cyl(.66, .05, (0, 0, .31), mat=skin, n=72)
+    for r, w in ((.60, .016), (.47, .010), (.34, .010)):
+        torus(r, w, (0, 0, .336), mat=worn, n=80)
+    # Cymbals that nobody holds.
+    for i in range(3):
+        x, y = at(TAU * i / 3 + .52, 1.06)
+        cyl(.23, .035, (x, y, .02), (.22, .16 * i, 0), brass, 48, r2=.05)
+        torus(.225, .012, (x, y, .03), (.22, .16 * i, 0), P["trim"], 48)
+    for i in range(14):
+        x, y = at(TAU * i / 14, .74)
+        cyl(.036, .20, (x, y, .30), mat=P["trim"], n=16, bevel=.008)
+    # The skin of the drum is torn, and something looks through the tear.
+    tear = [(-.50, .05), (-.30, .16), (-.12, .09), (.05, .21), (.24, .10), (.50, .02), (.26, -.12), (.08, -.05), (-.10, -.19), (-.30, -.07)]
+    poly(tear[::-1], .33, .35, inside, .0)
+    edge(tear, .355, .016, glow("wound", "#ff5fc4", 2.4))
+    ball(.115, (.02, .0, .36), glow("pupil", "#ffe7a6", 2.6), (1, 1, .5), 32)
+    ball(.05, (.05, .0, .43), P["dark"], seg=20)
+    for k, (a0, a1) in enumerate(((.5, 2.7), (3.5, 5.7), (1.7, 4.4))):
+        x0, y0 = at(a0, .72)
+        x1, y1 = at(a1, .72)
+        tube([(x0, y0, .40), ((x0 + x1) / 2 * .8, (y0 + y1) / 2 * .8, .47), (x1, y1, .40)], .011, P["neon"] if k % 2 else P["hot"])
+
+
 def solfernax_ring(r, n, w):
     paint(*PYRA)
     torus(r, w, (0, 0, 0), mat=metal("dk", "#4a3630", .5, .6, .15, 5), n=128); torus(r, w * .34, (0, 0, w * .92), mat=P["neon"], n=128)
@@ -612,6 +711,7 @@ ART = {
     "RIFT_HUNTER": rift_hunter, "SWARM_REAVER": swarm_reaver, "VOID_ANCHOR": void_anchor, "MINE_WEAVER": mine_weaver, "MIRROR_WARDEN": mirror_warden,
     "ENERGY_THIEF": energy_thief, "FORMATION_CARTOGRAPHER": cartographer, "CORRUPTION_SHELL": corruption_shell,
     "BOSS_WORM": worm, "BOSS_TITAN": titan, "BOSS_ARCHON": archon, "BOSS_OMEGA": omega, "BOSS_SOLFERNAX": solfernax, "BOSS_DEVOURER": devourer,
+    "BOSS_REVERSE": reverse, "BOSS_CACOPHONY": cacophony,
     "SOLFERNAX_RING_OUTER": lambda: solfernax_ring(1.62, 8, .075), "SOLFERNAX_RING_INNER": lambda: solfernax_ring(1.24, 8, .05),
 }
 

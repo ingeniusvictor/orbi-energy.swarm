@@ -1,3 +1,5 @@
+import type { CacophonyState } from "./bossCacophony";
+import type { ReverseState } from "./bossReverse";
 import type { LiveEnemyFormationAssignment } from "./liveEnemyFormationDirector";
 import type { RailcutterAttack } from "./asteriaRailcutter";
 import type { SpanWardenAttack } from "./asteriaSpanWarden";
@@ -197,6 +199,8 @@ export enum EnemyType {
   BOSS_ARCHON = "BOSS_ARCHON",
   BOSS_OMEGA = "BOSS_OMEGA",
   BOSS_SOLFERNAX = "BOSS_SOLFERNAX",
+  BOSS_REVERSE = "BOSS_REVERSE",
+  BOSS_CACOPHONY = "BOSS_CACOPHONY",
   BOSS_ARCHITECT = "BOSS_ARCHITECT"
 }
 
@@ -222,7 +226,7 @@ export type InfiniteBossIdentity =
   | "RIFT_MATRIARCH"
   | "SIEGE_CATHEDRAL";
 
-export type BossChassisId = "DEVOURER" | "TITAN_CORE" | "WORM_SEGMENTS" | "ASTERIA_ARCHON" | "FERRUM_OMEGA" | "PYRA_SOLFERNAX";
+export type BossChassisId = "DEVOURER" | "TITAN_CORE" | "WORM_SEGMENTS" | "ASTERIA_ARCHON" | "FERRUM_OMEGA" | "PYRA_SOLFERNAX" | "REVERSE" | "CACOPHONY";
 export type BossEncounterStage = "PRIMARY" | "RAID_ESCALATION";
 
 export interface Enemy {
@@ -343,6 +347,9 @@ export interface Enemy {
   omegaAttack?: OmegaFoundryAttack;
   /** PYRA final campaign boss; existing boss lifecycle owns all damage. */
   solfernaxAttack?: SolfernaxAttack;
+  /** ES-27: the two that only fight in duels. */
+  reverse?: ReverseState;
+  cacophony?: CacophonyState;
   /** Assembly minions still use the native SHADE_GEAR combat lifecycle. */
   omegaGearSourceId?: string;
 }

@@ -273,7 +273,7 @@ import { useGamepad } from "../components/useGamepad";
 import { HyperJump } from "../components/HyperJump";
 import { cycleFormation } from "./formationCycle";
 import { FoePortrait, foePortraitTone } from "../components/command/FoePortrait";
-import { drawGlow } from "./forgedArt";
+import { drawGlow, prewarmForgedArt } from "./forgedArt";
 import { setSoftGlow } from "./softGlow";
 import { COMPANION } from "./companionVoice";
 import { COMBAT_FONT, drawCombatTexts, isBossAnnouncement, localizeBossText, localizeCombatText, pushCombatText } from "./combatText";
@@ -352,6 +352,10 @@ import {
 } from "./liveCargo";
 import { drawCargo, drawCargoNotice } from "./liveCargoArt";
 import { drawLoan, drawLoanCharge, drawLoanTag } from "./bossSummitArt";
+import { birthOf, DUEL_PHASES, duelBlows, duelDamage, isDuelBoss, stepDuelBoss, type DuelBossId } from "./duelBosses";
+import { drawBlows, drawOrchestra, drawReflections } from "./duelBossArt";
+import { isMute } from "./bossCacophony";
+import { blowOmens } from "./bossShapes";
 import { CIRCUIT_NOTICE_MS, drawCircuit, drawCircuitNotice } from "./swarmCircuitArt";
 import { drawThirdElement, drawThirdNotice, THIRD_NOTICE_MS, type ThirdNotice } from "./thirdElementArt";
 import { clearLogbook, loadLogbook, noteFinding, type Finding, type FindingId } from "./logbook";
@@ -429,7 +433,7 @@ import {
   playShootSound, playEnemyShootSound, playDamageSound, playEnemyExplodeSound, 
   playRecruitSound, playCrystalSound, playBiomeChangeSound, playClickSound, 
   playPauseSound, playUnpauseSound, playGameOverSound, playVictorySound, 
-  setLiteMusic, setMusicEnsemble, setMusicWorld,
+  musicBeatInMs, setLiteMusic, setMusicEnsemble, setMusicWorld,
   setMuteState, setMusicEnabled, setSoundEffectsEnabled, initAudio, startBgm, stopBgm,
   playDroneChargeSound, playDisruptorChargeSound, playEliteChargeSound,
   playDisruptorPulseSound, playHeavyImpactSound, playShieldDeflectSound,
@@ -2755,6 +2759,7 @@ export const EnergySwarmGame: React.FC = () => {
         : createExpedition(Math.floor(Math.random() * 4_294_967_296), loadHunt().quarry, loadHunt().trophies.map(({ name }) => name)) : null;
     labRef.current = lab;
     summitRef.current = summit ? createSummit(Math.floor(Math.random() * 4_294_967_296)) : null;
+    if (summitRef.current) prewarmForgedArt(["duels"]);
     if (summitRef.current) worldRouteThemeRef.current = summitRef.current.duels[0].world ?? worldRouteThemeRef.current;
     if(isAsteria(worldRouteRunActiveRef.current,worldRouteThemeRef.current)) preloadAsteriaPremiumWorld();
     prewarmWorldArt(worldRouteRunActiveRef.current,worldRouteThemeRef.current,tallView);
@@ -3599,6 +3604,7 @@ export const EnergySwarmGame: React.FC = () => {
 
   /** Scenery and natives of the world this Infinite sector belongs to. */
   const enterInfiniteWorld = (sector: number) => {
+    if (sector >= 59) prewarmForgedArt(["duels"]);
     if (scoreAttackActivationRef.current) return;
     const world = getInfiniteWorld(sector);
     // Two sectors per world: the next one loads while this one is played.
@@ -4585,7 +4591,9 @@ export const EnergySwarmGame: React.FC = () => {
           Boolean(resolveOmegaFoundryEncounter(worldRouteRunActiveRef.current,descriptor));
         const solfernaxWaveIntro=isPyra(worldRouteRunActiveRef.current,worldRouteThemeRef.current) &&
           Boolean(resolveSolfernaxEncounter(worldRouteRunActiveRef.current,descriptor));
-        const activeWaveName = archonWaveIntro
+        const summoned = summitRef.current?.duels[summitRef.current.duel].boss;
+        const duelWaveIntro = isDuelBoss(summoned) ? getBossChassisProfile(summoned) : null;
+        const activeWaveName = duelWaveIntro ? duelWaveIntro.displayName : archonWaveIntro
           ? "Threshold Archon" : omegaWaveIntro ? "Omega Foundry"
           : solfernaxWaveIntro ? "Solfernax" : descriptor.display.name;
         setWaveName(activeWaveName);
@@ -4606,7 +4614,9 @@ export const EnergySwarmGame: React.FC = () => {
         }
 
         // Trigger visual cinematic Wave Intro overlay for handcrafted campaign waves.
-        setWaveIntroConfig(archonWaveIntro && cfg ? {
+        setWaveIntroConfig(duelWaveIntro && cfg ? {
+          ...cfg, name: duelWaveIntro.displayName, displayName: duelWaveIntro.displayName, introColor: duelWaveIntro.color,
+        } : archonWaveIntro && cfg ? {
           ...cfg,
           name: "Threshold Archon",
           displayName: "Threshold Archon",
@@ -5313,6 +5323,8 @@ export const EnergySwarmGame: React.FC = () => {
       : isAsteria(Boolean(world), worldRouteThemeRef.current) ? "ASTERIA_ARCHON"
       : isFerrum(Boolean(world), worldRouteThemeRef.current) ? "FERRUM_OMEGA"
       : isPyra(Boolean(world), worldRouteThemeRef.current) ? "PYRA_SOLFERNAX" : "DEVOURER";
+    // ES-27: with these two there is nothing to negotiate.
+    if (isDuelBoss(chassis)) return false;
     const family = rematchProfile && chassis === "DEVOURER"
       ? getInfiniteBossFamilyProfile(rematchProfile.bossIdentity) : null;
     const profile = getBossChassisProfile(chassis);
@@ -5394,7 +5406,9 @@ export const EnergySwarmGame: React.FC = () => {
       ? selectInfiniteWorldBoss(rematchProfile.sector) : null;
     // ES-23C: the boss of the trip is the same one wherever it is met, with whatever it is still missing.
     const trip = expeditionRef.current, quarry = !isRematch && stage === "PRIMARY" && trip ? trip.quarry : null, meeting = huntRef.current;
-    const chassisId=quarry?bossOfWorld(quarry.world):solfernaxEncounter?"PYRA_SOLFERNAX":
+    // ES-27: two of the climb belong to no world.
+    const summoned = stage === "PRIMARY" ? summitRef.current?.duels[summitRef.current.duel].boss : undefined;
+    const chassisId=quarry?bossOfWorld(quarry.world):isDuelBoss(summoned)?summoned:solfernaxEncounter?"PYRA_SOLFERNAX":
       omegaEncounter?"FERRUM_OMEGA":
       archonEncounter?"ASTERIA_ARCHON":
       infiniteWorldBoss ?? (raidProfile?.chassis??"DEVOURER");
@@ -5441,6 +5455,7 @@ export const EnergySwarmGame: React.FC = () => {
           ? `${chassisId.toLowerCase()}_${rematchProfile?.sector ?? "infinite"}`
           : isRematch
             ? `${rematchProfile?.bossIdentity.toLowerCase() ?? "infinite_boss"}_${rematchProfile?.sector ?? "infinite"}`
+            : isDuelBoss(chassisId) ? `duel_${chassisId.toLowerCase()}`
             : solfernaxEncounter ?? omegaEncounter ?? archonEncounter ?? "blackout_devourer_boss",
       type: chassisProfile.enemyType,
       x: WORLD_WIDTH / 2,
@@ -5469,6 +5484,7 @@ export const EnergySwarmGame: React.FC = () => {
       archonAttack:chassisId==="ASTERIA_ARCHON"?createThresholdArchonAttack():undefined,
       omegaAttack:chassisId==="FERRUM_OMEGA"?createOmegaFoundryAttack():undefined,
       solfernaxAttack:chassisId==="PYRA_SOLFERNAX"?createSolfernaxAttack():undefined,
+      ...(isDuelBoss(chassisId) ? birthOf(chassisId, swarmRef.current, currentScene()) : {}),
       bossEncounterStage: stage,
       milestoneContactDamageMultiplier: damageMultiplier,
       milestoneDamageMultiplier: damageMultiplier,
@@ -5663,6 +5679,52 @@ export const EnergySwarmGame: React.FC = () => {
     return `${label} ${"I".repeat(healthPhase)}: ${attacks[pattern - 1].name[language].toUpperCase()}`;
   };
 
+  /** ES-27: El Reverso and La Cacofonía decide; the engine's own damage, panel, sounds and swarm answer. */
+  const updateDuelBoss = (boss: Enemy, id: DuelBossId, delta: number) => {
+    const pilot = playerPosRef.current, es = language === "es";
+    if (phaseTransitionTimerRef.current > 0) {
+      phaseTransitionTimerRef.current = Math.max(0, phaseTransitionTimerRef.current - delta);
+      if (phaseTransitionTimerRef.current === 0) setBossTransitionName(null);
+    }
+    const news = stepDuelBoss(boss, {
+      deltaMs: delta, pilot, swarm: swarmRef.current, musicInMs: musicBeatInMs(), mirrorRoom: isTallWorld() ? 105 : 250,
+    });
+    if (news.phase) {
+      setBossPhase(news.phase);
+      bossMaxPhaseReachedRef.current = Math.max(bossMaxPhaseReachedRef.current, news.phase);
+      phaseTransitionTimerRef.current = 1_500;
+      setBossTransitionName(DUEL_PHASES[id][news.phase - 2][language]);
+      playBossPhaseTransitionSound();
+    }
+    setBossAttackName(news.attack?.[language] ?? null);
+    setIsCoreExposed(news.open);
+    if (news.announced) playBossChargeSound();
+    if (news.landed) playDisruptorPulseSound();
+    if (news.pull) {
+      pilot.x += news.pull.x;
+      pilot.y += news.pull.y;
+    }
+    for (const { damage } of news.hits) damagePlayerFromBoss(damage, id.toLowerCase());
+    if (news.opened) {
+      playEliteChargeSound();
+      addFloatingText(boss.reverse ? (es ? "Quedó deslumbrado: ¡ahora!" : "It is dazzled: now!")
+        : news.silence ? (es ? "¡Silencio! Golpéalo ahora" : "Silence! Strike now") : (es ? "Perdió el compás: ¡ahora!" : "It lost the beat: now!"), boss.x, boss.y - 104, "#8affc1");
+    }
+    if (news.stole.length > 0) {
+      playBossChargeSound();
+      postDialogue("COMPANION", COMPANION.robbed(news.stole.map(({ energy }) => energy)));
+      syncSwarmMusic();
+    }
+    if (news.took) {
+      const { energy, x, y } = news.took, { color } = getCollectibleEnergyDefinition(energy);
+      playOrbiConvergenceSound("FIRE");
+      touch("GAIN");
+      pushShockwave(shockwavesRef.current, x, y, color, 40, 210, 4);
+      addFloatingText(es ? `${energy} vuelve a tocar` : `${energy} plays again`, x, y - 26, color);
+      syncSwarmMusic();
+    }
+  };
+
   const updateBossAI = (boss: Enemy, delta: number) => {
     if (huntRef.current && huntRef.current.fleeMs >= 0) return;
     const chassisProfile = getBossChassisProfile(boss.bossChassis ?? "DEVOURER");
@@ -5675,7 +5737,8 @@ export const EnergySwarmGame: React.FC = () => {
       // Slow vertical hover entry
       const entered = 1 - Math.max(0, bossIntroTimeRef.current) / chassisProfile.introDurationMs;
       // ES-24B: standing up, it comes down to meet the pilot instead of waiting far above.
-      const rest = isTallWorld() ? Math.max(150, playerPosRef.current.y - 300) : 150;
+      // ES-27: the two of the duels come lower, so everything around them can be seen and reached.
+      const rest = isTallWorld() ? Math.max(150, playerPosRef.current.y - 300) : isDuelBoss(boss.bossChassis) ? 255 : 150;
       boss.y = rest - (1 - entered) * 230 - (isTallWorld() ? (1 - entered) * 240 : 0);
       boss.x = isTallWorld() ? Math.max(200, Math.min(WORLD_WIDTH - 200, playerPosRef.current.x)) : WORLD_WIDTH / 2;
 
@@ -5694,6 +5757,8 @@ export const EnergySwarmGame: React.FC = () => {
       }
       return;
     }
+
+    if (isDuelBoss(boss.bossChassis)) { updateDuelBoss(boss, boss.bossChassis, delta); return; }
 
     // PYRA-06: real canonical boss entity and cooldowns, with original
     // timed hazard geometry and a post-attack ORBI reactor window.
@@ -7067,6 +7132,12 @@ export const EnergySwarmGame: React.FC = () => {
       architectEngineIdentityOwnerRef.current?.revoke();
       bossDefeatedSequenceActiveRef.current = false;
       payBossContract();
+      // ES-27A: what you left out comes out of the mirror, and flies with you.
+      const freed = boss?.reverse?.energies[0];
+      if (freed) {
+        addSwarmMember(undefined, undefined, freed);
+        postDialogue("COMPANION", COMPANION.mirrorGift(freed));
+      }
 
       if (boss?.milestoneKind === "BOSS_REMATCH") {
         const rematchProfile = activeBossRematchProfileRef.current;
@@ -7619,6 +7690,8 @@ export const EnergySwarmGame: React.FC = () => {
       // ES-22B: whoever stays on guard works there instead of shooting.
       // ES-25A: a Sentinel does both.
       if ((guard && !hasTrait(memoryRef.current, member.id, "SENTINEL")) || labRef.current?.puzzle?.unarmed) return;
+      // ES-27B: whoever lost its instrument is mute until somebody brings it back.
+      if (isMute(bossRef.current?.cacophony, member.energyId)) return;
 
       // Shooting logic
       member.shootCooldown -=
@@ -7975,7 +8048,8 @@ export const EnergySwarmGame: React.FC = () => {
         enemy.type === EnemyType.BOSS_WORM ||
         enemy.type === EnemyType.BOSS_ARCHON ||
         enemy.type === EnemyType.BOSS_OMEGA ||
-        enemy.type === EnemyType.BOSS_SOLFERNAX
+        enemy.type === EnemyType.BOSS_SOLFERNAX ||
+        isDuelBoss(enemy.bossChassis)
       ) {
         updateBossAI(enemy, delta);
         enemy.speed = originalSpeed;
@@ -9585,12 +9659,17 @@ export const EnergySwarmGame: React.FC = () => {
               enemy.type === EnemyType.BOSS_WORM ||
               enemy.type === EnemyType.BOSS_ARCHON ||
         enemy.type === EnemyType.BOSS_OMEGA ||
-        enemy.type === EnemyType.BOSS_SOLFERNAX
+        enemy.type === EnemyType.BOSS_SOLFERNAX ||
+              isDuelBoss(enemy.bossChassis)
             ) {
               const chassis = getBossChassisProfile(
                 enemy.bossChassis ?? "DEVOURER",
               );
-              if(enemy.type===EnemyType.BOSS_SOLFERNAX && enemy.solfernaxAttack){
+              if (isDuelBoss(enemy.bossChassis)) {
+                const power = duelDamage(enemy, proj.energyId);
+                damageToApply *= power;
+                if (power > 1.3 && !proj.convergenceTargetId) isCrit = true;
+              } else if(enemy.type===EnemyType.BOSS_SOLFERNAX && enemy.solfernaxAttack){
                 damageToApply*=solfernaxDamageMultiplier(enemy.solfernaxAttack);
                 if(enemy.solfernaxAttack.stage==="EXPOSED"&&!proj.convergenceTargetId)
                   isCrit=true;
@@ -10165,7 +10244,8 @@ export const EnergySwarmGame: React.FC = () => {
         enemy.type === EnemyType.BOSS_WORM ||
         enemy.type === EnemyType.BOSS_ARCHON ||
         enemy.type === EnemyType.BOSS_OMEGA ||
-        enemy.type === EnemyType.BOSS_SOLFERNAX;
+        enemy.type === EnemyType.BOSS_SOLFERNAX ||
+        isDuelBoss(enemy.bossChassis);
       const baseDamage = isBossChassis ? 25 : 15;
       blamedRef.current = enemy.type;
       if (isBossChassis) {
@@ -10347,7 +10427,7 @@ export const EnergySwarmGame: React.FC = () => {
     const world = currentScene();
     const ensemble: Partial<Record<OrbiEnergyId, number>> = { FOTON: 1 };
     for (const member of swarmRef.current) {
-      if (member.energyId) {
+      if (member.energyId && !isMute(bossRef.current?.cacophony, member.energyId)) {
         ensemble[member.energyId] = Math.max(ensemble[member.energyId] ?? 0, member.level);
       }
     }
@@ -11827,6 +11907,7 @@ export const EnergySwarmGame: React.FC = () => {
           (attack) => attack.id === bossCurrentAttackRef.current)?.telegraphDuration ?? 1200,
         angle: bossAttackAngleRef.current, target: bossAttackTargetPosRef.current, boss,
       }));
+      omens.push(...blowOmens(duelBlows(boss), boss.id));
     }
     return omens;
   };
@@ -12853,6 +12934,9 @@ export const EnergySwarmGame: React.FC = () => {
       smallScreen, stats.qualityPreset === "LOW");
     if (bossActiveRef.current && !isPhotoMode) drawLoanCharge(ctx, summitRef.current?.loan ?? null, playerPosRef.current, timeElapsedRef.current);
     drawLoan(ctx, summitRef.current?.loan ?? null, bossRef.current, timeElapsedRef.current, stats.qualityPreset === "LOW");
+    if (bossRef.current && isDuelBoss(bossRef.current.bossChassis) && !bossDefeatedSequenceActiveRef.current) {
+      drawBlows(ctx, duelBlows(bossRef.current), projectFlashAccessibility(stats.flashIntensity).mode === "REDUCED", stats.qualityPreset === "LOW");
+    }
     drawPosts(ctx, postsRef.current, playerPosRef.current, timeElapsedRef.current, stats.qualityPreset === "LOW");
     drawPactOffer(ctx, pactRef.current, swarmRef.current, timeElapsedRef.current, stats.screenShakeMode === "OFF", stats.qualityPreset === "LOW");
     drawDebt(ctx, debtRef.current, debtorRef.current, playerPosRef.current, nightView, timeElapsedRef.current,
@@ -13047,6 +13131,12 @@ export const EnergySwarmGame: React.FC = () => {
       stats.screenShakeMode === "OFF",
       (id) => traitOf(memoryRef.current, id) !== null,
     );
+    if (bossRef.current && !bossDefeatedSequenceActiveRef.current) {
+      const { reverse, cacophony } = bossRef.current, still = stats.screenShakeMode === "OFF";
+      if (reverse) drawReflections(ctx, bossRef.current, reverse, timeElapsedRef.current, still);
+      if (cacophony) drawOrchestra(ctx, bossRef.current, cacophony, swarmRef.current, timeElapsedRef.current,
+        { language, compact: smallScreen, soft: flashProfile.mode === "REDUCED", lite: stats.qualityPreset === "LOW" });
+    }
     if (pactRef.current.hero) drawPactHero(ctx, pactRef.current.hero, timeElapsedRef.current,
       { still: stats.screenShakeMode === "OFF", soft: flashProfile.mode === "REDUCED", lite: stats.qualityPreset === "LOW" });
 
@@ -13720,7 +13810,7 @@ export const EnergySwarmGame: React.FC = () => {
       playerPosRef, swarmRef, enemiesRef, projectilesRef, resourcesRef,
       shieldRef, scoreRef, currentWaveRef, waveActiveRef, keysPressedRef,
       isPausedRef, isUpgradeSelectionOpenRef, activeRunUpgradesRef,
-      activeFormationRef, bossRef, bossActiveRef, runEnemiesDestroyedRef,
+      activeFormationRef, bossRef, bossActiveRef, bossIntroTimeRef, arriveInWorld, runEnemiesDestroyedRef,
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
       triggerUpgradeSelection, relicFallRef, logbookRef, runFindingsRef, trailPointsRef, expeditionRef, startExpeditionGame, startDailyGame, dailyRef, dailyDrawRef, upgradeChoices, travelTo, defendFromMap, returnFromExpedition, readsExpeditionMap,

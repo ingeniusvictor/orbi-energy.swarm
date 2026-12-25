@@ -1,4 +1,5 @@
 import { calmText, localizeBossText } from "../game/combatText";
+import { isDuelBoss } from "../game/duelBosses";
 import React from "react";
 import { BLACKOUT_DEVOURER_CANON } from "../game/waveDirector";
 import {ARCHON_ATTACK_NAMES} from "../game/asteriaThresholdArchon";
@@ -116,7 +117,7 @@ export const BossHudOverlay: React.FC<BossHudOverlayProps> = ({
   const showAttack =
     Boolean(bossAttackName) &&
     bossLabelsMode !== "OFF" &&
-    (bossLabelsMode === "FULL" ||
+    (bossLabelsMode === "FULL" || isDuelBoss(bossChassis) ||
       (bossAttackName ? isImportantBossAttack(bossAttackName) : false));
 
   return (

@@ -28,7 +28,7 @@ const MODIFIERS: Readonly<Record<string, Pair>> = {
   FINAL_SIEGE: pair("ASEDIO FINAL", "FINAL SIEGE"),
 };
 
-/** The three world bosses replace the Campaign card of sector 10. */
+/** The three world bosses, and the two of the duels, replace the Campaign card of sector 10. */
 const WORLD_BOSSES: Readonly<Record<string, { name: Pair; subtitle: Pair; advice: Pair }>> = {
   "Threshold Archon": {
     name: pair("Arconte del Umbral", "Threshold Archon"),
@@ -50,6 +50,20 @@ const WORLD_BOSSES: Readonly<Record<string, { name: Pair; subtitle: Pair; advice
     advice: pair(
       "Esquiva las rutas anunciadas, usa los pasillos centrales y ataca el reactor cuando se enfríe.",
       "Dodge announced routes, use the central lanes and hit the reactor once it cools."),
+  },
+  "The Reverse": {
+    name: pair("El Reverso", "The Reverse"),
+    subtitle: pair("Hecho con las energías que dejaste fuera", "Made of the energies you left out"),
+    advice: pair(
+      "Ataca con las energías que no llevas. Esquiva lo que dibuja y golpéalo cuando quede deslumbrado.",
+      "It attacks with the energies you do not carry. Dodge what it draws and strike when it is dazzled."),
+  },
+  "The Cacophony": {
+    name: pair("La Cacofonía", "The Cacophony"),
+    subtitle: pair("Toca tu orquesta contra ti", "It plays your orchestra against you"),
+    advice: pair(
+      "Roba instrumentos y ataca al compás. Tócalos para recuperarlos: cada uno apaga un ataque.",
+      "It steals instruments and strikes on the beat. Touch them to take them back: each one ends an attack."),
   },
 };
 

@@ -9,7 +9,7 @@ import {
   calmText, isBossAnnouncement, localizeBossText, localizeCombatText, MAX_COMBAT_TEXTS, pushCombatText, type CombatText,
 } from "../src/game/combatText";
 import { drawGlow, FORGED_ART_FILES, getForgedArt } from "../src/game/forgedArt";
-import { drawForgedEnemy, FORGED_BOSS_ORDER, FORGED_FOE_ORDER } from "../src/game/forgedEnemies";
+import { drawForgedEnemy, DUEL_ORDER, FORGED_BOSS_ORDER, FORGED_FOE_ORDER } from "../src/game/forgedEnemies";
 import { FORGED_ORBI_RADIUS, getForgedOrbiStage } from "../src/game/forgedOrbis";
 import { drawForgedEnergy, FORGED_ENERGY_SIZE } from "../src/game/forgedEnergy";
 import { FOTON_GAMEPLAY_DRAW_SIZE } from "../src/game/fotonGameplay3DRenderer";
@@ -33,7 +33,7 @@ const webpSize = (path: string): [number, number] => {
 
 test("no hostile the engine can spawn is invisible", () => {
   // Five Infinite types used to chase and fire with nothing drawn on screen.
-  const forged = new Set<string>([...FORGED_FOE_ORDER, ...FORGED_BOSS_ORDER]);
+  const forged = new Set<string>([...FORGED_FOE_ORDER, ...FORGED_BOSS_ORDER, ...DUEL_ORDER]);
   // The three ES-14D visitors have their own painter, called before the rest.
   const raiders = new Set<string>(["ENERGY_THIEF", "CORRUPTED_ORBI", "FORMATION_CARTOGRAPHER", "RUN_ECHO"]);
   assert.match(canvas, /if \(drawRaider\(ctx, enemy, time, playerPos\)\)/);
@@ -51,6 +51,7 @@ test("shipped art exists, matches its atlas grid and stays light", () => {
   let bytes = 0;
   let climb = 0;
   let home = 0;
+  let duels = 0;
   for (const [id, file] of Object.entries(FORGED_ART_FILES)) {
     assert.ok(existsSync(new URL(`../public/${file}`, import.meta.url)), file);
     const { size } = statSync(new URL(`../public/${file}`, import.meta.url));
@@ -58,8 +59,11 @@ test("shipped art exists, matches its atlas grid and stays light", () => {
     if (id.startsWith("ascent")) climb += size;
     // ES-25C: home is seen before a fight, never during one.
     else if (id.startsWith("nexus") || id.startsWith("world")) home += size;
+    // ES-27: the two bosses of the duels come down only when their duel does.
+    else if (id === "duels") duels += size;
     else bytes += size;
   }
+  assert.ok(duels < 96 * 1024, `${duels} bytes for the duels`);
   assert.ok(climb < 512 * 1024, `${climb} bytes for the climb`);
   assert.ok(home < 420 * 1024, `${home} bytes for the Nexus`);
   // ES-20A: the budget is what a player downloads to fight. It was 2.8 MB of art
@@ -69,6 +73,7 @@ test("shipped art exists, matches its atlas grid and stays light", () => {
     ? statSync(new URL("../public/assets/orbi-foton.glb", import.meta.url)).size : 0;
   assert.equal(model, 0, "the live model only comes in as an understudy");
   assert.ok(bytes + model < 3 * 1024 * 1024, `${bytes + model} bytes`);
+  assert.deepEqual(webpSize(FORGED_ART_FILES.duels), [512 * DUEL_ORDER.length, 512]);
   assert.deepEqual(webpSize(FORGED_ART_FILES.energy), [256, 256]);
   assert.deepEqual(webpSize(FORGED_ART_FILES.orbis), [800, 1600]);
   assert.deepEqual(webpSize(FORGED_ART_FILES.foes), [1120, 1344]);

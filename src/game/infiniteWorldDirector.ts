@@ -62,6 +62,8 @@ export const bossOfWorld = (world: PlayableWorld): BossChassisId => WORLD_BOSS_C
 /** Sectors 25, 50, 75… keep the Devourer families. */
 export const selectInfiniteWorldBoss = (sector: number): BossChassisId | null => {
   if (sector % 25 === 0) return null;
+  // ES-27: once the three worlds have shown theirs, every third boss is one of the duels.
+  if (sector >= 60 && sector % 30 === 0) return sector % 60 === 0 ? "REVERSE" : "CACOPHONY";
   const world = getInfiniteWorld(sector);
   return world === "RIFT" ? null : WORLD_BOSS_CHASSIS[world];
 };

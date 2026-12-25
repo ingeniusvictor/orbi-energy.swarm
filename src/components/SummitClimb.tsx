@@ -8,9 +8,16 @@ import { FoePortrait } from "./command/FoePortrait";
 
 type Language = "es" | "en";
 const nameOf = (boss: BossChassisId, language: Language) => localizeBossText(getBossChassisProfile(boss).displayName, language);
+/** What the two bosses without attacks of their own leave behind. */
+const LEGACY: Partial<Record<BossChassisId, Record<Language, string>>> = {
+  REVERSE: { es: "Te devuelve lo que dejaste pasar: llévate uno", en: "It returns what you let go: take one" },
+  CACOPHONY: { es: "Suelta lo que robó por el camino: llévate uno", en: "It drops what it stole on the way: take one" },
+};
+/** "Venciste al Reverso", "Venciste a la Cacofonía", "Venciste a Solfernax". */
+const beaten = (boss: BossChassisId): string => `a ${nameOf(boss, "es")}`.replace(/^a El /, "al ").replace(/^a La /, "a la ");
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
-/** The four of them on their way up: beaten, the one that waits, and those still above. */
+/** All of them on their way up: beaten, the one that waits, and those still above. */
 const Climb: React.FC<{ summit: SummitState; language: Language; next: number }> = ({ summit, language, next }) => (
   <ol className="orbi-summit-climb" aria-label={language === "es" ? "Jefes de la cumbre" : "Bosses of the summit"}>
     {summit.duels.map(({ boss }, index) => (
@@ -38,8 +45,8 @@ export const SummitClimb: React.FC<{ summit: SummitState; language: Language; on
       style={{ "--boss": getBossChassisProfile(waiting.boss).color } as React.CSSProperties}>
       <Climb summit={summit} language={language} next={summit.duel + 1} />
       <header>
-        <h2 id="orbi-summit-title">{es ? `Venciste a ${nameOf(fallen.boss, language)}` : `You beat ${nameOf(fallen.boss, language)}`}
-          <span>{es ? "Llévate uno de sus ataques" : "Take one of its attacks"}</span></h2>
+        <h2 id="orbi-summit-title">{es ? `Venciste ${beaten(fallen.boss)}` : `You beat ${nameOf(fallen.boss, language)}`}
+          <span>{LEGACY[fallen.boss]?.[language] ?? (es ? "Llévate uno de sus ataques" : "Take one of its attacks")}</span></h2>
         <p>{es ? "ENERGY lo disparará solo, pero únicamente en el próximo duelo." : "ENERGY will fire it by itself, but only in the next duel."}
           {" "}<b>{es ? `+${SUMMIT_CREDITS[summit.duel]} Nano Créditos` : `+${SUMMIT_CREDITS[summit.duel]} Nano Credits`}</b></p>
       </header>
@@ -71,10 +78,10 @@ export const SummitHeading: React.FC<{ summit: SummitState; record: SummitRecord
       <h2 id="run-result-title">{top ? es ? "Llegaste a la cumbre" : "You reached the summit"
         : es ? "La cumbre sigue en pie" : "The summit still stands"}</h2>
       <Climb summit={summit} language={language} next={top ? -1 : summit.duel} />
-      <p>{top ? es ? `Venciste a los cuatro jefes en ${clock(ms)}.` : `You beat the four bosses in ${clock(ms)}.`
-        : es ? `${rival} te detuvo. Venciste a ${summit.beaten} de 4 jefes.` : `${rival} stopped you. You beat ${summit.beaten} of 4 bosses.`}
+      <p>{top ? es ? `Venciste a los seis jefes en ${clock(ms)}.` : `You beat the six bosses in ${clock(ms)}.`
+        : es ? `${rival} te detuvo. Venciste a ${summit.beaten} de ${summit.duels.length} jefes.` : `${rival} stopped you. You beat ${summit.beaten} of ${summit.duels.length} bosses.`}
         {record && record.bestMs > 0 && (es ? ` Tu mejor tiempo: ${clock(record.bestMs)}.` : ` Your best time: ${clock(record.bestMs)}.`)}
-        {record && record.bestMs === 0 && record.best > summit.beaten && (es ? ` Tu mejor subida: ${record.best} de 4.` : ` Your best climb: ${record.best} of 4.`)}</p>
+        {record && record.bestMs === 0 && record.best > summit.beaten && (es ? ` Tu mejor subida: ${record.best} de ${summit.duels.length}.` : ` Your best climb: ${record.best} of ${summit.duels.length}.`)}</p>
     </header>
   );
 };
