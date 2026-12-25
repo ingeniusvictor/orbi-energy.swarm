@@ -317,6 +317,10 @@ import {
 } from "./bossSummit";
 import { SummitClimb } from "../components/SummitClimb";
 import {
+  createDuo, DUO_FIRST_SECTOR, DUO_PLANS, knowsDuo, learnDuo, projectDuoOmens, stepDuo,
+} from "./duoPlans";
+import { drawDuo, drawDuoNotice, DUO_NOTICE_MS } from "./duoPlanArt";
+import {
   burstCargo, CARGO, CARGO_MERCY, cargoPace, cargoPower, createCargoHold, stepCargo, tellCargo, type CargoKind,
 } from "./liveCargo";
 import { drawCargo, drawCargoNotice } from "./liveCargoArt";
@@ -2256,6 +2260,8 @@ export const EnergySwarmGame: React.FC = () => {
     circuitRef.current = createCircuit();
     circuitNoticeRef.current = null;
     cargoHoldRef.current = createCargoHold();
+    duoRef.current = createDuo();
+    duoNoticeMsRef.current = 0;
     signalRef.current = createSignal();
     logbookRef.current = loadLogbook();
     runFindingsRef.current = [];
@@ -2711,6 +2717,9 @@ export const EnergySwarmGame: React.FC = () => {
   const thirdRef = useRef(createThirdElement());
   /** ES-21B: who is wired to whom, as the formation seats them. */
   const circuitRef = useRef(createCircuit());
+  /** ES-22A: what two enemies agreed on. */
+  const duoRef = useRef(createDuo());
+  const duoNoticeMsRef = useRef(0);
   /** ES-21D: what the fragments on the pilot's back are doing. */
   const cargoHoldRef = useRef(createCargoHold());
   const circuitNoticeRef = useRef<{ wire: Wire; ageMs: number } | null>(null);
@@ -7286,6 +7295,9 @@ export const EnergySwarmGame: React.FC = () => {
         enemy.speed = originalSpeed * 0.45; // Reduce movement speed to 45%
       }
 
+      // ES-22A: inside a plan it neither chases nor shoots on its own.
+      if (enemy.duoRole) { enemy.speed = originalSpeed; return; }
+
       // Direct tracking movement vectors
       let tx = playerPosRef.current.x;
       let ty = playerPosRef.current.y;
@@ -7989,6 +8001,8 @@ export const EnergySwarmGame: React.FC = () => {
         }
       }
     });
+
+    updateDuo(delta, dashStep?.activeDuringFrame === true, hostileProjectileBudgetState);
 
     // Filter out off-screen or dead enemies
     compactArrayInPlace(
@@ -9835,6 +9849,49 @@ export const EnergySwarmGame: React.FC = () => {
       playerPosRef.current.x, playerPosRef.current.y - 58, "#94a3b8");
   };
 
+  // --- PLANS OF TWO (ES-22A) ---
+  const updateDuo = (delta: number, dashing: boolean, budget: { count: number }) => {
+    const duo = duoRef.current, infinite = runtimeProgressionRef.current.mode === "INFINITE";
+    const { x, y } = playerPosRef.current;
+    const step = stepDuo(duo, {
+      deltaMs: delta, sector: currentWaveRef.current, pilot: { x, y, dashing }, enemies: enemiesRef.current,
+      open: waveActiveRef.current && !bossActiveRef.current && !firstNightRef.current && !scoreAttackActivationRef.current &&
+        (infinite || currentWaveRef.current >= DUO_FIRST_SECTOR),
+      isBusy: (enemy) => projectEnemyOmens(enemy, playerPosRef.current).length > 0,
+    });
+    duoNoticeMsRef.current = Math.max(0, duoNoticeMsRef.current - delta);
+    if (step.started) {
+      playEliteChargeSound();
+      if (!knowsDuo()) { learnDuo(); duoNoticeMsRef.current = DUO_NOTICE_MS; }
+    }
+    if (step.brokenAt) {
+      const { x: bx, y: by, id } = step.brokenAt;
+      pushShockwave(shockwavesRef.current, bx, by, "#ffd166", 190, 520, 9);
+      triggerExplosion(particlesRef.current, getQualityConfig(stats.qualityPreset).maxParticles,
+        ParticleType.FORMATION_CHANGE, bx, by, DUO_PLANS[id].color, 16);
+      addFloatingText(language === "es" ? "Plan roto" : "Plan broken", bx, by - 34, "#ffd166");
+      spawnResource(bx, by, "NANO");
+      playShieldDeflectSound();
+      touch("GAIN");
+    }
+    for (const { foe, angles } of step.volleys) {
+      for (const angle of angles) {
+        if (projectilesRef.current.length >= MAX_PROJECTILES) break;
+        projectilesRef.current.push({
+          id: Math.random().toString(), x: foe.x, y: foe.y, vx: Math.cos(angle) * 2.9, vy: Math.sin(angle) * 2.9,
+          damage: 9, color: "#fb7185", size: 4, fromPlayer: false, sourceEnemyId: foe.id, life: 2_300, maxLife: 2_300,
+        });
+        budget.count += 1;
+      }
+      playEnemyShootSound(earOf(foe.x));
+    }
+    if (step.burst) {
+      pushShockwave(shockwavesRef.current, step.burst.x, step.burst.y, DUO_PLANS.OVERLOAD.color, 210, 560, 10);
+      playHeavyImpactSound();
+    }
+    if (step.bite) damagePlayer(10);
+  };
+
   // --- LIVE CARGO (ES-21D) ---
   const cargoAboard = () => {
     const mission = missionRef.current;
@@ -10801,6 +10858,7 @@ export const EnergySwarmGame: React.FC = () => {
     for (const enemy of enemiesRef.current) {
       omens.push(...projectEnemyOmens(enemy, playerPosRef.current));
     }
+    omens.push(...projectDuoOmens(duoRef.current));
     const boss = bossRef.current;
     if (boss && !boss.isDead && bossActiveRef.current) {
       omens.push(...projectBossOmens({
@@ -11843,6 +11901,7 @@ export const EnergySwarmGame: React.FC = () => {
       playerPosRef.current,
       flashProfile,
     );
+    drawDuo(ctx, duoRef.current, timeElapsedRef.current, language, smallScreen, stats.qualityPreset === "LOW");
     // C1: DEV-only camera-space presentation of four engine-owned QA circles.
     // NO collision, HP mutation, global actor scan, attack or projectile consume.
     const qaCardinals = architectQaCardinalsRef.current;
@@ -12046,6 +12105,8 @@ export const EnergySwarmGame: React.FC = () => {
       // Nothing is announced.
     } else if (anomalyRef.current.id && anomalyRef.current.ageMs < ANOMALY_NOTICE_MS) {
       drawAnomalyNotice(ctx, anomalyRef.current, wordView, language, smallScreen);
+    } else if (duoNoticeMsRef.current > 0) {
+      drawDuoNotice(ctx, wordView, language, smallScreen, DUO_NOTICE_MS - duoNoticeMsRef.current);
     } else if (cargoHoldRef.current.notice) {
       drawCargoNotice(ctx, cargoHoldRef.current, wordView, language, smallScreen);
     } else if (plantNoticesRef.current[0]) {
@@ -12613,7 +12674,7 @@ export const EnergySwarmGame: React.FC = () => {
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
       triggerUpgradeSelection, relicFallRef, logbookRef, runFindingsRef, trailPointsRef, expeditionRef, startExpeditionGame, startDailyGame, dailyRef, dailyDrawRef, upgradeChoices, travelTo, defendFromMap, returnFromExpedition, readsExpeditionMap,
-      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, cargoHoldRef, summitRef, startSummitGame, takeLoan, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
+      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, cargoHoldRef, duoRef, duoNoticeMsRef, summitRef, startSummitGame, takeLoan, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,

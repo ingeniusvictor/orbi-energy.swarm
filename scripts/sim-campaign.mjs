@@ -12,6 +12,7 @@
  *   npm run sim -- --world=INFINITE --until=21   direct Infinite start
  *   npm run sim -- --anatomy=CORE:HYDRO           seats an energy as soon as it is owned
  *   npm run sim -- --anomaly=HEAVY_LIGHT           that rule in every sector from the second one
+ *   npm run sim -- --plans=break                   goes for the holder of every plan of two (default: ignores it)
  *   npm run sim -- --signals=1                     the pilot marks a point every three seconds
  *   npm run sim -- --plant=NUCLEAR                 swarm wired as that power plant from its third ORBI
  *   npm run sim -- --pact=1                        signs the second clause before every boss
@@ -45,6 +46,7 @@ const anatomy = (args.anatomy ?? "").split(",").filter(Boolean).map((item) => it
 const plant = args.plant ?? "";
 const anomaly = (args.anomaly ?? "").toUpperCase();
 const signals = args.signals === "1" || args.signals === "true";
+const plans = args.plans === "break" ? "break" : "ignore";
 const pact = args.pact === undefined ? null : Number(args.pact);
 const tactical = args.tactical === "true";
 const formation = args.formation ?? (tactical ? "DELTA" : "LINE");
@@ -81,7 +83,7 @@ const CLOCK = () => {
 };
 
 /** Plain steering: dodge, chase energy, stay in range of bosses. */
-const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant = "", signals = false, anomaly = "" }) => {
+const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant = "", signals = false, anomaly = "", plans = "ignore" }) => {
   const sim = () => window.__ORBI_SIM__;
   window.__ORBI_SIM_SKIP_RENDER__ = true;
   window.__simManual();
@@ -194,6 +196,17 @@ const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant =
       for (const shot of game.projectilesRef.current) {
         if (!shot.fromPlayer && shot.life > 0) push(shot.x, shot.y, 90, 3);
       }
+      const plan = game.duoRef.current.plan, shield = game.shieldRef.current;
+      if (plan) {
+        log.planHurt = (log.planHurt ?? 0) + Math.max(0, (log.planShield ?? shield) - shield);
+        log.planShield = shield;
+        if (plans === "break") {
+          const { holder } = plan, dx = holder.x - player.x, dy = holder.y - player.y, d = Math.hypot(dx, dy) || 1;
+          if (d > 70) { ax += (dx / d) * 4.4; ay += (dy / d) * 4.4; }
+          if (d < 130) game.handleDashActivation();
+          if (log.planCalled !== plan) { log.planCalled = plan; game.sendSignal(holder.x, holder.y); }
+        }
+      } else log.planShield = undefined;
       if (tactical) {
         // Whoever is about to strike should have a comrade in the way.
         const aim = game.collectOmens().filter((omen) => !omen.active)
@@ -326,7 +339,7 @@ try {
     await page.goto(url, { waitUntil: "load" });
     await page.waitForFunction(() => window.__ORBI_SIM__);
     await page.waitForTimeout(300);
-    await page.evaluate(BOT, { world, formation, mortal, tactical, anatomy, plant, signals, anomaly });
+    await page.evaluate(BOT, { world, formation, mortal, tactical, anatomy, plant, signals, anomaly, plans });
     await page.waitForTimeout(120);
     let outcome = "timeout", stall = null, stallSector = 0, stallFrom = 0;
     for (;;) {
@@ -411,6 +424,8 @@ try {
         plantActs: game.plantRef.current.acts,
         anomalies: window.__simLog.anomalies ?? 0,
         signals: game.signalRef?.current.given ?? 0,
+        duo: game.duoRef?.current.given ? { given: game.duoRef.current.given, broken: game.duoRef.current.broken,
+          finished: game.duoRef.current.finished, hurt: Math.round(log.planHurt ?? 0) } : null,
         climb: game.summitRef?.current && { beaten: game.summitRef.current.beaten, duels: log.duels, loans: log.loans,
           total: Math.round(game.timeElapsedRef.current / 1000), shield: Math.round(game.shieldRef.current) },
         circuit: game.circuitRef?.current.fired ?? 0,
@@ -431,6 +446,7 @@ try {
       `${summary.pact ? ` pact=-${summary.pact.veto}+${summary.pact.boost} used=${Object.keys(summary.bossAttacks ?? {})}` : ""}` +
       `${summary.anomalies ? ` anomalies=${summary.anomalies}` : ""}` +
       `${summary.signals ? ` signals=${summary.signals}` : ""}` +
+      `${summary.duo ? ` plans=${summary.duo.given}/${summary.duo.broken}/${summary.duo.finished} hurt=${summary.duo.hurt}` : ""}` +
       `${summary.climb ? ` climb=${summary.climb.beaten}/4 ${summary.climb.duels ?? ""} loans=${summary.climb.loans ?? "none"} shield=${summary.climb.shield}` : ""}` +
       `${summary.circuit ? ` circuit=${summary.circuit}` : ""}` +
       `${summary.chains ? ` chains=${summary.chains}/${summary.chainKinds}` : ""}` +

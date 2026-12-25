@@ -294,6 +294,8 @@ export interface Enemy {
   evolvedRewardMultiplier?: number;
   evolvedSpecialIntensity?: number;
   enemyFormation?: LiveEnemyFormationAssignment;
+  /** ES-22A: while it lasts, the plan moves this enemy instead of its own instinct. */
+  duoRole?: "HOLDER" | "PARTNER";
   siegeVolleyTelegraph?: SiegeVolleyTelegraphState;
   /** ASTERIA-only original enemy attack state (never a boss or legacy modifier). */
   railcutterAttack?: RailcutterAttack;
