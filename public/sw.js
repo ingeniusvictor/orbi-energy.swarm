@@ -83,13 +83,17 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     (async () => {
       const cached = await caches.match(request);
-      if (cached) return cached;
+      // Vite writes the content in the name of its files: those never change. Pictures keep their
+      // name between versions, so the network goes first and the copy is for playing offline.
+      const immutable = /\/assets\/[^/]+-[\w-]{8}\.(?:js|css)$/.test(url.pathname);
+      if (cached && immutable) return cached;
 
       try {
         const response = await fetch(request);
+        if (!response.ok && cached) return cached;
         return await cacheSuccessfulResponse(request, response);
       } catch {
-        return Response.error();
+        return cached || Response.error();
       }
     })(),
   );

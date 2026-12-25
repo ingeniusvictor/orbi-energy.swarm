@@ -6,6 +6,7 @@ import {
 } from "../src/game/ascent";
 import { drawAscentSky, skyOf, visitDepth, type AscentPlace } from "../src/game/ascentSky";
 import { isTallWorld, shapeWorld, WORLD_BOUNDS, WORLD_HEIGHT, WORLD_WIDTH } from "../src/game/constants";
+import { GAME_EDITION } from "../src/edition";
 import { FORGED_ART_FILES } from "../src/game/forgedArt";
 import { cellAt, createLivingSpace, floodSpace, gasAt, SPACE_CELLS, SPACE_COLS, SPACE_ROWS } from "../src/game/livingSpace";
 import { createMission, type MissionKind } from "../src/game/sectorMissions";
@@ -168,5 +169,13 @@ test("ES-24B the engine climbs only upright, turns between sectors and keeps the
   // Nobody writes the size of the arena by hand any more.
   for (const file of ["foodChain", "lawTaming", "worldLaws", "firstNight", "sectorMissions"]) {
     assert.match(read(`src/game/${file}.ts`), /standing|isTallWorld/, file);
+  }
+});
+
+test("ES-24 both covers say which delivery is being played, the newest of the change notes", () => {
+  const newest = read("CHANGELOG.md").match(/^## .*?(ES-\d+)/m)?.[1];
+  assert.equal(GAME_EDITION, newest);
+  for (const cover of ["PremiumNativeNavigation", "StartScreen"]) {
+    assert.match(read(`src/components/${cover}.tsx`), /v0\.2\.0-beta\.1 · \{GAME_EDITION\}/);
   }
 });

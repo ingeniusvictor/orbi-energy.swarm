@@ -17,6 +17,7 @@ channels remain explicit until their certification gates are satisfied.
 - Entre un sector y otro el viaje acelera, y al llegar un jefe más todavía. Una línea a la izquierda muestra cuánto falta para el siguiente sector.
 - Los agujeros negros y los ríos de plasma también pasan de largo y vuelven por arriba. Si estás domando uno, te espera.
 - Puedes girar el teléfono en plena partida: la vista cambia al instante y el espacio toma su nueva forma al empezar el sector siguiente. El Laboratorio conserva su espacio de siempre.
+- La portada dice qué entrega estás jugando (por ejemplo, ES-24).
 - La app de Android ya no obliga a jugar acostado: sigue al teléfono y respeta su bloqueo de giro.
 
 ## Sin publicar — ES-23

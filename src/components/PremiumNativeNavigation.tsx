@@ -1,3 +1,4 @@
+import { GAME_EDITION } from "../edition";
 import React, { useEffect, useState } from "react";
 import { createDailyUniverse, dayKey, dayLabel, loadDailyRecord } from "../game/dailyUniverse";
 import { EnergyCodex } from "./EnergyCodex";
@@ -158,7 +159,7 @@ export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
               </button>
             </div>
             {langPicker}
-            <span className="orbi-ux10c-beta">PUBLIC BETA · v0.2.0-beta.1 <span>—</span> © 2026 ORBI ECOSYSTEM</span>
+            <span className="orbi-ux10c-beta">PUBLIC BETA · v0.2.0-beta.1 · {GAME_EDITION} <span>—</span> © 2026 ORBI ECOSYSTEM</span>
           </div>
           <div className="orbi-ux10c-coordinate" aria-hidden="true">ORBI / SWARM PROTOCOL · 01</div>
         </div>

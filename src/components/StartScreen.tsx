@@ -1,3 +1,4 @@
+import { GAME_EDITION } from "../edition";
 import React, { useEffect, useState } from "react";
 import { Play, Globe } from "lucide-react";
 import { GameStats, QualityPreset } from "../game/types";
@@ -125,7 +126,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
       <div className="orbi-start-header relative z-10 text-center mb-5">
         <div className="flex justify-center items-center gap-2 mb-1">
           <span className="orbi-premium-eyebrow px-2.5 py-1 text-[10px] md:text-xs font-mono rounded-full bg-cyan-400/8 text-cyan-200 border border-cyan-300/20 tracking-[0.12em]">
-            PUBLIC BETA v0.2.0-beta.1
+            PUBLIC BETA v0.2.0-beta.1 · {GAME_EDITION}
           </span>
           <span className="text-xs font-mono text-slate-400">© 2026 ORBI ECOSYSTEM</span>
         </div>

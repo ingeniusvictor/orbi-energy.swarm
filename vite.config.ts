@@ -4,7 +4,9 @@ import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
-  const buildSha = process.env.ORBI_BUILD_SHA?.trim() || 'local-development';
+  const buildSha = process.env.ORBI_BUILD_SHA?.trim() ||
+    // Vercel says which commit it is building: each web version gets its own offline copy.
+    process.env.VERCEL_GIT_COMMIT_SHA?.trim() || 'local-development';
   const productVersion =
     process.env.npm_package_version?.trim() || '0.0.0-local';
 

@@ -40,3 +40,18 @@ test("I1 does not introduce gameplay or entity authority into PWA delivery", () 
   assert.doesNotMatch(pwa, /MAX_ENEMIES|MAX_PROJECTILES|swarmRef|enemiesRef|projectilesRef/);
   assert.doesNotMatch(worker, /MAX_ENEMIES|MAX_PROJECTILES|swarmRef|enemiesRef|projectilesRef/);
 });
+
+test("ES-24 a returning player gets the pictures of the new version, and keeps playing offline", () => {
+  const vite = readFileSync(new URL("../vite.config.ts", import.meta.url), "utf8");
+  assert.match(vite, /ORBI_BUILD_SHA[\s\S]*VERCEL_GIT_COMMIT_SHA[\s\S]*local-development/);
+  const pattern = worker.match(/const immutable = \/(.+)\/\.test/)?.[1];
+  assert.ok(pattern);
+  const immutable = new RegExp(pattern);
+  assert.ok(immutable.test("/assets/index-kfYkp1qN.js"));
+  assert.ok(immutable.test("/orbi-energy.swarm/assets/index-bhN3TSB9.css"));
+  for (const path of ["/assets/forged/energy-poses.webp", "/assets/forged/ascent-magma-chamber.webp", "/icons/orbi-192.png", "/manifest.webmanifest"]) {
+    assert.equal(immutable.test(path), false, path);
+  }
+  assert.match(worker, /if \(cached && immutable\) return cached;/);
+  assert.match(worker, /return cached \|\| Response\.error\(\)/);
+});
