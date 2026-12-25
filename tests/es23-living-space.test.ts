@@ -122,6 +122,8 @@ test("ES-23A told in both languages, painted on one sheet, and only the swarm la
   assert.match(engine, /note\(`SPACE\/\$\{mix\.id\}`\)/);
   const art = readFileSync(new URL("../src/game/livingSpaceArt.ts", import.meta.url), "utf8");
   // The gas is painted again only when the grid has thought: every other frame is a single image.
-  assert.match(art, /if \(room\.painted !== space\.version\)/);
+  assert.match(art, /space\.version - room\.painted >= \(lite \? 2 : 1\)/);
+  // And only the part of the sheet that holds gas is copied to the screen.
+  assert.match(art, /Math\.max\(room\.left \* SPACE_CELL, view\.left\)/);
   assert.doesNotMatch(art, /Math\.random/);
 });
