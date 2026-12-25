@@ -737,6 +737,8 @@ export const EnergySwarmGame: React.FC = () => {
   const [summitRecord, setSummitRecord] = useState<SummitRecord | null>(null);
   const duelName = (climb: SummitState) => language === "es"
     ? `Duelo ${climb.duel + 1} de ${climb.duels.length}` : `Duel ${climb.duel + 1} of ${climb.duels.length}`;
+  const duelRival = (climb: SummitState) =>
+    localizeBossText(getBossChassisProfile(climb.duels[climb.duel].boss).displayName, language);
   const readsExpeditionMap = () => expeditionRef.current?.choosing === true &&
     expeditionRef.current.outcome === "TRAVELLING";
   const introLawId = projectWorldLaw(worldRouteRunActiveRef.current, worldRouteThemeRef.current);
@@ -12681,7 +12683,11 @@ export const EnergySwarmGame: React.FC = () => {
     getCurrentRuntimeDescriptor();
 
   const sectorKey = `waves.${currentThreatDescriptor.sector}`;
-  const sectorBrief = currentThreatDescriptor.sourceMode === "INFINITE"
+  const sectorBrief = summitRef.current
+    ? { title: `${duelName(summitRef.current)} · ${duelRival(summitRef.current)}`, advice: language === "es"
+        ? "Mira dónde avisa cada ataque y castiga el núcleo cuando quede expuesto. El ataque prestado se lanza solo."
+        : "Watch where each attack warns and punish the core when it is exposed. The attack on loan fires by itself." }
+    : currentThreatDescriptor.sourceMode === "INFINITE"
     ? { title: `Sector ${currentThreatDescriptor.sector}`, advice: language === "es"
         ? "Más allá del Devorador cada mundo vuelve con otras reglas. Mira la ley y la anomalía bajo la misión."
         : "Beyond the Devourer every world returns with other rules. Watch the law and the anomaly below the mission." }
@@ -12974,6 +12980,7 @@ export const EnergySwarmGame: React.FC = () => {
                 swarmSize={swarmSize}
                 currentWave={currentWave}
                 placeName={summitRef.current ? duelName(summitRef.current) : undefined}
+                placeTitle={summitRef.current ? duelRival(summitRef.current) : undefined}
                 waveName={waveName}
                 isWaveBreak={isWaveBreak}
                 waveBreakTimeLeft={waveBreakTimeLeft}

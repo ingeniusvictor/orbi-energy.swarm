@@ -91,7 +91,7 @@ export const CAMPAIGN_GUIDE_STAGES: readonly CampaignGuideStage[] = [
       en: "Final test of reading, mobility and swarm control.",
     },
     objective: {
-      es: "Lee los telegraphs, destruye nodos y castiga el núcleo cuando quede expuesto.",
+      es: "Mira dónde avisa cada ataque, destruye los nodos y castiga el núcleo cuando quede expuesto.",
       en: "Read telegraphs, destroy shield nodes and punish the exposed core.",
     },
     boss: true,

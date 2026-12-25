@@ -18,6 +18,8 @@ interface GameHudProps {
   currentWave: number;
   /** What to call this place when it is not a sector, such as a duel of the Summit. */
   placeName?: string;
+  /** Who waits there, when it is not what the sector says. */
+  placeTitle?: string;
   waveName: string;
   isWaveBreak: boolean;
   waveBreakTimeLeft: number; // in seconds
@@ -60,7 +62,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   shield,
   shieldMax,
   swarmSize,
-  currentWave, placeName = `Sector ${currentWave}`,
+  currentWave, placeName = `Sector ${currentWave}`, placeTitle,
   waveName,
   isWaveBreak,
   waveBreakTimeLeft,
@@ -204,6 +206,7 @@ export const GameHud: React.FC<GameHudProps> = ({
 
   // Localized wave details lookup helper
   const getLocalizedWaveDetails = () => {
+    if (placeTitle) return placeTitle;
     const waveKey = String(currentWave);
     const localizedName = t(`waves.${waveKey}.name`);
     if (localizedName && localizedName !== `waves.${waveKey}.name`) {
