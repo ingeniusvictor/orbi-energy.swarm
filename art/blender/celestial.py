@@ -1,6 +1,6 @@
 """Celestial bodies: what the pilot lights, guards and frees in space, and the relics of every upgrade.
 
-usage: celestial.py OUT PIECE|ALL|MISSIONS|LAWS|RELICS|WORLDS|FOOD [SAMPLES]
+usage: celestial.py OUT PIECE|ALL|MISSIONS|LAWS|RELICS|WORLDS|FOOD|REALMS [SAMPLES]
 Nothing here stands on a floor: every piece floats and reads from its own silhouette.
 """
 import math
@@ -780,14 +780,141 @@ def feast_ember():
         ball(rng.uniform(.014, .034), (r * math.cos(a), r * math.sin(a), rng.uniform(.3, .9)), glow("spark", "#ffd27a", 1.5), seg=10)
 
 
+# -------------------------------------------------------------------- realms (ES-28)
+def curved(pts, n=8):
+    """A smooth line through every point."""
+    out, m = [], len(pts)
+    for i in range(m - 1):
+        q = [Vector(pts[max(0, min(m - 1, i + k))]) for k in (-1, 0, 1, 2)]
+        for j in range(n):
+            t = j / n
+            out.append(tuple(.5 * (2 * q[1] + (q[2] - q[0]) * t + (2 * q[0] - 5 * q[1] + 4 * q[2] - q[3]) * t * t + (3 * q[1] - q[0] - 3 * q[2] + q[3]) * t ** 3)))
+    return out + [tuple(pts[-1])]
+
+
+def petal(a, spread, mat, rib, width=.62):
+    """A leaf of bone that hides a voice, or lets it out."""
+    v, f, N, M = [], [], 14, 8
+    for i in range(N + 1):
+        t = i / N
+        r = .30 + spread * math.sin(t * 1.9) * 1.05
+        z = -.62 + 1.62 * t - spread * .55 * t * t
+        w = width * math.sin(math.pi * min(1, t * .93 + .06)) ** .72
+        for j in range(M + 1):
+            u = (j / M - .5) * 2
+            b = a + u * w / max(.55, r + .35)
+            k = r + .16 * (1 - u * u)
+            v.append((math.cos(b) * k, math.sin(b) * k, z))
+    for i in range(N):
+        for j in range(M):
+            q = i * (M + 1) + j
+            f.append((q, q + 1, q + M + 2, q + M + 1))
+    o = mesh("petal", v, f, mat, True)
+    s = o.modifiers.new("thick", "SOLIDIFY")
+    s.thickness = .07
+    tube([v[i * (M + 1) + M // 2] for i in range(N + 1)], .035, rib, taper=lambda u: 1.2 - u)
+    return o
+
+
+def voice(awake):
+    scene(width=4.0, tilt=34, sun=(34, -42), power=3.0 if awake else 2.3, fill="#4fd6d0", ambient=.2)
+    bone, rib = metal("bone", "#efe6d0", .36, .12, .1, 6), metal("rib", "#7fb8b0", .3, .8, .05, 6)
+    dark = metal("dark", "#12313b", .5, .4, .1, 5)
+    for i in range(5):
+        petal(TAU * i / 5 + .3, .95 if awake else .34, bone if i % 2 or awake else dark, rib)
+    cyl(.40, .34, (0, 0, -.62), mat=dark, n=48, bevel=.08)
+    torus(.44, .05, (0, 0, -.46), mat=rib)
+    for i in range(5):
+        a = TAU * i / 5
+        tube(curved([(math.cos(a) * .34, math.sin(a) * .34, -.66), (math.cos(a + .3) * .80, math.sin(a + .3) * .80, -.86), (math.cos(a + .8) * 1.10, math.sin(a + .8) * 1.10, -.70)]), .05, dark, taper=lambda u: 1.2 - u)
+    if awake:
+        star(.40, GOLD, 3.2, "#ffb52e", (0, 0, .12))
+        for k, r in enumerate((.72, 1.06, 1.42)):
+            torus(r, .018 - .003 * k, (0, 0, .30 + .10 * k), mat=glow("wave", "#fff0b8", 1.4 - .3 * k), n=96)
+    else:
+        ball(.20, (0, 0, .30), glow("asleep", "#58d8cf", .9))
+
+
+def voice_off():
+    voice(False)
+
+
+def voice_on():
+    voice(True)
+
+
+def gong():
+    """A bell of crystal as tall as a tower: whatever runs into it hears itself for the first time."""
+    scene(width=4.4, tilt=36, sun=(36, -46), power=3.4, fill="#66e6dc", ambient=.2)
+    rng = random.Random(3)
+    ice, core = gem("ice", "#bff3ee", "#5fe8dc", .22, .08, .25), gem("core", "#e9fffb", "#a8fff4", .6, .06, .1)
+    bone = metal("bone", "#efe6d0", .36, .12, .1, 6)
+    shard((0, 0, .25), (0, 0, 1), .36, 2.7, core)
+    for i in range(6):
+        a = TAU * i / 6
+        shard((math.cos(a) * .52, math.sin(a) * .52, .02), (math.cos(a) * .30, math.sin(a) * .30, 1), .25 + .05 * (i % 2), 1.7 + .35 * (i % 3), ice)
+    for i in range(11):
+        a, r = TAU * i / 11 + rng.uniform(-.1, .1), rng.uniform(.95, 1.12)
+        shard((math.cos(a) * r, math.sin(a) * r, -.35), (math.cos(a) * .8, math.sin(a) * .8, 1), .12 + rng.random() * .06, .75 + rng.random() * .3, ice)
+    band(1.40, .20, bone, thick=.06)
+    for k, r in enumerate((1.40, 1.66, 1.90)):
+        band(r, .035, glow("line", "#6ff0e4", 1.3 - .3 * k), thick=.075 if k == 0 else .02)
+    for i in range(12):
+        a = TAU * i / 12
+        box((.10, .05, .16), (math.cos(a) * 1.40, math.sin(a) * 1.40, .06), (0, 0, a), metal("tooth", "#7fb8b0", .3, .8), .015)
+
+
+def umbral():
+    """The way out of the silence: ribs of bone around a veil of light."""
+    scene(width=4.6, tilt=30, sun=(34, -40), power=3.0, fill="#4fd6d0", ambient=.2)
+    bone, rib = metal("bone", "#efe6d0", .36, .12, .1, 6), metal("rib", "#7fb8b0", .3, .8, .05, 6)
+    for i in range(18):
+        a = TAU * i / 18
+        c, n = math.cos(a), math.sin(a)
+        tube(curved([(c * 1.18, n * 1.18, .16), (c * 1.52, n * 1.52, .36), (c * 1.92, n * 1.92, .06), (c * 1.78, n * 1.78, -.30)]), .105, bone, taper=lambda u: 1.15 - u * .8)
+    torus(1.40, .075, (0, 0, .06), mat=rib, n=96)
+    torus(1.18, .035, (0, 0, .16), mat=glow("lip", "#ffe08a", 1.5), n=96)
+    veil = ramped("veil", [(.34, "#3a2a08"), (.50, "#c98a1e"), (.62, "#ffd978"), (.74, "#fffbe6")], 2.4, distortion=3.2, bump=0, emit=(0, .01, None, 1.1), detail=9)
+    cyl(1.16, .03, (0, 0, .02), mat=veil, n=96)
+
+
+def central():
+    """ES-28, Noche en la central: a small captive sun in the middle of a station with six docks."""
+    scene(width=4.8, tilt=32, sun=(36, -46), power=3.4, ambient=.22)
+    h = hull()
+    line, lamp = glow("line", "#ffd166", 1.5), glow("lamp", "#7fe6ff", 1.5)
+    cell = metal("cell", "#1f3f86", .25, .7, .05, 8)
+    star(.62, GOLD, 3.2, "#ff9a2e", (0, 0, .22))
+    band(1.00, .26, h["white"], thick=.12)
+    band(1.00, .06, line, thick=.135)
+    band(1.62, .16, h["navy"], thick=.09)
+    band(1.62, .035, lamp, thick=.10)
+    for i in range(6):
+        a = TAU * i / 6
+        c, n = math.cos(a), math.sin(a)
+        box((.72, .17, .15), (c * 1.30, n * 1.30, 0), (0, 0, a), h["white"], .03)
+        cyl(.27, .16, (c * 1.80, n * 1.80, .02), mat=h["navy"], n=40, bevel=.03)
+        torus(.25, .035, (c * 1.80, n * 1.80, .11), mat=h["gold"], n=48)
+        cyl(.13, .04, (c * 1.80, n * 1.80, .11), mat=lamp, n=32)
+        b = a + TAU / 12
+        c, n = math.cos(b), math.sin(b)
+        o = box((.62, .50, .03), (c * 1.98, n * 1.98, .02), (0, 0, b), cell, .01)
+        for k in (-1, 0, 1):
+            box((.02, .50, .045), (c * 1.98 + math.cos(b) * .2 * k, n * 1.98 + math.sin(b) * .2 * k, .02), (0, 0, b), h["white"])
+        # Three arms bend over the sun and hold it.
+        if i % 2 == 0:
+            tube(curved([(c * 1.00, n * 1.00, .10), (c * .98, n * .98, .62), (c * .62, n * .62, 1.0), (c * .30, n * .30, .98)]), .06, h["gold"], taper=lambda u: 1.2 - u * .6)
+
+
 MISSIONS = [star_off, star_on, sun, ark, prison, fragment, magma]
 LAWS = [meteor, gate, rift]
 RELICS = [solar_overcharge, hydro_regenesis, wind_acceleration, thermal_expansion, nuclear_density, quantum_fracture,
           foton_integrity, swarm_cohesion, formation_synchronizer, fusion_resonance, command_velocity, mitotic_mitosis]
 WORLDS = [world_asteria, world_ferrum, world_pyra]
 FOOD = [feast_light, feast_plasma, feast_ember]
-GROUPS = {"FOOD": FOOD, "WORLDS": WORLDS, "MISSIONS": MISSIONS, "LAWS": LAWS, "RELICS": RELICS, "ALL": MISSIONS + LAWS + RELICS}
+REALMS = [voice_off, voice_on, gong, umbral, central]
+GROUPS = {"REALMS": REALMS, "FOOD": FOOD, "WORLDS": WORLDS, "MISSIONS": MISSIONS, "LAWS": LAWS, "RELICS": RELICS, "ALL": MISSIONS + LAWS + RELICS}
 os.makedirs(OUT, exist_ok=True)
-for build in GROUPS.get(PIECE) or [f for f in GROUPS["ALL"] + FOOD if f.__name__ == PIECE]:
+for build in GROUPS.get(PIECE) or [f for f in GROUPS["ALL"] + FOOD + REALMS if f.__name__ == PIECE]:
     build()
     render(f"{OUT}/{build.__name__}.png")

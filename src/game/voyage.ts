@@ -30,7 +30,7 @@ export const createVoyageLog = (): VoyageLog => ({
 });
 export const voyageClock = (log: VoyageLog, deltaMs: number): void => { log.ms += deltaMs; };
 
-export type VoyageMode = "CAMPAIGN" | "WORLD" | "INFINITE" | "EXPEDITION" | "DAILY" | "SUMMIT";
+export type VoyageMode = "CAMPAIGN" | "WORLD" | "INFINITE" | "EXPEDITION" | "DAILY" | "SUMMIT" | "NULA" | "NIGHT";
 export type VoyageOutcome = "WON" | "HOME" | "LOST";
 export interface Hero { energy: OrbiEnergyId; count: number }
 export interface Voyage {

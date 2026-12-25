@@ -1,5 +1,6 @@
 import type { CacophonyState } from "./bossCacophony";
 import type { ReverseState } from "./bossReverse";
+import type { Ear, Hollow } from "./nula";
 import type { LiveEnemyFormationAssignment } from "./liveEnemyFormationDirector";
 import type { RailcutterAttack } from "./asteriaRailcutter";
 import type { SpanWardenAttack } from "./asteriaSpanWarden";
@@ -199,6 +200,9 @@ export enum EnemyType {
   BOSS_ARCHON = "BOSS_ARCHON",
   BOSS_OMEGA = "BOSS_OMEGA",
   BOSS_SOLFERNAX = "BOSS_SOLFERNAX",
+  NULA_MURMUR = "NULA_MURMUR",
+  NULA_STALKER = "NULA_STALKER",
+  NULA_LISTENER = "NULA_LISTENER",
   BOSS_REVERSE = "BOSS_REVERSE",
   BOSS_CACOPHONY = "BOSS_CACOPHONY",
   BOSS_ARCHITECT = "BOSS_ARCHITECT"
@@ -347,6 +351,9 @@ export interface Enemy {
   omegaAttack?: OmegaFoundryAttack;
   /** PYRA final campaign boss; existing boss lifecycle owns all damage. */
   solfernaxAttack?: SolfernaxAttack;
+  /** ES-28: whoever has no eyes, and El Gran Oído. */
+  ear?: Ear;
+  hollow?: Hollow;
   /** ES-27: the two that only fight in duels. */
   reverse?: ReverseState;
   cacophony?: CacophonyState;

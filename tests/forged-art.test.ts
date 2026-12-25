@@ -10,6 +10,7 @@ import {
 } from "../src/game/combatText";
 import { drawGlow, FORGED_ART_FILES, getForgedArt } from "../src/game/forgedArt";
 import { drawForgedEnemy, DUEL_ORDER, FORGED_BOSS_ORDER, FORGED_FOE_ORDER } from "../src/game/forgedEnemies";
+import { isBlind } from "../src/game/realmArt";
 import { FORGED_ORBI_RADIUS, getForgedOrbiStage } from "../src/game/forgedOrbis";
 import { drawForgedEnergy, FORGED_ENERGY_SIZE } from "../src/game/forgedEnergy";
 import { FOTON_GAMEPLAY_DRAW_SIZE } from "../src/game/fotonGameplay3DRenderer";
@@ -33,7 +34,7 @@ const webpSize = (path: string): [number, number] => {
 
 test("no hostile the engine can spawn is invisible", () => {
   // Five Infinite types used to chase and fire with nothing drawn on screen.
-  const forged = new Set<string>([...FORGED_FOE_ORDER, ...FORGED_BOSS_ORDER, ...DUEL_ORDER]);
+  const forged = new Set<string>([...FORGED_FOE_ORDER, ...FORGED_BOSS_ORDER, ...DUEL_ORDER, ...["NULA_MURMUR", "NULA_STALKER", "NULA_LISTENER"].filter(isBlind)]);
   // The three ES-14D visitors have their own painter, called before the rest.
   const raiders = new Set<string>(["ENERGY_THIEF", "CORRUPTED_ORBI", "FORMATION_CARTOGRAPHER", "RUN_ECHO"]);
   assert.match(canvas, /if \(drawRaider\(ctx, enemy, time, playerPos\)\)/);
@@ -52,6 +53,7 @@ test("shipped art exists, matches its atlas grid and stays light", () => {
   let climb = 0;
   let home = 0;
   let duels = 0;
+  let realms = 0;
   for (const [id, file] of Object.entries(FORGED_ART_FILES)) {
     assert.ok(existsSync(new URL(`../public/${file}`, import.meta.url)), file);
     const { size } = statSync(new URL(`../public/${file}`, import.meta.url));
@@ -61,9 +63,12 @@ test("shipped art exists, matches its atlas grid and stays light", () => {
     else if (id.startsWith("nexus") || id.startsWith("world")) home += size;
     // ES-27: the two bosses of the duels come down only when their duel does.
     else if (id === "duels") duels += size;
+    // ES-28: a world with rules of its own is asked for only by whoever flies to it.
+    else if (id.startsWith("realm")) realms += size;
     else bytes += size;
   }
   assert.ok(duels < 96 * 1024, `${duels} bytes for the duels`);
+  assert.ok(realms < 600 * 1024, `${realms} bytes for the realms`);
   assert.ok(climb < 512 * 1024, `${climb} bytes for the climb`);
   assert.ok(home < 420 * 1024, `${home} bytes for the Nexus`);
   // ES-20A: the budget is what a player downloads to fight. It was 2.8 MB of art

@@ -9,6 +9,7 @@ import { NexusScene } from "./NexusScene";
 import type { NexusWay } from "../game/nexus";
 import { PremiumMissionArtwork } from "./presentation/PremiumMissionArtwork";
 import { loadSummitRecord, SUMMIT_DUELS } from "../game/bossSummit";
+import { loadRealmRecord, REALMS, type RealmId } from "../game/realm";
 import { huntLine, loadHunt } from "../game/theHunt";
 import { LAB_PUZZLES, loadLab } from "../game/orbiLab";
 import { SCORE_ATTACK_DURATION_MS } from "../game/scoreAttackTimeboxProjection";
@@ -43,6 +44,8 @@ export interface LaunchNavigationProps {
   onExpedition: () => void;
   onDaily: () => void;
   onSummit: () => void;
+  onNula: () => void;
+  onNight: () => void;
   onLab: () => void;
   onWorldRoute: () => void;
   onFerrumRoute: () => void;
@@ -72,7 +75,7 @@ const nameWay = (way: NexusWay, language: "es" | "en"): string => {
   const es = language === "es";
   return way === "CAMPAIGN" ? es ? "Campaña" : "Campaign" : way === "EXPEDITION" ? es ? "Expedición" : "Expedition"
     : way === "DAILY" ? es ? "Universo del día" : "Today's universe" : way === "SUMMIT" ? es ? "Cumbre de jefes" : "Boss Summit"
-    : way === "INFINITE" ? es ? "Infinito" : "Infinite" : way === "SCORE" ? "Score Attack" : way;
+    : way === "INFINITE" ? es ? "Infinito" : "Infinite" : way === "SCORE" ? "Score Attack" : way === "NIGHT" ? REALMS.NIGHT.name[language] : way;
 };
 
 const formations = [
@@ -90,7 +93,7 @@ const modes = [
     descEs: "Cinco paradas en un mapa que eliges tú. Trae la carga a casa o arriésgala por más.",
     descEn: "Five stops on a map you choose. Bring the cargo home or risk it for more.",
     testId: "orbi-mobile-expedition", lock: false },
-  { key: "score", Icon: Gauge, es: "Desafíos", en: "Challenges", descEs: "Un minuto para hacer puntos, o los seis jefes seguidos.", descEn: "One minute to score, or the six bosses in a row.", testId: "orbi-mobile-score-attack", lock: false },
+  { key: "score", Icon: Gauge, es: "Desafíos", en: "Challenges", descEs: "Un minuto para hacer puntos, los seis jefes seguidos o tres noches en la central.", descEn: "One minute to score, the six bosses in a row or three nights at the station.", testId: "orbi-mobile-score-attack", lock: false },
   { key: "route", Icon: Compass, es: "Travesía de mundos", en: "World voyage",
     descEs: "Cada mundo tiene sus criaturas, su paisaje y su propio jefe.",
     descEn: "Each world has its own creatures, scenery and boss.",
@@ -104,12 +107,12 @@ const MODE_ART = {
   campaign: "mode-campaign", expedition: "mode-expedition", score: "mode-score", route: "mode-worlds", infinite: "mode-infinite",
 } as const;
 const keyArt = (name: string) => forgedUrl(`menu/${name}`);
-const worldArt = (world: "asteria" | "ferrum" | "pyra") =>
+const worldArt = (world: "asteria" | "ferrum" | "pyra" | "nula" | "night") =>
   ({ "--orbi-es14-world": forgedImage(`menu/world-${world}`) }) as React.CSSProperties;
 
 export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
   layer, section, tab, language, onLanguage, onEnter, onBack, onOpen,
-  onPlay, onScoreAttack, onExpedition, onDaily, onSummit, onLab, onWorldRoute, onFerrumRoute, onPyraRoute, nanoCredits = 0, purifiedEnergy = 0, hasInfiniteRecord, onInfinite, runs = 0, bestSector = 0, devourer = false, onFly,
+  onPlay, onScoreAttack, onExpedition, onDaily, onSummit, onNula, onNight, onLab, onWorldRoute, onFerrumRoute, onPyraRoute, nanoCredits = 0, purifiedEnergy = 0, hasInfiniteRecord, onInfinite, runs = 0, bestSector = 0, devourer = false, onFly,
 }) => {
   const es = language === "es";
   const today = createDailyUniverse(dayKey(new Date()));
@@ -313,6 +316,20 @@ export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
                             <ChevronRight size={16}/>
                           </button>
                         )}
+                        {/* ES-28: a world and a station with rules of their own. */}
+                        {(mode.key === "score" || mode.key === "route") && (() => {
+                          const id: RealmId = mode.key === "score" ? "NIGHT" : "NULA", { name, line, steps, unit } = REALMS[id], record = loadRealmRecord(id);
+                          return (
+                            <button type="button" data-testid={`orbi-mobile-${id.toLowerCase()}`} className="orbi-ux10c-mode-start orbi-es14-world orbi-es28-realm"
+                              style={worldArt(id === "NULA" ? "nula" : "night")} onClick={id === "NULA" ? onNula : onNight} onFocus={() => setSelectedMode(mode.key)}>
+                              <Play size={15} fill="currentColor"/>
+                              <span className="orbi-es14-world-name"><b>{name[language]}</b>
+                                <small>{record.wins > 0 ? `${es ? "Tu mejor" : "Your best"}: ${Math.floor(record.bestMs / 60_000)}:${String(Math.floor(record.bestMs / 1000) % 60).padStart(2, "0")}`
+                                  : record.best > 0 ? `${es ? "Llegaste a" : "You reached"} ${record.best} ${es ? "de" : "of"} ${steps} ${unit[language]}` : line[language]}</small></span>
+                              <ChevronRight size={16}/>
+                            </button>
+                          );
+                        })()}
                         {mode.key === "route" && (
                           <>
                             <button type="button" data-testid="orbi-mobile-ferrum-world"

@@ -41,6 +41,8 @@ export const foeName = (type: EnemyType): Bilingual => {
 };
 const PLACE = (voyage: Voyage): Bilingual =>
   voyage.mode === "SUMMIT" ? { es: "la Cumbre", en: "the Summit" }
+  : voyage.mode === "NULA" ? { es: "NULA", en: "NULA" }
+  : voyage.mode === "NIGHT" ? { es: "la central", en: "the station" }
   : voyage.mode === "DAILY" ? { es: "el Universo del día", en: "Today's universe" }
   : voyage.mode === "EXPEDITION" ? { es: "la Expedición", en: "the Expedition" }
   : voyage.mode === "INFINITE" ? { es: "el Infinito", en: "the Infinite" }

@@ -1,6 +1,7 @@
 import { calculateSwarmOffset } from "./formations";
 import { drawGlow, FORGED_ART_FILES, type ForgedArtId } from "./forgedArt";
 import { SUMMIT_DUELS } from "./bossSummit";
+import { REALMS, type RealmId } from "./realm";
 import { dayLabel } from "./dailyUniverse";
 import { FORGED_ORBI_ROWS } from "./forgedOrbis";
 import { FormationType, type OrbiEnergyId } from "./types";
@@ -18,9 +19,11 @@ export interface ShareRun {
   score: number;
   sector: number;
   worldName: string;
-  /** ES-19E: which day this universe belongs to. */
-  /** ES-21C: bosses beaten in the Summit, out of four. */
+  /** ES-21C: bosses beaten in the Summit. */
   summit?: number;
+  /** ES-28: sectors of NULA or nights at the station. */
+  realm?: { id: RealmId; steps: number };
+  /** ES-19E: which day this universe belongs to. */
   daily?: { key: string; name: Readonly<Record<"es" | "en", string>> };
   formation: FormationType;
   formationName: string;
@@ -65,6 +68,12 @@ export const composeShareText = (run: ShareRun, language: "es" | "en"): string =
     return language === "es"
       ? `Vencí a ${run.summit} de los ${SUMMIT_DUELS} jefes de la Cumbre de ORBI Energy Swarm con ${score} puntos. ¿Cuántos caen contigo?`
       : `I beat ${run.summit} of the ${SUMMIT_DUELS} bosses of the ORBI Energy Swarm Summit with ${score} points. How many can you beat?`;
+  }
+  if (run.realm) {
+    const { name, steps, unit } = REALMS[run.realm.id];
+    return language === "es"
+      ? `${name.es}: ${run.realm.steps} de ${steps} ${unit.es} en ORBI Energy Swarm con ${score} puntos. ¿Hasta dónde llegas tú?`
+      : `${name.en}: ${run.realm.steps} of ${steps} ${unit.en} in ORBI Energy Swarm with ${score} points. How far can you go?`;
   }
   return language === "es"
     ? `Mi enjambre llegó al sector ${run.sector} de ORBI Energy Swarm con ${score} puntos. ¿Hasta dónde llega el tuyo?`
@@ -177,7 +186,7 @@ export const renderShareCard = async (
     : run.cameHome ? (es ? "Volví a casa con la carga" : "I came home with the cargo")
     : (es ? "Mi enjambre resistió hasta aquí" : "My swarm held until here"), 60, 206, 700, 27, 430);
   ctx.fillStyle = "#ffffff";
-  fit(ctx, run.summit === undefined ? `Sector ${run.sector}` : es ? `${run.summit} de ${SUMMIT_DUELS} jefes` : `${run.summit} of ${SUMMIT_DUELS} bosses`, 58, 296, 900, 92, 430);
+  fit(ctx, run.realm ? `${run.realm.steps} ${es ? "de" : "of"} ${REALMS[run.realm.id].steps} ${REALMS[run.realm.id].unit[language]}` : run.summit === undefined ? `Sector ${run.sector}` : es ? `${run.summit} de ${SUMMIT_DUELS} jefes` : `${run.summit} of ${SUMMIT_DUELS} bosses`, 58, 296, 900, 92, 430);
   ctx.fillStyle = "#93c5fd";
   fit(ctx, run.daily ? `${dayLabel(run.daily.key, language)} · ${run.daily.name[language]}` : run.worldName, 60, 338, 700, 28, 430);
   ctx.fillStyle = "#fde047";

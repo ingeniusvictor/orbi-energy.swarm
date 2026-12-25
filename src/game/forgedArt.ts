@@ -42,6 +42,11 @@ const FILES = {
   ascentIslands: "assets/forged/ascent-islands.webp",
   ascentFoundry: "assets/forged/ascent-foundry.webp",
   ascentRocks: "assets/forged/ascent-rocks.webp",
+  // ES-28: the skies and the things of the worlds with rules of their own, asked for one at a time.
+  realmNula: "assets/forged/realm-nula.webp",
+  realmCentral: "assets/forged/realm-central.webp",
+  realmThings: "assets/forged/realm-things.webp",
+  realmFoes: "assets/forged/realm-foes.webp",
   // ES-27: the two bosses of the duels, asked for when their duel comes.
   duels: "assets/forged/duels.webp",
   // ES-25C: the Nexus, asleep and awake, and the worlds seen from it.
