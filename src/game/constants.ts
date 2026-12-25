@@ -5,10 +5,10 @@ export const CANVAS_HEIGHT = 480; // Keep a flexible 5:3 responsive aspect ratio
  * standing up for a phone held upright. Same area, same rules, same enemies:
  * only which side is the long one. Every reader sees the current shape.
  */
-const ARENA_LONG = 1600;
-const ARENA_SHORT = 960;
-export let WORLD_WIDTH = ARENA_LONG;
-export let WORLD_HEIGHT = ARENA_SHORT;
+export let WORLD_WIDTH = 1600;
+export let WORLD_HEIGHT = 960;
+const ARENA_LONG = WORLD_WIDTH;
+const ARENA_SHORT = WORLD_HEIGHT;
 
 export const WORLD_BOUNDS = {
   minX: 8,
