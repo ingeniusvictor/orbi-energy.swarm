@@ -131,3 +131,11 @@ test("ES-22B the engine keeps them safe between sectors and out of the shooting"
   assert.match(engine, /if \(guard\) return;/);
   assert.match(engine, /onPointerCancel=\{\(\) => \{ holdRef\.current = null; \}\}/);
 });
+
+test("a hit that is already on its target reaches the collision of its own frame", () => {
+  const engine = readFileSync(new URL("../src/game/EnergySwarmGame.tsx", import.meta.url), "utf8");
+  // It is born with one millisecond of life, before the step that ages every shot.
+  assert.match(engine, /if \(proj\.instant\) proj\.instant = false;\s*else proj\.life -= delta;/);
+  const push = engine.slice(engine.indexOf("const pushSwarmImpact"), engine.indexOf("const updatePlant"));
+  assert.match(push, /life: 1, maxLife: 1, instant: true/);
+});

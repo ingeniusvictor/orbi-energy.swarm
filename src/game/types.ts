@@ -356,6 +356,8 @@ export interface Projectile {
   circuitEnergy?: OrbiEnergyId;
   /** ES-16C: an impact of fire or a leap, which never starts another one. */
   secondary?: boolean;
+  /** It is already on its target: it does not age before the collision of the frame it was born in. */
+  instant?: boolean;
   /** ES-16B: an enemy attack that the pilot turned against another enemy. */
   crossfire?: boolean;
   life: number;

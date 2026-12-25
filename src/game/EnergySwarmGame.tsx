@@ -8088,7 +8088,9 @@ export const EnergySwarmGame: React.FC = () => {
         proj.x += proj.vx * (delta / 16.6);
         proj.y += proj.vy * (delta / 16.6);
       }
-      proj.life -= delta;
+      // A hit that is already there waits for the collision of its own frame before it ages.
+      if (proj.instant) proj.instant = false;
+      else proj.life -= delta;
       if(!proj.fromPlayer&&proj.life>0 &&
          proj.slagSpearDistanceRemaining!==undefined){
         proj.slagSpearDistanceRemaining-=Math.hypot(proj.vx,proj.vy)*(delta/16.6);
@@ -10625,7 +10627,7 @@ export const EnergySwarmGame: React.FC = () => {
     if (projectilesRef.current.length >= MAX_PROJECTILES) return;
     projectilesRef.current.push({
       id: `${kind}-${enemy.id}`, x: enemy.x, y: enemy.y, vx: 0.01, vy: 0.01, damage,
-      color, size: 1, fromPlayer: true, life: 1, maxLife: 1, pushMultiplier: 0, secondary: true,
+      color, size: 1, fromPlayer: true, life: 1, maxLife: 1, instant: true, pushMultiplier: 0, secondary: true,
     });
   };
 
