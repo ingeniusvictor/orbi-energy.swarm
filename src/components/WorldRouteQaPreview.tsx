@@ -68,6 +68,7 @@ export default function WorldRouteQaPreview() {
     let last = 0;
     let lastPaint = 0;
     let paintCounter = 0;
+    let wasPaused = false;
     let disposed = false;
     const prefersReduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setReduced(prefersReduce);
@@ -115,7 +116,10 @@ export default function WorldRouteQaPreview() {
       if (now - lastPaint >= 1000 / 30) {
         lastPaint = now;
         drawWorldRouteQaScene(ctx, cursorRef.current, playerRef.current, logicalWidthRef.current);
-        if (++paintCounter % 9 === 0) {
+        // Stopping is reported at once: nobody has to guess whether a late report is still coming.
+        const turned = gates.paused !== wasPaused;
+        wasPaused = gates.paused;
+        if (++paintCounter % 9 === 0 || turned) {
           const cursor = cursorRef.current;
           setTelemetry({ ordinal: cursor.segmentOrdinal,
             distance: projectRouteDistance(cursor), simulatedMs: cursor.simulatedMs,
