@@ -63,6 +63,8 @@
 .orbi-expedition-hunter .orbi-foe-portrait { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; translate: none; filter: none; animation: contract-turn 26s linear infinite; }
 /* ES-23C — the boss of the trip, seen before the end and missing what it lost. */
 .orbi-hunt-line { font-weight: 800; color: #ffd166; }
+/* A phone has room for one of the two, and the news matter more. */
+@media (orientation: landscape) and (max-height: 460px) { .orbi-hunt-usual { display: none; } }
 .orbi-expedition-prowler { position: absolute; top: -30%; left: -34%; z-index: 2; width: 74%; height: 74%; filter: drop-shadow(0 0 10px #ffb347); animation: expedition-prowl 7s ease-in-out infinite; }
 .orbi-expedition-prowler .orbi-foe-portrait { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; translate: none; filter: none; animation: none; }
 .orbi-expedition-node .orbi-expedition-node-copy span[data-prowl] { font-weight: 800; color: #ffd166; }

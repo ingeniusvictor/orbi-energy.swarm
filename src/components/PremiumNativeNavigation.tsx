@@ -262,7 +262,9 @@ export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
                     <h3>{es ? mode.es : mode.en}</h3>
                     <p>{mode.key === "infinite" && hasInfiniteRecord
                       ? (es ? "Viaja sin fin por ASTERIA, FERRUM, PYRA y las Grietas." : "Travel endlessly through ASTERIA, FERRUM, PYRA and the Rifts.")
-                      : es ? mode.descEs : mode.descEn}{mode.key === "expedition" && hunted && <b className="orbi-hunt-line" data-testid="orbi-hunt-line"> {hunted}</b>}</p>
+                      : mode.key === "expedition" && hunted
+                        ? <><span className="orbi-hunt-usual">{es ? mode.descEs : mode.descEn} </span><b className="orbi-hunt-line" data-testid="orbi-hunt-line">{hunted}</b></>
+                        : es ? mode.descEs : mode.descEn}</p>
                     {mode.key === "infinite" && hasInfiniteRecord ? (
                       <button type="button" data-testid="orbi-infinite-start" className="orbi-ux10c-mode-start"
                         onClick={onInfinite} onFocus={() => setSelectedMode("infinite")}>
