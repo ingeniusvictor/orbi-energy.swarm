@@ -12,6 +12,7 @@ import { getEvo8WingCount } from "./orbiEvolution";
 import {traceCalderaMeteor} from "./pyraCalderaSeraph";
 import { prewarmEvo8Lot1Sprites, disposeEvo8Lot1Sprites, drawEvo8Lot1Sprite } from "./evo8PremiumSprite";
 import { prewarmPremiumEnemySprites, disposePremiumEnemySprites, drawPremiumEnemyBody } from "./premiumEnemySprites";
+import { drawMemorySpark } from "./memorySpark";
 import { drawOrbiFace, projectExpression, projectMoodMotion, type SwarmFeelings } from "./orbiFeelings";
 import { drawForgedDevourer, drawForgedEnemy, isForgedEnemyReady } from "./forgedEnemies";
 import { drawForgedEnergy } from "./forgedEnergy";
@@ -386,6 +387,8 @@ export function drawSwarmRoster(
   showLevels = true,
   feelings: SwarmFeelings | null = null,
   reducedMotion = false,
+  /** ES-25A: who already earned a trait. */
+  heroes: ((id: string) => boolean) | null = null,
 ) {
   const drawSingleMember = (member: OrbiMember, idx: number) => {
     // LOD Thresholds
@@ -443,6 +446,7 @@ export function drawSwarmRoster(
       }
       drawForgedOrbi(ctx, member, idx, time, flashProfile.friendlyWhiteFlashStrength);
       if (expression) drawOrbiFace(ctx, member, expression, feelings?.look ?? null, idx, time);
+      if (isNear && heroes?.(member.id)) drawMemorySpark(ctx, 11, idx, time);
       if (member.type === OrbiType.SOLAR_GUARDIAN || member.type === OrbiType.HYDRO_LEVIATHAN) {
         const turn = time * 0.005 + idx;
         ctx.strokeStyle = member.color;

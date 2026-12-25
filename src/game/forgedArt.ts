@@ -42,6 +42,12 @@ const FILES = {
   ascentIslands: "assets/forged/ascent-islands.webp",
   ascentFoundry: "assets/forged/ascent-foundry.webp",
   ascentRocks: "assets/forged/ascent-rocks.webp",
+  // ES-25C: the Nexus, asleep and awake, and the worlds seen from it.
+  nexusOff: "assets/forged/nexus-off.webp",
+  nexusOn: "assets/forged/nexus-on.webp",
+  worldAsteria: "assets/forged/worlds/asteria.webp",
+  worldFerrum: "assets/forged/worlds/ferrum.webp",
+  worldPyra: "assets/forged/worlds/pyra.webp",
 } as const;
 
 export type ForgedArtId = keyof typeof FILES;

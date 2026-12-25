@@ -24,6 +24,7 @@ import './styles/es20Command.css';
 import './styles/es20Upright.css';
 import './styles/es22Lab.css';
 import './styles/es24Close.css';
+import './styles/es25Nexus.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

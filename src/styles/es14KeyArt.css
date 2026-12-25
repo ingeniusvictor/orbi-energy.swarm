@@ -1,5 +1,4 @@
 /* ES-14C: mode cards show the game itself. Loaded last on purpose. */
-.orbi-ux10c[data-layer="HUB"] .orbi-ux10c-tile-picture>.orbi-es14-key-art,
 .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode-art .orbi-es14-key-art {
   position:absolute;inset:0;z-index:1;width:100%;height:100%;
   object-fit:cover;object-position:50% 46%;pointer-events:none;

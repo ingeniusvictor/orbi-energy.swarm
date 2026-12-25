@@ -6,6 +6,8 @@ import { playClickSound } from "../game/audio";
 import { getAdditionalGameModeProfile } from "../game/scoreAttackModeContract";
 import { SCORE_ATTACK_DURATION_MS } from "../game/scoreAttackTimeboxProjection";
 import { useGameTranslation, formatNumber } from "../i18n";
+import { loadNexus, saveNexus, type NexusWay } from "../game/nexus";
+import { prewarmNexus } from "../game/nexusArt";
 import { WhenSeen } from "./presentation/WhenSeen";
 import PremiumBackdrop from "./presentation/PremiumBackdrop";
 import CampaignArc from "./CampaignArc";
@@ -37,6 +39,9 @@ interface StartScreenProps {
   onChangeSettings: GameSettings["onChange"];
 }
 
+/** Whether somebody already came in during this visit. */
+let entered = false;
+
 export const StartScreen: React.FC<StartScreenProps> = ({
   stats,
   onStartGame,
@@ -57,11 +62,24 @@ export const StartScreen: React.FC<StartScreenProps> = ({
 }) => {
   const { language, setLanguage, t } = useGameTranslation();
   const [activeTab, setActiveTab] = useState<MobileLaunchTab>("MAIN");
-  const [mobileLayer, setMobileLayer] = useState<MobileLaunchLayer>("WELCOME");
+  // ES-25C: the cover is seen once; from then on every voyage ends at home.
+  const [mobileLayer, setMobileLayer] = useState<MobileLaunchLayer>(() => entered ? "HUB" : "WELCOME");
   const [mobileSection, setMobileSection] = useState<MobileLaunchSection>("PLAY");
   const hasInfiniteRecord = stats.bestInfiniteSector >= 11;
   const scoreAttackProfile = getAdditionalGameModeProfile("SCORE_ATTACK");
   const scoreAttackDurationSeconds = SCORE_ATTACK_DURATION_MS / 1000;
+
+  /** Leaves by one of the ways, and the Nexus remembers which one. */
+  const flights: Record<NexusWay, () => void> = {
+    CAMPAIGN: onStartGame, EXPEDITION: onStartExpedition, DAILY: onStartDaily, SUMMIT: onStartSummit, ASTERIA: onStartWorldRoute,
+    FERRUM: onStartFerrumRoute, PYRA: onStartPyraRoute, INFINITE: onStartInfinite, SCORE: onStartScoreAttack,
+  };
+  const fly = (way: NexusWay) => {
+    playClickSound();
+    const book = loadNexus();
+    if (book.way !== way) saveNexus({ ...book, way });
+    flights[way]();
+  };
 
   const clickTab = (tab: MobileLaunchTab) => {
     playClickSound();
@@ -75,6 +93,8 @@ export const StartScreen: React.FC<StartScreenProps> = ({
     playClickSound();
     setMobileLayer(layer => layer === "DETAIL" ? "HUB" : "WELCOME");
   };
+  // While the cover is read, home gets ready.
+  useEffect(() => { prewarmNexus(); }, []);
   useEffect(() => {
     const onEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || mobileLayer === "WELCOME") return;
@@ -108,18 +128,19 @@ export const StartScreen: React.FC<StartScreenProps> = ({
       <PremiumBackdrop />
       <MobileLaunchNavigation layer={mobileLayer} section={mobileSection} tab={activeTab}
         language={language} onLanguage={setLanguage}
-        onEnter={() => { playClickSound(); setMobileLayer("HUB"); }}
+        onEnter={() => { playClickSound(); entered = true; setMobileLayer("HUB"); }}
         onBack={backMobileMenu} onOpen={openMobileMenu}
-        onPlay={() => { playClickSound(); onStartGame(); }}
-        onScoreAttack={() => { playClickSound(); onStartScoreAttack(); }}
-        onInfinite={() => { playClickSound(); onStartInfinite(); }}
-        onExpedition={() => { playClickSound(); onStartExpedition(); }}
-        onDaily={() => { playClickSound(); onStartDaily(); }}
-        onSummit={() => { playClickSound(); onStartSummit(); }}
+        onPlay={() => fly("CAMPAIGN")}
+        onFly={fly} runs={stats.totalRuns} bestSector={stats.bestWave} devourer={stats.bossDefeated || stats.totalVictories > 0}
+        onScoreAttack={() => fly("SCORE")}
+        onInfinite={() => fly("INFINITE")}
+        onExpedition={() => fly("EXPEDITION")}
+        onDaily={() => fly("DAILY")}
+        onSummit={() => fly("SUMMIT")}
         onLab={() => { playClickSound(); onOpenLab(); }}
-        onWorldRoute={() => { playClickSound(); onStartWorldRoute(); }}
-        onFerrumRoute={() => { playClickSound(); onStartFerrumRoute(); }}
-        onPyraRoute={() => { playClickSound(); onStartPyraRoute(); }}
+        onWorldRoute={() => fly("ASTERIA")}
+        onFerrumRoute={() => fly("FERRUM")}
+        onPyraRoute={() => fly("PYRA")}
         hasInfiniteRecord={hasInfiniteRecord}
         nanoCredits={stats.totalNanoCredits} purifiedEnergy={stats.totalPurifiedEnergy} />
       {/* GLOWING HEADER */}

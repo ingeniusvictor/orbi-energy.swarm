@@ -3,9 +3,12 @@ import { ArrowLeft, Camera, Keyboard, LogOut, Orbit, Play, RotateCcw, Settings, 
 import { playClickSound } from "../game/audio";
 import type { PlantId } from "../game/powerPlants";
 import type { AnatomyPlace, AnatomyState } from "../game/swarmAnatomy";
-import type { GameStats } from "../game/types";
+import { getEvo8VisualStage } from "../game/orbiEvolution";
+import { TRAITS, type OrbiTrait } from "../game/orbiMemory";
+import type { GameStats, OrbiEnergyId } from "../game/types";
 import { useGameTranslation } from "../i18n";
 import { ControlsGuide } from "./command/ControlsGuide";
+import { OrbiMini } from "./command/OrbiMini";
 import { SettingsPanel, type GameSettings } from "./command/SettingsPanel";
 import { SwarmAnatomyPanel } from "./SwarmAnatomyPanel";
 
@@ -33,6 +36,8 @@ interface PauseMenuProps {
   /** ES-18A: which energies are on board, and wiring a whole power plant. */
   ownedEnergies: readonly string[];
   onLightPlant: (id: PlantId) => void;
+  /** ES-25A: who already is somebody, and why. */
+  heroes?: readonly { id: string; energy: OrbiEnergyId; level: number; trait: OrbiTrait; count: number }[];
   /** The R key opens the pause on this question. */
   asksRestart?: boolean;
 }
@@ -43,7 +48,7 @@ type View = "MENU" | "ANATOMY" | "SETTINGS" | "CONTROLS" | "RESTART" | "EXIT";
 export const PauseMenu: React.FC<PauseMenuProps> = ({
   onResume, onRestart, onExitToMenu, onEnterPhotoMode,
   audioMuted, musicEnabled, soundEffectsEnabled, onToggleMute, onToggleMusic, onToggleEffects,
-  stats, onChangeSettings, sector, place = `Sector ${sector}`, score, anatomy, onCycleAnatomy, ownedEnergies, onLightPlant, asksRestart = false,
+  stats, onChangeSettings, sector, place = `Sector ${sector}`, score, anatomy, onCycleAnatomy, ownedEnergies, onLightPlant, heroes = [], asksRestart = false,
 }) => {
   const { language, setLanguage } = useGameTranslation();
   const es = language === "es";
@@ -96,7 +101,7 @@ export const PauseMenu: React.FC<PauseMenuProps> = ({
             </button>
             <button id="anatomy-btn" type="button" onClick={() => go("ANATOMY")}>
               <Orbit size={20} aria-hidden="true" /><span>{es ? "Enjambre" : "Swarm"}
-                <small>{es ? "Corazón, Halo, Estela y centrales" : "Heart, Halo, Trail and power plants"}</small></span>
+                <small>{es ? "Corazón, Halo, Estela, centrales y rasgos" : "Heart, Halo, Trail, power plants and traits"}</small></span>
             </button>
             <button id="settings-btn" type="button" onClick={() => go("SETTINGS")}>
               <Settings size={20} aria-hidden="true" />{es ? "Ajustes" : "Settings"}
@@ -140,6 +145,17 @@ export const PauseMenu: React.FC<PauseMenuProps> = ({
           <div id="anatomy-section">
             <SwarmAnatomyPanel places={anatomy} language={language} onCycle={onCycleAnatomy}
               owned={ownedEnergies} onLight={onLightPlant} />
+            <section className="orbi-run-home orbi-pause-heroes" data-testid="orbi-pause-heroes">
+              <h4>{es ? "ORBI con historia" : "ORBI with a story"}</h4>
+              {heroes.length === 0 && <p>{es ? "Todavía nadie. Lo que hagan en esta partida decidirá quién es cada uno." : "Nobody yet. What they do in this run decides who each one is."}</p>}
+              <ul>{heroes.map(({ id, energy, level, trait, count }) => (
+                <li key={id}>
+                  <OrbiMini energy={energy} stage={(getEvo8VisualStage(level) - 1) as 0 | 1 | 2 | 3} />
+                  <span><b>{energy} <em>{TRAITS[trait].name[language]}</em></b>
+                    <small>{TRAITS[trait].because(count)[language]} {TRAITS[trait].does[language]}</small></span>
+                </li>
+              ))}</ul>
+            </section>
           </div>
         )}
 

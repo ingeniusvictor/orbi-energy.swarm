@@ -38,7 +38,7 @@ export const FETCH_REACH = 185;
 export const HELPER_SHARE = 0.6;
 
 interface Point { x: number; y: number }
-interface Member extends Point { id: string; energyId?: OrbiEnergyId }
+interface Member extends Point { id: string; energyId?: OrbiEnergyId; /** ES-25A: a Messenger goes wherever it is called. */ anyCalling?: boolean }
 export interface SignalMark extends Point { calling: Calling; ageMs: number; idleMs: number; goal: { done: boolean } | null }
 export interface SignalState {
   mark: SignalMark | null;
@@ -96,7 +96,7 @@ export const giveSignal = (
   }
   const read = readSignal(x, y, scene);
   const { energies } = CALLINGS[read.calling];
-  const crew = members.filter((member) => member.energyId && energies.includes(member.energyId))
+  const crew = members.filter((member) => member.energyId && (member.anyCalling || energies.includes(member.energyId)))
     .sort((a, b) => gapTo(a, read.x, read.y) - gapTo(b, read.x, read.y)).slice(0, SIGNAL_CREW);
   if (crew.length === 0) return { kind: "NOBODY", calling: read.calling };
   state.mark = { ...read, ageMs: 0, idleMs: 0 };

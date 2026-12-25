@@ -341,16 +341,9 @@ async function runRouteQa(name,width,height,touch){
     await shot(page,name+"-asteria-route-traversal");
 
     await page.getByTestId("ux15-route-pause").click();
-    // The lab reports its distance every few painted frames, so a slow machine
-    // still owes one report after the pause. Let it settle, then hold it still.
-    // One quiet reading can fall between two slow frames: four in a row cannot.
-    let paused=Number(await lab.getAttribute("data-route-distance"));
-    for(let wait=0,quiet=0;wait<24&&quiet<4;wait+=1){
-      await page.waitForTimeout(420);
-      const now=Number(await lab.getAttribute("data-route-distance"));
-      quiet=now===paused?quiet+1:0;
-      paused=now;
-    }
+    // The lab reports the stop on the next frame it paints, however slow the machine is: a few frames later it is final.
+    await page.evaluate(()=>new Promise(done=>{let left=12;const next=()=>--left?requestAnimationFrame(next):done();requestAnimationFrame(next)}));
+    const paused=Number(await lab.getAttribute("data-route-distance"));
     await page.waitForTimeout(600);
     check(Number(await lab.getAttribute("data-route-distance"))===paused,
       name+": route progressed after pause");
@@ -676,12 +669,19 @@ async function runPhysicalRouteQa(name,width,height,touch){
       check(Math.abs(Number(await lab.getAttribute("data-resource-local-x"))+
         offset-firstResource)<0.01,name+": resource not translated with origin");
     }
-    await page.getByTestId("ux15-physical-reset").click();
-    check(Number(await lab.getAttribute("data-route-distance"))===0,
+    // The route keeps flying after a reset, so it is read in the same breath, before the next frame moves it.
+    const fresh=await page.evaluate(async()=>{
+      document.querySelector('[data-testid="ux15-physical-reset"]').click();
+      await Promise.resolve();
+      const lab=document.querySelector('[data-testid="ux15-physical-qa"]');
+      return {routeDistance:lab.getAttribute("data-route-distance"),originEpoch:lab.getAttribute("data-origin-epoch"),
+        playerLocalX:lab.getAttribute("data-player-local-x")};
+    });
+    check(Number(fresh.routeDistance)===0,
       name+": QA reset did not clear real route cursor");
-    check(Number(await lab.getAttribute("data-origin-epoch"))===0,
+    check(Number(fresh.originEpoch)===0,
       name+": QA reset did not clear origin epoch");
-    check(Number(await lab.getAttribute("data-player-local-x"))===800,
+    check(Number(fresh.playerLocalX)===800,
       name+": QA reset did not restore physical ENERGY position");
     evidence.cases.push({name,pass:true,ux15c3a2:true,
       truePhysicalTravel:true,movedX:progressedX-firstX,

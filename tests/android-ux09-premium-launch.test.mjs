@@ -73,7 +73,9 @@ test("UX09B uses native keyboard/touch controls instead of painting unclickable 
   assert.match(art,/orbi-mobile-menu-how_to-info/);
   assert.match(art,/orbi-ux09b-formation-manual/);
   // ES-20B: one menu for both ways of holding the phone, laid out by its sheet.
-  assert.match(upright, /@media \(orientation: portrait\)[\s\S]*orbi-ux10c-command-grid/);
+  assert.match(upright, /@media \(orientation: portrait\)[\s\S]*orbi-ux10c-modes/);
+  // ES-25C: and the hub is one place that turns with the phone.
+  assert.match(read("src/game/nexusLayout.ts"), /const upright = height > width/);
   assert.match(css,/orbi-ux09b-illustration/);
 });
 

@@ -5,6 +5,8 @@ import { EnergyCodex } from "./EnergyCodex";
 import { forgedImage, forgedUrl, publicImage } from "./command/forgedUrl";
 import { CreatureLog } from "./CreatureLog";
 import { SkyLog } from "./SkyLog";
+import { NexusScene } from "./NexusScene";
+import type { NexusWay } from "../game/nexus";
 import { PremiumMissionArtwork } from "./presentation/PremiumMissionArtwork";
 import { loadSummitRecord } from "../game/bossSummit";
 import { huntLine, loadHunt } from "../game/theHunt";
@@ -49,17 +51,29 @@ export interface LaunchNavigationProps {
   purifiedEnergy?: number;
   hasInfiniteRecord: boolean;
   onInfinite: () => void;
+  /** ES-25C: what has been done so far, and one tap to go again the same way. */
+  runs?: number;
+  bestSector?: number;
+  devourer?: boolean;
+  onFly: (way: NexusWay) => void;
 }
 
 const pages = [
-  { key: "modes", Icon: Gamepad2, tab: "MAIN", section: "PLAY", es: "Modos de juego", en: "Game modes", esSub: "Elige a dónde volar", enSub: "Choose where to fly", id: "orbi-mobile-menu-main-play" },
-  { key: "hangar", Icon: Cpu, tab: "MAIN", section: "HANGAR", es: "Hangar", en: "Hangar", esSub: "Tu historia y tus récords", enSub: "Your story and records", id: "orbi-mobile-menu-main-hangar" },
-  { key: "tactics", Icon: Compass, tab: "HOW_TO", section: "PLAY", es: "Táctica", en: "Tactics", esSub: "Seis formaciones y cómo se juega", enSub: "Six formations and how to play", id: "orbi-mobile-menu-how_to-info" },
-  { key: "codex", Icon: BookOpen, tab: "CODEX", section: "PLAY", es: "Códice", en: "Codex", esSub: "Energías, criaturas y hallazgos", enSub: "Energies, creatures and findings", id: "orbi-mobile-menu-codex-info" },
-  { key: "controls", Icon: Shield, tab: "CONTROLS", section: "PLAY", es: "Controles", en: "Controls", esSub: "Teclado, táctil y mando", enSub: "Keyboard, touch and controller", id: "orbi-mobile-menu-controls-info" },
-  { key: "settings", Icon: Settings, tab: "SETTINGS", section: "PLAY", es: "Ajustes", en: "Settings", esSub: "Sonido, imagen e idioma", enSub: "Sound, picture and language", id: "orbi-mobile-menu-settings-info" },
-  { key: "about", Icon: Info, tab: "ABOUT", section: "PLAY", es: "Acerca de", en: "About", esSub: "El universo de ENERGY", enSub: "The universe of ENERGY", id: "orbi-mobile-menu-about-info" },
+  { key: "modes", place: "FLY", Icon: Gamepad2, tab: "MAIN", section: "PLAY", es: "Modos de juego", en: "Game modes", esSub: "Elige a dónde volar", enSub: "Choose where to fly", id: "orbi-mobile-menu-main-play" },
+  { key: "hangar", place: "HANGAR", Icon: Cpu, tab: "MAIN", section: "HANGAR", es: "Hangar", en: "Hangar", esSub: "Tu historia y tus récords", enSub: "Your story and records", id: "orbi-mobile-menu-main-hangar" },
+  { key: "tactics", place: "TACTICS", Icon: Compass, tab: "HOW_TO", section: "PLAY", es: "Táctica", en: "Tactics", esSub: "Seis formaciones y cómo se juega", enSub: "Six formations and how to play", id: "orbi-mobile-menu-how_to-info" },
+  { key: "codex", place: "CODEX", Icon: BookOpen, tab: "CODEX", section: "PLAY", es: "Códice", en: "Codex", esSub: "Energías, criaturas y hallazgos", enSub: "Energies, creatures and findings", id: "orbi-mobile-menu-codex-info" },
+  { key: "controls", place: "CONTROLS", Icon: Shield, tab: "CONTROLS", section: "PLAY", es: "Controles", en: "Controls", esSub: "Teclado, táctil y mando", enSub: "Keyboard, touch and controller", id: "orbi-mobile-menu-controls-info" },
+  { key: "settings", place: "SETTINGS", Icon: Settings, tab: "SETTINGS", section: "PLAY", es: "Ajustes", en: "Settings", esSub: "Sonido, imagen e idioma", enSub: "Sound, picture and language", id: "orbi-mobile-menu-settings-info" },
+  { key: "about", place: "ABOUT", Icon: Info, tab: "ABOUT", section: "PLAY", es: "Acerca de", en: "About", esSub: "El universo de ENERGY", enSub: "The universe of ENERGY", id: "orbi-mobile-menu-about-info" },
 ] as const;
+
+const nameWay = (way: NexusWay, language: "es" | "en"): string => {
+  const es = language === "es";
+  return way === "CAMPAIGN" ? es ? "Campaña" : "Campaign" : way === "EXPEDITION" ? es ? "Expedición" : "Expedition"
+    : way === "DAILY" ? es ? "Universo del día" : "Today's universe" : way === "SUMMIT" ? es ? "Cumbre de jefes" : "Boss Summit"
+    : way === "INFINITE" ? es ? "Infinito" : "Infinite" : way === "SCORE" ? "Score Attack" : way;
+};
 
 const formations = [
   { key: "01", Icon: Target, es: "Línea de Asalto", en: "Assault Line", descEs: "Bloquea disparos", descEn: "Blocks shots" },
@@ -89,17 +103,13 @@ const modes = [
 const MODE_ART = {
   campaign: "mode-campaign", expedition: "mode-expedition", score: "mode-score", route: "mode-worlds", infinite: "mode-infinite",
 } as const;
-const HUB_ART = {
-  modes: "mode-campaign", hangar: "hub-hangar", tactics: "hub-tactics",
-  codex: "hub-codex", controls: "hub-controls", settings: "hub-settings", about: "hub-about",
-} as const;
 const keyArt = (name: string) => forgedUrl(`menu/${name}`);
 const worldArt = (world: "asteria" | "ferrum" | "pyra") =>
   ({ "--orbi-es14-world": forgedImage(`menu/world-${world}`) }) as React.CSSProperties;
 
 export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
   layer, section, tab, language, onLanguage, onEnter, onBack, onOpen,
-  onPlay, onScoreAttack, onExpedition, onDaily, onSummit, onLab, onWorldRoute, onFerrumRoute, onPyraRoute, nanoCredits = 0, purifiedEnergy = 0, hasInfiniteRecord, onInfinite,
+  onPlay, onScoreAttack, onExpedition, onDaily, onSummit, onLab, onWorldRoute, onFerrumRoute, onPyraRoute, nanoCredits = 0, purifiedEnergy = 0, hasInfiniteRecord, onInfinite, runs = 0, bestSector = 0, devourer = false, onFly,
 }) => {
   const es = language === "es";
   const today = createDailyUniverse(dayKey(new Date()));
@@ -172,7 +182,7 @@ export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
               <div className="orbi-ux10c-brand-copy">
                 <span className="orbi-ux10c-overline">ORBI ECOSYSTEM // ENERGY-01</span>
                 <strong>ORBI <em>ENERGY SWARM</em></strong>
-                <h2>{es ? "Centro de mando" : "Command center"}</h2>
+                <h2>{es ? "El Nexus" : "The Nexus"}</h2>
               </div>
             </div>
             <div className="orbi-ux10c-header-actions">
@@ -182,30 +192,10 @@ export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
               <button className="orbi-ux10c-back" type="button" aria-label={es ? "Volver a portada" : "Back to title"} onClick={onBack}><ArrowLeft size={20}/></button>
             </div>
           </header>
-          <div className="orbi-mobile-launch__tiles orbi-ux09-command-grid orbi-ux10c-command-grid">
-            {pages.map((item, i) => (
-              <button type="button" key={item.key}
-                data-testid={item.id}
-                className={"orbi-ux09-tile orbi-ux10c-tile orbi-ux10c-tile--" + item.key}
-                onClick={() => onOpen(item.tab, item.section)}>
-                <div className="orbi-ux10c-tile-picture" aria-hidden="true">
-                  <PremiumMissionArtwork scene={item.key} />
-                  {item.key in HUB_ART && (
-                    <img className="orbi-es14-key-art" src={keyArt(HUB_ART[item.key as keyof typeof HUB_ART])}
-                      alt="" width={760} height={560} decoding="async" draggable={false} />
-                  )}
-                  <span className="orbi-ux11f-tile-icon"><item.Icon size={17} strokeWidth={1.8}/></span>
-                  <span className="orbi-ux10c-tile-rune">{String(i + 1).padStart(2, "0")}</span>
-                </div>
-                <div className="orbi-ux10c-tile-copy">
-                  <span className="orbi-ux10c-tile-index">{String(i + 1).padStart(2, "0")} / 07 <ChevronRight size={13}/></span>
-                  <strong>{es ? item.es : item.en}</strong>
-                  <small>{es ? item.esSub : item.enSub}</small>
-                </div>
-              </button>
-            ))}
-          </div>
-          <footer className="orbi-ux10c-footnote"><span className="orbi-ux10c-edition-led"/> ORBI SYSTEMS ONLINE <span>© ORBI ECOSYSTEM · 2026</span></footer>
+          <NexusScene language={language} runs={runs} bestSector={bestSector} devourer={devourer}
+            places={pages.map((item) => ({ id: item.place, testId: item.id, name: es ? item.es : item.en,
+              hint: es ? item.esSub : item.enSub, go: () => onOpen(item.tab, item.section) }))}
+            wayName={(way) => nameWay(way, language)} onFly={(way) => onFly(way === "INFINITE" && !hasInfiniteRecord ? "CAMPAIGN" : way)} />
         </div>
       )}
       {layer === "DETAIL" && (

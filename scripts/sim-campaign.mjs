@@ -471,6 +471,12 @@ try {
         climb: game.summitRef?.current && { beaten: game.summitRef.current.beaten, duels: log.duels, loans: log.loans,
           total: Math.round(game.timeElapsedRef.current / 1000), shield: Math.round(game.shieldRef.current) },
         circuit: game.circuitRef?.current.fired ?? 0,
+        memory: game.memoryRef ? {
+          traits: game.voyageRef.current.traits.map(({ energy, trait }) => `${energy}/${trait}`),
+          top: ["KILL", "BLOCK", "REACTION", "SIGNAL", "POST", "BOSS", "BRINK", "SECTOR"].map((deed) => `${deed}:${[...game.memoryRef.current.byId.values()]
+            .map(({ deeds }) => Math.floor(deeds[deed] ?? 0)).sort((a, b) => b - a).slice(0, 4).join("/")}`),
+          talks: JSON.parse(localStorage.getItem("orbi_energy_swarm_nexus_v1") ?? "null")?.last ?? null,
+        } : null,
         chains: game.thirdRef?.current.done ?? 0, chainKinds: game.thirdFoundRef?.current.size ?? 0,
         bossAttacks: log.bossAttacks, pact: log.pact,
         missions: log.missions, stops: log.stops,
@@ -497,6 +503,7 @@ try {
       `${summary.duo ? ` plans=${summary.duo.given}/${summary.duo.broken}/${summary.duo.finished} hurt=${summary.duo.hurt}` : ""}` +
       `${summary.climb ? ` climb=${summary.climb.beaten}/4 ${summary.climb.duels ?? ""} loans=${summary.climb.loans ?? "none"} shield=${summary.climb.shield}` : ""}` +
       `${summary.circuit ? ` circuit=${summary.circuit}` : ""}` +
+      `${summary.memory ? ` traits=${summary.memory.traits.length}[${summary.memory.traits.join(" ")}] ${summary.memory.top.join(" ")}` : ""}` +
       `${summary.chains ? ` chains=${summary.chains}/${summary.chainKinds}` : ""}` +
       `${summary.plantSeconds ? ` plant=${summary.plant}:${summary.plantSeconds}s/${summary.plantActs}` : ""}` +
       `${summary.bossLeftArena ? ` BOSS-LEFT-ARENA ${JSON.stringify(summary.bossLeftArena)}` : ""}` +

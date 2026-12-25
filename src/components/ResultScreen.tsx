@@ -14,6 +14,7 @@ import { useGameTranslation, formatNumber } from "../i18n";
 import { RelicBadge } from "./command/RelicBadge";
 import { ExpeditionHeading } from "./ExpeditionHeading";
 import RunStoryPanel from "./RunStoryPanel";
+import type { Homecomer } from "../game/voyage";
 
 interface ResultScreenProps {
   presentationMode: ScoreAttackLiveEngineStartMode;
@@ -55,6 +56,8 @@ interface ResultScreenProps {
   findings?: readonly Finding[];
   /** ES-20D: creatures met for the first time in this run. */
   creatures?: readonly EnemyType[];
+  /** ES-25B: who comes home this time. */
+  homecoming?: readonly Homecomer[];
   dailyResult?: { best: number; tries: number; improved: boolean } | null;
   echoSector?: number | null;
   expedition?: ExpeditionState | null;
@@ -92,7 +95,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
   activeRunUpgrades, strongestAffinity, formationMostUsed, bestOrbiType, bossResult, wasRerollUsed = false,
   runDuration = 0, followersRemaining = 0, bossDamageDealt = 0, shieldNodesDestroyed = 0, damageTaken = 0,
   phaseReached = 1, firstVictoryUnlocked = false,
-  shareRun = null, dailyResult = null, findings = [], creatures = [], echoSector = null, expedition = null, trophies = 0, summit = null, summitRecord = null, summitMs = 0,
+  shareRun = null, homecoming = [], dailyResult = null, findings = [], creatures = [], echoSector = null, expedition = null, trophies = 0, summit = null, summitRecord = null, summitMs = 0,
 }) => {
   const { language, t } = useGameTranslation();
   const es = language === "es";
@@ -177,7 +180,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           {choices}
         </div>
         {shareRun && (
-          <RunStoryPanel run={shareRun} findings={findings} creatures={creatures} daily={dailyResult} echoSector={echoSector} language={language} />
+          <RunStoryPanel run={shareRun} findings={findings} creatures={creatures} daily={dailyResult} homecoming={homecoming} echoSector={echoSector} language={language} />
         )}
 
         {/* STATISTICS BOARD */}
