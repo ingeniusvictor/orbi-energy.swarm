@@ -12854,7 +12854,7 @@ export const EnergySwarmGame: React.FC = () => {
     if (bossActiveRef.current && !isPhotoMode) drawLoanCharge(ctx, summitRef.current?.loan ?? null, playerPosRef.current, timeElapsedRef.current);
     drawLoan(ctx, summitRef.current?.loan ?? null, bossRef.current, timeElapsedRef.current, stats.qualityPreset === "LOW");
     drawPosts(ctx, postsRef.current, playerPosRef.current, timeElapsedRef.current, stats.qualityPreset === "LOW");
-    drawPactOffer(ctx, pactRef.current, swarmRef.current, timeElapsedRef.current, stats.screenShakeMode === "OFF");
+    drawPactOffer(ctx, pactRef.current, swarmRef.current, timeElapsedRef.current, stats.screenShakeMode === "OFF", stats.qualityPreset === "LOW");
     drawDebt(ctx, debtRef.current, debtorRef.current, playerPosRef.current, nightView, timeElapsedRef.current,
       { language, compact: smallScreen, still: stats.screenShakeMode === "OFF" });
     if (collectorRef.current && !collectorRef.current.isDead) drawCollector(ctx, collectorRef.current, nightView, timeElapsedRef.current, language === "es", smallScreen);
@@ -13048,7 +13048,7 @@ export const EnergySwarmGame: React.FC = () => {
       (id) => traitOf(memoryRef.current, id) !== null,
     );
     if (pactRef.current.hero) drawPactHero(ctx, pactRef.current.hero, timeElapsedRef.current,
-      { still: stats.screenShakeMode === "OFF", soft: flashProfile.mode === "REDUCED" });
+      { still: stats.screenShakeMode === "OFF", soft: flashProfile.mode === "REDUCED", lite: stats.qualityPreset === "LOW" });
 
     // UX12: two independent RCS jets are rendered behind the ENERGY leader,
     // opposite the real displacement, while target gaze is retained.

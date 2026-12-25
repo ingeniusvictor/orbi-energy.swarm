@@ -42,7 +42,7 @@ const ray = (ctx: CanvasRenderingContext2D, x: number, y: number, angle: number,
   ctx.globalAlpha = 1;
 };
 
-export const drawPactHero = (ctx: CanvasRenderingContext2D, hero: PactHero, time: number, options: { still: boolean; soft: boolean }): void => {
+export const drawPactHero = (ctx: CanvasRenderingContext2D, hero: PactHero, time: number, options: { still: boolean; soft: boolean; lite: boolean }): void => {
   const figure = figureOf("orbi");
   const { id, x, y, ageMs, angle, act } = hero, { color, reach } = pactOf(id);
   const born = Math.min(1, ageMs / 520), ease = 1 - (1 - born) ** 3, left = 1 - ageMs / PACT_MS;
@@ -50,11 +50,12 @@ export const drawPactHero = (ctx: CanvasRenderingContext2D, hero: PactHero, time
   const farewell = ageMs > PACT_MS - 3_000 && !options.still ? 0.86 + 0.14 * Math.sin(ageMs * 0.014) : 1, strength = options.soft ? 0.6 : 1;
   ctx.save();
   if (id === "STAR" || id === "WORLD") {
-    drawGlow(ctx, x, y, reach * 1.12, color, 0.3 * ease * strength);
+    // In low quality the edge alone says how far it reaches.
+    if (!options.lite) drawGlow(ctx, x, y, reach * 1.12, color, 0.3 * ease * strength);
     ctx.globalAlpha = 0.34 * ease;
     ctx.strokeStyle = color;
     ctx.lineWidth = 1.4;
-    ctx.setLineDash([3, 9]);
+    if (!options.lite) ctx.setLineDash([3, 9]);
     ctx.lineDashOffset = options.still ? 0 : -time * 0.012;
     ctx.beginPath(); ctx.arc(x, y, reach, 0, TURN); ctx.stroke();
     ctx.setLineDash([]);
@@ -63,7 +64,7 @@ export const drawPactHero = (ctx: CanvasRenderingContext2D, hero: PactHero, time
   if (id === "PULSAR") for (const side of [0, Math.PI]) ray(ctx, x, y, angle + side, 16, reach * ease, 9, color, 0.86 * strength);
   if (id === "COMET" || id === "METEOR") {
     const long = id === "COMET" ? 9 : 7;
-    for (let step = 1; step <= long; step += 1) {
+    for (let step = 1; step <= long; step += options.lite ? 2 : 1) {
       const back = step * (id === "COMET" ? 13 : 10), sway = Math.sin(time * 0.012 + step) * step * 0.7;
       drawGlow(ctx, x - Math.cos(angle) * back - Math.sin(angle) * sway, y - Math.sin(angle) * back + Math.cos(angle) * sway, 30 - step * 2.4, color, (0.62 - step * 0.055) * strength);
     }
@@ -83,7 +84,7 @@ export const drawPactHero = (ctx: CanvasRenderingContext2D, hero: PactHero, time
   }
   ctx.translate(x, y);
   ctx.scale(farewell, farewell);
-  drawGlow(ctx, 0, 0, 62 * ease, color, 0.62 * strength);
+  if (!options.lite) drawGlow(ctx, 0, 0, 62 * ease, color, 0.62 * strength);
   drawBody(ctx, id, id === "COMET" ? angle - Math.PI * 0.75 : id === "PULSAR" ? angle + Math.PI / 2 : id === "QUASAR" ? Math.sin(time * 0.0006) * 0.18 : options.still ? 0 : time * 0.0005, ease * figure * 0.72);
   // Its two halves never let go of each other: one always in front, one always behind.
   const spin = options.still ? 0.6 : ageMs * 0.0052, reachOf = 34 * figure * (1.7 - 0.7 * ease);
@@ -108,7 +109,7 @@ export const drawPactHero = (ctx: CanvasRenderingContext2D, hero: PactHero, time
 };
 
 /** A thread of light between the two who would join, so the button never speaks of strangers. */
-export const drawPactOffer = (ctx: CanvasRenderingContext2D, state: PactState, members: readonly PactMember[], time: number, still: boolean): void => {
+export const drawPactOffer = (ctx: CanvasRenderingContext2D, state: PactState, members: readonly PactMember[], time: number, still: boolean, lite: boolean): void => {
   const crew = state.offer ? pactCrew(state.offer, members) : null;
   if (!crew) return;
   const [a, b] = crew, { color } = pactOf(state.offer!), shine = still ? 0.8 : 0.62 + 0.3 * Math.sin(time * 0.005);
@@ -116,7 +117,7 @@ export const drawPactOffer = (ctx: CanvasRenderingContext2D, state: PactState, m
   ctx.strokeStyle = "#fff1c2";
   ctx.lineWidth = 1.8;
   ctx.globalAlpha = shine * 0.8;
-  ctx.setLineDash([2, 7]);
+  if (!lite) ctx.setLineDash([2, 7]);
   ctx.lineCap = "round";
   ctx.lineDashOffset = still ? 0 : -time * 0.02;
   ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
