@@ -29,3 +29,12 @@
   .orbi-touch-abilities { opacity: 0.82; }
   .orbi-analog-joystick { opacity: 0.42; }
 }
+
+/* Upright, the strip is narrow: the shield bar gives up its room first, the words never do. */
+@media (orientation: portrait) {
+  .orbi-game-root[data-immersive-landscape="true"] .orbi-immersive-vitals > :not(.orbi-immersive-shield-bar) { flex: none; white-space: nowrap; }
+  .orbi-game-root[data-immersive-landscape="true"] .orbi-immersive-shield-bar { min-width: 26px; flex: 0 1 clamp(52px, 13vw, 170px); }
+}
+@media (orientation: portrait) and (max-width: 430px) {
+  .orbi-game-root[data-immersive-landscape="true"] .orbi-immersive-vitals > svg { display: none; }
+}

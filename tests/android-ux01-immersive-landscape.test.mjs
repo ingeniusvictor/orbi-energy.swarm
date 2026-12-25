@@ -64,7 +64,8 @@ test("ANDROID UX01 keeps operable translucent controls and clear pressed/focus s
 });
 
 test("ANDROID UX01 native orientation + immersive bars with user swipe escape",()=>{
-  assert.match(manifest,/android:screenOrientation="sensorLandscape"/);
+  // ES-24B: the phone decides, lying down or upright, and its rotation lock is respected.
+  assert.match(manifest,/android:screenOrientation="fullUser"/);
   assert.match(activity,/extends BridgeActivity/);
   assert.match(activity,/onWindowFocusChanged\(boolean hasFocus\)/);
   assert.match(activity,/WindowInsets\.Type\.statusBars\(\) \| WindowInsets\.Type\.navigationBars\(\)/);

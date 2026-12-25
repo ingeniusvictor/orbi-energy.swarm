@@ -4,7 +4,7 @@
  * dust that turns into lines when the pace grows. Scenery only: it reads how
  * far the battle has climbed and changes nothing.
  */
-import { drawGlow, getForgedArt, getTintedCell, isForgedArtArriving, orElse, prewarmForgedArt, type ForgedArtId } from "./forgedArt";
+import { drawGlow, getForgedArt, getTintedCell, isForgedArtArriving, prewarmForgedArt, type ForgedArtId } from "./forgedArt";
 import { drawNebula } from "./thirdElementArt";
 import type { BiomeType } from "./types";
 
@@ -212,9 +212,6 @@ export const drawAscentSky = (ctx: CanvasRenderingContext2D, place: AscentPlace,
   ctx.restore();
   return true;
 };
-
-/** Runs once if the sky never comes, so nobody waits for it. */
-export const whenAscentFails = (place: AscentPlace, act: () => void): void => orElse(skyOf(place), act);
 
 const FACE = "Inter, system-ui, sans-serif";
 /** The way of this sector, on the left edge: where the climb is and what waits at the end of it. */

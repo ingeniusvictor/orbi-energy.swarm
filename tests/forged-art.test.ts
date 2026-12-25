@@ -49,10 +49,15 @@ test("no hostile the engine can spawn is invisible", () => {
 
 test("shipped art exists, matches its atlas grid and stays light", () => {
   let bytes = 0;
-  for (const file of Object.values(FORGED_ART_FILES)) {
+  let climb = 0;
+  for (const [id, file] of Object.entries(FORGED_ART_FILES)) {
     assert.ok(existsSync(new URL(`../public/${file}`, import.meta.url)), file);
-    bytes += statSync(new URL(`../public/${file}`, import.meta.url)).size;
+    const { size } = statSync(new URL(`../public/${file}`, import.meta.url));
+    // ES-24B: the skies of the climb are asked for only by a phone held upright, a world at a time.
+    if (id.startsWith("ascent")) climb += size;
+    else bytes += size;
   }
+  assert.ok(climb < 512 * 1024, `${climb} bytes for the climb`);
   // ES-20A: the budget is what a player downloads to fight. It was 2.8 MB of art
   // plus a 2.4 MB model; ENERGY's poses replaced the model, so both count here.
   const engine = read("src/game/EnergySwarmCanvas.tsx");
