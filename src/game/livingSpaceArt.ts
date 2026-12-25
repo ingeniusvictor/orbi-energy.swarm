@@ -7,8 +7,8 @@ import { writeSwarmNotice } from "./swarmAnatomyArt";
 
 const TURN = Math.PI * 2;
 /** Each square of public/assets/forged/living.webp repeats without a seam. */
-const CLOTH = 384;
-const CLOTH_AT: Readonly<Record<Gas, readonly [number, number]>> = { MIST: [0, 0], FROST: [CLOTH, 0], FIRE: [0, CLOTH], CHARGE: [CLOTH, CLOTH] };
+const CLOTH = 384, WOVEN = 288;
+const CLOTH_AT: Readonly<Record<Gas, readonly [number, number]>> = { MIST: [0, 0], FROST: [WOVEN, 0], FIRE: [0, WOVEN], CHARGE: [WOVEN, WOVEN] };
 /** How the gas drifts, in world units per second. Ice stays. */
 const FLOW: Readonly<Record<Gas, readonly [number, number]>> = { MIST: [9, -4], FROST: [0, 0], FIRE: [5, -34], CHARGE: [-26, 12] };
 const THICK: Readonly<Record<Gas, number>> = { MIST: 0.8, FROST: 0.92, FIRE: 0.88, CHARGE: 0.95 };
@@ -45,7 +45,7 @@ const clothOf = (room: Studio, gas: Gas): CanvasPattern | null => {
   const art = getForgedArt("living"), piece = art && layer(CLOTH, CLOTH);
   if (!art || !piece) return null;
   const [x, y] = CLOTH_AT[gas];
-  piece.ctx.drawImage(art, x, y, CLOTH, CLOTH, 0, 0, CLOTH, CLOTH);
+  piece.ctx.drawImage(art, x, y, WOVEN, WOVEN, 0, 0, CLOTH, CLOTH);
   const cloth = room.sheet.ctx.createPattern(piece.canvas, "repeat");
   if (cloth) room.cloth[gas] = cloth;
   return cloth;

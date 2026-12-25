@@ -2,7 +2,7 @@
 
     python3 art/blender/living_space.py public/assets/forged/living.webp
 
-Four squares of 384 px that repeat without a seam: mist, frost, fire and charge.
+Four squares, made at 384 px and shipped at 288, that repeat without a seam: mist, frost, fire and charge.
 Each has its own figure, so they are told apart without colour: soft wisps,
 cracked facets, tongues and thin threads. Made of numbers with a fixed seed.
 """
@@ -10,8 +10,10 @@ import sys
 
 import cv2
 import numpy as np
+from PIL import Image
 
 SIZE = 384
+SHIPPED = 288
 rng = np.random.default_rng(23)
 FY, FX = np.meshgrid(np.fft.fftfreq(SIZE), np.fft.fftfreq(SIZE), indexing="ij")
 FAR = np.hypot(FX, FY) * SIZE
@@ -112,6 +114,15 @@ haze = step(-0.9, 2.2, warp(noise(1.7, 2, 60), 20))
 charge_rgb = haze[..., None] * np.array([0.42, 0.24, 1.0]) + (net + blur(net, 3) * 1.8)[..., None] * np.array([0.72, 0.66, 1.0]) + net[..., None] * 0.5
 charge_out = pack(charge_rgb + 0.10, 0.10 + haze * 0.36 + net * 0.95 + blur(net, 3.4) * 1.5)
 
-atlas = np.vstack([np.hstack([mist_out, frost_out]), np.hstack([fire_out, charge_out])])
+
+
+def tile(square):
+    """Down to the size that ships, looking past each edge at the other side so it still repeats."""
+    wide = cv2.resize(np.tile(square, (3, 3, 1)).astype(np.float32), (SHIPPED * 3, SHIPPED * 3), interpolation=cv2.INTER_AREA)
+    return wide[SHIPPED:SHIPPED * 2, SHIPPED:SHIPPED * 2]
+
+
+atlas = np.vstack([np.hstack([tile(mist_out), tile(frost_out)]), np.hstack([tile(fire_out), tile(charge_out)])])
 out = (np.clip(atlas, 0, 1) * 255).astype(np.uint8)
-cv2.imwrite(sys.argv[1], out[..., [2, 1, 0, 3]], [cv2.IMWRITE_WEBP_QUALITY, 70])
+# Soft gas under a fight: a light file looks the same, and OpenCV cannot lighten the alpha.
+Image.fromarray(out, "RGBA").save(sys.argv[1], "WEBP", method=6, quality=52, alpha_quality=70)
