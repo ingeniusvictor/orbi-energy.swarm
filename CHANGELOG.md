@@ -5,6 +5,26 @@ All notable changes to ORBI Energy Swarm are recorded here.
 The project uses Semantic Versioning for repository release metadata. Pre-release
 channels remain explicit until their certification gates are satisfied.
 
+## Sin publicar — ES-23
+
+### El espacio recuerda la pelea
+- HYDRO deja bruma donde golpea; TERMO y ATON, fuego; FOTON, MAGNE y QUANTUM, carga. El gas se queda unos segundos, se mueve y pesa en la pelea: la bruma frena, el fuego quema y sobre la carga se pega más fuerte.
+- Otra energía puede despertar lo que quedó: un rayo recorre toda la bruma, el viento la congela o aviva el fuego, el hidrógeno lo hace estallar y KINETRIX rompe la escarcha. Son cinco encuentros y cuentan como hallazgos en la Bitácora.
+- Todo se apaga solo antes de ocho segundos; nunca llena el mapa.
+
+### Cadena alimentaria
+- En ASTERIA, FERRUM y PYRA, tres enemigos llegan a comer: flor de luz, nudo de plasma o brasa madre. Un hilo los une a su alimento.
+- Corta los hilos, atravesándolos o venciendo al que come, y la oleada siguiente llega con hambre: 20, 28 o 35 % menos de vida según cuántos cortes. Si los dejas comer, no pasa nada peor que antes.
+
+### Cacería, en la Expedición
+- El jefe final tiene nombre y ronda dos mundos del mapa antes del final. Si vas a uno, aparece al cerrar la parada, pelea unos segundos y huye.
+- Cada pieza que le arrancas da carga y ya no le vuelve a crecer: en el duelo final llega con 15 % menos de vida por pieza y pega más suave.
+- Si la expedición termina antes de vencerlo, te espera en la siguiente con las mismas heridas, aunque cierres el juego. Al vencerlo queda entre tus trofeos y otro toma su lugar.
+- El Universo del día no guarda heridas: es igual para todos.
+
+### Peso
+- Los dibujos del juego pesan medio megabyte menos, con el mismo aspecto.
+
 ## Sin publicar — ES-22
 
 ### Laboratorio ORBI, en Modos de juego › Campaña y en Táctica
