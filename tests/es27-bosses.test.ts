@@ -261,7 +261,7 @@ test("whatever you left out, even all of it at once can be dodged by looking", (
     worst = Math.max(worst, own);
   }
   assert.ok(blows > 84 * 20, `${blows} blows`);
-  assert.ok(hits / 84 <= 1.5 && worst <= 5, `${hits} hits in 84 fights of thirty seconds, ${worst} in the worst`);
+  assert.ok(hits / 84 <= 0.5 && worst <= 5, `${hits} hits in 84 fights of thirty seconds, ${worst} in the worst`);
 });
 
 test("a pilot who only looks can beat La Cacofonía: no sound enters its rules", () => {
