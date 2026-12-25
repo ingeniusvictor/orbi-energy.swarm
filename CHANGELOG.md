@@ -5,6 +5,24 @@ All notable changes to ORBI Energy Swarm are recorded here.
 The project uses Semantic Versioning for repository release metadata. Pre-release
 channels remain explicit until their certification gates are satisfied.
 
+## Sin publicar — ES-22
+
+### Laboratorio ORBI, en Modos de juego › Campaña y en Táctica
+- Veinte retos cortos, cada uno sobre una cosa que el juego nunca se detiene a explicar: reacciones, hilos, guardias, cambios perfectos, planes de dos, Convergencia, agujeros negros. Se eligen en una galaxia y se pueden hacer en cualquier orden.
+- Cada reto tiene pista, y el escudo nunca baja del todo: ahí nadie cae. Tampoco da créditos ni hallazgos.
+- En el centro está el Espacio libre: eliges hasta doce ORBI y quién viene (quietos, a buscarte, disparando o con un plan) y pruebas lo que quieras.
+
+### Planes de dos
+- Desde el sector 3, dos enemigos se ponen de acuerdo a la vista: un hilo los une y el del anillo dorado sostiene el plan. Son cinco: emboscada, honda, muralla, red y sobrecarga.
+- Atacar al del anillo dorado, o atravesarlo con el Dash, rompe el plan y los deja aturdidos.
+
+### ORBI de guardia
+- Mantén pulsado un punto del espacio (o la tecla T, o LT en el mando) y un ORBI se queda ahí convertido en instalación: panel solar, fuente, molino, géiser, torre magnética, reactor, resorte, portal o depósito.
+- Caben cuatro. Dos cercanos quedan unidos por una línea eléctrica que daña a quien la cruza. A cambio, el que se queda no dispara contigo. Vuelve al tocarlo o al terminar el sector.
+
+### Correcciones
+- Varios poderes mostraban su efecto pero no quitaban vida: la quemadura de la Estela, los rayos de las centrales y de las tormentas de tres energías, los de la carga viva, los ataques prestados de la Cumbre y el gemelo cuántico. Su golpe se borraba un instante antes de contar. Ahora hacen el daño que decían.
+
 ## Sin publicar — ES-21
 
 ### El Devorador se come el mapa de la Expedición
