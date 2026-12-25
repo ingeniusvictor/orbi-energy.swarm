@@ -20,7 +20,8 @@ test("I1 manifest is installable and base-path relative", async () => {
   assert.equal(manifest.start_url, "./");
   assert.equal(manifest.scope, "./");
   assert.equal(manifest.display, "standalone");
-  assert.equal(manifest.orientation, "landscape");
+  // ES-24B: it is played lying down or upright.
+  assert.equal(manifest.orientation, "any");
   assert.equal(manifest.prefer_related_applications, false);
 
   const sizes = new Set(manifest.icons.map((icon) => icon.sizes));

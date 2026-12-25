@@ -5,6 +5,20 @@ All notable changes to ORBI Energy Swarm are recorded here.
 The project uses Semantic Versioning for repository release metadata. Pre-release
 channels remain explicit until their certification gates are satisfied.
 
+## Sin publicar — ES-24
+
+### El teléfono entero es el juego
+- La pelea ocupa toda la pantalla, acostado o parado. El escudo, el sector y los botones flotan encima, sin franjas negras.
+- En la mano la cámara se acerca y los personajes se dibujan más grandes: entre 1,6 y 1,75 veces lo que medían antes. Su tamaño para los golpes no cambia, así que la dificultad es la misma. En computador se ve igual que siempre.
+
+### En vertical, un viaje hacia arriba
+- Con el teléfono parado, la batalla sube sin fin. El cielo, los planetas, las islas de ASTERIA, las fundiciones de FERRUM y los monumentos de PYRA vienen de arriba y quedan abajo.
+- ENERGY vuela en la parte baja de la pantalla, con el camino abierto por delante, y se mueve hacia donde quieras: nada te empuja. Casi todos los enemigos llegan de frente, y lo que sueltan baja hacia ti.
+- Entre un sector y otro el viaje acelera, y al llegar un jefe más todavía. Una línea a la izquierda muestra cuánto falta para el siguiente sector.
+- Los agujeros negros y los ríos de plasma también pasan de largo y vuelven por arriba. Si estás domando uno, te espera.
+- Puedes girar el teléfono en plena partida: la vista cambia al instante y el espacio toma su nueva forma al empezar el sector siguiente. El Laboratorio conserva su espacio de siempre.
+- La app de Android ya no obliga a jugar acostado: sigue al teléfono y respeta su bloqueo de giro.
+
 ## Sin publicar — ES-23
 
 ### El espacio recuerda la pelea

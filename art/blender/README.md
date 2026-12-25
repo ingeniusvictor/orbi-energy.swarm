@@ -19,6 +19,8 @@ Requiere un Python con los módulos `bpy` (Blender), `opencv-python-headless` y 
 | `energy_echo.py` | El Eco: ENERGY corrompido, desde su propio GLB |
 | `keyart.py`, `world_covers.py`, `expedition_art.py` | Portadas de los menús |
 | `space.py`, `nebula.py` | Planetas y un cielo por bioma |
+| `ascent_sky.py` | Los nueve cielos verticales sin costura del viaje hacia arriba |
+| `ascent.py` + `pack_ascent.py` | Lo que queda abajo en ese viaje: islas de ASTERIA, fundiciones de FERRUM y roca suelta |
 | `pack_world.py` | Brillo, sombra de contacto y atlas finales |
 
 ```
@@ -32,6 +34,9 @@ python3 pyra_orbital.py RAW/orb far .75 32     # también mid, near y landmark:C
 python3 pack_celestial.py RAW/cel RAW/orb public/assets/forged
 python3 world_covers.py && python3 expedition_art.py   # desde la raíz del repositorio
 python3 space.py RAW/space 48 && python3 nebula.py RAW/space
+python3 ascent_sky.py public/assets/forged
+for w in gate citadel garden crystal wheel furnace city captured; do python3 ascent.py RAW/asc $w 720 48; done
+python3 ascent.py RAW/asc rocks 900 48 && python3 pack_ascent.py RAW/asc public/assets/forged
 python3 pack_world.py RAW/foes RAW/space RAW/orbis public/assets/forged
 ```
 
