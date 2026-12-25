@@ -5,6 +5,10 @@ import { composeShareText, renderShareCard, SHARE_URL, type ShareRun } from "../
 import { FINDINGS, loadLogbook, LOGBOOK, nextStar, type Finding } from "../game/logbook";
 import { CREATURES } from "../game/bestiary";
 import type { EnemyType } from "../game/types";
+import { TRAITS } from "../game/orbiMemory";
+import type { Homecomer } from "../game/voyage";
+import { getEvo8VisualStage } from "../game/orbiEvolution";
+import { OrbiMini } from "./command/OrbiMini";
 import { FoePortrait } from "./command/FoePortrait";
 import { shareImage, type ShareOutcome } from "../game/shareImage";
 
@@ -14,6 +18,8 @@ interface RunStoryPanelProps {
   findings?: readonly Finding[];
   /** ES-20D: creatures met for the first time. */
   creatures?: readonly EnemyType[];
+  /** ES-25B: the ORBI that go back to the Nexus after this run. */
+  homecoming?: readonly Homecomer[];
   /** ES-19E: how this run stands among today's own. */
   daily?: { best: number; tries: number; improved: boolean } | null;
   /** Sector where the defeated swarm will come back, if it does. */
@@ -32,7 +38,7 @@ const OUTCOME_TEXT: Record<ShareOutcome, Record<"es" | "en", string>> = {
 };
 
 /** What is worth telling about the run: its picture, and the echo it leaves. */
-export const RunStoryPanel: React.FC<RunStoryPanelProps> = ({ run, findings = [], creatures = [], daily = null, echoSector, language }) => {
+export const RunStoryPanel: React.FC<RunStoryPanelProps> = ({ run, findings = [], creatures = [], homecoming = [], daily = null, echoSector, language }) => {
   const cardRef = useRef<HTMLCanvasElement | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<ShareOutcome | null>(null);
@@ -85,6 +91,19 @@ export const RunStoryPanel: React.FC<RunStoryPanelProps> = ({ run, findings = []
             ? `${daily.improved ? "Tu mejor puntaje de hoy" : `Tu mejor de hoy: ${daily.best.toLocaleString("es-CL")}`} · intento ${daily.tries}. Mañana habrá otro universo.`
             : `${daily.improved ? "Your best score today" : `Your best today: ${daily.best.toLocaleString("en-US")}`} · try ${daily.tries}. Tomorrow brings another universe.`}
         </p>
+      )}
+      {homecoming.length > 0 && (
+        <section className="orbi-run-home" data-testid="orbi-run-home">
+          <h4>{es ? (run.victory || run.cameHome ? "Vuelven contigo al Nexus" : "Uno logró volver al Nexus")
+            : (run.victory || run.cameHome ? "They go back to the Nexus with you" : "One made it back to the Nexus")}</h4>
+          <ul>{homecoming.map(({ energy, level, trait, count }) => (
+            <li key={energy}>
+              <OrbiMini energy={energy} stage={(getEvo8VisualStage(level) - 1) as 0 | 1 | 2 | 3} />
+              <span><b>{energy}</b>{trait && <em>{TRAITS[trait].name[language]}</em>}
+                {trait && <small>{TRAITS[trait].because(count)[language]}</small>}</span>
+            </li>
+          ))}</ul>
+        </section>
       )}
       {findings.length > 0 && (
         <section className="orbi-run-findings" data-testid="orbi-run-findings">

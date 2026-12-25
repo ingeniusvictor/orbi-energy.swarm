@@ -226,6 +226,8 @@ export type BossChassisId = "DEVOURER" | "TITAN_CORE" | "WORM_SEGMENTS" | "ASTER
 export type BossEncounterStage = "PRIMARY" | "RAID_ESCALATION";
 
 export interface Enemy {
+  /** ES-25A: the ORBI that landed the last blow. */
+  hurtBy?: string;
   /** ES-16D: how long a wild gravity well has been holding this body. */
   wellGrip?: { heldMs: number; freeMs: number };
   /** ES-14D visitors: see swarmRaiders.ts. */
@@ -358,6 +360,8 @@ export interface Projectile {
   color: string;
   size: number;
   fromPlayer: boolean;
+  /** ES-25A: the ORBI that fired it, so its deeds are its own. */
+  orbiId?: string;
   /** Who fired it: its own shot never becomes crossfire against it. */
   sourceEnemyId?: string;
   /** ES-21B: the energy of the neighbour this shot was wired to. */

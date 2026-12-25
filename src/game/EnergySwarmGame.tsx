@@ -388,7 +388,7 @@ import {
   absorbHaloBlow, burstCoreKill, createAnatomy, landCoreHit, nextSeatEnergy, seatEnergy,
   shapeCoreShot, stepAnatomy, syncAnatomy, type AnatomyPlace,
 } from "./swarmAnatomy";
-import { drawAnatomy, drawAnatomyNotice, NOTICE_MS, type AnatomyNotice } from "./swarmAnatomyArt";
+import { drawAnatomy, drawAnatomyNotice, NOTICE_MS, writeSwarmNotice, type AnatomyNotice } from "./swarmAnatomyArt";
 import {
   buildablePlants, createPlant, POWER_PLANTS, plantOnBlow, plantOnHit, plantOnKill, plantOnSpareShield,
   stepPlant, wirePlant, type PlantId,
@@ -455,6 +455,13 @@ import { GameHud } from "../components/GameHud";
 import { PauseMenu } from "../components/PauseMenu";
 import { ResultScreen } from "../components/ResultScreen";
 import { CompanionPanel } from "../components/CompanionPanel";
+import {
+  anyWith, BRAVE_PACE, BRAVE_SHIELD, BRINK_SHIELD, createSwarmMemory, GUARDIAN_REST_MS, hasTrait, HUNTER_WOUND,
+  deedsOf, readyGuardian, remember, TAUGHT_LEVEL, threatens, TRAIT_NOTICE_MS, TRAITS, traitNoticeText,
+  type OrbiDeed, type TraitNotice,
+} from "./orbiMemory";
+import { closeVoyage, createVoyageLog, voyageClock, type Homecomer, type VoyageLog } from "./voyage";
+import { comeHome, loadNexus, saveNexus } from "./nexus";
 import { UpgradeSelector } from "../components/UpgradeSelector";
 import { MobileTouchOverlay } from "../components/MobileTouchOverlay";
 import { createEnergyThrusterPose, projectEnergyThrusterPose, drawEnergyThrusterJets, drawEnergyDashStreaks } from "./energyThrusters";
@@ -2352,6 +2359,10 @@ export const EnergySwarmGame: React.FC = () => {
     missionRef.current = null;
     missionTallyRef.current = 0;
     feelingsRef.current = createSwarmFeelings();
+    memoryRef.current = createSwarmMemory();
+    traitNoticesRef.current = [];
+    voyageRef.current = createVoyageLog();
+    blamedRef.current = null;
     missionHitRef.current = false;
     missionOvertimeMsRef.current = 0;
     routeRef.current = null;
@@ -2783,6 +2794,14 @@ export const EnergySwarmGame: React.FC = () => {
   /** ES-16C: who sits in the Heart, the Halo and the Trail. */
   const anatomyRef = useRef(createAnatomy());
   const anatomyNoticesRef = useRef<AnatomyNotice[]>([]);
+  /** ES-25A: what every ORBI has done, and who that made it. */
+  const memoryRef = useRef(createSwarmMemory());
+  const [homecoming, setHomecoming] = useState<readonly Homecomer[]>([]);
+  const traitNoticesRef = useRef<TraitNotice[]>([]);
+  /** ES-25B: the facts of this voyage, for whoever asks about it at home. */
+  const voyageRef = useRef<VoyageLog>(createVoyageLog());
+  /** Who is about to hurt ENERGY, when it is known for sure. */
+  const blamedRef = useRef<EnemyType | null>(null);
   /** ES-18A: the power plant the three places form, if any. */
   const plantRef = useRef(createPlant());
   const thirdRef = useRef(createThirdElement());
@@ -3161,6 +3180,11 @@ export const EnergySwarmGame: React.FC = () => {
       matchingCoresAtLevel: 0,
     };
 
+    if (anyWith(memoryRef.current, "VETERAN")) {
+      member.level = TAUGHT_LEVEL;
+      member.evolutionStage = getEvo8VisualStage(TAUGHT_LEVEL);
+      member.xp = acquisitionsForLevel(TAUGHT_LEVEL) - 1;
+    }
     swarmRef.current.push(member);
     feelAlone(feelingsRef.current, member.id, "JOY", timeElapsedRef.current, 1_900);
     swarmDoctrineRef.current = registerSwarmDoctrineMember(
@@ -3306,6 +3330,22 @@ export const EnergySwarmGame: React.FC = () => {
       setDailyResult({ ...record, improved });
     }
     setRunStory(composeRunStory(won));
+    if (!labRef.current) {
+      // ES-25B: what happened, told once by the engine; the Nexus only repeats it.
+      const book = loadNexus(), scene = currentScene();
+      const { voyage, crew } = closeVoyage(voyageRef.current, memoryRef.current, swarmRef.current, {
+        n: book.voyages + 1,
+        mode: climb ? "SUMMIT" : dailyRef.current ? "DAILY" : trip ? "EXPEDITION"
+          : runtimeProgressionRef.current.mode === "INFINITE" ? "INFINITE" : worldRouteRunActiveRef.current ? "WORLD" : "CAMPAIGN",
+        world: scene === "ASTERIA" || scene === "FERRUM" || scene === "PYRA" ? scene : null,
+        outcome: cameHome ? "HOME" : won ? "WON" : "LOST", sector: lastSectorFought(),
+        missions: missionTallyRef.current, record: scoreRef.current > (statsRef.current?.highScore ?? 0),
+        gone: stolenOrbiRef.current.map(({ energyId }) => energyId),
+      }, (trait) => TRAITS[trait].deed);
+      comeHome(book, voyage, crew);
+      saveNexus(book);
+      setHomecoming(crew);
+    }
     if (!won && !cameHome && !dailyRef.current && !climb) {
       const lost = [...swarmRef.current,
         ...enemiesRef.current.flatMap((enemy) => enemy.thief?.captive ?? [])];
@@ -4146,6 +4186,7 @@ export const EnergySwarmGame: React.FC = () => {
 
         // Wave complete! Transition into intermission
         if (descriptor.sourceMode === "CAMPAIGN") settleMission();
+        rememberSector();
         waveActiveRef.current = false;
         waveBreakTimerRef.current = INTER_WAVE_DURATION;
         setIsWaveBreak(true);
@@ -7186,6 +7227,7 @@ export const EnergySwarmGame: React.FC = () => {
     updateMission(delta, dashStep?.activeDuringFrame === true, walkedX, walkedY);
     updateCargo(delta);
     updateAnatomy(delta, walkedX, walkedY, dashStep?.activeDuringFrame === true);
+    updateMemory(delta);
     updatePlant(delta, walkedX, walkedY, dashStep?.activeDuringFrame === true);
     updateThirdElement(delta);
     updateSignal(delta);
@@ -7337,7 +7379,8 @@ export const EnergySwarmGame: React.FC = () => {
       member.x = Math.max(WORLD_BOUNDS.minX, Math.min(WORLD_BOUNDS.maxX, member.x));
       member.y = Math.max(WORLD_BOUNDS.minY, Math.min(WORLD_BOUNDS.maxY, member.y));
       // ES-22B: whoever stays on guard works there instead of shooting.
-      if (guard || labRef.current?.puzzle?.unarmed) return;
+      // ES-25A: a Sentinel does both.
+      if ((guard && !hasTrait(memoryRef.current, member.id, "SENTINEL")) || labRef.current?.puzzle?.unarmed) return;
 
       // Shooting logic
       member.shootCooldown -=
@@ -7345,7 +7388,8 @@ export const EnergySwarmGame: React.FC = () => {
         getEclipseSolarCooldownRecoveryMultiplier(
           frameMutatorEffects,
           member.affinity,
-        ) * anomalyFireRate(anomalyRef.current);
+        ) * anomalyFireRate(anomalyRef.current) *
+        (shieldRef.current < BRAVE_SHIELD && hasTrait(memoryRef.current, member.id, "BRAVE") ? BRAVE_PACE : 1);
       if (member.shootCooldown <= 0) {
         member.shootCooldown =
           65 -
@@ -8737,10 +8781,17 @@ export const EnergySwarmGame: React.FC = () => {
     );
     if (!nearest.item) return;
 
-    const target = nearest.item;
+    // ES-25A: a Boss breaker looks at the boss alone, and a Hunter at whoever is already wounded.
+    const trait = memoryRef.current.byId.get(member.id)?.trait;
+    const chosen = trait !== "SLAYER" && trait !== "HUNTER" ? nearest : findNearestSpatialItem(
+      enemyIndex, member.x, member.y, maxRange,
+      trait === "SLAYER" ? (enemy) => !enemy.isDead && enemy.isBoss
+        : (enemy) => !enemy.isDead && !enemy.isBoss && enemy.health < enemy.maxHealth * HUNTER_WOUND);
+    const { item: preferred, distanceSquared } = chosen.item ? chosen : nearest;
+    const target = preferred ?? nearest.item;
     const dx = target.x - member.x;
     const dy = target.y - member.y;
-    const dist = Math.max(0.001, Math.sqrt(nearest.distanceSquared));
+    const dist = Math.max(0.001, Math.sqrt(distanceSquared));
     const affinity = member.affinity || "solar";
     const signature =
       member.attackSignature ??
@@ -8808,6 +8859,7 @@ export const EnergySwarmGame: React.FC = () => {
       color: member.color,
       size: profile.projectileSize * sizeMultiplier,
       fromPlayer: true,
+      orbiId: member.id,
       life: profile.lifetimeMs,
       maxLife: profile.lifetimeMs,
       affinity,
@@ -9078,6 +9130,9 @@ export const EnergySwarmGame: React.FC = () => {
 
   const registerCombatDefeat = (enemy: Enemy, affinity?: OrbiAffinity) => {
     beatCreature(creaturesRef.current, enemy.type);
+    deed(enemy.hurtBy, "KILL");
+    if (enemy.isBoss) voyageRef.current.bosses.push({
+      type: enemy.type, by: swarmRef.current.find(({ id }) => id === enemy.hurtBy)?.energyId ?? null });
     // Destruction instantly severs FERRUM Oxide protection even if the
     // Modulator dies to an ORBI splash. No interval or delayed cleanup.
     if(enemy.type===EnemyType.OXIDE_MODULATOR){
@@ -9404,7 +9459,8 @@ export const EnergySwarmGame: React.FC = () => {
                   energyId: proj.energyId,
                   nowMs,
                   enemyReadyAtMs: enemy.reactionReadyAtMs ?? 0,
-                  fieldReadyAtMs: proj.circuitEnergy ? 0 : reactionFieldReadyAtMsRef.current,
+                  fieldReadyAtMs: proj.circuitEnergy || (proj.orbiId && hasTrait(memoryRef.current, proj.orbiId, "ALCHEMIST"))
+                    ? 0 : reactionFieldReadyAtMsRef.current,
                   overload: overloaded,
                 });
             if (energyReaction) {
@@ -9432,6 +9488,7 @@ export const EnergySwarmGame: React.FC = () => {
                 REACTION_ENEMY_COOLDOWN_MS * (overloaded ? 0.5 : 1);
               reactionFieldReadyAtMsRef.current = nowMs + REACTION_FIELD_COOLDOWN_MS;
               presentEnergyReaction(energyReaction, enemy.x, enemy.y);
+              deed(proj.orbiId, "REACTION");
               if (proj.circuitEnergy) labNote(`WIRE/${energyReaction.id}`);
             } else if (proj.energyId && proj.energyId !== "GAIA" &&
                 !proj.convergenceTargetId) {
@@ -9444,6 +9501,8 @@ export const EnergySwarmGame: React.FC = () => {
             // Apply direct damage
             const commandLinkPulseSourceHealthBeforeDirectHit = enemy.health;
             enemy.health -= damageToApply;
+            enemy.hurtBy = proj.orbiId;
+            if (enemy.isBoss && !isShieldBlock) deed(proj.orbiId, "BOSS");
             enemy.flashTicks = 4; // Trigger flash
             spareCorrupted(enemy);
 
@@ -9613,6 +9672,7 @@ export const EnergySwarmGame: React.FC = () => {
               splashCandidates.forEach(({ item: otherEnemy }) => {
                   const commandLinkPulseSourceHealthBeforeSplashHit = otherEnemy.health;
                   otherEnemy.health -= splashDamage;
+                  otherEnemy.hurtBy = proj.orbiId;
                   otherEnemy.flashTicks = 4;
                   spareCorrupted(otherEnemy);
                   if (energyReaction && !otherEnemy.isBoss) {
@@ -9830,6 +9890,7 @@ export const EnergySwarmGame: React.FC = () => {
             playerProjectileCollisionRadius
         ) {
           proj.life = 0; // Destroy projectile
+          blamedRef.current = enemiesRef.current.find(({ id }) => id === proj.sourceEnemyId)?.type ?? null;
           if (proj.color === "#3b82f6") {
             damagePlayerFromBoss(proj.damage, "orbital_shards");
           } else {
@@ -9868,6 +9929,7 @@ export const EnergySwarmGame: React.FC = () => {
         enemy.type === EnemyType.BOSS_OMEGA ||
         enemy.type === EnemyType.BOSS_SOLFERNAX;
       const baseDamage = isBossChassis ? 25 : 15;
+      blamedRef.current = enemy.type;
       if (isBossChassis) {
         const attackType =
           bossCurrentAttackRef.current === "devourer_charge"
@@ -9897,9 +9959,71 @@ export const EnergySwarmGame: React.FC = () => {
     boss.y = Math.max(BOSS_CEILING, Math.min(WORLD_HEIGHT - 16, boss.y));
   };
 
+  // --- WHAT THE ORBI REMEMBER (ES-25A) ---
+  /** One more thing an ORBI did. The day it is enough, the swarm finds out who it is. */
+  const deed = (id: string | undefined, what: OrbiDeed, amount = 1) => {
+    if (!id || labRef.current || scoreAttackActivationRef.current) return;
+    const member = swarmRef.current.find((one) => one.id === id);
+    if (!member) return;
+    const trait = remember(memoryRef.current, member, what, amount);
+    if (!trait || !member.energyId) return;
+    voyageRef.current.traits.push({ energy: member.energyId, trait });
+    traitNoticesRef.current.push({ energy: member.energyId, trait, ageMs: 0, count: deedsOf(memoryRef.current, id, TRAITS[trait].deed) });
+    feelAlone(feelingsRef.current, id, "JOY", timeElapsedRef.current, 3_200);
+    pushShockwave(shockwavesRef.current, member.x, member.y, "#ffd166", 90, 620, 6);
+    playCrystalSound();
+  };
+
+  /** A Guardian does not wait for the right formation: it leaps in front of the shot. */
+  const tryGuardian = (shot: Projectile): boolean => {
+    const guardian = threatens(shot, playerPosRef.current)
+      ? readyGuardian(memoryRef.current, swarmRef.current, timeElapsedRef.current) : null;
+    if (!guardian) return false;
+    memoryRef.current.byId.get(guardian.id)!.readyAtMs = timeElapsedRef.current + GUARDIAN_REST_MS;
+    guardian.x = shot.x;
+    guardian.y = shot.y;
+    guardian.flashTicks = 6;
+    shot.life = 0;
+    pushShockwave(shockwavesRef.current, shot.x, shot.y, "#ffd166", 46, 340, 4);
+    playShieldDeflectSound();
+    deed(guardian.id, "BLOCK");
+    return true;
+  };
+
+  /** The worst moment of a sector, and who was closest to ENERGY then. */
+  const updateMemory = (delta: number) => {
+    const log = voyageRef.current, fighting = waveActiveRef.current || bossActiveRef.current;
+    voyageClock(log, fighting ? delta : 0);
+    if (fighting && shieldRef.current > 0 && shieldRef.current < log.lowest) {
+      log.lowest = shieldRef.current;
+      if (shieldRef.current < Math.min(BRINK_SHIELD, log.brink?.shield ?? BRINK_SHIELD)) {
+        const { x, y } = playerPosRef.current;
+        const near = swarmRef.current.filter(({ energyId, id }) => energyId && energyId !== "GAIA" && !isPosted(postsRef.current, id))
+          .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+        if (near) log.brink = { id: near.id, shield: shieldRef.current };
+      }
+    }
+    for (const { id } of postsRef.current.posts) deed(id, "POST", delta / 1_000);
+    const notice = traitNoticesRef.current[0];
+    if (!notice || firstNightRef.current || plantNoticesRef.current[0] || anatomyNoticesRef.current[0] ||
+        thirdNoticeRef.current || circuitNoticeRef.current || duoNoticeMsRef.current > 0) return;
+    notice.ageMs += delta;
+    if (notice.ageMs >= TRAIT_NOTICE_MS) traitNoticesRef.current.shift();
+  };
+
+  /** A sector flown whole: everybody has one more, and somebody stayed when it hurt. */
+  const rememberSector = () => {
+    const log = voyageRef.current;
+    if (log.brink) deed(log.brink.id, "BRINK");
+    log.brink = null;
+    log.sectors += 1;
+    for (const { id } of [...swarmRef.current]) deed(id, "SECTOR");
+  };
+
   // --- FORMATION VERBS (ES-14B) ---
   /** LINE absorbs a shot, V_SHAPE sends it back. One charge per ORBI. */
   const tryFormationGuard = (shot: Projectile): boolean => {
+    if (tryGuardian(shot)) return true;
     const verb = FORMATION_VERBS[activeFormationRef.current];
     const cooldown = GUARD_COOLDOWN_MS[verb];
     if (cooldown === undefined) return false;
@@ -9914,6 +10038,7 @@ export const EnergySwarmGame: React.FC = () => {
       if (dx * dx + dy * dy > reach * reach) continue;
       member.guardReadyAtMs = now + cooldown;
       member.flashTicks = 4;
+      deed(member.id, "BLOCK");
       pushShockwave(shockwavesRef.current, member.x, member.y, member.color, 30, 260, 3);
       playShieldDeflectSound();
       if (verb === "REFLECT") {
@@ -10147,7 +10272,10 @@ export const EnergySwarmGame: React.FC = () => {
     raiderTallyRef.current.echoes += 1;
     const best = record.orbs[0];
     const energy = getCollectibleEnergyDefinition(best.energyId);
-    joinSwarm(forgeMember(best.energyId, best.level, enemy.x, enemy.y), enemy.x, enemy.y);
+    const home = forgeMember(best.energyId, best.level, enemy.x, enemy.y);
+    joinSwarm(home, enemy.x, enemy.y);
+    deed(home.id, "RESCUED");
+    voyageRef.current.echo = best.energyId;
     scoreRef.current += 1_500;
     restoreShield(40);
     playVictorySound();
@@ -10678,7 +10806,8 @@ export const EnergySwarmGame: React.FC = () => {
     if (enemy.thief) {
       const members = swarmRef.current;
       const step = stepThief(enemy.thief, enemy, player,
-        members.filter((member) => member.energyId !== "GAIA"), delta, slowed);
+        // Who was taken once never lets it happen again.
+        members.filter((member) => member.energyId !== "GAIA" && !hasTrait(memoryRef.current, member.id, "SURVIVOR")), delta, slowed);
       enemy.x = step.x;
       enemy.y = step.y;
       if (step.latched) playDroneChargeSound();
@@ -10688,6 +10817,7 @@ export const EnergySwarmGame: React.FC = () => {
           const [captive] = members.splice(at, 1);
           enemy.thief.captive = captive;
           raiderTallyRef.current.stolen += 1;
+          if (captive.energyId) voyageRef.current.taken.push(captive.energyId);
           playDamageSound();
           touch("LOSS");
           screenShakeRef.current = Math.max(screenShakeRef.current, 10);
@@ -10813,6 +10943,8 @@ export const EnergySwarmGame: React.FC = () => {
       member.xp = acquisitionsForLevel(level) - 1;
       member.size = Math.min(10.5, 5 + (stage - 1) * 1.5 + (level - 1) * 0.15);
       joinSwarm(member, enemy.x, enemy.y);
+      deed(member.id, "RESCUED");
+      voyageRef.current.purified.push(corrupt.energyId);
       if (corrupt.origin) {
         swarmDoctrineRef.current = registerSwarmDoctrineLevel(
           swarmDoctrineRef.current, member.id, level);
@@ -10850,6 +10982,8 @@ export const EnergySwarmGame: React.FC = () => {
     raiderTallyRef.current.rescued += 1;
     touch("GAIN");
     joinSwarm(captive, enemy.x, enemy.y);
+    deed(captive.id, "RESCUED");
+    if (captive.energyId) voyageRef.current.rescued.push(captive.energyId);
     scoreRef.current += 250;
     restoreShield(8);
     playRecruitSound();
@@ -11090,7 +11224,8 @@ export const EnergySwarmGame: React.FC = () => {
         !(waveActiveRef.current || bossActiveRef.current)) return;
     const player = playerPosRef.current;
     const answer = giveSignal(signalRef.current, x, y, player,
-      swarmRef.current.filter(({ id }) => !isPosted(postsRef.current, id)), {
+      swarmRef.current.filter(({ id }) => !isPosted(postsRef.current, id))
+        .map((member) => hasTrait(memoryRef.current, member.id, "MESSENGER") ? { ...member, anyCalling: true } : member), {
       mission: waveActiveRef.current ? missionRef.current : null,
       enemies: enemiesRef.current, items: resourcesRef.current,
     });
@@ -11105,6 +11240,7 @@ export const EnergySwarmGame: React.FC = () => {
     } else {
       pushShockwave(shockwavesRef.current, signalRef.current.mark!.x, signalRef.current.mark!.y,
         CALLINGS[answer.calling].color, 70, 380, 4);
+      for (const id of signalRef.current.crew) deed(id, "SIGNAL");
       signalHintMsRef.current = SIGNAL_NOTICE_MS;
       rememberSignal();
     }
@@ -11840,6 +11976,9 @@ export const EnergySwarmGame: React.FC = () => {
       combatResonanceRef.current,
     );
     shieldRef.current = Math.max(labRef.current ? LAB_SHIELD_FLOOR : 0, shieldRef.current - finalDamage);
+    voyageRef.current.hurtBy = blamedRef.current;
+    voyageRef.current.blows += 1;
+    blamedRef.current = null;
     missionHitRef.current = true;
     setShield(shieldRef.current);
 
@@ -12753,6 +12892,9 @@ export const EnergySwarmGame: React.FC = () => {
     } else if (anatomyNoticesRef.current[0]) {
       drawAnatomyNotice(ctx, anatomyNoticesRef.current[0], noticeView, language,
         smallScreen);
+    } else if (traitNoticesRef.current[0]?.ageMs) {
+      const { title, text } = traitNoticeText(traitNoticesRef.current[0], language);
+      writeSwarmNotice(ctx, noticeView, smallScreen, traitNoticesRef.current[0].ageMs, TRAIT_NOTICE_MS, title, text, "#ffd166");
     }
     drawWorldLawOverlay(ctx, worldLawRef.current, timeElapsedRef.current);
     if (relicFallRef.current && !drawRelicFall(ctx, relicFallRef.current,
@@ -13330,7 +13472,7 @@ export const EnergySwarmGame: React.FC = () => {
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
       triggerUpgradeSelection, relicFallRef, logbookRef, runFindingsRef, trailPointsRef, expeditionRef, startExpeditionGame, startDailyGame, dailyRef, dailyDrawRef, upgradeChoices, travelTo, defendFromMap, returnFromExpedition, readsExpeditionMap,
-      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, cargoHoldRef, duoRef, duoNoticeMsRef, postsRef, holdAt, postNoticeMsRef, spaceRef, spaceNamedRef, touchSpace, floodSpace, foodRef, foodTallyRef, huntRef, prowlsAt, ascentRef, arena: () => ({ width: WORLD_WIDTH, height: WORLD_HEIGHT }), summitRef, startSummitGame, takeLoan, labRef, startLab, labPuzzles: LAB_PUZZLES, propulsionDashRef, handleConvergenceActivation, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
+      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, cargoHoldRef, duoRef, duoNoticeMsRef, postsRef, holdAt, postNoticeMsRef, spaceRef, spaceNamedRef, touchSpace, floodSpace, foodRef, foodTallyRef, huntRef, memoryRef, voyageRef, prowlsAt, ascentRef, arena: () => ({ width: WORLD_WIDTH, height: WORLD_HEIGHT }), summitRef, startSummitGame, takeLoan, labRef, startLab, labPuzzles: LAB_PUZZLES, propulsionDashRef, handleConvergenceActivation, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,
@@ -13602,6 +13744,7 @@ export const EnergySwarmGame: React.FC = () => {
           damageTaken={bossDamageTakenRef.current}
           phaseReached={bossMaxPhaseReachedRef.current}
           shareRun={runStory}
+          homecoming={homecoming}
           dailyResult={dailyResult}
           findings={runFindingsRef.current}
           creatures={creaturesRef.current.news}
