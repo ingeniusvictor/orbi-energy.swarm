@@ -323,6 +323,11 @@ import {
 import { LabHud } from "../components/LabHud";
 import { LabMap } from "../components/LabMap";
 import {
+  createFoodChain, endFeast, FOODS, GUESTS, hungerOf, isFeasting, knowsFood, learnFood, openFoodChain, seatGuest, servesFood, stepFoodChain,
+  weighEnemies, type FoodEvent,
+} from "./foodChain";
+import { drawFoodChain, drawFoodNotice, FOOD_NOTICE_MS, type FoodNotice } from "./foodChainArt";
+import {
   CHARGED_HIT, COOLING, createLivingSpace, dragShots, floodSpace, gasAt, knowsSpace, learnSpace, stepLivingSpace, touchSpace, visibleCells,
   type Gas, type SpaceMixId,
 } from "./livingSpace";
@@ -2297,6 +2302,9 @@ export const EnergySwarmGame: React.FC = () => {
     spaceRef.current = createLivingSpace();
     spaceNamedRef.current = {};
     spaceNoticeMsRef.current = 0;
+    foodRef.current = createFoodChain();
+    foodNoticeRef.current = null;
+    foodTallyRef.current = { open: 0, cut: 0, fed: 0, thin: 0 };
     duoNoticeMsRef.current = 0;
     signalRef.current = createSignal();
     logbookRef.current = loadLogbook();
@@ -2768,6 +2776,10 @@ export const EnergySwarmGame: React.FC = () => {
   const spaceRef = useRef(createLivingSpace());
   const spaceNamedRef = useRef<Partial<Record<SpaceMixId, number>>>({});
   const spaceNoticeMsRef = useRef(0);
+  /** ES-23B: what the enemies of this world are eating, and how the next wave arrives. */
+  const foodRef = useRef(createFoodChain());
+  const foodNoticeRef = useRef<FoodNotice | null>(null);
+  const foodTallyRef = useRef({ open: 0, cut: 0, fed: 0, thin: 0 });
   /** ES-22A: what two enemies agreed on. */
   const duoRef = useRef(createDuo());
   const duoNoticeMsRef = useRef(0);
@@ -7003,6 +7015,7 @@ export const EnergySwarmGame: React.FC = () => {
     updateCircuit(delta);
     updatePosts(delta);
     updateSpace(delta);
+    updateFood(delta, walkedX, walkedY, dashStep?.activeDuringFrame === true);
     updateLoan(delta);
     updateAnomaly(delta, Math.hypot(walkedX, walkedY));
     const gain = dashStep?.activeDuringFrame ? 0 : breathPilotGain(breathRef.current);
@@ -7489,7 +7502,7 @@ export const EnergySwarmGame: React.FC = () => {
       }
 
       // ES-22A: inside a plan it neither chases nor shoots on its own.
-      if (enemy.duoRole) { enemy.speed = originalSpeed; return; }
+      if (enemy.duoRole || enemy.feeding) { enemy.speed = originalSpeed; return; }
 
       // Direct tracking movement vectors
       let tx = playerPosRef.current.x;
@@ -10060,9 +10073,9 @@ export const EnergySwarmGame: React.FC = () => {
     const step = stepDuo(duo, {
       deltaMs: delta, sector: currentWaveRef.current, pilot: { x, y, dashing }, enemies: enemiesRef.current,
       open: waveActiveRef.current && !bossActiveRef.current && !firstNightRef.current && !scoreAttackActivationRef.current &&
-        (labRef.current ? Boolean(labRef.current.puzzle?.plan) || (!labRef.current.puzzle && labRef.current.visitors === "PLAN")
+        !isFeasting(foodRef.current) && (labRef.current ? Boolean(labRef.current.puzzle?.plan) || (!labRef.current.puzzle && labRef.current.visitors === "PLAN")
           : infinite || currentWaveRef.current >= DUO_FIRST_SECTOR),
-      isBusy: (enemy) => projectEnemyOmens(enemy, playerPosRef.current).length > 0,
+      isBusy: (enemy) => enemy.feeding === true || projectEnemyOmens(enemy, playerPosRef.current).length > 0,
     });
     duoNoticeMsRef.current = Math.max(0, duoNoticeMsRef.current - delta);
     if (step.started) {
@@ -11052,6 +11065,71 @@ export const EnergySwarmGame: React.FC = () => {
     }
   };
 
+  // --- FOOD CHAIN (ES-23B) ---
+  const tellFood = (kind: FoodNotice["kind"], share = 0) => {
+    const { law } = foodRef.current;
+    if (law) foodNoticeRef.current = { kind, law, share, ageMs: 0 };
+  };
+  const answerFood = (event: FoodEvent) => {
+    const food = foodRef.current, tally = foodTallyRef.current;
+    if (!food.law) return;
+    const { color, guest } = FOODS[food.law];
+    if (event.type === "OPEN") {
+      tally.open += 1;
+      for (let index = 0; index < GUESTS; index += 1) {
+        const before = enemiesRef.current.length;
+        spawnEnemy(guest);
+        const enemy = enemiesRef.current[before];
+        if (enemy) seatGuest(food, enemy, index);
+      }
+      playDroneChargeSound();
+      pushShockwave(shockwavesRef.current, food.x, food.y, color, 170, 900, 7);
+      if (!knowsFood()) { learnFood(); tellFood("EATING"); }
+    } else if (event.type === "CUT") {
+      tally.cut += 1;
+      playShieldDeflectSound();
+      touch("GAIN");
+      pushShockwave(shockwavesRef.current, event.x, event.y, color, 90, 420, 6);
+      addFloatingText(language === "es" ? "SIN ALIMENTO" : "FOOD CUT", event.x, event.y - 34, color);
+      if (event.enemy) {
+        // Torn from the table, it comes to its senses empty and slow.
+        event.enemy.health *= 0.65;
+        event.enemy.slowTimer = Math.max(event.enemy.slowTimer ?? 0, 1_600);
+        displace(event.enemy, timeElapsedRef.current);
+      }
+    } else if (event.type === "FED") {
+      tally.fed += 1;
+      enemiesRef.current = enemiesRef.current.filter((enemy) => enemy !== event.enemy);
+    } else if (event.cut > 0) playEnergyOverloadSound();
+  };
+  const updateFood = (delta: number, movedX: number, movedY: number, dashing: boolean) => {
+    const food = foodRef.current, law = worldLawRef.current, sector = currentWaveRef.current, notice = foodNoticeRef.current;
+    if (notice && (notice.ageMs += delta) >= FOOD_NOTICE_MS) foodNoticeRef.current = null;
+    if (labRef.current || scoreAttackActivationRef.current) return;
+    if (!waveActiveRef.current || bossActiveRef.current) {
+      if (isFeasting(food)) {
+        // The sector ended: whoever was still at the table goes away with it.
+        enemiesRef.current = enemiesRef.current.filter((enemy) => !enemy.feeding);
+        const closed = endFeast(food);
+        if (closed) answerFood(closed);
+      }
+      return;
+    }
+    if (food.sector !== sector || food.law === null && servesFood(law.law, sector)) {
+      const share = hungerOf(food, sector);
+      if (share > 0) { tellFood("HUNGRY", share); playVictorySound(); }
+      openFoodChain(food, law.law, sector);
+    }
+    foodTallyRef.current.thin += weighEnemies(food, sector, enemiesRef.current);
+    const events = stepFoodChain(food, {
+      deltaMs: delta, enemies: enemiesRef.current,
+      pilot: { x: playerPosRef.current.x, y: playerPosRef.current.y, movedX, movedY, dashing },
+      avoid: [...law.wells, ...law.presses, ...(law.taming.caldera ? [law.taming.caldera] : []),
+        ...(missionRef.current?.nodes.filter((node) => !node.done) ?? [])],
+    });
+    events.forEach(answerFood);
+  };
+
   // --- THE SWARM IS A CIRCUIT (ES-21B) ---
   const updateCircuit = (delta: number) => {
     const circuit = circuitRef.current;
@@ -11691,6 +11769,15 @@ export const EnergySwarmGame: React.FC = () => {
         ctx.fill();
       }
 
+      const food = foodRef.current;
+      if (isFeasting(food) && food.law) {
+        const reach = Math.min(size / 2 - 6, Math.hypot(food.x - px, food.y - py) * scale), bearing = Math.atan2(food.y - py, food.x - px);
+        ctx.fillStyle = FOODS[food.law].color;
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(bearing) * reach, cy + Math.sin(bearing) * reach, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       // Draw allies Orbi followers
       ctx.fillStyle = "#10b981"; // green
       swarmRef.current.forEach((m) => {
@@ -12198,6 +12285,7 @@ export const EnergySwarmGame: React.FC = () => {
     if (bossActiveRef.current && !isPhotoMode) drawLoanCharge(ctx, summitRef.current?.loan ?? null, playerPosRef.current, timeElapsedRef.current);
     drawLoan(ctx, summitRef.current?.loan ?? null, bossRef.current, timeElapsedRef.current, stats.qualityPreset === "LOW");
     drawPosts(ctx, postsRef.current, playerPosRef.current, timeElapsedRef.current, stats.qualityPreset === "LOW");
+    drawFoodChain(ctx, foodRef.current, playerPosRef.current, nightView, timeElapsedRef.current, stats.qualityPreset === "LOW", language);
     drawCircuit(ctx, circuitRef.current, swarmRef.current, playerPosRef.current, timeElapsedRef.current,
       stats.qualityPreset === "LOW");
     drawSignal(ctx, signalRef.current, playerPosRef.current, swarmRef.current, language,
@@ -12446,6 +12534,8 @@ export const EnergySwarmGame: React.FC = () => {
     } else if (postNoticeMsRef.current > 0) {
       drawPostNotice(ctx, wordView, language, smallScreen, viewportProfile.touchControlsRecommended,
         POST_NOTICE_MS - postNoticeMsRef.current);
+    } else if (foodNoticeRef.current) {
+      drawFoodNotice(ctx, foodNoticeRef.current, wordView, language, smallScreen);
     } else if (spaceNoticeMsRef.current > 0) {
       drawSpaceNotice(ctx, wordView, language, smallScreen, SPACE_NOTICE_MS - spaceNoticeMsRef.current);
     } else if (duoNoticeMsRef.current > 0) {
@@ -13033,7 +13123,7 @@ export const EnergySwarmGame: React.FC = () => {
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
       triggerUpgradeSelection, relicFallRef, logbookRef, runFindingsRef, trailPointsRef, expeditionRef, startExpeditionGame, startDailyGame, dailyRef, dailyDrawRef, upgradeChoices, travelTo, defendFromMap, returnFromExpedition, readsExpeditionMap,
-      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, cargoHoldRef, duoRef, duoNoticeMsRef, postsRef, holdAt, postNoticeMsRef, spaceRef, spaceNamedRef, touchSpace, floodSpace, summitRef, startSummitGame, takeLoan, labRef, startLab, labPuzzles: LAB_PUZZLES, propulsionDashRef, handleConvergenceActivation, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
+      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, cargoHoldRef, duoRef, duoNoticeMsRef, postsRef, holdAt, postNoticeMsRef, spaceRef, spaceNamedRef, touchSpace, floodSpace, foodRef, foodTallyRef, summitRef, startSummitGame, takeLoan, labRef, startLab, labPuzzles: LAB_PUZZLES, propulsionDashRef, handleConvergenceActivation, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,

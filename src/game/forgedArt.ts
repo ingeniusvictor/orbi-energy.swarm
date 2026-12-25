@@ -9,6 +9,7 @@ const FILES = {
   laws: "assets/forged/laws.webp",
   clouds: "assets/forged/clouds.webp",
   living: "assets/forged/living.webp",
+  food: "assets/forged/food.webp",
   missions: "assets/forged/missions.webp",
   relics: "assets/forged/relics.webp",
   orbis: "assets/forged/orbis.webp",

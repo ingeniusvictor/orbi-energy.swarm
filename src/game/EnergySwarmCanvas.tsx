@@ -1169,6 +1169,9 @@ export function drawEnemiesList(
       ctx.restore();
     }
 
+    // ES-23B: whoever arrived without eating is thinner and dimmer.
+    if (enemy.hungry) ctx.globalAlpha *= 0.74;
+
     // Apply hit flash. FULL preserves the historical full-white replacement
     // and early return. REDUCED draws only a bounded highlight so telegraphs
     // and the enemy silhouette remain visible.

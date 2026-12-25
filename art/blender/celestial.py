@@ -1,6 +1,6 @@
 """Celestial bodies: what the pilot lights, guards and frees in space, and the relics of every upgrade.
 
-usage: celestial.py OUT PIECE|ALL|MISSIONS|LAWS|RELICS|WORLDS [SAMPLES]
+usage: celestial.py OUT PIECE|ALL|MISSIONS|LAWS|RELICS|WORLDS|FOOD [SAMPLES]
 Nothing here stands on a floor: every piece floats and reads from its own silhouette.
 """
 import math
@@ -703,13 +703,91 @@ def world_pyra():
     tilted(pieces, (math.radians(98), math.radians(-15), 0))
 
 
+def feast_light():
+    """ES-23B, ASTERIA: a flower of light. Its petals are glass and its heart is a star."""
+    scene(width=4.3, tilt=30, sun=(40, -40), power=3.4, fill="#6f8cff", ambient=.2)
+    star(.40, [(.3, "#ffb84a"), (.5, "#ffe6a0"), (.72, "#ffffff")], 3.6, "#fff0b8")
+    outer = ramped("petal", [(.34, "#1a1f7a"), (.48, "#4a55e0"), (.6, "#8fa8ff"), (.74, "#eaf3ff")], 1.5, (1, 1, 1), 2.2, 0, (.52, .8, None, .95), 9, .28)
+    inner = ramped("petal2", [(.32, "#6a86ff"), (.5, "#bcd4ff"), (.68, "#ffffff")], 2.2, (1, 1, 1), 1.6, 0, (.5, .8, None, .9), 9, .2)
+    for ring_, (count, reach, wide, long, lift, mat) in enumerate(((9, .40, .27, 1.42, .26, outer), (7, .30, .19, .92, .60, inner))):
+        for i in range(count):
+            a = i * TAU / count + ring_ * TAU / count / 2
+            verts, faces, n, m = [], [], 14, 7
+            for u in range(n + 1):
+                t = u / n
+                half = wide * math.sin(math.pi * min(1, t * .98 + .04)) ** .8 * (1 - .25 * t)
+                far = reach + long * t
+                z = lift * math.sin(t * math.pi * .62) - .10 * t
+                for v in range(m + 1):
+                    w = v / m * 2 - 1
+                    dx, dy = far, half * w
+                    verts.append((dx * math.cos(a) - dy * math.sin(a), dx * math.sin(a) + dy * math.cos(a), z + .16 * w * w * (1 - t * .5)))
+            for u in range(n):
+                for v in range(m):
+                    k = u * (m + 1) + v
+                    faces.append((k, k + 1, k + m + 2, k + m + 1))
+            o = mesh("petal", verts, faces, mat, True)
+            solid = o.modifiers.new("solid", "SOLIDIFY")
+            solid.thickness = .028
+            vein = [(reach + long * t, 0, lift * math.sin(t * math.pi * .62) - .10 * t + .03) for t in (0.02, .2, .4, .6, .8, .95)]
+            tube([(x * math.cos(a), x * math.sin(a), z) for x, _, z in vein], .008, glow("vein", "#cfe0ff", 1.1))
+    rng = random.Random(5)
+    for i in range(16):
+        a, r = rng.uniform(0, TAU), rng.uniform(1.5, 1.95)
+        ball(rng.uniform(.018, .042), (r * math.cos(a), r * math.sin(a), rng.uniform(.1, .5)), glow("pollen", "#ffe9a8", 1.5), seg=12)
+
+
+def feast_plasma():
+    """ES-23B, FERRUM: a knot of plasma that iron cannot untie."""
+    scene(width=4.3, tilt=34, sun=(36, -50), power=3.8, fill="#4d9dff", ambient=.16)
+    hot = ramped("plasma", [(.30, "#0b3fbf"), (.44, "#1f8bff"), (.56, "#6fdcff"), (.68, "#ffffff")], 3.4, (1, 1, 1), 2.6, 0, (0, .01, None, 1.3), 10)
+    base = hot.node_tree.nodes["Principled BSDF"].inputs["Base Color"]
+    for link in list(hot.node_tree.links):
+        if link.to_socket == base:
+            hot.node_tree.links.remove(link)
+    base.default_value = (0, 0, 0, 1)
+    for strand in range(3):
+        points = []
+        for i in range(260):
+            t = i / 260 * TAU
+            twist = 9 * t + strand * TAU / 3
+            r = 1.04 + .46 * math.cos(3 * t) + .10 * math.cos(twist)
+            points.append((r * math.cos(2 * t), r * math.sin(2 * t), .46 * math.sin(3 * t) + .10 * math.sin(twist)))
+        tube(points, .058, hot, closed=True)
+    iron = metal("iron", "#3b4252", .42, 1, .25)
+    for i in range(6):
+        a = i * TAU / 6 + .2
+        at = (1.60 * math.cos(a), 1.60 * math.sin(a), 0)
+        box((.17, .40, .30), at, (0, 0, a), iron, .05)
+        box((.07, .20, .16), (1.50 * math.cos(a), 1.50 * math.sin(a), 0), (0, 0, a), glow("lamp", "#8be0ff", 1.5), .02)
+    star(.34, BLUE, 4.2, "#58c8ff")
+
+
+def feast_ember():
+    """ES-23B, PYRA: the mother ember, a cluster of coals that keep each other alive."""
+    scene(width=4.3, tilt=30, sun=(40, -44), power=3.2, fill="#ff6a3a", ambient=.14)
+    rng = random.Random(11)
+    coal = cracked("coal", [(.3, "#171012"), (.55, "#3d2320"), (.75, "#7a4433")], "#ff6418", 2.5, .10, 1.5)
+    ball(.62, (0, 0, .10), cracked("mother", [(.3, "#2a1512"), (.7, "#a04a26")], "#ffb03c", 2.0, .15, 1.5), (1, .96, .9), 96)
+    for i in range(9):
+        a, r = i * TAU / 9 + rng.uniform(-.14, .14), rng.uniform(.86, 1.02)
+        ball(rng.uniform(.27, .40), (r * math.cos(a), r * math.sin(a), rng.uniform(-.12, .16)), coal, (1, rng.uniform(.8, 1), rng.uniform(.8, 1)), 48)
+    for i in range(13):
+        a, r = i * TAU / 13 + rng.uniform(-.2, .2), rng.uniform(1.38, 1.66)
+        ball(rng.uniform(.07, .15), (r * math.cos(a), r * math.sin(a), rng.uniform(-.1, .2)), coal, seg=24)
+    for i in range(26):
+        a, r = rng.uniform(0, TAU), rng.uniform(.7, 1.95)
+        ball(rng.uniform(.014, .034), (r * math.cos(a), r * math.sin(a), rng.uniform(.3, .9)), glow("spark", "#ffd27a", 1.5), seg=10)
+
+
 MISSIONS = [star_off, star_on, sun, ark, prison, fragment, magma]
 LAWS = [meteor, gate, rift]
 RELICS = [solar_overcharge, hydro_regenesis, wind_acceleration, thermal_expansion, nuclear_density, quantum_fracture,
           foton_integrity, swarm_cohesion, formation_synchronizer, fusion_resonance, command_velocity, mitotic_mitosis]
 WORLDS = [world_asteria, world_ferrum, world_pyra]
-GROUPS = {"WORLDS": WORLDS, "MISSIONS": MISSIONS, "LAWS": LAWS, "RELICS": RELICS, "ALL": MISSIONS + LAWS + RELICS}
+FOOD = [feast_light, feast_plasma, feast_ember]
+GROUPS = {"FOOD": FOOD, "WORLDS": WORLDS, "MISSIONS": MISSIONS, "LAWS": LAWS, "RELICS": RELICS, "ALL": MISSIONS + LAWS + RELICS}
 os.makedirs(OUT, exist_ok=True)
-for build in GROUPS.get(PIECE) or [f for f in GROUPS["ALL"] if f.__name__ == PIECE]:
+for build in GROUPS.get(PIECE) or [f for f in GROUPS["ALL"] + FOOD if f.__name__ == PIECE]:
     build()
     render(f"{OUT}/{build.__name__}.png")

@@ -296,6 +296,11 @@ export interface Enemy {
   enemyFormation?: LiveEnemyFormationAssignment;
   /** ES-22A: while it lasts, the plan moves this enemy instead of its own instinct. */
   duoRole?: "HOLDER" | "PARTNER";
+  /** ES-23B: tied to its food, it does nothing but eat. */
+  feeding?: boolean;
+  /** Already looked at when it arrived, and whether it came without having eaten. */
+  weighed?: boolean;
+  hungry?: boolean;
   siegeVolleyTelegraph?: SiegeVolleyTelegraphState;
   /** ASTERIA-only original enemy attack state (never a boss or legacy modifier). */
   railcutterAttack?: RailcutterAttack;
