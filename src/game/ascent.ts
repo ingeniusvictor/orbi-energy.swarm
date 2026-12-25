@@ -37,7 +37,8 @@ export const stepAscent = (state: Ascent, goal: AscentGoal, deltaMs: number): nu
 
 /** Where on the screen ENERGY flies: low, with the way ahead open. Both ends in view units. */
 export const flightLine = (viewHeight: number, top: number, bottom: number): number =>
-  top + Math.max(0, viewHeight - top - bottom) * 0.68;
+  // On a short phone it flies a little higher: the swarm and a notice still fit above the thumbs.
+  top + Math.max(0, Math.min((viewHeight - top - bottom) * 0.68, viewHeight - top - bottom - 190));
 
 const dice = (seed: number): number => { const wave = Math.sin(seed * 78.233 + 4.1) * 43_758.5453; return wave - Math.floor(wave); };
 

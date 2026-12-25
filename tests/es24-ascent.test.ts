@@ -81,6 +81,8 @@ test("ES-24B the climb never stops, races between sectors and never drags the ar
 test("ES-24B ENERGY flies low on the screen, above the thumbs, with the way ahead open", () => {
   const at = flightLine(870, 100, 250);
   assert.ok(at > 870 * 0.45 && at < 870 - 250, `${at}`);
+  const short = flightLine(653, 137, 184);
+  assert.ok(short + 95 <= 653 - 252 - 20, "on a short phone the swarm still leaves room for a notice");
   assert.equal(flightLine(200, 150, 150), 150, "never outside a tiny screen");
 });
 

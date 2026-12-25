@@ -1,3 +1,4 @@
+import { noticeShare } from "./tallView";
 import { drawGlow } from "./forgedArt";
 import { drawNebula } from "./thirdElementArt";
 import { getCollectibleEnergyDefinition } from "./orbiEnergyCanon";
@@ -245,7 +246,7 @@ export const writeSwarmNotice = (
 ): void => {
   const size = compact ? 1.2 : 1;
   const x = (view.left + view.right) / 2;
-  const y = view.bottom - (view.bottom - view.top) * (compact ? 0.17 : 0.12);
+  const y = view.bottom - (view.bottom - view.top) * noticeShare(compact);
   const room = (view.right - view.left) * 0.95;
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(1, ageMs / 260, (lifeMs - ageMs) / 500));

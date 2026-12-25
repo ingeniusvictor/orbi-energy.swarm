@@ -23,6 +23,18 @@ export const clampTo = (value: number, reach: Reach): number =>
 /** View units an upright screen covers: the cards above, the thumb controls below. */
 export const TALL_TOP = 92;
 export const TALL_THUMBS = 184;
+/** From the bottom of the screen to the line a notice is written on, just above the first button. */
+const NOTICE_RISE = 252;
+/** Part of the view a notice leaves under itself. */
+export const noticeShare = (compact: boolean): number => compact ? 0.17 : 0.12;
+/**
+ * Where the free part of an upright screen ends for whoever writes a notice:
+ * its words fall between the swarm, which flies above, and the thumbs.
+ */
+export const noticeFloor = (height: number, top: number, compact: boolean): number => {
+  const share = noticeShare(compact);
+  return (height - NOTICE_RISE - share * top) / (1 - share);
+};
 /** A tall window with a mouse has nothing below, only a little air. */
 export const TALL_AIR = 34;
 

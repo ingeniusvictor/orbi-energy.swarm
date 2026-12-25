@@ -14,7 +14,7 @@ import { drawAscentSky, drawClimbGauge, type AscentPlace } from "./ascentSky";
 import { radarReach, radarSize } from "./hudClearance";
 import { HAND_MIN_ZOOM, HUD_STRIP, projectFigures, readSafeTop, setFigures } from "./closeUp";
 import { projectBackdropFrame, projectPanoramicCanvasViewport } from "./panoramicCanvasViewport";
-import { cameraReach, clampTo, pickSpawnSide, TALL_AIR, TALL_THUMBS, TALL_TOP } from "./tallView";
+import { cameraReach, clampTo, noticeFloor, pickSpawnSide, TALL_AIR, TALL_THUMBS, TALL_TOP } from "./tallView";
 import { createRouteCursor, projectRouteDistance } from "./worldRouteCore";
 import {
   createRailcutterAttack, selectAsteriaRailcutterSpawn,
@@ -12705,7 +12705,8 @@ export const EnergySwarmGame: React.FC = () => {
     // Upright, words stay above the thumbs.
     const wordView = {
       ...nightView, top: nightView.top + hudTop / lawCamera.zoom,
-      bottom: nightView.bottom - (tallView && viewportProfile.touchControlsRecommended ? TALL_THUMBS * 1.35 / lawCamera.zoom : 0),
+      bottom: tallView && viewportProfile.touchControlsRecommended
+        ? nightView.top + noticeFloor(lawCamera.viewportHeight, hudTop, smallScreen) / lawCamera.zoom : nightView.bottom,
     };
     if (firstNightRef.current && !isPhotoMode) {
       drawFirstNightWords(ctx, firstNightRef.current, wordView, language,

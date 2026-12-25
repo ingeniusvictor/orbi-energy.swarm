@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { classifyViewportComposition } from "../src/game/viewportComposition.ts";
 import { projectImmersiveBattlefieldMode } from "../src/game/immersiveBattlefieldPolicy.ts";
 import { projectBackdropFrame, projectPanoramicCanvasViewport } from "../src/game/panoramicCanvasViewport.ts";
-import { cameraReach, clampTo, pickSpawnSide, TALL_THUMBS, TALL_TOP } from "../src/game/tallView.ts";
+import { cameraReach, clampTo, noticeFloor, noticeShare, pickSpawnSide, TALL_THUMBS, TALL_TOP } from "../src/game/tallView.ts";
 import { foldLine } from "../src/game/swarmAnatomyArt.ts";
 
 const PHONES = [[360, 640], [360, 800], [393, 852], [412, 915], [430, 932]] as const;
@@ -83,4 +83,15 @@ test("a long rule folds near its middle and loses no word", () => {
   assert.equal(lines.join(" "), rule);
   assert.ok(Math.abs(lines[0].length - lines[1].length) < 12);
   assert.deepEqual(foldLine("ENERGY"), ["ENERGY"]);
+});
+
+test("ES-24B upright a notice is written between the swarm and the first button, on any phone", () => {
+  for (const height of [650, 780, 870, 960]) {
+    for (const compact of [false, true]) {
+      const bottom = noticeFloor(height, 46, compact);
+      const line = bottom - (bottom - 46) * noticeShare(compact);
+      assert.ok(Math.abs(line - (height - 252)) < 1e-6);
+      assert.ok(line + 20 < height - 222, "above the buttons");
+    }
+  }
 });
