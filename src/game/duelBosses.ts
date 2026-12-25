@@ -3,7 +3,7 @@
  * their names for each phase and attack, and a single way to step, hurt and
  * read them. The engine keeps its own damage, panel, sounds and rewards.
  */
-import { cacophonyDamage, cacophonyPhase, createCacophony, heldParts, stepCacophony, type Part, type Stolen } from "./bossCacophony";
+import { cacophonyDamage, cacophonyPhase, createCacophony, heldParts, loose, stepCacophony, type Part, type Stolen } from "./bossCacophony";
 import { createReverse, REVERSE_BLOWS, reverseDamage, reverseEnergies, reversePhase, stepReverse, type ReverseEnergy } from "./bossReverse";
 import type { Blow, Point } from "./bossShapes";
 import { stepSeconds, type ScoreWorld } from "./swarmScore";
@@ -15,7 +15,7 @@ export type DuelBossId = Extract<BossChassisId, "REVERSE" | "CACOPHONY">;
 export const isDuelBoss = (id: BossChassisId | null | undefined): id is DuelBossId => id === "REVERSE" || id === "CACOPHONY";
 
 export const DUEL_PHASES: Readonly<Record<DuelBossId, readonly [Bilingual, Bilingual]>> = {
-  REVERSE: [both("Fase 2: dos reflejos a la vez", "Phase 2: two reflections at once"), both("Fase 3: todo lo que dejaste", "Phase 3: everything you left")],
+  REVERSE: [both("Fase 2: dos reflejos seguidos", "Phase 2: two reflections in a row"), both("Fase 3: todo lo que dejaste", "Phase 3: everything you left")],
   CACOPHONY: [both("Fase 2: tocan de a dos", "Phase 2: they play in pairs"), both("Fase 3: suena todo", "Phase 3: everything plays")],
 };
 const PART_LABELS: Readonly<Record<Part, Bilingual>> = {
@@ -91,6 +91,6 @@ export const stepDuelBoss = (boss: Enemy, input: DuelInput): DuelNews => {
     ...QUIET, landed: step.landed.length, hits: step.hits, stole: step.stole, took: step.took, silence: step.silence,
     open: cacophony.exposedMs > 0, opened: Boolean(step.took),
     attack: parts.length === 1 ? PART_LABELS[parts[0]] : parts.length > 1 ? both("Suenan juntos: busca el hueco", "They play together: find the gap")
-      : heldParts(cacophony).length > 0 && cacophony.exposedMs <= 0 ? both("Toca los instrumentos para recuperarlos", "Touch the instruments to take them back") : null,
+      : heldParts(cacophony).length > 0 && loose(cacophony) >= 1 ? both("Toca los instrumentos para recuperarlos", "Touch the instruments to take them back") : null,
   };
 };

@@ -51,7 +51,7 @@ export const reversePhase = (health: number, maxHealth: number): 1 | 2 | 3 => he
 
 /** Never less than this between the drawing and the blow. */
 export const REVERSE_WARN_MS = 1_000;
-const DAZZLED_MS = 2_500;
+const DAZZLED_MS = 2_100;
 const REACH = 900;
 
 /** What each energy does, turned against whoever left it out. */
@@ -66,14 +66,14 @@ export const composeBlow = (energy: ReverseEnergy, boss: Point, pilot: Point, tu
     case "AERO": return [0, 1, 2].flatMap((beat) => [0, 1, 2].map((arm) => lane(aim + side * beat * 0.42 + arm * Math.PI * 2 / 3, 13, W + beat * 520, 220)));
     case "TERMO": return [disc(pilot.x, pilot.y, 54, W), ...[0, 1, 2, 3].map((leg) => disc(pilot.x + Math.cos(aim + Math.PI / 4 + leg * Math.PI / 2) * 112, pilot.y + Math.sin(aim + Math.PI / 4 + leg * Math.PI / 2) * 112, 46, W + 460))];
     case "MAGNE": return [disc(boss.x, boss.y, 168, W + 700, 340)];
-    case "ATON": return [disc(pilot.x, pilot.y, 76, W + 80), ...[0, 1, 2, 3].map((leg) => disc(pilot.x + Math.cos(leg * Math.PI / 2) * 138, pilot.y + Math.sin(leg * Math.PI / 2) * 138, 44, W + 640))];
+    case "ATON": return [disc(pilot.x, pilot.y, 76, W + 80), ...[0, 1, 2, 3].map((leg) => disc(pilot.x + Math.cos(leg * Math.PI / 2) * 138, pilot.y + Math.sin(leg * Math.PI / 2) * 138, 40, W + 640))];
     case "KINETRIX": {
       // It runs through the pilot, and what it hits sends it back.
       const long = Math.min(560, far + 190), x = boss.x + Math.cos(aim) * long, y = boss.y + Math.sin(aim) * long;
       const back = aim + Math.PI - side * 0.62, x2 = x + Math.cos(back) * 470, y2 = y + Math.sin(back) * 470;
       return [lane(aim, 19, W, 260, boss, long), lane(back, 19, W + 330, 260, { x, y }, 470), lane(back + Math.PI + side * 1.1, 19, W + 660, 260, { x: x2, y: y2 }, 470)];
     }
-    case "H2NOVA": return [0, 1, 2, 3, 4, 5].map((link) => disc(boss.x + Math.cos(aim) * (92 + link * 76), boss.y + Math.sin(aim) * (92 + link * 76), 41, W + link * 130, 230));
+    case "H2NOVA": return [0, 1, 2, 3, 4, 5].map((link) => disc(boss.x + Math.cos(aim) * (92 + link * 76), boss.y + Math.sin(aim) * (92 + link * 76), 38, W + link * 110, 230));
     case "QUANTUM": {
       const dx = pilot.x - boss.x, dy = pilot.y - boss.y;
       return [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([sx, sy], index) => disc(boss.x + dx * sx, boss.y + dy * sy, 58, W + (index === 0 ? 0 : 360)));
@@ -82,7 +82,7 @@ export const composeBlow = (energy: ReverseEnergy, boss: Point, pilot: Point, tu
 };
 
 export interface ReverseStep { announced: ReverseEnergy[] | null; landed: number; hits: Blow[]; dazzled: boolean; pull: Point | null }
-const REST_MS = [900, 700, 560] as const, PILOT_RADIUS = 9;
+const CHAIN_MS = 640, REST_MS = [900, 760, 640] as const, PILOT_RADIUS = 9;
 export const stepReverse = (state: ReverseState, boss: Point, pilot: Point, deltaMs: number, phase: 1 | 2 | 3): ReverseStep => {
   const step: ReverseStep = { announced: null, landed: 0, hits: [], dazzled: false, pull: null };
   const { blows, landed, hits } = stepBlows(state.blows, deltaMs, pilot, PILOT_RADIUS);
@@ -97,11 +97,11 @@ export const stepReverse = (state: ReverseState, boss: Point, pilot: Point, delt
   state.leftMs -= deltaMs;
   if (state.stage === "REST" && state.leftMs <= 0) {
     const { energies } = state;
-    // In the end, two of them speak at once.
-    const count = phase === 3 && energies.length > 1 ? 2 : 1;
+    // First one speaks, then two, and in the end everyone, always one after another.
+    const count = Math.min(energies.length, phase);
     state.speaking = Array.from({ length: count }, (_, index) => energies[(state.turn + index) % energies.length]);
     state.blows = [...state.blows, ...state.speaking.flatMap((energy, index) =>
-      composeBlow(energy, boss, pilot, state.turn, phase === 3 ? 13 : 12).map((one) => ({ ...one, inMs: one.inMs + index * 260, warnMs: one.warnMs + index * 260 })))];
+      composeBlow(energy, boss, pilot, state.turn, phase === 3 ? 13 : 12).map((one) => ({ ...one, inMs: one.inMs + index * CHAIN_MS, warnMs: one.warnMs + index * CHAIN_MS })))];
     if (state.speaking.includes("MAGNE")) state.pullMs = REVERSE_WARN_MS + 500;
     state.stage = "STRIKE";
     state.leftMs = Math.max(...state.blows.map(({ inMs, holdMs }) => inMs + holdMs)) + 60;

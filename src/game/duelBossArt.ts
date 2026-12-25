@@ -1,4 +1,4 @@
-import { BAR, beatInBar, beatShare, FLY_MS, heldParts, isMute, TAKE_REACH, type CacophonyState } from "./bossCacophony";
+import { BAR, beatInBar, beatShare, FLY_MS, heldParts, isMute, loose, TAKE_REACH, type CacophonyState } from "./bossCacophony";
 import type { ReverseState } from "./bossReverse";
 import type { Blow } from "./bossShapes";
 import { figureOf } from "./closeUp";
@@ -108,6 +108,7 @@ export const drawOrchestra = (
     ctx.lineWidth = 2.4;
     ctx.beginPath(); ctx.moveTo(x - 5, y - 25); ctx.lineTo(x + 4, y - 20); ctx.lineTo(x - 4, y - 15); ctx.lineTo(x + 5, y - 10); ctx.stroke();
   }
+  const ready = loose(state);
   for (const one of heldParts(state)) {
     const color = toneOf(one.energy), here = one.flyMs <= 0, bounce = here ? 1 + 0.16 * Math.max(0, 1 - share * 3) : 0.8 + 0.2 * (1 - one.flyMs / FLY_MS);
     // What it was tied with.
@@ -131,7 +132,14 @@ export const drawOrchestra = (
     ctx.lineCap = "round";
     ctx.beginPath(); ctx.moveTo(13, -4); ctx.lineTo(13, -33); ctx.quadraticCurveTo(24, -30, 24, -17); ctx.stroke();
     ctx.restore();
-    if (here) {
+    if (here && ready > 0 && ready < 1) {
+      // It is letting go: when the ring closes, it can be taken.
+      ctx.globalAlpha = 0.75;
+      ctx.strokeStyle = "#fff4d6";
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(one.x, one.y, TAKE_REACH, -Math.PI / 2, -Math.PI / 2 + TURN * ready); ctx.stroke();
+      ctx.globalAlpha = 1;
+    } else if (here && ready >= 1) {
       ctx.globalAlpha = 0.5 + 0.4 * (1 - share);
       ctx.strokeStyle = "#fff4d6";
       ctx.lineWidth = 1.8;

@@ -30,6 +30,8 @@ export interface CacophonyState {
   exposedMs: number;
   /** Silence after losing an instrument. */
   hushMs: number;
+  /** It clutches the others until it has played a whole bar again. */
+  gripMs: number;
   rounds: number;
   recovered: number;
 }
@@ -42,9 +44,11 @@ export const FLY_MS = 800;
 const EXPOSED_MS = 2_700, OPEN_MS = 6_200;
 
 export const createCacophony = (beatMs: number): CacophonyState =>
-  ({ beatMs: Math.max(400, Math.min(720, beatMs)), songMs: 0, beat: 0, stolen: [], blows: [], exposedMs: 0, hushMs: 0, rounds: 0, recovered: 0 });
+  ({ beatMs: Math.max(400, Math.min(720, beatMs)), songMs: 0, beat: 0, stolen: [], blows: [], exposedMs: 0, hushMs: 0, gripMs: 0, rounds: 0, recovered: 0 });
 export const cacophonyPhase = (health: number, maxHealth: number): 1 | 2 | 3 => health / maxHealth <= 0.35 ? 3 : health / maxHealth <= 0.7 ? 2 : 1;
 export const heldParts = (state: CacophonyState): Stolen[] => state.stolen.filter(({ free }) => !free);
+/** 0 when it was just clutched, 1 when anybody may take it. */
+export const loose = ({ gripMs, exposedMs, beatMs }: CacophonyState): number => exposedMs > 0 ? 0 : Math.max(0, 1 - gripMs / (beatMs * BAR));
 /** Whoever has no instrument cannot play: neither in the music nor in the fight. */
 export const isMute = (state: CacophonyState | undefined, energy: OrbiEnergyId | undefined): boolean =>
   Boolean(state && energy && state.stolen.some((one) => !one.free && one.energy === energy));
@@ -109,6 +113,7 @@ export const stepCacophony = (state: CacophonyState, input: CacophonyInput): Cac
   step.hits = written.hits;
   state.exposedMs = Math.max(0, state.exposedMs - deltaMs);
   state.hushMs = Math.max(0, state.hushMs - deltaMs);
+  if (state.exposedMs <= 0) state.gripMs = Math.max(0, state.gripMs - deltaMs);
   // The instruments circle it, each at its place, until somebody comes for them.
   state.stolen.forEach((one, index) => {
     if (one.free) return;
@@ -118,13 +123,14 @@ export const stepCacophony = (state: CacophonyState, input: CacophonyInput): Cac
     const way = 1 - one.flyMs / FLY_MS, ease = way * way * (3 - 2 * way);
     one.x = one.fromX + (x - one.fromX) * ease;
     one.y = one.fromY + (y - one.fromY) * ease;
-    if (one.flyMs > 0 || step.took || Math.hypot(pilot.x - one.x, pilot.y - one.y) > TAKE_REACH) return;
+    if (one.flyMs > 0 || step.took || loose(state) < 1 || Math.hypot(pilot.x - one.x, pilot.y - one.y) > TAKE_REACH) return;
     one.free = true;
     step.took = one;
     state.recovered += 1;
     state.blows = state.blows.filter(({ inMs }) => inMs <= 0);
-    state.hushMs = state.beatMs * BAR;
+    state.hushMs = EXPOSED_MS;
     state.exposedMs = EXPOSED_MS;
+    state.gripMs = state.beatMs * BAR;
   });
   if (step.took && heldParts(state).length === 0) {
     step.silence = true;

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
-  BAR, BEAT_MARGIN_MS, BEATS_AHEAD, beatShare, cacophonyDamage, createCacophony, heldParts, isMute, ORBIT, PARTS, stepCacophony, type CacophonyState,
+  BAR, BEAT_MARGIN_MS, BEATS_AHEAD, beatShare, cacophonyDamage, createCacophony, heldParts, isMute, loose, ORBIT, PARTS, stepCacophony, type CacophonyState,
 } from "../src/game/bossCacophony";
 import {
   composeBlow, createReverse, REVERSE_BLOWS, REVERSE_ENERGIES, REVERSE_WARN_MS, reverseDamage, reverseEnergies, stepReverse, type ReverseEnergy,
@@ -124,12 +124,17 @@ test("it steals up to three instruments; touching one brings it back and its att
   assert.equal(step.took, taken);
   assert.ok(!isMute(state, taken.energy));
   assert.ok(cacophonyDamage(state) > 2, "losing it hurts");
+  // The others are clutched until it has played a bar again: they cannot be taken one after another in a breath.
+  const [other] = heldParts(state);
+  assert.equal(stepCacophony(state, { deltaMs: 16, boss, pilot: { x: other.x, y: other.y }, phase: 3, swarm: SWARM, musicInMs: null }).took, null);
   const heard = new Set<string>();
   for (let ms = 0; ms < 20_000; ms += 16) {
     stepCacophony(state, { deltaMs: 16, boss, pilot, phase: 3, swarm: SWARM, musicInMs: null });
     for (const { shape } of state.blows) heard.add(shape.kind);
   }
   assert.deepEqual([...heard].sort(), ["DISC", "RING"], "no more strings");
+  assert.equal(loose(state), 1);
+  assert.equal(stepCacophony(state, { deltaMs: 16, boss, pilot: { x: other.x, y: other.y }, phase: 3, swarm: SWARM, musicInMs: null }).took, other);
 });
 
 test("without instruments it is silent and open, and then it steals others", () => {
@@ -218,23 +223,54 @@ test("the mirror stands where you would be on the other side, never moves while 
   }
 });
 
+/** How far inside a blow a point is, with a little room to spare; below zero it is out. */
+const depth = ({ shape }: Blow, x: number, y: number): number => {
+  const dx = x - shape.x, dy = y - shape.y, far = Math.hypot(dx, dy);
+  if (shape.kind === "DISC") return shape.reach + 14 - far;
+  if (shape.kind === "RING") return shape.half + 14 - Math.abs(far - shape.reach);
+  const along = dx * Math.cos(shape.angle) + dy * Math.sin(shape.angle);
+  return along < -14 || along > shape.reach + 14 ? -1 : shape.half + 14 - Math.abs(dx * Math.sin(shape.angle) - dy * Math.cos(shape.angle));
+};
+/** A pilot that only looks at what is drawn: it steps out of whatever is about to fall, by the shortest way, and otherwise goes to its goal. */
+const fly = (me: { x: number; y: number }, blows: readonly Blow[], goal: { x: number; y: number }, from = boss): void => {
+  const coming = blows.filter(({ inMs, holdMs }) => inMs < 900 && inMs > -holdMs), pace = 5 * 16 / 16.6;
+  let best = { ...me }, score = Infinity;
+  for (let turn = 0; turn <= 24; turn += 1) {
+    const reach = turn === 24 ? 0 : pace, x = me.x + Math.cos(turn / 12 * Math.PI) * reach, y = me.y + Math.sin(turn / 12 * Math.PI) * reach;
+    const danger = coming.reduce((sum, one) => sum + Math.max(0, depth(one, x, y)) * (4 + 14 * (1 - Math.max(0, one.inMs) / 900)), 0);
+    const cost = danger + Math.max(0, 84 - Math.hypot(x - from.x, y - from.y)) * 40 + Math.hypot(goal.x - x, goal.y - y);
+    if (cost < score) { score = cost; best = { x, y }; }
+  }
+  me.x = best.x; me.y = best.y;
+};
+
+test("whatever you left out, even all of it at once can be dodged by looking", () => {
+  let hits = 0, blows = 0, worst = 0;
+  for (let a = 0; a < 9; a += 1) for (let b = a + 1; b < 9; b += 1) for (let c = b + 1; c < 9; c += 1) {
+    const state = createReverse([REVERSE_ENERGIES[a], REVERSE_ENERGIES[b], REVERSE_ENERGIES[c]]), me = { x: 800, y: 500 };
+    let own = 0, safe = 0;
+    for (let ms = 0; ms < 30_000; ms += 16) {
+      const step = stepReverse(state, boss, me, 16, 3);
+      if (step.pull) { me.x += step.pull.x; me.y += step.pull.y; }
+      // After a hit the shield cannot be hurt again for a moment, as in the game.
+      if (step.hits.length > 0 && ms >= safe) { own += 1; safe = ms + 800; }
+      blows += step.landed;
+      fly(me, state.blows, { x: 800, y: 470 });
+    }
+    hits += own;
+    worst = Math.max(worst, own);
+  }
+  assert.ok(blows > 84 * 20, `${blows} blows`);
+  assert.ok(hits / 84 <= 1.5 && worst <= 5, `${hits} hits in 84 fights of thirty seconds, ${worst} in the worst`);
+});
+
 test("a pilot who only looks can beat La Cacofonía: no sound enters its rules", () => {
-  // It flies to the nearest instrument unless what is drawn is about to fall on it.
   const foe = born("CACOPHONY"), me = { x: 800, y: 560 };
   let hits = 0, ms = 0;
-  const from = 5 * 16 / 16.6;
   for (; ms < 180_000 && foe.health > 0; ms += 16) {
-    const state = foe.cacophony!, coming = state.blows.filter(({ inMs }) => inMs < 620);
-    const goal = heldParts(state).filter(({ flyMs }) => flyMs <= 0).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0] ?? { x: 800, y: 470 };
-    let best = { x: me.x, y: me.y }, score = Infinity;
-    for (let turn = 0; turn <= 16; turn += 1) {
-      const reach = turn === 16 ? 0 : from, x = me.x + Math.cos(turn / 8 * Math.PI) * reach, y = me.y + Math.sin(turn / 8 * Math.PI) * reach;
-      const ahead = { x: me.x + (x - me.x) * 14, y: me.y + (y - me.y) * 14 };
-      const danger = coming.filter((one) => touches(one, ahead, 14)).length + coming.filter((one) => one.inMs < 180 && touches(one, { x, y }, 12)).length * 3;
-      const near = Math.hypot(x - boss.x, y - boss.y) < 78 ? 500 : 0, cost = danger * 400 + near + Math.hypot(goal.x - x, goal.y - y);
-      if (cost < score) { score = cost; best = { x, y }; }
-    }
-    me.x = best.x; me.y = best.y;
+    const state = foe.cacophony!;
+    const goal = heldParts(state).filter(({ flyMs }) => flyMs <= 0).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
+    fly(me, state.blows, goal && loose(state) >= 1 ? goal : { x: 800, y: 470 });
     hits += stepDuelBoss(foe, { ...INPUT, pilot: me }).hits.length;
     foe.health -= 0.22 * duelDamage(foe, "FOTON");
   }

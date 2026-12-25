@@ -49,7 +49,7 @@ const PROFILES: Readonly<Record<BossChassisId, BossChassisProfile>> = {
     color: "#b79cff", size: 54, baseHealth: 2050, introDurationMs: 4000,
     weakpoints: {
       count: 0, health: 0, collisionRadius: 0, motion: "ANCHORED", radiusX: 0, radiusY: 0, angularVelocityPerFrame: 0,
-      protectedDamageMultiplier: 0.85, exposedDamageMultiplier: 2.2, exposureDurationMs: 2500, hudLabel: "MIRROR",
+      protectedDamageMultiplier: 0.85, exposedDamageMultiplier: 2.2, exposureDurationMs: 2100, hudLabel: "MIRROR",
     }, attackWeights: {},
   },
   CACOPHONY: {
