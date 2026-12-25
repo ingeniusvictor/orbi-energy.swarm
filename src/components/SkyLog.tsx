@@ -24,6 +24,8 @@ const FIGURE: Readonly<Record<SkyId, { at: (index: number) => [number, number]; 
     const t = (i + 0.5) / 12 * TURN;
     return [50 + 41 * Math.sin(t), 48 + 31 * Math.sin(2 * t)];
   } },
+  // Two triangles, one facing the other: what is joined and lets go again.
+  PACTS: { closed: false, at: (i) => [[14, 30], [34, 72], [44, 34], [57, 66], [67, 28], [87, 70]][i] as [number, number] },
   // A five-pointed snowflake drawn without lifting the hand.
   SPACE: { closed: true, at: (i) => [50 + 21 * Math.cos(i * 2 / 5 * TURN - Math.PI / 2), 52 + 27 * Math.sin(i * 2 / 5 * TURN - Math.PI / 2)] },
 };

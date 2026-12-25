@@ -396,6 +396,16 @@ import {
 import { breathPilotGain, createBreath, earnBreath, releaseBreath, stepBreath } from "./breath";
 import { drawBreath } from "./breathArt";
 import { BreathButton } from "../components/BreathButton";
+import { PactButton } from "../components/PactButton";
+import { breakPact, createPact, isPacted, learnPact, offerPact, pactCrew, pactOf, sealPact, stepPact, type PactHero, type PactId } from "./orbiPact";
+import { drawPactHero, drawPactNotice, drawPactOffer } from "./orbiPactArt";
+import {
+  canPerform, clearPlay, createChoreography, loadPlay, noteDash, noteFormation, performPlay, savePlay, stepPlay, stopPlay, type PlayConditions,
+} from "./choreography";
+import {
+  createDebt, DEBT_NOTICE_MS, DEBT_WORDS, finishDebt, mayPlead, plead, settleDebt, stepDebt, type DebtEvent,
+} from "./theDebt";
+import { drawCollector, drawDebt } from "./theDebtArt";
 import { BossContract as BossContractScreen } from "../components/BossContract";
 import {
   chooseBossAttack, CONTRACT_CREDITS, CONTRACT_SCORE, contractDamage, contractPattern,
@@ -1547,7 +1557,195 @@ export const EnergySwarmGame: React.FC = () => {
     propulsionDashRef.current = resolution.state;
     setDashView(projectPropulsionDash(resolution.state, timeElapsedRef.current));
     playPropulsionDashSound();
+    learnFromDash();
     return true;
+  };
+
+  // --- CHOREOGRAPHY (ES-26B) ---
+  const tellPlay = (title: string, text: string, color: string) => { playNoticeRef.current = { title, text, color, ageMs: 0 }; };
+  /** Formation, change and Dash in one gesture: the swarm keeps the play and its rhythm. */
+  const learnFromDash = () => {
+    const dance = danceRef.current;
+    if (dancingRef.current) return;
+    stopPlay(dance);
+    const first = dance.play === null, play = noteDash(dance, timeElapsedRef.current);
+    if (!play || labRef.current) return;
+    savePlay(play);
+    const steps = `${getFormationBrief(play.first, language).name}, ${getFormationBrief(play.second, language).name}, Dash`;
+    tellPlay(first ? say("Tu enjambre aprendió tu jugada", "Your swarm learned your play") : say("Jugada nueva", "New play"),
+      viewportProfile.touchControlsRecommended ? steps : `${steps} (C)`, "#ffd166");
+    playCrystalSound();
+  };
+  const playConditions = (): PlayConditions => {
+    const dash = projectPropulsionDash(propulsionDashRef.current, timeElapsedRef.current);
+    return { changeInMs: formationCooldownRef.current, changeCooldownMs: formationPause(), dashInMs: dash.canActivate ? 0 : dash.active ? 9e9 : dash.cooldownRemainingMs };
+  };
+  const handlePlay = () => {
+    if (!isPlaying || isGameOver || isPausedRef.current || isPhotoMode || isUpgradeSelectionOpenRef.current ||
+        isConvergenceChanneling(convergenceRef.current) || !performPlay(danceRef.current, playConditions())) return false;
+    playClickSound();
+    return true;
+  };
+  const updatePlay = (delta: number) => {
+    const dance = danceRef.current;
+    const notice = playNoticeRef.current;
+    if (notice && (notice.ageMs += delta) > DEBT_NOTICE_MS) playNoticeRef.current = null;
+    for (const order of stepPlay(dance, delta)) {
+      dancingRef.current = true;
+      const { x, y } = playerPosRef.current;
+      if (order.kind === "FORM") {
+        if (activeFormationRef.current !== order.formation) triggerFormationChange(order.formation);
+      } else if (handleDashActivation()) {
+        // It ends together: every ORBI fires at once.
+        for (const member of swarmRef.current) member.shootCooldown = 0;
+        pushShockwave(shockwavesRef.current, x, y, "#ffd166", 150, 520, 8);
+        touch("GAIN");
+      }
+      dancingRef.current = false;
+    }
+    const known = dance.play !== null, ready = canPerform(dance, playConditions()), step = dance.run ? dance.run.next : -1;
+    setDanceView((now) => now.known === known && now.ready === ready && now.step === step ? now : { known, ready, step });
+  };
+
+  // --- A PACT OF TWO (ES-26A) ---
+  const resetPlays = () => {
+    pactRef.current = createPact<OrbiMember>();
+    danceRef.current = createChoreography(labRef.current ? null : loadPlay());
+    debtRef.current = createDebt();
+    debtorRef.current = null;
+    collectorRef.current = null;
+    debtFightMsRef.current = 0;
+    playNoticeRef.current = null;
+  };
+  /** Whoever is on guard, answering a signal or is GAIA has other things to do. */
+  const freeToPact = () => swarmRef.current.filter(({ id, energyId }) =>
+    energyId !== "GAIA" && !isPosted(postsRef.current, id) && !signalRef.current.crew.includes(id));
+  /** They come back being who they were, and only then receive what arrived for them. */
+  const reunite = (hero: PactHero<OrbiMember>) => {
+    hero.crew.forEach((member, side) => joinSwarm(member, hero.x + (side ? 14 : -14), hero.y));
+    const { waiting } = pactRef.current;
+    pactRef.current.waiting = [];
+    for (const { energy, density } of waiting) addSwarmMember(undefined, undefined, energy, density);
+    pushShockwave(shockwavesRef.current, hero.x, hero.y, pactOf(hero.id).color, 120, 520, 7);
+    playRecruitSound();
+  };
+  const endPact = () => { const hero = breakPact(pactRef.current); if (hero) reunite(hero); };
+  const handlePact = () => {
+    if (!isPlaying || isGameOver || isPausedRef.current || isPhotoMode || isUpgradeSelectionOpenRef.current || labRef.current ||
+        isConvergenceChanneling(convergenceRef.current)) return false;
+    const hero = sealPact(pactRef.current, freeToPact(), playerPosRef.current);
+    if (!hero) return false;
+    const { color, pair } = pactOf(hero.id);
+    swarmRef.current = swarmRef.current.filter((member) => !hero.crew.includes(member));
+    voyageRef.current.pacts.push([pair[0], pair[1]]);
+    learnPact();
+    note(`PACTS/${hero.id}`);
+    pushShockwave(shockwavesRef.current, hero.x, hero.y, color, 170, 640, 10);
+    playEnergyOverloadSound();
+    touch("TRIUMPH");
+    return true;
+  };
+  const updatePact = (delta: number) => {
+    const state = pactRef.current, fighting = waveActiveRef.current || bossActiveRef.current, pilot = playerPosRef.current;
+    if (state.hero && (!fighting || bossDefeatedSequenceActiveRef.current)) endPact();
+    const step = stepPact(state, { deltaMs: delta, pilot, foes: enemiesRef.current, shots: projectilesRef.current });
+    if (state.hero) {
+      const { color } = pactOf(state.hero.id);
+      for (const { foe, damage } of step.impacts) pushSwarmImpact("pact", foe, damage, color);
+      groundStrikesRef.current.push(...step.strikes);
+      if (step.strikes.length > 0) playHeavyImpactSound();
+      for (const { x, y } of step.burned) pushShockwave(shockwavesRef.current, x, y, color, 22, 220, 3);
+      if (step.shield > 0) restoreShield(step.shield);
+    }
+    if (step.done) reunite(step.done);
+    const members = labRef.current || firstNightRef.current || isConvergenceChanneling(convergenceRef.current) ? [] : freeToPact();
+    const offer = offerPact(state, members, {
+      sector: currentWaveRef.current, fighting: fighting && !bossDefeatedSequenceActiveRef.current, boss: bossActiveRef.current,
+      foes: enemiesRef.current.length, shots: projectilesRef.current.reduce((sum, shot) => sum + Number(!shot.fromPlayer), 0),
+      shieldShare: shieldRef.current / (SHIELD_MAX + (upgradesLevel.hydrogen_deflector || 0) * 15 + (activeRunUpgradesRef.current.foton_integrity || 0) * 30),
+    }, delta), crew = offer ? pactCrew(offer, members) : null;
+    const [one, two] = crew ? [crew[0].level, crew[1].level] : [1, 1];
+    setPactView((now) => now.offer === offer && now.levels[0] === one && now.levels[1] === two ? now : { offer, levels: [one, two] });
+  };
+
+  // --- THE DEBT (ES-26C) ---
+  /** The last sector in which something can still happen before the end of this run. */
+  const lastFight = () => runtimeProgressionRef.current.mode === "INFINITE" ? 9e9 : expeditionRef.current ? 4 : BOSS_WAVE_NUMBER - 1;
+  /** An elite about to fall may lower its weapons instead. True when it does. */
+  const asksTruce = (enemy: Enemy): boolean => {
+    if (enemy.truce) { enemy.health = 1; return true; }
+    if (enemy.health > 0 || enemy.isBoss || enemy.echo || enemy.cartographer || enemy.thief || enemy.fleesAt !== undefined ||
+        enemy.milestoneKind || enemy === collectorRef.current || !isCombatResonanceElite(enemy) || !waveActiveRef.current ||
+        labRef.current || summitRef.current || firstNightRef.current || scoreAttackActivationRef.current !== null ||
+        !mayPlead(debtRef.current, currentWaveRef.current, lastFight())) return false;
+    enemy.health = 1;
+    enemy.truce = true;
+    debtorRef.current = enemy;
+    plead(debtRef.current, enemy, currentWaveRef.current);
+    tellDebt("PLEA");
+    playShieldDeflectSound();
+    pushShockwave(shockwavesRef.current, enemy.x, enemy.y, "#f4f8ff", 130, 620, 8);
+    return true;
+  };
+  const tellDebt = (event: "PLEA" | DebtEvent) => {
+    const { title, text } = DEBT_WORDS[event];
+    tellPlay(title[language], text[language], event === "TRAITOR" || event === "LOST" ? "#f0b8ff" : event === "ALLY" || event === "FAREWELL" || event === "SAVED" ? "#ffd166" : "#f4f8ff");
+  };
+  const updateDebt = (delta: number, fromX: number, fromY: number, dashing: boolean) => {
+    const debt = debtRef.current, foe = debtorRef.current, pilot = playerPosRef.current;
+    debtFightMsRef.current = waveActiveRef.current || bossActiveRef.current ? debtFightMsRef.current + delta : 0;
+    if (!foe) return;
+    if (debt.phase === "PLEA") {
+      // Whoever pleads is not an enemy: nobody aims at it and nobody collides with it.
+      if (foe.truce && enemiesRef.current.includes(foe)) enemiesRef.current = enemiesRef.current.filter((enemy) => enemy !== foe);
+      const dx = pilot.x - fromX, dy = pilot.y - fromY, long = dx * dx + dy * dy;
+      const along = long > 0 ? Math.max(0, Math.min(1, ((debt.x - fromX) * dx + (debt.y - fromY) * dy) / long)) : 1;
+      if (dashing && Math.hypot(fromX + dx * along - debt.x, fromY + dy * along - debt.y) < foe.size + 26) {
+        finishDebt(debt);
+        foe.truce = false;
+        foe.x = debt.x;
+        foe.y = debt.y;
+        enemiesRef.current.push(foe);
+        pushSwarmImpact("debt", foe, foe.maxHealth * 4, "#f4f8ff");
+        debtorRef.current = null;
+        playNoticeRef.current = null;
+        return;
+      }
+    }
+    if (debt.phase === "TRAITOR") {
+      const collector = collectorRef.current;
+      if (!collector) {
+        const before = enemiesRef.current.length;
+        if (debt.type) spawnEnemy(debt.type);
+        const arrived = enemiesRef.current[before];
+        if (!arrived) return;
+        arrived.maxHealth *= 1.7;
+        arrived.health = arrived.maxHealth;
+        arrived.speed *= 1.12;
+        collectorRef.current = arrived;
+      } else if (collector.isDead || !enemiesRef.current.includes(collector)) {
+        settleDebt(debt);
+        collectorRef.current = null;
+        debtorRef.current = null;
+        scoreRef.current += 400;
+      }
+      return;
+    }
+    const { event, impact } = stepDebt(debt, {
+      deltaMs: delta, sector: currentWaveRef.current, fightMs: debtFightMsRef.current, boss: bossActiveRef.current, pilot, foes: enemiesRef.current,
+    });
+    if (impact) pushSwarmImpact("ally", impact.foe, impact.damage, "#ffd166");
+    if (!event) return;
+    tellDebt(event);
+    const color = event === "LOST" || event === "TRAITOR" ? "#c084fc" : event === "ALLY" || event === "SAVED" ? "#ffd166" : "#f4f8ff";
+    if (event === "FORGIVEN" || event === "SAVED") { playRecruitSound(); touch("GAIN"); scoreRef.current += event === "SAVED" ? 300 : 150; }
+    else if (event === "TRAITOR" || event === "KIN") playEliteChargeSound();
+    else if (event === "LOST") { playDamageSound(); touch("LOSS"); }
+    else if (event === "ALLY") { playVictorySound(); touch("TRIUMPH"); voyageRef.current.debt = "PAID"; }
+    if (event === "TRAITOR") voyageRef.current.debt = "BETRAYED";
+    if (event === "FAREWELL") { for (let gift = 0; gift < 4; gift += 1) spawnResource(debt.x + (gift - 1.5) * 26, debt.y, "ENERGY"); scoreRef.current += 500; }
+    if (event === "FAREWELL" || event === "FLED") debtorRef.current = null;
+    pushShockwave(shockwavesRef.current, debt.x, debt.y, color, 140, 640, 8);
   };
 
   const handleBreath = () => {
@@ -1949,6 +2147,16 @@ export const EnergySwarmGame: React.FC = () => {
         if (!e.repeat) sendSignalFromKeyboard();
         return;
       }
+      if (key === "C") {
+        e.preventDefault();
+        if (!e.repeat) handlePlay();
+        return;
+      }
+      if (key === "V") {
+        e.preventDefault();
+        if (!e.repeat) handlePact();
+        return;
+      }
       if (key === "Q") {
         e.preventDefault();
         if (!e.repeat) handleConvergenceActivation();
@@ -2079,6 +2287,12 @@ export const EnergySwarmGame: React.FC = () => {
   };
 
   // --- TRIGGER FORMATION MODIFIER SCRIPT ---
+  /** The cooldown of a change, with what this run has added to it. */
+  const formationPause = () => {
+    const baseCooldown = 1500; // 1.5s
+    const syncStacks = activeRunUpgradesRef.current.formation_synchronizer || 0;
+    return Math.max(500, baseCooldown * (1 - 0.40 * syncStacks));
+  };
   const triggerFormationChange = (nextForm: FormationType) => {
     if (formationCooldownRef.current > 0) {
       addFloatingText("COOLDOWN ACTIVE", playerPosRef.current.x, playerPosRef.current.y - 25, "#f43f5e");
@@ -2087,15 +2301,14 @@ export const EnergySwarmGame: React.FC = () => {
 
     if (activeFormationRef.current !== nextForm) {
       lastFormationChangeMsRef.current = timeElapsedRef.current;
+      // ES-26B: what the hand does, the swarm remembers; and the hand always comes before the memory.
+      if (!dancingRef.current) { stopPlay(danceRef.current); noteFormation(danceRef.current, nextForm, timeElapsedRef.current); }
     }
     activeFormationRef.current = nextForm;
     setActiveFormation(nextForm);
     playClickSound();
     
-    const baseCooldown = 1500; // 1.5s
-    const syncStacks = activeRunUpgradesRef.current.formation_synchronizer || 0;
-    const finalCooldown = Math.max(500, baseCooldown * (1 - 0.40 * syncStacks));
-    formationCooldownRef.current = finalCooldown;
+    formationCooldownRef.current = formationPause();
 
     // Spawn gorgeous visual rings
     triggerExplosion(
@@ -2362,6 +2575,7 @@ export const EnergySwarmGame: React.FC = () => {
     memoryRef.current = createSwarmMemory();
     traitNoticesRef.current = [];
     voyageRef.current = createVoyageLog();
+    resetPlays();
     blamedRef.current = null;
     missionHitRef.current = false;
     missionOvertimeMsRef.current = 0;
@@ -2847,6 +3061,17 @@ export const EnergySwarmGame: React.FC = () => {
   /** ES-18B: slow time earned with Perfect Shifts. */
   const breathRef = useRef(createBreath());
   const [breathCharges, setBreathCharges] = useState(0);
+  // ES-26: a pact of two, a learned play, and somebody who owes.
+  const pactRef = useRef(createPact<OrbiMember>());
+  const [pactView, setPactView] = useState<{ offer: PactId | null; levels: readonly [number, number] }>({ offer: null, levels: [1, 1] });
+  const danceRef = useRef(createChoreography(loadPlay()));
+  const dancingRef = useRef(false);
+  const [danceView, setDanceView] = useState({ known: danceRef.current.play !== null, ready: false, step: -1 });
+  const debtRef = useRef(createDebt());
+  const debtorRef = useRef<Enemy | null>(null);
+  const collectorRef = useRef<Enemy | null>(null);
+  const debtFightMsRef = useRef(0);
+  const playNoticeRef = useRef<{ title: string; text: string; color: string; ageMs: number } | null>(null);
   /** ES-18C: what was agreed before the boss now in the arena. */
   const bossContractRef = useRef<BossContract | null>(null);
   const contractOfferRef = useRef<ContractOffer | null>(null);
@@ -3039,6 +3264,14 @@ export const EnergySwarmGame: React.FC = () => {
     const affinity = energyDefinition.affinity;
     const combatRole = predefinedCombatRole || energyDefinition.combatRole;
 
+    // ES-26A: whoever is half of a double star receives it on coming back.
+    if (isPacted(pactRef.current, energyDefinition.id)) {
+      pactRef.current.waiting.push({ energy: energyDefinition.id, density: coreDensity });
+      addFloatingText(language === "es" ? `Guardado para ${energyDefinition.displayName}` : `Kept for ${energyDefinition.displayName}`,
+        playerPosRef.current.x, playerPosRef.current.y - 24, energyDefinition.color);
+      return;
+    }
+
     // Acquisition drives GAIA progress even when normal capacity later
     // consolidates the newly acquired energy into an existing follower.
     trackGaiaEnergyAcquisition(energyDefinition.id);
@@ -3051,7 +3284,7 @@ export const EnergySwarmGame: React.FC = () => {
       0,
       doctrineCapacity - (gaiaMemberRef.current ? 0 : 1),
     );
-    const regularSwarmCount = swarmRef.current.length;
+    const regularSwarmCount = swarmRef.current.length + (pactRef.current.hero ? 2 : 0);
 
     // EVO8: an acquisition always strengthens a matching energy first. In
     // particular, a full roster cannot lend HYDRO XP to an AERO member.
@@ -3285,6 +3518,7 @@ export const EnergySwarmGame: React.FC = () => {
     const scoreAttackAttemptActive =
       scoreAttackActivationRef.current !== null;
     loopActiveRef.current = false;
+    endPact();
     keepCreatures(creaturesRef.current);
     setIsPhotoMode(false);
     setPhotoHintVisible(false);
@@ -3946,6 +4180,7 @@ export const EnergySwarmGame: React.FC = () => {
     floatingTextsRef.current = [];
     groundStrikesRef.current = [];
     postsRef.current = createPosts();
+    resetPlays();
     spaceRef.current = createLivingSpace();
     circuitRef.current = createCircuit();
     circuitNoticeRef.current = null;
@@ -7233,6 +7468,9 @@ export const EnergySwarmGame: React.FC = () => {
     updateSignal(delta);
     updateCircuit(delta);
     updatePosts(delta);
+    updatePlay(delta);
+    updatePact(delta);
+    updateDebt(delta, preMotionX, preMotionY, dashStep?.activeDuringFrame === true);
     updateSpace(delta);
     updateFood(delta, walkedX, walkedY, dashStep?.activeDuringFrame === true);
     updateHunt(delta);
@@ -10013,6 +10251,7 @@ export const EnergySwarmGame: React.FC = () => {
 
   /** A sector flown whole: everybody has one more, and somebody stayed when it hurt. */
   const rememberSector = () => {
+    endPact();
     const log = voyageRef.current;
     if (log.brink) deed(log.brink.id, "BRINK");
     log.brink = null;
@@ -10902,6 +11141,7 @@ export const EnergySwarmGame: React.FC = () => {
 
   /** Defeat never kills a corrupted ORBI: it kneels and waits for help. */
   const spareCorrupted = (enemy: Enemy) => {
+    if (asksTruce(enemy)) return;
     // ES-23C: whoever came only to measure you runs away before falling.
     if (enemy.fleesAt !== undefined) enemy.health = Math.max(enemy.health, enemy.fleesAt);
     if (!enemy.corrupt || enemy.health > 0) return;
@@ -12614,6 +12854,10 @@ export const EnergySwarmGame: React.FC = () => {
     if (bossActiveRef.current && !isPhotoMode) drawLoanCharge(ctx, summitRef.current?.loan ?? null, playerPosRef.current, timeElapsedRef.current);
     drawLoan(ctx, summitRef.current?.loan ?? null, bossRef.current, timeElapsedRef.current, stats.qualityPreset === "LOW");
     drawPosts(ctx, postsRef.current, playerPosRef.current, timeElapsedRef.current, stats.qualityPreset === "LOW");
+    drawPactOffer(ctx, pactRef.current, swarmRef.current, timeElapsedRef.current, stats.screenShakeMode === "OFF");
+    drawDebt(ctx, debtRef.current, debtorRef.current, playerPosRef.current, nightView, timeElapsedRef.current,
+      { language, compact: smallScreen, still: stats.screenShakeMode === "OFF" });
+    if (collectorRef.current && !collectorRef.current.isDead) drawCollector(ctx, collectorRef.current, nightView, timeElapsedRef.current, language === "es", smallScreen);
     drawFoodChain(ctx, foodRef.current, playerPosRef.current, nightView, timeElapsedRef.current, stats.qualityPreset === "LOW", language);
     drawCircuit(ctx, circuitRef.current, swarmRef.current, playerPosRef.current, timeElapsedRef.current,
       stats.qualityPreset === "LOW");
@@ -12803,6 +13047,8 @@ export const EnergySwarmGame: React.FC = () => {
       stats.screenShakeMode === "OFF",
       (id) => traitOf(memoryRef.current, id) !== null,
     );
+    if (pactRef.current.hero) drawPactHero(ctx, pactRef.current.hero, timeElapsedRef.current,
+      { still: stats.screenShakeMode === "OFF", soft: flashProfile.mode === "REDUCED" });
 
     // UX12: two independent RCS jets are rendered behind the ENERGY leader,
     // opposite the real displacement, while target gaze is retained.
@@ -12867,6 +13113,11 @@ export const EnergySwarmGame: React.FC = () => {
       // Nothing is announced.
     } else if (anomalyRef.current.id && anomalyRef.current.ageMs < ANOMALY_NOTICE_MS) {
       drawAnomalyNotice(ctx, anomalyRef.current, noticeView, language, smallScreen);
+    } else if (playNoticeRef.current) {
+      const { title, text, color, ageMs } = playNoticeRef.current;
+      writeSwarmNotice(ctx, noticeView, smallScreen, ageMs, DEBT_NOTICE_MS, title, text, color);
+    } else if (pactRef.current.notice) {
+      drawPactNotice(ctx, pactRef.current, noticeView, language, smallScreen);
     } else if (postNoticeMsRef.current > 0) {
       drawPostNotice(ctx, noticeView, language, smallScreen, viewportProfile.touchControlsRecommended,
         POST_NOTICE_MS - postNoticeMsRef.current);
@@ -13473,7 +13724,7 @@ export const EnergySwarmGame: React.FC = () => {
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
       triggerUpgradeSelection, relicFallRef, logbookRef, runFindingsRef, trailPointsRef, expeditionRef, startExpeditionGame, startDailyGame, dailyRef, dailyDrawRef, upgradeChoices, travelTo, defendFromMap, returnFromExpedition, readsExpeditionMap,
-      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, cargoHoldRef, duoRef, duoNoticeMsRef, postsRef, holdAt, postNoticeMsRef, spaceRef, spaceNamedRef, touchSpace, floodSpace, foodRef, foodTallyRef, huntRef, memoryRef, voyageRef, prowlsAt, ascentRef, arena: () => ({ width: WORLD_WIDTH, height: WORLD_HEIGHT }), summitRef, startSummitGame, takeLoan, labRef, startLab, labPuzzles: LAB_PUZZLES, propulsionDashRef, handleConvergenceActivation, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
+      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, cargoHoldRef, duoRef, duoNoticeMsRef, postsRef, holdAt, pactRef, handlePact, danceRef, handlePlay, debtRef, debtorRef, collectorRef, asksTruce, postNoticeMsRef, spaceRef, spaceNamedRef, touchSpace, floodSpace, foodRef, foodTallyRef, huntRef, memoryRef, voyageRef, prowlsAt, ascentRef, arena: () => ({ width: WORLD_WIDTH, height: WORLD_HEIGHT }), summitRef, startSummitGame, takeLoan, labRef, startLab, labPuzzles: LAB_PUZZLES, propulsionDashRef, handleConvergenceActivation, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,
@@ -13639,6 +13890,7 @@ export const EnergySwarmGame: React.FC = () => {
             clearLogbook();
             clearBestiary();
             clearNexus();
+            clearPlay();
             creaturesRef.current = createCreatureWatch();
             setStats(defaults);
             setHighScore(0);
@@ -13892,6 +14144,8 @@ export const EnergySwarmGame: React.FC = () => {
                 onActivateDash={handleDashActivation}
                 convergence={convergenceView}
                 onActivateConvergence={handleConvergenceActivation}
+                play={danceView}
+                onPlay={handlePlay}
                 onTogglePause={mobilePanel !== "closed" ? () => changeImmersivePanel("closed") : togglePause}
                 onToggleMute={toggleMute}
                 immersive={immersiveLandscapeMode}
@@ -14061,11 +14315,16 @@ export const EnergySwarmGame: React.FC = () => {
                   <BreathButton charges={breathCharges} language={language}
                     touch={viewportProfile.touchControlsRecommended} onRelease={handleBreath} />
                 )}
+                {!isPaused && !isGameOver && !isPhotoMode && !isUpgradeSelectionOpen && (
+                  <PactButton offer={pactView.offer} levels={pactView.levels} language={language}
+                    touch={viewportProfile.touchControlsRecommended} onSeal={handlePact} />
+                )}
                 {/* MOBILE / ANDROID THUMB-ZONE CONTROLS */}
                 <MobileTouchOverlay onVectorChange={setMobileAnalogVector}
                   onDash={handleDashActivation} dashActive={dashView.active}
                   dashReady={dashView.canActivate} dashCooldownRemainingMs={dashView.cooldownRemainingMs}
                   onOverdrive={handleOverdriveActivation}
+                  onPlay={handlePlay} play={danceView}
                   onConvergence={handleConvergenceActivation}
                   convergenceReady={convergenceView.canActivate}
                   convergenceChanneling={convergenceView.channeling}

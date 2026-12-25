@@ -1,3 +1,4 @@
+import { PlayMark, playLabel, type PlayView } from "./PlayMark";
 import React from "react";
 import { EnergyStatus3D } from "./presentation/EnergyPortrait";
 import { Shield, Award, Users, Volume2, VolumeX, Pause, Play, Zap, Music2, Maximize2, Minimize2, Target, Package, X, Orbit, ChevronsRight } from "lucide-react";
@@ -47,6 +48,9 @@ interface GameHudProps {
   onActivateDash: () => void;
   convergence: ReturnType<typeof projectConvergence>;
   onActivateConvergence: () => void;
+  /** ES-26B: the learned play, once there is one. */
+  play?: PlayView;
+  onPlay?: () => void;
   onTogglePause: () => void;
   onToggleMute: () => void;
   immersive?: boolean;
@@ -90,6 +94,8 @@ export const GameHud: React.FC<GameHudProps> = ({
   onActivateDash,
   convergence,
   onActivateConvergence,
+  play,
+  onPlay,
   onTogglePause,
   onToggleMute,
   immersive = false,
@@ -257,6 +263,15 @@ export const GameHud: React.FC<GameHudProps> = ({
               <Orbit size={17} aria-hidden="true" />
               <span aria-hidden="true">{language === "es" ? "Convergencia" : "Convergence"}</span><kbd aria-hidden="true">Q</kbd>
             </button>
+            {play?.known && onPlay && (
+              <button type="button" className="orbi-immersive-action orbi-skill orbi-play-action"
+                style={{ "--ready": play.ready || play.step >= 0 ? "100%" : "0%", "--tone": "#ffd166" } as React.CSSProperties}
+                data-testid="orbi-play-action" onClick={() => onPlay()} disabled={!play.ready}
+                aria-label={playLabel(play, language)} title={playLabel(play, language)}>
+                <PlayMark step={play.step} />
+                <span aria-hidden="true">{language === "es" ? "Jugada" : "Combo"}</span><kbd aria-hidden="true">C</kbd>
+              </button>
+            )}
             <button type="button" className="orbi-immersive-action orbi-immersive-music"
               data-testid="orbi-immersive-music-toggle"
               onClick={onToggleMusic} aria-pressed={musicEnabled}

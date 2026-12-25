@@ -18,6 +18,8 @@
  *   npm run sim -- --plans=break                   goes for the holder of every plan of two (default: ignores it)
  *   npm run sim -- --signals=1                     the pilot marks a point every three seconds
  *   npm run sim -- --plant=NUCLEAR                 swarm wired as that power plant from its third ORBI
+ *   npm run sim -- --plays=1                       seals every pact of two it is offered, and teaches and repeats a play
+ *   npm run sim -- --truce=forgive --kin=save      what it does with whoever asks for a truce (finish, ignore) and with its young one (leave)
  *   npm run sim -- --pact=1                        signs the second clause before every boss
  *   npm run sim -- --world=SUMMIT                  the four bosses in a row, borrowing an attack each time
  *   npm run sim -- --world=LAB                     plays the stored solution of the twenty puzzles (--only=rail,two)
@@ -56,6 +58,9 @@ const guards = args.guards === "1" || args.guards === "true";
 const plans = args.plans === "break" ? "break" : "ignore";
 const hunt = ["follow", "avoid"].includes(args.hunt) ? args.hunt : "any";
 const food = args.food === "cut" ? "cut" : "ignore";
+const plays = args.plays === "1" || args.plays === "true";
+const truce = ["forgive", "finish"].includes(args.truce) ? args.truce : "ignore";
+const kin = args.kin === "save" ? "save" : "leave";
 const pact = args.pact === undefined ? null : Number(args.pact);
 const tactical = args.tactical === "true";
 const formation = args.formation ?? (tactical ? "DELTA" : "LINE");
@@ -92,7 +97,7 @@ const CLOCK = () => {
 };
 
 /** Plain steering: dodge, chase energy, stay in range of bosses. */
-const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant = "", signals = false, anomaly = "", plans = "ignore", guards = false, food = "ignore" }) => {
+const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant = "", signals = false, anomaly = "", plans = "ignore", guards = false, food = "ignore", plays = false, truce = "ignore", kin = "leave" }) => {
   const sim = () => window.__ORBI_SIM__;
   window.__ORBI_SIM_SKIP_RENDER__ = true;
   window.__simManual();
@@ -123,7 +128,24 @@ const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant =
           log.formation = log.formation === "LINE" ? "CIRCLE" : "LINE";
         }
       }
-      game.activeFormationRef.current = log.formation;
+      const dance = game.danceRef?.current;
+      if (!plays || !dance || (!dance.run && !(log.teach > 0 && log.teach < 3))) game.activeFormationRef.current = log.formation;
+      if (plays && dance) {
+        const now = game.timeElapsedRef.current, hero = game.pactRef.current.hero, face = ({ id, level, xp, affinity, energyId }) => JSON.stringify([id, level, xp, affinity, energyId]);
+        if (!hero && log.halves) {
+          // Whoever comes back has to be who left; what waited for them only comes afterwards.
+          log.returned = (log.returned ?? 0) + log.halves.filter((one) => game.swarmRef.current.some((member) => member.id === JSON.parse(one)[0])).length;
+          log.halves = null;
+        }
+        if (hero && !log.halves) log.halves = hero.crew.map(face);
+        if (hero && hero.crew.map(face).join() !== log.halves.join()) log.changed = true;
+        if (game.handlePact()) (log.pacts ??= []).push(game.pactRef.current.hero.id);
+        // The first time by hand, and from then on by heart.
+        if (!log.teach && now > 15_000 && game.waveActiveRef.current && !dance.play) { log.teach = 1; log.teachMs = now; game.triggerFormationChange("CIRCLE"); }
+        else if (log.teach === 1 && now - log.teachMs > 1_700) { log.teach = 2; game.triggerFormationChange("SHIELD"); }
+        else if (log.teach === 2 && now - log.teachMs > 2_100 && game.handleDashActivation()) log.teach = 3;
+        else if (dance.play && game.waveActiveRef.current && game.handlePlay()) log.danced = (log.danced ?? 0) + 1;
+      }
       for (const [place, energy] of anatomy) {
         if (game.anatomyRef.current.places[place] !== energy &&
             game.swarmRef.current.some((member) => member.energyId === energy)) {
@@ -224,6 +246,14 @@ const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant =
         if (d > 24) { ax += (dx / d) * 4.6; ay += (dy / d) * 4.6; }
         if (guest && d < 120) game.handleDashActivation();
       }
+      const debt = game.debtRef?.current;
+      if (debt && (debt.phase === "PLEA" && truce !== "ignore" || debt.phase === "KIN" && kin === "save")) {
+        const dx = debt.x - player.x, dy = debt.y - player.y, d = Math.hypot(dx, dy) || 1;
+        if (d > 20) { ax += (dx / d) * 5.4; ay += (dy / d) * 5.4; }
+        if (truce === "finish" && debt.phase === "PLEA" && d < 110) game.handleDashActivation();
+      }
+      if (debt?.phase === "KIN" && kin === "leave" || debt?.phase === "PLEA" && truce === "ignore") push(debt.x, debt.y, 170, 7);
+      if (debt && log.debt?.at(-1) !== debt.phase && debt.phase !== "NONE") (log.debt ??= []).push(debt.phase), (log.debtAt ??= []).push(game.currentWaveRef.current);
       const plan = game.duoRef.current.plan, shield = game.shieldRef.current;
       if (plan) {
         log.planHurt = (log.planHurt ?? 0) + Math.max(0, (log.planShield ?? shield) - shield);
@@ -376,7 +406,7 @@ try {
       await context.close();
       continue;
     }
-    await page.evaluate(BOT, { world, formation, mortal, tactical, anatomy, plant, signals, anomaly, plans, guards, food });
+    await page.evaluate(BOT, { world, formation, mortal, tactical, anatomy, plant, signals, anomaly, plans, guards, food, plays, truce, kin });
     await page.waitForTimeout(120);
     let outcome = "timeout", stall = null, stallSector = 0, stallFrom = 0;
     for (;;) {
@@ -477,6 +507,8 @@ try {
             .map(({ deeds }) => Math.floor(deeds[deed] ?? 0)).sort((a, b) => b - a).slice(0, 4).join("/")}`),
           talks: JSON.parse(localStorage.getItem("orbi_energy_swarm_nexus_v1") ?? "null")?.last ?? null,
         } : null,
+        plays: game.danceRef ? { pacts: log.pacts ?? [], returned: log.returned ?? 0, changed: Boolean(log.changed), danced: log.danced ?? 0, done: game.danceRef.current.done } : null,
+        debt: log.debt ? log.debt.map((phase, index) => `${phase}@${log.debtAt[index]}`) : null, debtEnd: game.debtRef?.current.outcome ?? null,
         chains: game.thirdRef?.current.done ?? 0, chainKinds: game.thirdFoundRef?.current.size ?? 0,
         bossAttacks: log.bossAttacks, pact: log.pact,
         missions: log.missions, stops: log.stops,
@@ -504,6 +536,9 @@ try {
       `${summary.climb ? ` climb=${summary.climb.beaten}/4 ${summary.climb.duels ?? ""} loans=${summary.climb.loans ?? "none"} shield=${summary.climb.shield}` : ""}` +
       `${summary.circuit ? ` circuit=${summary.circuit}` : ""}` +
       `${summary.memory ? ` traits=${summary.memory.traits.length}[${summary.memory.traits.join(" ")}] ${summary.memory.top.join(" ")}` : ""}` +
+      `${summary.plays?.pacts.length ? ` pacts=${summary.plays.pacts.join("+")} back=${summary.plays.returned}${summary.plays.changed ? " CHANGED" : ""}` : ""}` +
+      `${summary.plays?.danced ? ` plays=${summary.plays.done}/${summary.plays.danced}` : ""}` +
+      `${summary.debt ? ` debt=${summary.debt.join(">")}:${summary.debtEnd}` : ""}` +
       `${summary.chains ? ` chains=${summary.chains}/${summary.chainKinds}` : ""}` +
       `${summary.plantSeconds ? ` plant=${summary.plant}:${summary.plantSeconds}s/${summary.plantActs}` : ""}` +
       `${summary.bossLeftArena ? ` BOSS-LEFT-ARENA ${JSON.stringify(summary.bossLeftArena)}` : ""}` +
@@ -521,7 +556,7 @@ if (args.out) {
   await mkdir(dirname(args.out), { recursive: true });
   await writeFile(args.out, `${JSON.stringify(results, null, 2)}\n`);
 }
-const broken = results.filter((result) => result.errors.length || result.bossLeftArena || result.stall ||
+const broken = results.filter((result) => result.errors.length || result.plays?.changed || result.bossLeftArena || result.stall ||
   ((!mortal || result.world === "LAB") && result.outcome !== "victory"));
 console.log(`SIM: ${broken.length ? "FAIL" : "PASS"} — ${results.length - broken.length}/${results.length} runs healthy`);
 if (broken.length) process.exitCode = 1;

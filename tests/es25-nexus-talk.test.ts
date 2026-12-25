@@ -4,6 +4,7 @@ import test from "node:test";
 import { CREATURES } from "../src/game/bestiary";
 import { comeHome, createNexus, NEXUS_ENERGIES, nexusLights, SILENCE, type NexusBook } from "../src/game/nexus";
 import { ALL_TOPICS, foeName, markHeard, planTalks, TALKS_ABOUT_VOYAGE, type Conversation } from "../src/game/nexusTalk";
+import { PACTS } from "../src/game/orbiPact";
 import { createSwarmMemory, remember, TRAIT_ORDER, TRAITS, type OrbiDeed } from "../src/game/orbiMemory";
 import { EnemyType, type OrbiEnergyId } from "../src/game/types";
 import { closeVoyage, createVoyageLog, type Voyage, type VoyageMode, type VoyageOutcome } from "../src/game/voyage";
@@ -32,6 +33,8 @@ const fly = (book: NexusBook, seed: number): Voyage => {
   }
   for (const list of [log.rescued, log.purified, log.taken]) if (roll() < .3) list.push(pick(NEXUS_ENERGIES));
   if (roll() < .15) log.echo = pick(NEXUS_ENERGIES);
+  if (roll() < .3) log.pacts.push([...pick(PACTS).pair]);
+  log.debt = pick([null, null, null, "PAID", "BETRAYED"] as const);
   if (roll() < .5) log.bosses.push({ type: pick(BOSSES), by: roll() < .7 && swarm.length > 0 ? pick(swarm).energyId : null });
   const { voyage, crew } = closeVoyage(log, memory, swarm, {
     n: book.voyages + 1, mode: pick<VoyageMode>(["CAMPAIGN", "WORLD", "INFINITE", "EXPEDITION", "DAILY", "SUMMIT"]), world: roll() < .5 ? "PYRA" : null,
@@ -53,6 +56,7 @@ const happened: Record<string, (voyage: Voyage) => boolean> = {
   RESCUED: (v) => v.rescued.some((one) => v.back.includes(one)), PURIFIED: (v) => v.purified.some((one) => v.back.includes(one)),
   ECHO: (v) => v.echo !== null && v.back.includes(v.echo), GONE: (v) => v.gone.some((one) => !v.back.includes(one)),
   NARROW: (v) => v.lowest <= 20 && v.outcome !== "LOST", UNTOUCHED: (v) => v.blows === 0, RECORD: (v) => v.record,
+  PACT: (v) => v.pacts!.some((pair) => pair.some((one) => v.back.includes(one))), DEBT_PAID: (v) => v.debt === "PAID", DEBT_BROKEN: (v) => v.debt === "BETRAYED",
   MISSIONS: (v) => v.missions >= 4, LONG: (v) => v.minutes >= 9, MILESTONE: (v) => v.n % 10 === 0,
 };
 const checkTruth = (talk: Conversation, voyage: Voyage, book: NexusBook): void => {
@@ -70,7 +74,7 @@ const checkTruth = (talk: Conversation, voyage: Voyage, book: NexusBook): void =
   // Any number and any name that is heard comes from the record.
   const numbers = [voyage.n, voyage.sector, voyage.minutes, voyage.missions, voyage.lowest, voyage.ace?.count, voyage.shield?.count, voyage.mixer?.count];
   for (const number of figures.match(/\d+/g) ?? []) assert.ok(numbers.includes(Number(number)), `${talk.id} says ${number}`);
-  const named = [voyage.ace?.energy, voyage.shield?.energy, voyage.mixer?.energy, ...voyage.lost, ...voyage.gone, ...voyage.back];
+  const named = [voyage.ace?.energy, voyage.shield?.energy, voyage.mixer?.energy, ...voyage.lost, ...voyage.gone, ...voyage.back, ...voyage.pacts!.flat()];
   for (const energy of NEXUS_ENERGIES) if (told.includes(energy)) assert.ok(named.includes(energy), `${talk.id} names ${energy}`);
   const met = [voyage.killer, ...voyage.bosses.map(({ type }) => type)].filter((type): type is EnemyType => type !== null);
   for (const { type, name } of CREATURES) {

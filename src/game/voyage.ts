@@ -20,10 +20,13 @@ export interface VoyageLog {
   purified: OrbiEnergyId[];
   taken: OrbiEnergyId[];
   echo: OrbiEnergyId | null;
+  /** ES-26: who was one for a while, and how the debt ended. */
+  pacts: [OrbiEnergyId, OrbiEnergyId][];
+  debt: "PAID" | "BETRAYED" | null;
 }
 export const createVoyageLog = (): VoyageLog => ({
   ms: 0, sectors: 0, lowest: 100, brink: null, blows: 0, hurtBy: null,
-  bosses: [], traits: [], rescued: [], purified: [], taken: [], echo: null,
+  bosses: [], traits: [], rescued: [], purified: [], taken: [], echo: null, pacts: [], debt: null,
 });
 export const voyageClock = (log: VoyageLog, deltaMs: number): void => { log.ms += deltaMs; };
 
@@ -51,6 +54,9 @@ export interface Voyage {
   /** Taken by a Thief and never seen again. */
   gone: OrbiEnergyId[];
   echo: OrbiEnergyId | null;
+  /** ES-26: absent in voyages written before. */
+  pacts?: VoyageLog["pacts"];
+  debt?: VoyageLog["debt"];
   /** Sector missions completed. */
   missions: number;
   record: boolean;
@@ -102,7 +108,7 @@ export const closeVoyage = (
       killer: input.outcome === "LOST" ? log.hurtBy : null,
       ace: heroOf(memory, "KILL"), shield: heroOf(memory, "BLOCK"), mixer: heroOf(memory, "REACTION"),
       bosses: [...log.bosses], traits: [...log.traits], rescued: unique(log.rescued), purified: unique(log.purified),
-      gone: unique(input.gone.filter(real)), echo: log.echo, missions: input.missions, record: input.record,
+      gone: unique(input.gone.filter(real)), echo: log.echo, pacts: [...log.pacts], debt: log.debt, missions: input.missions, record: input.record,
       back, lost: input.outcome === "LOST" ? everyone.map(({ energy }) => energy).filter((energy) => !back.includes(energy)) : [],
     },
   };

@@ -13,7 +13,7 @@ import type { Voyage } from "../src/game/voyage";
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const facts = (over: Partial<NexusFacts> = {}): NexusFacts =>
   ({ runs: 0, bestSector: 1, puzzles: 0, findings: 0, plants: 0, devourer: false, summit: false, beaten: {}, book: createNexus(), ...over });
-const voyage = { n: 1, back: [], lost: [], bosses: [], traits: [], rescued: [], purified: [], gone: [], missions: 0, outcome: "WON" } as unknown as Voyage;
+const voyage = { n: 1, back: [], lost: [], bosses: [], traits: [], rescued: [], purified: [], gone: [], missions: 0, outcome: "WON", pacts: [], debt: null } as unknown as Voyage;
 const full = (): NexusFacts => {
   const book = createNexus();
   comeHome(book, voyage, NEXUS_ENERGIES.map((energy) => ({ energy, level: 5, trait: "HUNTER" as const, count: 30 })));

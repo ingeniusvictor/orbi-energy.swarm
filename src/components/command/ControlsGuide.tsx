@@ -21,6 +21,8 @@ const KEYBOARD: readonly Group[] = [
     { keys: ["Q"], name: say("Convergencia", "Convergence"), about: say("Todo el enjambre en un solo ataque", "The whole swarm in a single attack") },
     { keys: ["O"], name: say("Overdrive", "Overdrive"), about: say("Más daño por unos segundos, cuando la barra está llena", "More damage for a few seconds, once the bar is full") },
     { keys: ["F"], name: say("Respiro", "Breath"), about: say("Suelta el tiempo lento que ganaste", "Lets out the slow time you earned") },
+    { keys: ["V"], name: say("Pacto", "Pact"), about: say("Dos ORBI se unen 20 segundos en una estrella doble", "Two ORBI become a double star for 20 seconds") },
+    { keys: ["C"], name: say("Jugada", "Combo"), about: say("Haz dos formaciones y un Dash seguidos: el enjambre los repite", "Chain two formations and a Dash: the swarm repeats them") },
   ] },
   { title: say("Partida", "Run"), actions: [
     { keys: ["P"], name: say("Pausa", "Pause"), about: say("También con Escape", "Escape works too") },
@@ -43,6 +45,8 @@ const TOUCH: readonly Group[] = [
   { title: say("Cuando aparecen", "When they show up"), actions: [
     { keys: ["SWIPE"], name: say("Formaciones", "Formations"), about: say("Cámbialas en el carrusel, sin soltar el movimiento", "Change them in the carousel while you keep moving") },
     { keys: ["LENS"], name: say("Respiro", "Breath"), about: say("El lente morado: suelta el tiempo lento que ganaste", "The purple lens: lets out the slow time you earned") },
+    { keys: ["PAIR"], name: say("Pacto", "Pact"), about: say("Dos ORBI se unen 20 segundos en una estrella doble", "Two ORBI become a double star for 20 seconds") },
+    { keys: ["STARS"], name: say("Jugada", "Combo"), about: say("Haz dos formaciones y un Dash seguidos: el enjambre los repite", "Chain two formations and a Dash: the swarm repeats them") },
   ] },
 ];
 
@@ -58,6 +62,8 @@ const PAD: readonly Group[] = [
     { keys: ["Y"], name: say("Convergencia", "Convergence"), about: say("Todo el enjambre en un solo ataque", "The whole swarm in a single attack") },
     { keys: ["X"], name: say("Overdrive", "Overdrive"), about: say("Más daño por unos segundos, cuando está listo", "More damage for a few seconds, once it is ready") },
     { keys: ["B"], name: say("Respiro", "Breath"), about: say("Suelta el tiempo lento que ganaste", "Lets out the slow time you earned") },
+    { keys: ["L3"], name: say("Jugada", "Combo"), about: say("Aprieta la palanca izquierda y repite tus dos formaciones y el Dash", "Press the left stick to repeat your two formations and the Dash") },
+    { keys: ["R3"], name: say("Pacto", "Pact"), about: say("Aprieta la palanca derecha y dos ORBI se unen 20 segundos", "Press the right stick and two ORBI join for 20 seconds") },
   ] },
   { title: say("En los menús", "In the menus"), actions: [
     { keys: ["A", "B"], name: say("Elegir y volver", "Choose and go back"), about: say("La palanca pasa de un botón a otro", "The stick walks from button to button") },
@@ -77,6 +83,8 @@ const DRAWN: Readonly<Record<string, React.ReactNode>> = {
   ARROWS: <><circle cx="24" cy="24" r="19" /><path d="M16 15 L25 24 L16 33 M25 15 L34 24 L25 33" /></>,
   ORBIT: <><circle cx="24" cy="24" r="19" /><circle cx="24" cy="24" r="5" className="solid" /><path d="M13 27 a11.5 11.5 0 0 1 17 -13 M35 21 a11.5 11.5 0 0 1 -17 13" /></>,
   BOLT: <><circle cx="24" cy="24" r="19" /><path d="M26 11 L15 27 H23 L21 37 L33 20 H25 Z" className="solid" /></>,
+  PAIR: <><circle cx="17" cy="27" r="9" /><circle cx="31" cy="21" r="9" /><circle cx="17" cy="27" r="3" className="solid" /><circle cx="31" cy="21" r="3" className="solid" /></>,
+  STARS: <><path d="M9 34 L22 15 L38 25" /><circle cx="9" cy="34" r="4" className="solid" /><circle cx="22" cy="15" r="4" className="solid" /><circle cx="38" cy="25" r="4" className="solid" /></>,
   LENS: <><circle cx="24" cy="24" r="18" /><path d="M24 24 V13 M24 24 L32 28" /></>,
 };
 

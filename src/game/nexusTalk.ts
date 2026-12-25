@@ -117,7 +117,7 @@ const TOPICS: readonly Topic[] = [
     [["A", "{x} se puso delante {n} veces.", "{x} stepped in front {n} times."], ["E", "Las sentí todas.", "I felt every one of them."]],
     [["A", "¿Viste a {x}? Paró {n} disparos.", "Did you see {x}? It stopped {n} shots."]],
   ] },
-  { id: "MIXER", weight: 46, open: ({ voyage }) => voyage.mixer && voyage.mixer.count >= 8 ? self(voyage, voyage.mixer.energy, { n: voyage.mixer.count }) : null, talks: [
+  { id: "MIXER", weight: 57, open: ({ voyage }) => voyage.mixer && voyage.mixer.count >= 8 ? self(voyage, voyage.mixer.energy, { n: voyage.mixer.count }) : null, talks: [
     [["A", "{n} reacciones. Me gusta trabajar acompañado.", "{n} reactions. I like working with company."]],
     [["A", "Solo soy una energía. Con otra al lado soy un problema.", "Alone I am one energy. Next to another I am trouble."], ["E", "{n} problemas, los conté.", "{n} troubles, I counted."]],
   ] },
@@ -146,6 +146,23 @@ const TOPICS: readonly Topic[] = [
   { id: "GONE", weight: 68, open: ({ voyage }) => voyage.gone.length > 0 ? told(voyage, voyage.gone.find((one) => !came(voyage, one))) : null, talks: [
     [["A", "Un Ladrón se quedó con {x}.", "A Thief kept {x}."], ["E", "Por ahora.", "For now."]],
     [["A", "¿Y {x}?", "And {x}?"], ["E", "Se lo llevaron. La próxima miro más atrás.", "It was taken. Next time I will look behind me more often."]],
+  ] },
+  // --- ES-26: who was one for a while, and who owed something ---
+  { id: "PACT", weight: 63, open: ({ voyage }) => {
+    for (const pair of voyage.pacts ?? []) { const a = pair.find((one) => came(voyage, one)); if (a) return { a, values: { x: pair[0] === a ? pair[1] : pair[0] } }; }
+    return null;
+  }, talks: [
+    [["A", "Fuimos uno por un rato. Todavía escucho a {x} cuando me quedo quieto.", "We were one for a while. I still hear {x} when I am still."]],
+    [["A", "Con {x} brillábamos como una sola estrella.", "With {x} we shone like a single star."], ["E", "Los vi. Tuve que entrecerrar los ojos.", "I saw you. I had to squint."]],
+    [["A", "¿Quién era el que mandaba, {x} o yo?", "Which of us was in charge, {x} or me?"], ["E", "Preguntaban los dos al mismo tiempo.", "You both asked at the same time."]],
+  ] },
+  { id: "DEBT_PAID", weight: 71, open: ({ voyage }) => voyage.debt === "PAID" && voyage.back.length > 0 ? {} : null, talks: [
+    [["A", "Esa élite peleó por nosotros. No tenía por qué.", "That elite fought for us. It did not have to."], ["E", "Sí tenía. Y se acordó.", "It did. And it remembered."]],
+    [["A", "Nunca pensé que diría esto de una élite: me cayó bien.", "I never thought I would say this about an elite: I liked it."]],
+  ] },
+  { id: "DEBT_BROKEN", weight: 71, open: ({ voyage }) => voyage.debt === "BETRAYED" && voyage.back.length > 0 ? {} : null, talks: [
+    [["A", "Vino a cobrar, y tenía razón.", "It came to collect, and it was right."], ["E", "Lo sé. No dejo de ver esa grieta.", "I know. I keep seeing that rift."]],
+    [["A", "La próxima vez llegamos a la grieta.", "Next time we get to the rift."], ["E", "La próxima vez, sí.", "Next time, yes."]],
   ] },
   // --- how it felt ---
   { id: "NARROW", weight: 68, open: ({ voyage }) => voyage.outcome !== "LOST" && voyage.lowest <= 20 ? { values: { n: voyage.lowest } } : null, talks: [

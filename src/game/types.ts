@@ -228,6 +228,8 @@ export type BossEncounterStage = "PRIMARY" | "RAID_ESCALATION";
 export interface Enemy {
   /** ES-25A: the ORBI that landed the last blow. */
   hurtBy?: string;
+  /** ES-26C: it lowered its weapons and leaves the fight in this same frame. */
+  truce?: boolean;
   /** ES-16D: how long a wild gravity well has been holding this body. */
   wellGrip?: { heldMs: number; freeMs: number };
   /** ES-14D visitors: see swarmRaiders.ts. */
