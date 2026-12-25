@@ -92,9 +92,11 @@ async function run(name,width,height,coarse,immersive,webImmersive) {
       check(geometry.stage.height>=geometry.root.height-geometry.hud.height-3,
         name+": battlefield stage short "+JSON.stringify(geometry));
       check(geometry.hud.height<=48,name+": HUD too tall");
-      // ES-20D: the short side of the screen always shows 480 units of world.
-      check(width>height ? geometry.logicalWidth>800 && geometry.logicalHeight===480
-        : geometry.logicalWidth===480 && geometry.logicalHeight>800,
+      // ES-24A: the short side shows 480 units of world, or fewer in the hand, where everyone is
+      // larger; the long side shows as much more world as the whole window allows.
+      const short=Math.min(geometry.logicalWidth,geometry.logicalHeight);
+      const long=Math.max(geometry.logicalWidth,geometry.logicalHeight);
+      check(short<=480 && short>=360 && Math.abs(long/short-Math.max(width,height)/Math.min(width,height))<.025,
         name+": panoramic world is absent "+JSON.stringify(geometry));
       check(geometry.canvas.width>=geometry.stage.width*.985,
         name+": game Canvas remains letterboxed");
