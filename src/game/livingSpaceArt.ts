@@ -20,7 +20,8 @@ interface Studio {
   pixels: ImageData;
   cloth: Partial<Record<Gas, CanvasPattern>>;
   painted: number;
-  empty: boolean;
+  /** Where there is gas, in cells: nothing else of the sheet is worth copying to the screen. */
+  left: number; top: number; right: number; bottom: number;
 }
 let studio: Studio | null = null;
 const layer = (width: number, height: number): Layer | null => {
@@ -36,7 +37,7 @@ const openStudio = (scale: number): Studio | null => {
   const width = WORLD_WIDTH * scale, height = WORLD_HEIGHT * scale;
   const mask = layer(SPACE_COLS, SPACE_ROWS), soft = layer(width, height), sheet = layer(width, height);
   if (!mask || !soft || !sheet) return null;
-  studio = { scale, mask, soft, sheet, pixels: mask.ctx.createImageData(SPACE_COLS, SPACE_ROWS), cloth: {}, painted: -1, empty: true };
+  studio = { scale, mask, soft, sheet, pixels: mask.ctx.createImageData(SPACE_COLS, SPACE_ROWS), cloth: {}, painted: -1, left: 0, top: 0, right: 0, bottom: 0 };
   return studio;
 };
 const clothOf = (room: Studio, gas: Gas): CanvasPattern | null => {
@@ -55,6 +56,7 @@ const clothOf = (room: Studio, gas: Gas): CanvasPattern | null => {
 const paintSheet = (room: Studio, space: LivingSpace, time: number) => {
   const { scale, mask, soft, sheet, pixels } = room;
   sheet.ctx.clearRect(0, 0, sheet.canvas.width, sheet.canvas.height);
+  room.left = SPACE_COLS; room.top = SPACE_ROWS; room.right = 0; room.bottom = 0;
   for (let kind = 1; kind < GASES.length; kind += 1) {
     if (space.count[kind] === 0) continue;
     const gas = GASES[kind] as Gas, cloth = clothOf(room, gas);
@@ -72,11 +74,13 @@ const paintSheet = (room: Studio, space: LivingSpace, time: number) => {
     mask.ctx.putImageData(pixels, 0, 0);
     left = Math.max(0, left - 1); top = Math.max(0, top - 1);
     const cols = Math.min(SPACE_COLS, right + 2) - left, rows = Math.min(SPACE_ROWS, bottom + 2) - top, unit = SPACE_CELL * scale;
+    room.left = Math.min(room.left, left); room.top = Math.min(room.top, top);
+    room.right = Math.max(room.right, left + cols); room.bottom = Math.max(room.bottom, top + rows);
     const x = left * unit, y = top * unit, width = cols * unit, height = rows * unit;
     soft.ctx.globalCompositeOperation = "source-over";
     soft.ctx.clearRect(x, y, width, height);
     soft.ctx.imageSmoothingEnabled = true;
-    soft.ctx.imageSmoothingQuality = "high";
+    soft.ctx.imageSmoothingQuality = scale > 0.25 ? "high" : "low";
     soft.ctx.drawImage(mask.canvas, left, top, cols, rows, x, y, width, height);
     // Inside the borders and nowhere else.
     soft.ctx.globalCompositeOperation = "source-in";
@@ -161,13 +165,14 @@ export const drawLivingSpace = (
   if (some) {
     const room = openStudio(lite ? 0.25 : 0.5);
     if (room) {
-      if (room.painted !== space.version) { paintSheet(room, space, time); room.painted = space.version; }
+      // Modest machines repaint every other tick: the gas is slow and nobody can tell.
+      if (room.painted < 0 || space.version < room.painted || space.version - room.painted >= (lite ? 2 : 1)) { paintSheet(room, space, time); room.painted = space.version; }
       const { scale, sheet } = room;
-      const left = Math.max(0, view.left), top = Math.max(0, view.top);
-      const right = Math.min(WORLD_WIDTH, view.right), bottom = Math.min(WORLD_HEIGHT, view.bottom);
+      const left = Math.max(room.left * SPACE_CELL, view.left), top = Math.max(room.top * SPACE_CELL, view.top);
+      const right = Math.min(room.right * SPACE_CELL, view.right), bottom = Math.min(room.bottom * SPACE_CELL, view.bottom);
       if (right > left && bottom > top) {
         ctx.save();
-        ctx.globalCompositeOperation = "screen";
+        if (!lite) ctx.globalCompositeOperation = "screen";
         ctx.imageSmoothingEnabled = true;
         ctx.drawImage(sheet.canvas, left * scale, top * scale, (right - left) * scale, (bottom - top) * scale, left, top, right - left, bottom - top);
         ctx.restore();
