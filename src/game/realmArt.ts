@@ -44,10 +44,12 @@ export const drawRealmSky = (ctx: CanvasRenderingContext2D, run: RealmRun, width
     // The great sun and the planet that covers it: the whole day is told up there.
     const dark = darkness(run.night), short = Math.min(width, height), r = short * 0.13, slide = (view.panX - 0.5) * -60;
     const x = width * 0.76 + slide, y = height * (height > width ? 0.17 : 0.25) - (view.panY - 0.5) * 40, planets = getForgedArt("planets");
-    drawGlow(ctx, x, y, r * (5.4 - 2.2 * dark), "#ffb454", 0.85 - 0.45 * dark);
-    drawGlow(ctx, x, y, r * 2.2, "#fff0c0", 0.95);
-    ctx.fillStyle = "#fff6dc";
-    ctx.beginPath(); ctx.arc(x, y, r * 0.92, 0, TURN); ctx.fill();
+    if (dark < 1) {
+      drawGlow(ctx, x, y, r * (4.6 - 1.8 * dark), "#ffb454", 0.9 - 0.6 * dark);
+      drawGlow(ctx, x, y, r * 2.2, "#fff0c0", 0.95);
+      ctx.fillStyle = "#fff6dc";
+      ctx.beginPath(); ctx.arc(x, y, r * 0.92, 0, TURN); ctx.fill();
+    }
     const leaving = run.night.phase === "DAWN", off = (1 - dark) * r * 3.4, px = x + (leaving ? -off : off), size = r * 2.34;
     if (dark > 0) {
       ctx.save();
@@ -60,8 +62,6 @@ export const drawRealmSky = (ctx: CanvasRenderingContext2D, run: RealmRun, width
       } else { ctx.fillStyle = "#04050f"; ctx.beginPath(); ctx.arc(px, y, r * 1.02, 0, TURN); ctx.fill(); }
       ctx.restore();
     }
-    ctx.fillStyle = `rgba(4,6,26,${(dark * 0.36).toFixed(3)})`;
-    ctx.fillRect(0, 0, width, height);
     const crown = Math.max(0, (dark - 0.9) * 10);
     if (crown > 0) {
       // Covered, the sun is still there: a thread of fire around the planet.
@@ -95,7 +95,7 @@ export const drawRealmGround = (ctx: CanvasRenderingContext2D, run: RealmRun, ti
   ctx.save();
   if (run.id === "NIGHT") {
     const { core, charge } = run.night;
-    drawGlow(ctx, core.x, core.y, 230 + charge * 0.5, "#ffb648", 0.34 + 0.05 * Math.sin(time * 0.002));
+    if (!lite) drawGlow(ctx, core.x, core.y, 205 + charge * 0.4, "#ffb648", 0.34 + 0.05 * Math.sin(time * 0.002));
     if (!piece(ctx, "central", core.x, core.y, 292, 1)) {
       ctx.fillStyle = "#ffcf6a";
       ctx.beginPath(); ctx.arc(core.x, core.y, 46, 0, TURN); ctx.fill();

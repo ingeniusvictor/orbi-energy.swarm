@@ -44,7 +44,7 @@ export const realmSteps = (run: RealmRun): number => run.id === "NULA" ? run.nul
   : run.night.outcome === "WON" ? NIGHTS : run.night.night - 1 + (run.night.phase === "DAWN" ? 1 : 0);
 export const isHushed = (run: RealmRun | null): boolean => run?.id === "NULA" && run.nula.hushed;
 /** How much of the picture is taken by the dark. */
-export const realmShade = (run: RealmRun): number => run.id === "NULA" ? run.nula.wonMs >= 0 ? Math.max(0, 0.93 - run.nula.wonMs / 2_600) : 0.93 : darkness(run.night) * 0.64;
+export const realmShade = (run: RealmRun): number => run.id === "NULA" ? run.nula.wonMs >= 0 ? Math.max(0, 0.93 - run.nula.wonMs / 2_600) : 0.93 : darkness(run.night) * 0.7;
 
 const KEY = "orbi_energy_swarm_realms_v1";
 export interface RealmRecord { best: number; wins: number; bestMs: number; silent: number }
