@@ -12,6 +12,7 @@
  *   npm run sim -- --world=INFINITE --until=21   direct Infinite start
  *   npm run sim -- --anatomy=CORE:HYDRO           seats an energy as soon as it is owned
  *   npm run sim -- --anomaly=HEAVY_LIGHT           that rule in every sector from the second one
+ *   npm run sim -- --guards=1                      leaves ORBI on guard around the centre
  *   npm run sim -- --plans=break                   goes for the holder of every plan of two (default: ignores it)
  *   npm run sim -- --signals=1                     the pilot marks a point every three seconds
  *   npm run sim -- --plant=NUCLEAR                 swarm wired as that power plant from its third ORBI
@@ -46,6 +47,7 @@ const anatomy = (args.anatomy ?? "").split(",").filter(Boolean).map((item) => it
 const plant = args.plant ?? "";
 const anomaly = (args.anomaly ?? "").toUpperCase();
 const signals = args.signals === "1" || args.signals === "true";
+const guards = args.guards === "1" || args.guards === "true";
 const plans = args.plans === "break" ? "break" : "ignore";
 const pact = args.pact === undefined ? null : Number(args.pact);
 const tactical = args.tactical === "true";
@@ -83,7 +85,7 @@ const CLOCK = () => {
 };
 
 /** Plain steering: dodge, chase energy, stay in range of bosses. */
-const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant = "", signals = false, anomaly = "", plans = "ignore" }) => {
+const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant = "", signals = false, anomaly = "", plans = "ignore", guards = false }) => {
   const sim = () => window.__ORBI_SIM__;
   window.__ORBI_SIM_SKIP_RENDER__ = true;
   window.__simManual();
@@ -134,6 +136,13 @@ const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant =
           (game.anomalyRef.current.id !== anomaly || game.anomalyRef.current.sector !== game.currentWaveRef.current)) {
         game.startAnomaly(anomaly, game.currentWaveRef.current);
         log.anomalies = (log.anomalies ?? 0) + 1;
+      }
+      // Four stay on guard in a square around the centre, and are renewed as they return.
+      if (guards && game.postsRef.current.posts.length < 4 && game.timeElapsedRef.current - (log.guardMs ?? 0) > 2_500) {
+        log.guardMs = game.timeElapsedRef.current;
+        const [x, y] = [[660, 380], [900, 380], [900, 600], [660, 600]].find(([px, py]) =>
+          !game.postsRef.current.posts.some((post) => Math.hypot(post.x - px, post.y - py) < 60)) ?? [780, 480];
+        game.holdAt(x, y);
       }
       // Every three seconds a point is marked: foe, star or crystals in turn.
       if (signals && game.timeElapsedRef.current - (log.signalMs ?? 0) > 3_000) {
@@ -339,7 +348,7 @@ try {
     await page.goto(url, { waitUntil: "load" });
     await page.waitForFunction(() => window.__ORBI_SIM__);
     await page.waitForTimeout(300);
-    await page.evaluate(BOT, { world, formation, mortal, tactical, anatomy, plant, signals, anomaly, plans });
+    await page.evaluate(BOT, { world, formation, mortal, tactical, anatomy, plant, signals, anomaly, plans, guards });
     await page.waitForTimeout(120);
     let outcome = "timeout", stall = null, stallSector = 0, stallFrom = 0;
     for (;;) {
@@ -424,6 +433,7 @@ try {
         plantActs: game.plantRef.current.acts,
         anomalies: window.__simLog.anomalies ?? 0,
         signals: game.signalRef?.current.given ?? 0,
+        guards: game.postsRef?.current.planted ?? 0,
         duo: game.duoRef?.current.given ? { given: game.duoRef.current.given, broken: game.duoRef.current.broken,
           finished: game.duoRef.current.finished, hurt: Math.round(log.planHurt ?? 0) } : null,
         climb: game.summitRef?.current && { beaten: game.summitRef.current.beaten, duels: log.duels, loans: log.loans,
@@ -446,6 +456,7 @@ try {
       `${summary.pact ? ` pact=-${summary.pact.veto}+${summary.pact.boost} used=${Object.keys(summary.bossAttacks ?? {})}` : ""}` +
       `${summary.anomalies ? ` anomalies=${summary.anomalies}` : ""}` +
       `${summary.signals ? ` signals=${summary.signals}` : ""}` +
+      `${summary.guards ? ` guards=${summary.guards}` : ""}` +
       `${summary.duo ? ` plans=${summary.duo.given}/${summary.duo.broken}/${summary.duo.finished} hurt=${summary.duo.hurt}` : ""}` +
       `${summary.climb ? ` climb=${summary.climb.beaten}/4 ${summary.climb.duels ?? ""} loans=${summary.climb.loans ?? "none"} shield=${summary.climb.shield}` : ""}` +
       `${summary.circuit ? ` circuit=${summary.circuit}` : ""}` +

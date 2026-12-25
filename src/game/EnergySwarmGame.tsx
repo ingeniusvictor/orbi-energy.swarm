@@ -317,6 +317,10 @@ import {
 } from "./bossSummit";
 import { SummitClimb } from "../components/SummitClimb";
 import {
+  createPosts, HOLD_MS, holdPoint, isPosted, knowsPosts, learnPosts, POSTS, recallPosts, stepPosts, type OrbiPost,
+} from "./orbiPosts";
+import { drawHold, drawPostNotice, drawPosts, POST_NOTICE_MS } from "./orbiPostsArt";
+import {
   createDuo, DUO_FIRST_SECTOR, DUO_PLANS, knowsDuo, learnDuo, projectDuoOmens, ramHolder, stepDuo,
 } from "./duoPlans";
 import { drawDuo, drawDuoNotice, DUO_NOTICE_MS } from "./duoPlanArt";
@@ -1890,6 +1894,11 @@ export const EnergySwarmGame: React.FC = () => {
         if (!e.repeat) handleBreath();
         return;
       }
+      if (key === "T") {
+        e.preventDefault();
+        if (!e.repeat) holdAt(playerPosRef.current.x, playerPosRef.current.y);
+        return;
+      }
       if (key === "G") {
         e.preventDefault();
         if (!e.repeat) sendSignalFromKeyboard();
@@ -2261,6 +2270,10 @@ export const EnergySwarmGame: React.FC = () => {
     circuitNoticeRef.current = null;
     cargoHoldRef.current = createCargoHold();
     duoRef.current = createDuo();
+    postsRef.current = createPosts();
+    fallenRef.current = [];
+    holdRef.current = null;
+    postNoticeMsRef.current = 0;
     duoNoticeMsRef.current = 0;
     signalRef.current = createSignal();
     logbookRef.current = loadLogbook();
@@ -2717,6 +2730,11 @@ export const EnergySwarmGame: React.FC = () => {
   const thirdRef = useRef(createThirdElement());
   /** ES-21B: who is wired to whom, as the formation seats them. */
   const circuitRef = useRef(createCircuit());
+  /** ES-22B: the ORBI that stayed on guard, and the finger that is still deciding. */
+  const postsRef = useRef(createPosts());
+  const fallenRef = useRef<{ x: number; y: number }[]>([]);
+  const holdRef = useRef<{ clientX: number; clientY: number; heldMs: number } | null>(null);
+  const postNoticeMsRef = useRef(0);
   /** ES-22A: what two enemies agreed on. */
   const duoRef = useRef(createDuo());
   const duoNoticeMsRef = useRef(0);
@@ -6813,6 +6831,7 @@ export const EnergySwarmGame: React.FC = () => {
     updateThirdElement(delta);
     updateSignal(delta);
     updateCircuit(delta);
+    updatePosts(delta);
     updateLoan(delta);
     updateAnomaly(delta, Math.hypot(walkedX, walkedY));
     const gain = dashStep?.activeDuringFrame ? 0 : breathPilotGain(breathRef.current);
@@ -6934,7 +6953,8 @@ export const EnergySwarmGame: React.FC = () => {
       }
 
       // ES-19C: whoever answers a signal goes there and forgets the leash.
-      const post = signalPost(signalRef.current, member.id, timeElapsedRef.current);
+      const guard = isPosted(postsRef.current, member.id);
+      const post = guard ?? signalPost(signalRef.current, member.id, timeElapsedRef.current);
       if (post) {
         const far = Math.hypot(post.x - member.x, post.y - member.y);
         followRate = Math.min(SIGNAL_FOLLOW, far > 0 ? SIGNAL_MAX_STEP / far : SIGNAL_FOLLOW);
@@ -6953,6 +6973,8 @@ export const EnergySwarmGame: React.FC = () => {
       // Clamping strictly inside unified WORLD bounds
       member.x = Math.max(WORLD_BOUNDS.minX, Math.min(WORLD_BOUNDS.maxX, member.x));
       member.y = Math.max(WORLD_BOUNDS.minY, Math.min(WORLD_BOUNDS.maxY, member.y));
+      // ES-22B: whoever stays on guard works there instead of shooting.
+      if (guard) return;
 
       // Shooting logic
       member.shootCooldown -=
@@ -8706,6 +8728,7 @@ export const EnergySwarmGame: React.FC = () => {
     const commandLinkBreakIntent = enemy.enemyFormation
       ? resolveLiveCommandLinkBreakIntent(enemy.enemyFormation)
       : null;
+    if (postsRef.current.posts.length > 0) fallenRef.current.push({ x: enemy.x, y: enemy.y });
     if (commandLinkBreakIntent) {
       pendingCommandLinkBreakRef.current = commandLinkBreakIntent;
     }
@@ -10680,12 +10703,14 @@ export const EnergySwarmGame: React.FC = () => {
         isConvergenceChanneling(convergenceRef.current) ||
         !(waveActiveRef.current || bossActiveRef.current)) return;
     const player = playerPosRef.current;
-    const answer = giveSignal(signalRef.current, x, y, player, swarmRef.current, {
+    const answer = giveSignal(signalRef.current, x, y, player,
+      swarmRef.current.filter(({ id }) => !isPosted(postsRef.current, id)), {
       mission: waveActiveRef.current ? missionRef.current : null,
       enemies: enemiesRef.current, items: resourcesRef.current,
     });
     if (answer.kind === "RECALL") {
       addFloatingText(language === "es" ? "Volved" : "Come back", player.x, player.y - 52, "#fde68a");
+      recallGuards();
     } else if (answer.kind === "NOBODY") {
       const { energies, color } = CALLINGS[answer.calling];
       const list = energies.slice(0, 2).join(language === "es" ? " o " : " or ");
@@ -10728,6 +10753,71 @@ export const EnergySwarmGame: React.FC = () => {
       !thirdNoticeRef.current && (missionRef.current?.ageMs ?? 9e9) > 6_000 && !knowsSignal()) {
       signalHintMsRef.current = 0;
     }
+  };
+
+  // --- ORBI ON GUARD (ES-22B) ---
+  const welcomeBack = (post: OrbiPost) => {
+    pushShockwave(shockwavesRef.current, post.x, post.y, "#fef3c7", 70, 360, 4);
+    playRecruitSound();
+  };
+  const recallGuards = () => { for (const post of recallPosts(postsRef.current)) welcomeBack(post); };
+
+  /** Leaves an ORBI at a point, or calls back the one that is there. */
+  const holdAt = (x: number, y: number) => {
+    if (!loopActiveRef.current || isPausedRef.current || firstNightRef.current || isConvergenceChanneling(convergenceRef.current) ||
+        !(waveActiveRef.current || bossActiveRef.current)) return;
+    const answer = holdPoint(postsRef.current, x, y, swarmRef.current);
+    if (answer.kind === "RETURNED") { welcomeBack(answer.post); return; }
+    if (answer.kind !== "PLANTED") {
+      addFloatingText(answer.kind === "FULL"
+        ? language === "es" ? "Ya hay cuatro de guardia" : "Four are already on guard"
+        : language === "es" ? "Necesitas más ORBI contigo" : "You need more ORBI with you", x, y - 26, "#fca5a5");
+      return;
+    }
+    // The press that started it had already marked the point: the guard replaces that order.
+    signalRef.current.mark = null;
+    signalRef.current.crew = [];
+    const { post } = answer, { color } = getCollectibleEnergyDefinition(post.energy);
+    learnPosts();
+    postNoticeMsRef.current = 0;
+    pushShockwave(shockwavesRef.current, post.x, post.y, color, 120, 520, 7);
+    addFloatingText(POSTS[post.energy].name[language], post.x, post.y - 62, color);
+    playCrystalSound();
+    touch("GAIN");
+  };
+
+  const updatePosts = (delta: number) => {
+    const hold = holdRef.current;
+    if (hold && (hold.heldMs += delta) >= HOLD_MS) {
+      const at = worldAt(hold.clientX, hold.clientY);
+      holdRef.current = null;
+      if (at) holdAt(at.x, at.y);
+    }
+    const guards = postsRef.current, fighting = waveActiveRef.current || bossActiveRef.current;
+    if (guards.posts.length > 0 && (!fighting || bossDefeatedSequenceActiveRef.current ||
+        isConvergenceChanneling(convergenceRef.current))) recallGuards();
+    postNoticeMsRef.current = Math.max(0, postNoticeMsRef.current - delta);
+    if (fighting && swarmRef.current.length >= 6 && currentWaveRef.current >= 2 && postNoticeMsRef.current === 0 &&
+        !firstNightRef.current && !circuitNoticeRef.current && !anatomyNoticesRef.current[0] && !plantNoticesRef.current[0] &&
+        !thirdNoticeRef.current && duoNoticeMsRef.current === 0 && !cargoHoldRef.current.notice &&
+        (missionRef.current?.ageMs ?? 9e9) > 9_000 && knowsSignal() && !knowsPosts()) {
+      learnPosts();
+      postNoticeMsRef.current = POST_NOTICE_MS;
+    }
+    if (guards.posts.length === 0) { fallenRef.current = []; return; }
+    const step = stepPosts(guards, {
+      deltaMs: delta, pilot: playerPosRef.current, members: swarmRef.current, foes: enemiesRef.current,
+      shots: projectilesRef.current, items: resourcesRef.current, fallen: fallenRef.current,
+    });
+    fallenRef.current = [];
+    for (const { foe, damage, post } of step.impacts) {
+      pushSwarmImpact("guard", foe, damage, post ? getCollectibleEnergyDefinition(post.energy).color : "#e0f2fe");
+    }
+    groundStrikesRef.current.push(...step.strikes);
+    if (step.strikes.length > 0) playHeavyImpactSound();
+    if (step.shield > 0) restoreShield(step.shield);
+    if (step.dash) { recoverDash(9_000); playShieldDeflectSound(); }
+    step.back.forEach(welcomeBack);
   };
 
   // --- THE SWARM IS A CIRCUIT (ES-21B) ---
@@ -11867,6 +11957,7 @@ export const EnergySwarmGame: React.FC = () => {
       smallScreen, stats.qualityPreset === "LOW");
     if (bossActiveRef.current && !isPhotoMode) drawLoanCharge(ctx, summitRef.current?.loan ?? null, playerPosRef.current, timeElapsedRef.current);
     drawLoan(ctx, summitRef.current?.loan ?? null, bossRef.current, timeElapsedRef.current, stats.qualityPreset === "LOW");
+    drawPosts(ctx, postsRef.current, playerPosRef.current, timeElapsedRef.current, stats.qualityPreset === "LOW");
     drawCircuit(ctx, circuitRef.current, swarmRef.current, playerPosRef.current, timeElapsedRef.current,
       stats.qualityPreset === "LOW");
     drawSignal(ctx, signalRef.current, playerPosRef.current, swarmRef.current, language,
@@ -11878,6 +11969,12 @@ export const EnergySwarmGame: React.FC = () => {
     // ES-16B: danger is written on the ground, before anything stands on it.
     drawOmens(ctx, rankOmens(collectOmens(), playerPosRef.current), timeElapsedRef.current,
       stats.qualityPreset === "LOW");
+
+    const hold = holdRef.current;
+    if (hold && hold.heldMs > 120) {
+      const at = worldAt(hold.clientX, hold.clientY);
+      if (at) drawHold(ctx, at, hold.heldMs / HOLD_MS, postsRef.current);
+    }
 
     // 2. Draw resources
     drawResources(ctx, resourcesRef.current, timeElapsedRef.current, playerPosRef.current, stats.coreLabelsMode);
@@ -12106,6 +12203,9 @@ export const EnergySwarmGame: React.FC = () => {
       // Nothing is announced.
     } else if (anomalyRef.current.id && anomalyRef.current.ageMs < ANOMALY_NOTICE_MS) {
       drawAnomalyNotice(ctx, anomalyRef.current, wordView, language, smallScreen);
+    } else if (postNoticeMsRef.current > 0) {
+      drawPostNotice(ctx, wordView, language, smallScreen, viewportProfile.touchControlsRecommended,
+        POST_NOTICE_MS - postNoticeMsRef.current);
     } else if (duoNoticeMsRef.current > 0) {
       drawDuoNotice(ctx, wordView, language, smallScreen, DUO_NOTICE_MS - duoNoticeMsRef.current);
     } else if (cargoHoldRef.current.notice) {
@@ -12568,8 +12668,11 @@ export const EnergySwarmGame: React.FC = () => {
       return;
     }
 
+    // ES-22B: if the second button stays down, the mark turns into a guard.
+    if (e.pointerType === "mouse" && e.button === 2) holdRef.current = { clientX: e.clientX, clientY: e.clientY, heldMs: 0 };
     // ES-19C: the second button marks a point for the swarm instead of walking there.
     if (e.pointerType === "mouse" && e.button === 2) { sendSignal(worldX, worldY); return; }
+    if (e.pointerType !== "mouse" && viewportProfile.touchControlsRecommended) holdRef.current = { clientX: e.clientX, clientY: e.clientY, heldMs: 0 };
 
     isMouseDownRef.current = true;
     mouseDownPosRef.current = { x: e.clientX, y: e.clientY, time: Date.now() };
@@ -12595,6 +12698,8 @@ export const EnergySwarmGame: React.FC = () => {
     const worldY = cam.cameraY + logicalY / cam.zoom;
 
     pointerRef.current = { x: worldX, y: worldY };
+    const hold = holdRef.current;
+    if (hold && Math.hypot(e.clientX - hold.clientX, e.clientY - hold.clientY) > 16) holdRef.current = null;
 
     if (isMouseDownRef.current) {
       const dx = e.clientX - mouseDownPosRef.current.x;
@@ -12612,7 +12717,18 @@ export const EnergySwarmGame: React.FC = () => {
     }
   };
 
+  /** The point of space under a point of the screen. */
+  const worldAt = (clientX: number, clientY: number) => {
+    const rect = canvasRef.current?.getBoundingClientRect(), cam = cameraStateRef.current;
+    if (!rect || rect.width === 0 || rect.height === 0) return null;
+    return {
+      x: cam.cameraX + (clientX - rect.left) * cam.viewportWidth / rect.width / cam.zoom,
+      y: cam.cameraY + (clientY - rect.top) * cam.viewportHeight / rect.height / cam.zoom,
+    };
+  };
+
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    holdRef.current = null;
     if (!isPlaying || isPaused) return;
     // C13: a genuine QA projectile pointer release must NEVER become a normal
     // click-to-move command. Normal mode input remains unchanged.
@@ -12675,7 +12791,7 @@ export const EnergySwarmGame: React.FC = () => {
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
       triggerUpgradeSelection, relicFallRef, logbookRef, runFindingsRef, trailPointsRef, expeditionRef, startExpeditionGame, startDailyGame, dailyRef, dailyDrawRef, upgradeChoices, travelTo, defendFromMap, returnFromExpedition, readsExpeditionMap,
-      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, cargoHoldRef, duoRef, duoNoticeMsRef, summitRef, startSummitGame, takeLoan, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
+      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, cargoHoldRef, duoRef, duoNoticeMsRef, postsRef, holdAt, postNoticeMsRef, summitRef, startSummitGame, takeLoan, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,
@@ -13199,6 +13315,7 @@ export const EnergySwarmGame: React.FC = () => {
                   onPointerMove={handlePointerMove}
                   onPointerDown={handlePointerDown}
                   onPointerUp={handlePointerUp}
+                  onPointerCancel={() => { holdRef.current = null; }}
                   time={timeElapsedRef.current}
                 />
 

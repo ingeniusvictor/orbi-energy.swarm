@@ -74,6 +74,7 @@ interface EnergySwarmCanvasProps {
   onPointerMove: (e: React.PointerEvent<HTMLCanvasElement>) => void;
   onPointerDown: (e: React.PointerEvent<HTMLCanvasElement>) => void;
   onPointerUp: (e: React.PointerEvent<HTMLCanvasElement>) => void;
+  onPointerCancel?: () => void;
   time: number;
 }
 
@@ -88,7 +89,8 @@ export const EnergySwarmCanvas: React.FC<EnergySwarmCanvasProps> = ({
   qualityPreset,
   onPointerMove,
   onPointerDown,
-  onPointerUp
+  onPointerUp,
+  onPointerCancel
 }) => {
   const flashProfile =
     projectFlashAccessibility(flashIntensity);
@@ -163,6 +165,7 @@ export const EnergySwarmCanvas: React.FC<EnergySwarmCanvasProps> = ({
         onPointerMove={onPointerMove}
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
         onContextMenu={(event) => event.preventDefault()}
         className="w-full h-full object-contain cursor-none select-none touch-none"
         style={{

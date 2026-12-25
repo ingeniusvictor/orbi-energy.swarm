@@ -42,7 +42,7 @@ export const justPressed = (before: PadFrame, now: PadFrame): PadButton[] =>
 
 /** What each button asks for in a fight, in the words the keyboard already uses. */
 export const FIGHT_KEYS: Readonly<Partial<Record<PadButton, string>>> = {
-  A: "E", X: "O", Y: "Q", B: "F", RT: "G", LT: "G", START: "P",
+  A: "E", X: "O", Y: "Q", B: "F", RT: "G", LT: "T", START: "P",
 };
 
 export type Heading = "UP" | "DOWN" | "LEFT" | "RIGHT";
