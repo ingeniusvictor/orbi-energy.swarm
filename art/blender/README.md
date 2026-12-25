@@ -8,8 +8,10 @@ Requiere un Python con los módulos `bpy` (Blender), `opencv-python-headless` y 
 | Script | Qué produce |
 |---|---|
 | `orbis.py` + `pack_orbis.py` | Los 10 ORBI en 4 etapas, más su núcleo con emblema |
-| `enemies.py` | 25 enemigos y 8 jefes vistos desde arriba |
+| `enemies.py` | 28 enemigos y 8 jefes vistos desde arriba |
 | `pack_duels.py` | Los dos jefes de los duelos, El Reverso y La Cacofonía, en su propio archivo |
+| `pack_realms.py` | Criaturas y objetos de NULA y de la central (`enemies.py` NULA_* y `celestial.py` REALMS) |
+| `realm_sky.py` + `realm_covers.py` | Los cielos de esos dos lugares y sus tarjetas del menú |
 | `orbital.py` | Lo que comparten los mundos vistos desde el espacio |
 | `ferrum_orbital.py` | Las 3 capas de FERRUM: una fundición en órbita |
 | `pyra_orbital.py` | Las 3 capas de PYRA, un planeta de fuego roto, y sus 6 monumentos flotantes |
@@ -28,6 +30,8 @@ Requiere un Python con los módulos `bpy` (Blender), `opencv-python-headless` y 
 ```
 python3 orbis.py RAW/orbis && python3 pack_orbis.py RAW/orbis public/assets/forged/orbis.webp
 python3 enemies.py RAW/foes ALL 40
+python3 enemies.py RAW/realms NULA_MURMUR,NULA_STALKER,NULA_LISTENER 48 && python3 celestial.py RAW/realms REALMS 48
+python3 pack_realms.py RAW/realms public/assets/forged && python3 realm_sky.py public/assets/forged && python3 realm_covers.py public/assets/forged
 python3 enemies.py RAW/duels BOSS_REVERSE,BOSS_CACOPHONY 48 && python3 pack_duels.py RAW/duels public/assets/forged/duels.webp
 gcc -O3 -march=native -ffast-math -o blackhole blackhole.c -lm
 ./blackhole 512 13 17 COLD > RAW/cel/hole_cold.f && ./blackhole 512 16 17 HOT > RAW/cel/hole_hot.f

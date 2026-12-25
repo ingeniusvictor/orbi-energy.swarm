@@ -171,7 +171,7 @@ test("the engine keeps one swarm, one warning and one way of holding a point", (
   assert.match(engine, /if \(realmRef\.current\?\.id === "NULA"\) return toggleHush\(realmRef\.current\.nula\);/, "the only new button takes the place of the pact");
   assert.match(engine, /const omens: Omen\[\] = realmRef\.current\?\.id === "NULA" \? realmOmens\(\) : \[\];/);
   assert.match(engine, /!labRef\.current && !realmRef\.current\) \{/, "no ordinary waves in a realm");
-  assert.match(engine, /commitStats\(won && !climb && !realm, scoreRef\.current\)/, "it never counts as the Campaign");
+  assert.match(engine, /if \(realm\) commitStats\(false, scoreRef\.current\);\s*else commitStats\(won && !climb, scoreRef\.current\);/, "it never counts as the Campaign");
 });
 
 test("the panel, the button and the ending speak both languages", () => {

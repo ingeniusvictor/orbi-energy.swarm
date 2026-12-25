@@ -3638,7 +3638,9 @@ export const EnergySwarmGame: React.FC = () => {
 
     // Persist scores
     // The Summit has its own record: reaching it does not finish the Campaign.
-    commitStats(won && !climb && !realm, scoreRef.current);
+    // ES-28: neither does a world with rules of its own.
+    if (realm) commitStats(false, scoreRef.current);
+    else commitStats(won && !climb, scoreRef.current);
   };
 
   /** Scenery and natives of the world this Infinite sector belongs to. */
@@ -3721,7 +3723,8 @@ export const EnergySwarmGame: React.FC = () => {
   const ascentPlace = (): AscentPlace => !worldRouteRunActiveRef.current ? activeBiome
     : isFerrum(true, worldRouteThemeRef.current) ? "FERRUM" : isPyra(true, worldRouteThemeRef.current) ? "PYRA" : "ASTERIA";
   const updateAscent = (delta: number) => {
-    if (!isTallWorld() || realmRef.current) return;
+    if (!isTallWorld()) return;
+    if (realmRef.current) return;
     const goal: AscentGoal = bossActiveRef.current ? (bossIntroTimeRef.current !== null ? "ENTRANCE" : "DUEL")
       : bossDefeatedSequenceActiveRef.current ? "DUEL" : waveActiveRef.current ? "CRUISE" : "TRAVEL";
     const down = stepAscent(ascentRef.current, goal, delta);
@@ -3869,6 +3872,228 @@ export const EnergySwarmGame: React.FC = () => {
     worldRouteRunActiveRef.current = false;
     enterInfiniteWorld(currentWaveRef.current);
     persistInfiniteReach(currentWaveRef.current, getRuntimeWaveNumber(runtime));
+  };
+
+  // --- WORLDS WITH RULES OF THEIR OWN (ES-28) ---
+  const startRealmGame = (id: RealmId) => {
+    directInfiniteStartRef.current = false;
+    void startGameWithMode("CAMPAIGN", false, false, false, false, null, id);
+  };
+  const realmArena = () => ({ width: WORLD_WIDTH, height: WORLD_HEIGHT });
+  const announceRealm = (over: string, title: string, text: string) => {
+    if (!realmRef.current) return;
+    realmBannerMsRef.current = 4_600;
+    setRealmBanner({ over, title, text, color: REALMS[realmRef.current.id].color });
+  };
+  /** How strong the enemies are; the realm decides who comes and when. */
+  const realmStrength = (sector: number) => {
+    currentWaveRef.current = sector;
+    runtimeProgressionRef.current = createCampaignRuntimeState(sector);
+    setCurrentWave(sector);
+  };
+  const beginRealmRun = (run: RealmRun) => {
+    realmStrength(3);
+    firstNightRef.current = null;
+    missionRef.current = null;
+    swarmRef.current = [];
+    for (const energyId of REALM_CREW) addSwarmMember(undefined, undefined, energyId, run.id === "NULA" ? 2 : 1);
+    floatingTextsRef.current = [];
+    waveActiveRef.current = true;
+    waveTimeRemainingRef.current = 0;
+    setIsWaveBreak(false);
+    setWaveIntroConfig(null);
+    realmGatheredRef.current = 0;
+    if (run.id === "NULA") enterNula(run.nula, 1);
+    else {
+      Object.assign(run.night.core, { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2 });
+      Object.assign(playerPosRef.current, { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2 + 190 });
+      announceRealm(say("Primer día", "First day"), REALMS.NIGHT.name[language], REALMS.NIGHT.rule[language]);
+    }
+  };
+
+  /** ES-28A: a body without eyes. Only NULA moves it. */
+  const createBlind = ({ kind, x, y, ear, hollow }: NulaBirth): Enemy => {
+    const { health, size, color } = BLIND_BODIES[kind], life = health * getCurrentCombatPressure().enemyHealthMultiplier;
+    return {
+      id: `${kind.toLowerCase()}_${Math.random().toString(36).slice(2)}`, type: EnemyType[kind], x, y, vx: 1, vy: 0, health: life, maxHealth: life,
+      speed: 0, size, color, shootCooldown: 999_999, pulseCooldown: 999_999, contactDamageCooldown: 0, isDead: false, isBoss: false, flashTicks: 0, ear, hollow,
+    };
+  };
+  const enterNula = (nula: NulaState, stage: number) => {
+    const { hushed } = nula;
+    enemiesRef.current = enterNulaStage(nula, stage, playerPosRef.current, realmArena()).map(createBlind);
+    projectilesRef.current = [];
+    nula.hushed = hushed;
+    const { name, text } = NULA_SECTORS[stage - 1];
+    announceRealm(say(`NULA · sector ${stage} de ${NULA_STAGES}`, `NULA · sector ${stage} of ${NULA_STAGES}`), name[language], text[language]);
+    syncSwarmMusic();
+  };
+  const toggleHush = (nula: NulaState): boolean => {
+    if (!isPlaying || isGameOver || isPausedRef.current || isPhotoMode || isUpgradeSelectionOpenRef.current) return false;
+    nula.hushed = !nula.hushed;
+    playClickSound();
+    touch("GAIN");
+    if (nula.hushed) feelTogether(feelingsRef.current, "SCARED", timeElapsedRef.current, 500);
+    syncSwarmMusic();
+    refreshRealm((version) => version + 1);
+    return true;
+  };
+  const singerAt = (id: string) => {
+    const singer = realmRef.current?.id === "NULA" ? realmRef.current.nula.singer : null;
+    return singer?.id === id ? singer : null;
+  };
+  /** Whoever is nearest goes there and sings. It comes back by itself. */
+  const singHere = (nula: NulaState, x: number, y: number) => {
+    const member = swarmRef.current.filter(({ energyId }) => energyId && energyId !== "GAIA").sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+    const px = Math.max(30, Math.min(WORLD_WIDTH - 30, x)), py = Math.max(30, Math.min(WORLD_HEIGHT - 30, y));
+    if (!member?.energyId || !sing(nula, member.id, member.energyId, px, py)) {
+      addFloatingText(say("Está recuperando la voz", "It is catching its breath"), px, py - 26, "#fca5a5");
+      return;
+    }
+    signalRef.current.mark = null;
+    signalRef.current.crew = [];
+    nulaHintsRef.current.add("SONG");
+    const { color } = getCollectibleEnergyDefinition(member.energyId);
+    pushShockwave(shockwavesRef.current, px, py, color, 90, 420, 5);
+    addFloatingText(say(`${member.energyId} canta`, `${member.energyId} sings`), px, py - 54, color);
+    playCrystalSound();
+    touch("GAIN");
+  };
+  /** Each lesson once, when it is about to be needed. */
+  const teachNula = (nula: NulaState) => {
+    const told = nulaHintsRef.current, tap = viewportProfile.touchControlsRecommended;
+    if (playNoticeRef.current || realmBannerMsRef.current > 0) return;
+    if (!told.has("HUSH") && nula.ageMs > 1_200) {
+      told.add("HUSH");
+      tellPlay(say("Calla a tu enjambre", "Hush your swarm"), tap ? say("Con el botón Callar nadie te oye", "With the Hush button nobody hears you") : say("Con V nadie te oye; con V vuelve a disparar", "V: nobody hears you; V again: it fires"), "#7ff3e6");
+    } else if (!told.has("VOICE") && told.has("HUSH") && nula.stage < NULA_STAGES) {
+      told.add("VOICE");
+      tellPlay(say("Libera las voces", "Free the voices"), say("Quédate junto a cada flor de hueso hasta que se abra", "Stay by each flower of bone until it opens"), "#ffd166");
+    } else if (!told.has("SONG") && nula.stage >= 2 && nula.ageMs > 1_500) {
+      told.add("SONG");
+      tellPlay(say("Un ORBI puede distraerlos", "An ORBI can draw them away"), say("Mantén pulsado un punto: cantará allí y todos irán a buscarlo", "Hold a point: it will sing there and everybody will look for it"), "#ffd166");
+    } else if (!told.has("BELL") && nula.stage === NULA_STAGES) {
+      told.add("BELL");
+      tellPlay(say("Haz que choque con las campanas", "Make it run into the bells"), say("Corre hacia el último ruido: canta o dispara junto a una campana", "It runs at the last sound: sing or fire next to a bell"), "#7ff3e6");
+    }
+  };
+  const updateNula = (run: Extract<RealmRun, { id: "NULA" }>, delta: number) => {
+    const { nula } = run, step = stepNula(nula, { deltaMs: delta, pilot: playerPosRef.current, foes: enemiesRef.current, arena: realmArena() });
+    teachNula(nula);
+    if (step.freed) {
+      const { x, y } = step.freed;
+      playVictorySound();
+      touch("GAIN");
+      scoreRef.current += 400;
+      restoreShield(12);
+      pushShockwave(shockwavesRef.current, x, y, "#ffd166", 260, 620, 9);
+      addFloatingText(say("Una voz vuelve a sonar", "A voice sounds again"), x, y - 62, "#ffd166");
+      refreshRealm((version) => version + 1);
+    }
+    if (step.opened) {
+      playEnergyOverloadSound();
+      tellPlay(say("La salida se abrió", "The way out is open"), say("Sigue la luz dorada", "Follow the golden light"), "#ffd166");
+    }
+    if (step.startled > 0) playDisruptorChargeSound();
+    if (step.returned) {
+      pushShockwave(shockwavesRef.current, step.returned.x, step.returned.y, "#fef3c7", 70, 360, 4);
+      playRecruitSound();
+    }
+    if (step.aimed) playBossChargeSound();
+    if (step.crashed) {
+      const { foe, gong } = step.crashed;
+      // It reels already, and then everything hurts it twice.
+      pushSwarmImpact("bell", foe, foe.maxHealth * CRASH_SHARE / hollowDamage(foe.hollow!), "#dffcf8");
+      pushShockwave(shockwavesRef.current, gong.x, gong.y, "#dffcf8", 380, 900, 13);
+      screenShakeRef.current = Math.max(screenShakeRef.current, 14);
+      playHeavyImpactSound();
+      playBossShardsSound();
+      touch("TRIUMPH");
+      addFloatingText(say("¡Choca! Dispárale ahora", "It crashed! Fire now"), foe.x, foe.y - 92, "#8affc1");
+      refreshRealm((version) => version + 1);
+    }
+    if (nula.stage === NULA_STAGES && run.endMs < 0 && !enemiesRef.current.some(({ hollow, isDead }) => hollow && !isDead)) {
+      nula.wonMs = 0;
+      nula.hushed = false;
+      run.endMs = 0;
+      enemiesRef.current = [];
+      projectilesRef.current = [];
+      playEnergyOverloadSound();
+      syncSwarmMusic();
+      pushShockwave(shockwavesRef.current, playerPosRef.current.x, playerPosRef.current.y, "#ffd166", 900, 900, 18);
+      return;
+    }
+    if (!step.left) return;
+    const quiet = nula.quiet;
+    bankCargo(quiet ? 45 : 20);
+    restoreShield(40);
+    if (quiet) tellPlay(say("Ni un solo ruido", "Not a single sound"), say("Cruzaste el sector sin disparar: +45 Nano Créditos", "You crossed the sector without a shot: +45 Nano Credits"), "#7ff3e6");
+    pushShockwave(shockwavesRef.current, playerPosRef.current.x, playerPosRef.current.y, "#ffd166", 420, 800, 12);
+    enterNula(nula, nula.stage + 1);
+    triggerUpgradeSelection();
+  };
+
+  const placeNightFoe = (type: EnemyType, x: number, y: number) => {
+    const before = enemiesRef.current.length;
+    spawnEnemy(type);
+    const placed = enemiesRef.current[before];
+    if (placed) Object.assign(placed, { x, y, enemyFormation: undefined });
+  };
+  const updateNight = (run: Extract<RealmRun, { id: "NIGHT" }>, delta: number) => {
+    const { night } = run, { core } = night, gathered = runResourcesCollectedRef.current;
+    if (gathered > realmGatheredRef.current && night.phase !== "NIGHT") gather(night, gathered - realmGatheredRef.current);
+    realmGatheredRef.current = gathered;
+    const step = stepNight(night, {
+      deltaMs: delta, pilot: playerPosRef.current, foes: enemiesRef.current, arena: realmArena(), room: MAX_ENEMIES - enemiesRef.current.length - 6 });
+    for (const { kind, x, y } of step.gifts) spawnResource(x, y, kind);
+    for (const { kind, x, y } of step.sends) placeNightFoe(EnemyType[kind], x, y);
+    if (step.bites.length > 0 && night.charge <= 0) {
+      playDamageSound();
+      screenShakeRef.current = Math.max(screenShakeRef.current, 4);
+    }
+    for (const foe of step.burnt) pushSwarmImpact("dawn", foe, foe.maxHealth * 20, "#ffd98a");
+    if (step.began === "DUSK") {
+      playBossArrivalSound();
+      announceRealm(say(`Noche ${night.night} de ${NIGHTS}`, `Night ${night.night} of ${NIGHTS}`), say("El planeta tapa el sol", "The planet covers the sun"),
+        say("Quédate cerca de la central: tu luz y tus ORBI de guardia son lo único que queda.", "Stay near the station: your light and your ORBI on guard are all that is left."));
+    }
+    if (step.began === "NIGHT") syncSwarmMusic(true);
+    if (step.began === "DAWN") {
+      playVictorySound();
+      touch("TRIUMPH");
+      pushShockwave(shockwavesRef.current, core.x, core.y, "#ffe2a0", 1_100, 900, 20);
+      scoreRef.current += 1_500 * night.night;
+      bankCargo(25 + night.night * 10);
+      restoreShield(50);
+      if (night.night < NIGHTS) announceRealm(say("Amanece", "Dawn"), say("La luz quema lo que quedaba", "The light burns what was left"), say("La central se repara. Reúne energía otra vez.", "The station repairs itself. Gather energy again."));
+    }
+    if (step.began === "DAY") {
+      realmStrength(3 + (night.night - 1) * 2);
+      syncSwarmMusic(true);
+      triggerUpgradeSelection();
+    }
+    if (!nightHintsRef.current.has("GUARD") && night.phase === "DAY" && night.ageMs > 12_000 && !playNoticeRef.current && swarmRef.current.length >= 5) {
+      nightHintsRef.current.add("GUARD");
+      tellPlay(say("Deja ORBI de guardia", "Leave ORBI on guard"), say(`Mantén pulsado un punto cerca de la central. Caben ${NIGHT_POSTS}`, `Hold a point near the station. There is room for ${NIGHT_POSTS}`), "#ffcf5c");
+    }
+    if (night.outcome === "HOLDING" || run.endMs >= 0) return;
+    run.endMs = 0;
+    if (night.outcome === "LOST") {
+      triggerExplosion(particlesRef.current, getQualityConfig(stats.qualityPreset).maxParticles, ParticleType.ENEMY_DESTROYED, core.x, core.y, "#ffb648", 40, 4);
+      pushShockwave(shockwavesRef.current, core.x, core.y, "#ff8a4a", 900, 900, 20);
+      screenShakeRef.current = Math.max(screenShakeRef.current, 22);
+      playEnemyExplodeSound(true);
+    }
+  };
+  const updateRealm = (run: RealmRun, delta: number) => {
+    if (realmBannerMsRef.current > 0 && (realmBannerMsRef.current -= delta) <= 0) setRealmBanner(null);
+    if (run.endMs >= 0) {
+      if (run.id === "NULA") stepNula(run.nula, { deltaMs: delta, pilot: playerPosRef.current, foes: [], arena: realmArena() });
+      if ((run.endMs += delta) > 2_400) triggerGameOver(run.id === "NULA" || run.night.outcome === "WON");
+      return;
+    }
+    if (run.id === "NULA") updateNula(run, delta);
+    else updateNight(run, delta);
   };
 
   // --- THE SUMMIT OF THE BOSSES (ES-21C) ---
@@ -4306,228 +4531,6 @@ export const EnergySwarmGame: React.FC = () => {
       waveBreakTimerRef.current -= delta;
       if (waveBreakTimerRef.current <= 0) { bringVisitors(lab); waveBreakTimerRef.current = 1_400; }
     } else waveBreakTimerRef.current = 1_400;
-  };
-
-  // --- WORLDS WITH RULES OF THEIR OWN (ES-28) ---
-  const startRealmGame = (id: RealmId) => {
-    directInfiniteStartRef.current = false;
-    void startGameWithMode("CAMPAIGN", false, false, false, false, null, id);
-  };
-  const realmArena = () => ({ width: WORLD_WIDTH, height: WORLD_HEIGHT });
-  const announceRealm = (over: string, title: string, text: string) => {
-    if (!realmRef.current) return;
-    realmBannerMsRef.current = 4_600;
-    setRealmBanner({ over, title, text, color: REALMS[realmRef.current.id].color });
-  };
-  /** How strong the enemies are; the realm decides who comes and when. */
-  const realmStrength = (sector: number) => {
-    currentWaveRef.current = sector;
-    runtimeProgressionRef.current = createCampaignRuntimeState(sector);
-    setCurrentWave(sector);
-  };
-  const beginRealmRun = (run: RealmRun) => {
-    realmStrength(3);
-    firstNightRef.current = null;
-    missionRef.current = null;
-    swarmRef.current = [];
-    for (const energyId of REALM_CREW) addSwarmMember(undefined, undefined, energyId, run.id === "NULA" ? 2 : 1);
-    floatingTextsRef.current = [];
-    waveActiveRef.current = true;
-    waveTimeRemainingRef.current = 0;
-    setIsWaveBreak(false);
-    setWaveIntroConfig(null);
-    realmGatheredRef.current = 0;
-    if (run.id === "NULA") enterNula(run.nula, 1);
-    else {
-      Object.assign(run.night.core, { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2 });
-      Object.assign(playerPosRef.current, { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2 + 190 });
-      announceRealm(say("Primer día", "First day"), REALMS.NIGHT.name[language], REALMS.NIGHT.rule[language]);
-    }
-  };
-
-  /** ES-28A: a body without eyes. Only NULA moves it. */
-  const createBlind = ({ kind, x, y, ear, hollow }: NulaBirth): Enemy => {
-    const { health, size, color } = BLIND_BODIES[kind], life = health * getCurrentCombatPressure().enemyHealthMultiplier;
-    return {
-      id: `${kind.toLowerCase()}_${Math.random().toString(36).slice(2)}`, type: EnemyType[kind], x, y, vx: 1, vy: 0, health: life, maxHealth: life,
-      speed: 0, size, color, shootCooldown: 999_999, pulseCooldown: 999_999, contactDamageCooldown: 0, isDead: false, isBoss: false, flashTicks: 0, ear, hollow,
-    };
-  };
-  const enterNula = (nula: NulaState, stage: number) => {
-    const { hushed } = nula;
-    enemiesRef.current = enterNulaStage(nula, stage, playerPosRef.current, realmArena()).map(createBlind);
-    projectilesRef.current = [];
-    nula.hushed = hushed;
-    const { name, text } = NULA_SECTORS[stage - 1];
-    announceRealm(say(`NULA · sector ${stage} de ${NULA_STAGES}`, `NULA · sector ${stage} of ${NULA_STAGES}`), name[language], text[language]);
-    syncSwarmMusic();
-  };
-  const toggleHush = (nula: NulaState): boolean => {
-    if (!isPlaying || isGameOver || isPausedRef.current || isPhotoMode || isUpgradeSelectionOpenRef.current) return false;
-    nula.hushed = !nula.hushed;
-    playClickSound();
-    touch("GAIN");
-    if (nula.hushed) feelTogether(feelingsRef.current, "SCARED", timeElapsedRef.current, 500);
-    syncSwarmMusic();
-    refreshRealm((version) => version + 1);
-    return true;
-  };
-  const singerAt = (id: string) => {
-    const singer = realmRef.current?.id === "NULA" ? realmRef.current.nula.singer : null;
-    return singer?.id === id ? singer : null;
-  };
-  /** Whoever is nearest goes there and sings. It comes back by itself. */
-  const singHere = (nula: NulaState, x: number, y: number) => {
-    const member = swarmRef.current.filter(({ energyId }) => energyId && energyId !== "GAIA").sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
-    const px = Math.max(30, Math.min(WORLD_WIDTH - 30, x)), py = Math.max(30, Math.min(WORLD_HEIGHT - 30, y));
-    if (!member?.energyId || !sing(nula, member.id, member.energyId, px, py)) {
-      addFloatingText(say("Está recuperando la voz", "It is catching its breath"), px, py - 26, "#fca5a5");
-      return;
-    }
-    signalRef.current.mark = null;
-    signalRef.current.crew = [];
-    nulaHintsRef.current.add("SONG");
-    const { color } = getCollectibleEnergyDefinition(member.energyId);
-    pushShockwave(shockwavesRef.current, px, py, color, 90, 420, 5);
-    addFloatingText(say(`${member.energyId} canta`, `${member.energyId} sings`), px, py - 54, color);
-    playCrystalSound();
-    touch("GAIN");
-  };
-  /** Each lesson once, when it is about to be needed. */
-  const teachNula = (nula: NulaState) => {
-    const told = nulaHintsRef.current, tap = viewportProfile.touchControlsRecommended;
-    if (playNoticeRef.current || realmBannerMsRef.current > 0) return;
-    if (!told.has("HUSH") && nula.ageMs > 1_200) {
-      told.add("HUSH");
-      tellPlay(say("Calla a tu enjambre", "Hush your swarm"), tap ? say("Con el botón Callar nadie te oye", "With the Hush button nobody hears you") : say("Con V nadie te oye; con V vuelve a disparar", "V: nobody hears you; V again: it fires"), "#7ff3e6");
-    } else if (!told.has("VOICE") && told.has("HUSH") && nula.stage < NULA_STAGES) {
-      told.add("VOICE");
-      tellPlay(say("Libera las voces", "Free the voices"), say("Quédate junto a cada flor de hueso hasta que se abra", "Stay by each flower of bone until it opens"), "#ffd166");
-    } else if (!told.has("SONG") && nula.stage >= 2 && nula.ageMs > 1_500) {
-      told.add("SONG");
-      tellPlay(say("Un ORBI puede distraerlos", "An ORBI can draw them away"), say("Mantén pulsado un punto: cantará allí y todos irán a buscarlo", "Hold a point: it will sing there and everybody will look for it"), "#ffd166");
-    } else if (!told.has("BELL") && nula.stage === NULA_STAGES) {
-      told.add("BELL");
-      tellPlay(say("Haz que choque con las campanas", "Make it run into the bells"), say("Corre hacia el último ruido: canta o dispara junto a una campana", "It runs at the last sound: sing or fire next to a bell"), "#7ff3e6");
-    }
-  };
-  const updateNula = (run: Extract<RealmRun, { id: "NULA" }>, delta: number) => {
-    const { nula } = run, step = stepNula(nula, { deltaMs: delta, pilot: playerPosRef.current, foes: enemiesRef.current, arena: realmArena() });
-    teachNula(nula);
-    if (step.freed) {
-      const { x, y } = step.freed;
-      playVictorySound();
-      touch("GAIN");
-      scoreRef.current += 400;
-      restoreShield(12);
-      pushShockwave(shockwavesRef.current, x, y, "#ffd166", 260, 620, 9);
-      addFloatingText(say("Una voz vuelve a sonar", "A voice sounds again"), x, y - 62, "#ffd166");
-      refreshRealm((version) => version + 1);
-    }
-    if (step.opened) {
-      playEnergyOverloadSound();
-      tellPlay(say("La salida se abrió", "The way out is open"), say("Sigue la luz dorada", "Follow the golden light"), "#ffd166");
-    }
-    if (step.startled > 0) playDisruptorChargeSound();
-    if (step.returned) {
-      pushShockwave(shockwavesRef.current, step.returned.x, step.returned.y, "#fef3c7", 70, 360, 4);
-      playRecruitSound();
-    }
-    if (step.aimed) playBossChargeSound();
-    if (step.crashed) {
-      const { foe, gong } = step.crashed;
-      // It reels already, and then everything hurts it twice.
-      pushSwarmImpact("bell", foe, foe.maxHealth * CRASH_SHARE / hollowDamage(foe.hollow!), "#dffcf8");
-      pushShockwave(shockwavesRef.current, gong.x, gong.y, "#dffcf8", 380, 900, 13);
-      screenShakeRef.current = Math.max(screenShakeRef.current, 14);
-      playHeavyImpactSound();
-      playBossShardsSound();
-      touch("TRIUMPH");
-      addFloatingText(say("¡Choca! Dispárale ahora", "It crashed! Fire now"), foe.x, foe.y - 92, "#8affc1");
-      refreshRealm((version) => version + 1);
-    }
-    if (nula.stage === NULA_STAGES && run.endMs < 0 && !enemiesRef.current.some(({ hollow, isDead }) => hollow && !isDead)) {
-      nula.wonMs = 0;
-      nula.hushed = false;
-      run.endMs = 0;
-      enemiesRef.current = [];
-      projectilesRef.current = projectilesRef.current.filter(({ fromPlayer }) => fromPlayer);
-      playEnergyOverloadSound();
-      syncSwarmMusic();
-      pushShockwave(shockwavesRef.current, playerPosRef.current.x, playerPosRef.current.y, "#ffd166", 900, 900, 18);
-      return;
-    }
-    if (!step.left) return;
-    const quiet = nula.quiet;
-    bankCargo(quiet ? 45 : 20);
-    restoreShield(40);
-    if (quiet) tellPlay(say("Ni un solo ruido", "Not a single sound"), say("Cruzaste el sector sin disparar: +45 Nano Créditos", "You crossed the sector without a shot: +45 Nano Credits"), "#7ff3e6");
-    pushShockwave(shockwavesRef.current, playerPosRef.current.x, playerPosRef.current.y, "#ffd166", 420, 800, 12);
-    enterNula(nula, nula.stage + 1);
-    triggerUpgradeSelection();
-  };
-
-  const placeNightFoe = (type: EnemyType, x: number, y: number) => {
-    const before = enemiesRef.current.length;
-    spawnEnemy(type);
-    const placed = enemiesRef.current[before];
-    if (placed) Object.assign(placed, { x, y, enemyFormation: undefined });
-  };
-  const updateNight = (run: Extract<RealmRun, { id: "NIGHT" }>, delta: number) => {
-    const { night } = run, { core } = night, gathered = runResourcesCollectedRef.current;
-    if (gathered > realmGatheredRef.current && night.phase !== "NIGHT") gather(night, gathered - realmGatheredRef.current);
-    realmGatheredRef.current = gathered;
-    const step = stepNight(night, {
-      deltaMs: delta, pilot: playerPosRef.current, foes: enemiesRef.current, arena: realmArena(), room: MAX_ENEMIES - enemiesRef.current.length - 6 });
-    for (const { kind, x, y } of step.gifts) spawnResource(x, y, kind);
-    for (const { kind, x, y } of step.sends) placeNightFoe(EnemyType[kind], x, y);
-    if (step.bites.length > 0 && night.charge <= 0) {
-      playDamageSound();
-      screenShakeRef.current = Math.max(screenShakeRef.current, 4);
-    }
-    for (const foe of step.burnt) pushSwarmImpact("dawn", foe, foe.maxHealth * 20, "#ffd98a");
-    if (step.began === "DUSK") {
-      playBossArrivalSound();
-      announceRealm(say(`Noche ${night.night} de ${NIGHTS}`, `Night ${night.night} of ${NIGHTS}`), say("El planeta tapa el sol", "The planet covers the sun"),
-        say("Quédate cerca de la central: tu luz y tus ORBI de guardia son lo único que queda.", "Stay near the station: your light and your ORBI on guard are all that is left."));
-    }
-    if (step.began === "NIGHT") syncSwarmMusic(true);
-    if (step.began === "DAWN") {
-      playVictorySound();
-      touch("TRIUMPH");
-      pushShockwave(shockwavesRef.current, core.x, core.y, "#ffe2a0", 1_100, 900, 20);
-      scoreRef.current += 1_500 * night.night;
-      bankCargo(25 + night.night * 10);
-      restoreShield(50);
-      if (night.night < NIGHTS) announceRealm(say("Amanece", "Dawn"), say("La luz quema lo que quedaba", "The light burns what was left"), say("La central se repara. Reúne energía otra vez.", "The station repairs itself. Gather energy again."));
-    }
-    if (step.began === "DAY") {
-      realmStrength(3 + (night.night - 1) * 2);
-      syncSwarmMusic(true);
-      triggerUpgradeSelection();
-    }
-    if (!nightHintsRef.current.has("GUARD") && night.phase === "DAY" && night.ageMs > 12_000 && !playNoticeRef.current && swarmRef.current.length >= 5) {
-      nightHintsRef.current.add("GUARD");
-      tellPlay(say("Deja ORBI de guardia", "Leave ORBI on guard"), say(`Mantén pulsado un punto cerca de la central. Caben ${NIGHT_POSTS}`, `Hold a point near the station. There is room for ${NIGHT_POSTS}`), "#ffcf5c");
-    }
-    if (night.outcome === "HOLDING" || run.endMs >= 0) return;
-    run.endMs = 0;
-    if (night.outcome === "LOST") {
-      triggerExplosion(particlesRef.current, getQualityConfig(stats.qualityPreset).maxParticles, ParticleType.ENEMY_DESTROYED, core.x, core.y, "#ffb648", 40, 4);
-      pushShockwave(shockwavesRef.current, core.x, core.y, "#ff8a4a", 900, 900, 20);
-      screenShakeRef.current = Math.max(screenShakeRef.current, 22);
-      playEnemyExplodeSound(true);
-    }
-  };
-  const updateRealm = (run: RealmRun, delta: number) => {
-    if (realmBannerMsRef.current > 0 && (realmBannerMsRef.current -= delta) <= 0) setRealmBanner(null);
-    if (run.endMs >= 0) {
-      if (run.id === "NULA") stepNula(run.nula, { deltaMs: delta, pilot: playerPosRef.current, foes: [], arena: realmArena() });
-      if ((run.endMs += delta) > 2_400) triggerGameOver(run.id === "NULA" || run.night.outcome === "WON");
-      return;
-    }
-    if (run.id === "NULA") updateNula(run, delta);
-    else updateNight(run, delta);
   };
 
   const handleWaveTransitions = (delta: number) => {
@@ -10717,7 +10720,7 @@ export const EnergySwarmGame: React.FC = () => {
     const world = currentScene();
     const ensemble: Partial<Record<OrbiEnergyId, number>> = { FOTON: 1 };
     for (const member of swarmRef.current) {
-      if (member.energyId && !isHushed(realmRef.current) && !isMute(bossRef.current?.cacophony, member.energyId)) {
+      if (member.energyId && !isMute(bossRef.current?.cacophony, member.energyId) && !isHushed(realmRef.current)) {
         ensemble[member.energyId] = Math.max(ensemble[member.energyId] ?? 0, member.level);
       }
     }
