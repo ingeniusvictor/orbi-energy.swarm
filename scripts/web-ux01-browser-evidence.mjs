@@ -673,8 +673,9 @@ async function runPhysicalRouteQa(name,width,height,touch){
     const fresh=await page.evaluate(async()=>{
       document.querySelector('[data-testid="ux15-physical-reset"]').click();
       await Promise.resolve();
-      const {routeDistance,originEpoch,playerLocalX}=document.querySelector('[data-testid="ux15-physical-qa"]').dataset;
-      return {routeDistance,originEpoch,playerLocalX};
+      const lab=document.querySelector('[data-testid="ux15-physical-qa"]');
+      return {routeDistance:lab.getAttribute("data-route-distance"),originEpoch:lab.getAttribute("data-origin-epoch"),
+        playerLocalX:lab.getAttribute("data-player-local-x")};
     });
     check(Number(fresh.routeDistance)===0,
       name+": QA reset did not clear real route cursor");
