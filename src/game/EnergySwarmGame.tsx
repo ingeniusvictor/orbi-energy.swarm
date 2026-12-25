@@ -4593,9 +4593,9 @@ export const EnergySwarmGame: React.FC = () => {
           Boolean(resolveSolfernaxEncounter(worldRouteRunActiveRef.current,descriptor));
         const summoned = summitRef.current?.duels[summitRef.current.duel].boss;
         const duelWaveIntro = isDuelBoss(summoned) ? getBossChassisProfile(summoned) : null;
-        const activeWaveName = duelWaveIntro ? duelWaveIntro.displayName : archonWaveIntro
+        const activeWaveName = archonWaveIntro
           ? "Threshold Archon" : omegaWaveIntro ? "Omega Foundry"
-          : solfernaxWaveIntro ? "Solfernax" : descriptor.display.name;
+          : solfernaxWaveIntro ? "Solfernax" : duelWaveIntro?.displayName ?? descriptor.display.name;
         setWaveName(activeWaveName);
 
         postDialogue("COMPANION", COMPANION.sector(summitRef.current ? duelName(summitRef.current) : currentWaveRef.current, cfg
@@ -4614,9 +4614,7 @@ export const EnergySwarmGame: React.FC = () => {
         }
 
         // Trigger visual cinematic Wave Intro overlay for handcrafted campaign waves.
-        setWaveIntroConfig(duelWaveIntro && cfg ? {
-          ...cfg, name: duelWaveIntro.displayName, displayName: duelWaveIntro.displayName, introColor: duelWaveIntro.color,
-        } : archonWaveIntro && cfg ? {
+        setWaveIntroConfig(archonWaveIntro && cfg ? {
           ...cfg,
           name: "Threshold Archon",
           displayName: "Threshold Archon",
@@ -4636,6 +4634,8 @@ export const EnergySwarmGame: React.FC = () => {
           description:"Reactor vivo dentro de un anillo de magma. Tres fases con respiraderos, compuertas térmicas y colapso controlado.",
           tacticalAdvice:"Esquiva rutas anunciadas; deja libres los pasillos centrales y enfoca ORBI en el reactor enfriado.",
           introColor:"#fb923c",
+        } : duelWaveIntro && cfg ? {
+          ...cfg, name: duelWaveIntro.displayName, displayName: duelWaveIntro.displayName, introColor: duelWaveIntro.color,
         } : cfg);
         setTimeout(() => {
           setWaveIntroConfig(null);
