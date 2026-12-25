@@ -192,8 +192,9 @@ async function run(width,height,mobile,dpr=1){
    ensure(modeArts.join(",")==="campaign,expedition,score,route,infinite",id+": each game mode must have unique art");
    ensure(await page.locator(".orbi-ux11f-mode-progress").count()===5,
      id+": real mode technical captions missing");
-   ensure((await page.locator(".orbi-ux10c-mode--score .orbi-ux11f-mode-progress").innerText()).includes("60s"),
+   ensure((await score.innerText()).includes("60 segundos"),
      id+": Score Attack duration should come from canonical timebox");
+   ensure(await page.getByTestId("orbi-mobile-summit").isVisible(),id+": Boss Summit missing");
    caseReport.premiumFinish=true;
    await shot(page,id+"-06-modes-es");
    if(mobile && width===844){
