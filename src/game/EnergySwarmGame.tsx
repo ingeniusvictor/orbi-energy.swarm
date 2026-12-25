@@ -12509,7 +12509,7 @@ export const EnergySwarmGame: React.FC = () => {
       playerPosRef.current,
       flashProfile,
     );
-    drawDuo(ctx, duoRef.current, timeElapsedRef.current, language, smallScreen, stats.qualityPreset === "LOW");
+    drawDuo(ctx, duoRef.current, timeElapsedRef.current, language, smallScreen, stats.qualityPreset === "LOW", nightView);
     // C1: DEV-only camera-space presentation of four engine-owned QA circles.
     // NO collision, HP mutation, global actor scan, attack or projectile consume.
     const qaCardinals = architectQaCardinalsRef.current;
@@ -12773,7 +12773,7 @@ export const EnergySwarmGame: React.FC = () => {
 
     // 8. Draw active floating text feedback (such as CRITICAL or BLOCK)
     if (!isPhotoMode) drawCombatTexts(ctx, floatingTextsRef.current, cameraStateRef.current.cameraY +
-      (hudTop + (bossActiveRef.current ? 58 : 14)) / cameraStateRef.current.zoom,
+      (hudTop + (bossActiveRef.current ? 58 : tallView && missionRef.current ? TALL_TOP : 14)) / cameraStateRef.current.zoom,
       { left: nightView.left + 6, right: nightView.right - 6 });
 
     ctx.restore(); // Restore camera transformation matrix context

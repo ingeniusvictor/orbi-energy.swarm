@@ -41,6 +41,8 @@ const drawNet = (ctx: CanvasRenderingContext2D, plan: DuoPlan, time: number, col
 /** The plan in plain sight: who holds it, who it is lent to and how much is left to break it. */
 export const drawDuo = (
   ctx: CanvasRenderingContext2D, state: DuoState, time: number, language: "es" | "en", compact: boolean, lite: boolean,
+  /** What the screen shows across: the name of the plan is never cut by its edge. */
+  sides?: { left: number; right: number },
 ): void => {
   ctx.save();
   ctx.lineCap = "round";
@@ -119,9 +121,12 @@ export const drawDuo = (
   ctx.lineWidth = 4.5;
   ctx.strokeStyle = "rgba(3,7,18,0.92)";
   const y = holder.y - holder.size - 26 * size;
-  ctx.strokeText(name[language], holder.x, y);
+  const half = ctx.measureText(name[language]).width / 2 + 8;
+  const x = sides && holder.x > sides.left - 60 && holder.x < sides.right + 60
+    ? Math.max(sides.left + half, Math.min(sides.right - half, holder.x)) : holder.x;
+  ctx.strokeText(name[language], x, y);
   ctx.fillStyle = GOLD;
-  ctx.fillText(name[language], holder.x, y);
+  ctx.fillText(name[language], x, y);
   ctx.restore();
 };
 

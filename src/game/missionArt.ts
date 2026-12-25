@@ -304,7 +304,8 @@ export const drawMissionWords = (
   const size = compact ? 1.22 : 1;
   ctx.save();
   if (banner && state.outcome === "ACTIVE" && state.ageMs < MISSION_BANNER_MS) {
-    ctx.globalAlpha = Math.min(1, state.ageMs / 260, (MISSION_BANNER_MS - state.ageMs) / 500);
+    // It waits for the name of the sector to leave: two titles never share the same spot.
+    ctx.globalAlpha = Math.max(0, Math.min(1, (state.ageMs - 420) / 260, (MISSION_BANNER_MS - state.ageMs) / 500));
     ctx.textAlign = "center";
     const x = (view.left + view.right) / 2;
     ctx.font = `600 ${13.5 * size}px ${FACE}`;
