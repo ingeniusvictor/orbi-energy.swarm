@@ -11,6 +11,7 @@ import type {
   InfiniteBossIdentity,
 } from "../game/types";
 import { getBossCounterHint, resolveBossAttackId } from "../game/bossTelegraphGuide";
+import { PIECES } from "../game/theHunt";
 import { useGameTranslation } from "../i18n";
 
 type BossLabelsMode = "FULL" | "IMPORTANT" | "OFF";
@@ -29,6 +30,9 @@ interface BossHudOverlayProps {
   bossLabelsMode: BossLabelsMode;
   bossChassis?: BossChassisId;
   infiniteBossIdentity?: InfiniteBossIdentity;
+  /** ES-23C: the boss of an expedition has a name, wounds that stay and a moment to run away. */
+  quarry?: { name: string; broken: number } | null;
+  fleesInS?: number | null;
   onSkipIntro: () => void;
 }
 
@@ -62,6 +66,8 @@ export const BossHudOverlay: React.FC<BossHudOverlayProps> = ({
   bossLabelsMode,
   bossChassis = "DEVOURER",
   infiniteBossIdentity,
+  quarry = null,
+  fleesInS = null,
   onSkipIntro,
 }) => {
   const { language } = useGameTranslation();
@@ -122,8 +128,12 @@ export const BossHudOverlay: React.FC<BossHudOverlayProps> = ({
       data-open={isCoreExposed}
     >
       <div className="orbi-boss-heading">
-        <h2 id="orbi-boss-title" className="orbi-boss-title">{localizeBossText(displayName, language)}</h2>
+        <h2 id="orbi-boss-title" className="orbi-boss-title">{quarry?.name ?? localizeBossText(displayName, language)}</h2>
         <span className="orbi-boss-phase">{es ? <>Fase {bossPhase}</> : <>Phase {bossPhase}</>}</span>
+        {quarry && <span className="orbi-boss-pieces" data-testid="orbi-boss-pieces"
+          aria-label={es ? `Piezas arrancadas: ${quarry.broken} de ${PIECES}` : `Pieces torn off: ${quarry.broken} of ${PIECES}`}>
+          {Array.from({ length: PIECES }, (_, index) => <i key={index} data-broken={index < quarry.broken} />)}
+        </span>}
       </div>
 
       <div
@@ -176,7 +186,9 @@ export const BossHudOverlay: React.FC<BossHudOverlayProps> = ({
           <strong className="orbi-boss-alert--transition">{spoken(bossTransitionName)}</strong>
         )}
 
-        {isCoreExposed ? (
+        {fleesInS === 0 ? (
+          <strong className="orbi-boss-alert--flees">{es ? `${quarry?.name} huye` : `${quarry?.name} runs away`}</strong>
+        ) : isCoreExposed ? (
           <div className="orbi-boss-alert--critical">{es ? "Núcleo abierto: golpea" : "Core open: strike"}</div>
         ) : showAttack && bossAttackName && (
           <div className="orbi-boss-alert--attack">
@@ -186,6 +198,10 @@ export const BossHudOverlay: React.FC<BossHudOverlayProps> = ({
               <div className="orbi-boss-next-attack">{es ? "Luego: " : "Then: "}{spoken(bossNextAttackName).toLowerCase()}</div>
             )}
           </div>
+        )}
+
+        {fleesInS !== null && fleesInS > 0 && fleesInS <= 15 && (
+          <div className="orbi-boss-alert--flees">{es ? `Huye en ${fleesInS} s` : `Runs away in ${fleesInS} s`}</div>
         )}
 
         {bossShieldNodes > 0 && !isCoreExposed && (

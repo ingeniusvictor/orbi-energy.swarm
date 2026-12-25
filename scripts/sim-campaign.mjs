@@ -13,6 +13,7 @@
  *   npm run sim -- --anatomy=CORE:HYDRO           seats an energy as soon as it is owned
  *   npm run sim -- --anomaly=HEAVY_LIGHT           that rule in every sector from the second one
  *   npm run sim -- --guards=1                      leaves ORBI on guard around the centre
+ *   npm run sim -- --hunt=follow                   EXPEDITION: travels to the worlds where the boss of the trip prowls (avoid: never)
  *   npm run sim -- --food=cut                      flies to the table of the worlds and cuts its threads (default: ignores it)
  *   npm run sim -- --plans=break                   goes for the holder of every plan of two (default: ignores it)
  *   npm run sim -- --signals=1                     the pilot marks a point every three seconds
@@ -52,6 +53,7 @@ const anomaly = (args.anomaly ?? "").toUpperCase();
 const signals = args.signals === "1" || args.signals === "true";
 const guards = args.guards === "1" || args.guards === "true";
 const plans = args.plans === "break" ? "break" : "ignore";
+const hunt = ["follow", "avoid"].includes(args.hunt) ? args.hunt : "any";
 const food = args.food === "cut" ? "cut" : "ignore";
 const pact = args.pact === undefined ? null : Number(args.pact);
 const tactical = args.tactical === "true";
@@ -158,7 +160,7 @@ const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant =
         if (aim) game.sendSignal(aim.x, aim.y);
       }
       // How long the boss stood: the only fight without a spawn limit.
-      if (game.bossActiveRef.current && game.bossRef.current && !game.bossRef.current.isDead) {
+      if (game.bossActiveRef.current && game.bossRef.current && !game.bossRef.current.isDead && !game.huntRef?.current) {
         const { archonAttack, omegaAttack, solfernaxAttack, bossChassis } = game.bossRef.current;
         const phased = archonAttack ?? omegaAttack ?? solfernaxAttack;
         const used = phased ? phased.stage === "ACTIVE" && `${bossChassis}:${phased.phase}` : game.bossCurrentAttackRef.current;
@@ -192,7 +194,7 @@ const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant =
           const inside = enemy.x >= 0 && enemy.x <= 1600 && enemy.y >= 0 && enemy.y <= 960;
           const settled = enemy.y >= 60 && enemy.y <= 900 && inside;
           if (settled) log.bossArrived = enemy.id;
-          else if (!inside && log.bossArrived === enemy.id) {
+          else if (!inside && log.bossArrived === enemy.id && !(game.huntRef?.current?.fleeMs >= 0)) {
             const by = Math.max(-enemy.x, enemy.x - 1600, -enemy.y, enemy.y - 960);
             log.bossOut ||= { type: enemy.type, by: 0, frames: 0, x: 0, y: 0 };
             log.bossOut.frames += 1;
@@ -385,7 +387,7 @@ try {
       }, Boolean(args.view));
       // Yield to React so state-driven screens (upgrades, results) can mount.
       await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
-      const state = await page.evaluate(({ home, pact }) => {
+      const state = await page.evaluate(({ home, pact, hunt }) => {
         const game = window.__ORBI_SIM__;
         // At the map: go home when asked to, otherwise any road that is open.
         if (game.readsExpeditionMap() && !game.isUpgradeSelectionOpenRef.current && !game.isGameOver) {
@@ -396,7 +398,9 @@ try {
             if (stop > 0 && Math.random() < 0.4) game.defendFromMap();
             const here = (stop ? trip.map[stop - 1][trip.path[stop - 1]].links : trip.map[0].map((_, lane) => lane))
               .filter((lane) => !trip.eaten.includes(trip.map[stop][lane]));
-            const node = trip.map[stop][here[Math.floor(Math.random() * here.length)]];
+            const wanted = here.filter((lane) => game.prowlsAt(trip, trip.map[stop][lane]) === (hunt === "follow"));
+            const roads = hunt === "any" || wanted.length === 0 ? here : wanted;
+            const node = trip.map[stop][roads[Math.floor(Math.random() * roads.length)]];
             game.travelTo(node.lane);
             (window.__simLog.stops ??= []).push(`${node.world.split("_")[0]}:${node.route}:${node.mission}`);
           }
@@ -422,7 +426,7 @@ try {
           boss: game.bossActiveRef.current,
           trip: game.expeditionRef.current?.outcome,
         };
-      }, { home, pact });
+      }, { home, pact, hunt });
       // A sector that does not end is a defect no total would show: say what was left.
       if (state.sector !== stallSector) { stallSector = state.sector; stallFrom = state.minutes; }
       if (!stall && state.minutes - stallFrom > 4 && !state.boss) {
@@ -469,6 +473,8 @@ try {
         missions: log.missions, stops: log.stops,
         safe: game.expeditionRef.current?.secured,
         eaten: game.expeditionRef.current?.eaten.length,
+        hunt: game.expeditionRef.current ? { ...game.expeditionRef.current.quarry,
+          met: game.expeditionRef.current.met.map(({ stop, ageMs, before }) => `${stop}:${before}@${Math.round(ageMs / 1000)}s`) } : null,
         routes: log.gate ?? {},
         bossLeftArena: log.bossOut, minShield: log.minShield, sectors: log.sectors, enemies: log.enemies,
       };
@@ -483,6 +489,7 @@ try {
       `${summary.signals ? ` signals=${summary.signals}` : ""}` +
       `${summary.guards ? ` guards=${summary.guards}` : ""}` +
       `${summary.space ? ` space=${summary.space.cells}/${summary.space.peak} ${Object.entries(summary.space.mixes).map(([id, times]) => `${id.toLowerCase().slice(0, 5)}:${times}`).join(",")}` : ""}` +
+      `${summary.hunt ? ` hunt=${summary.hunt.name}:${summary.hunt.world.split("_")[0]} broken=${summary.hunt.broken} met=${summary.hunt.met.join(",") || "none"}` : ""}` +
       `${summary.food ? ` food=${summary.food.open}:cut${summary.food.cut}/fed${summary.food.fed}/thin${summary.food.thin}` : ""}` +
       `${summary.duo ? ` plans=${summary.duo.given}/${summary.duo.broken}/${summary.duo.finished} hurt=${summary.duo.hurt}` : ""}` +
       `${summary.climb ? ` climb=${summary.climb.beaten}/4 ${summary.climb.duels ?? ""} loans=${summary.climb.loans ?? "none"} shield=${summary.climb.shield}` : ""}` +

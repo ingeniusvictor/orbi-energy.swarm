@@ -11,6 +11,7 @@
  */
 import { ASTERIA_WORLD_CHOICE, FERRUM_WORLD_ID, PYRA_WORLD_ID, type PlayableWorld } from "./ferrumWorld";
 import type { MissionKind } from "./sectorMissions";
+import { createQuarry, HUNT_STOPS, PIECES, type Meeting, type Quarry } from "./theHunt";
 import type { PortalKind } from "./sectorPortals";
 
 export const EXPEDITION_STOPS = 5;
@@ -54,6 +55,9 @@ export interface ExpeditionState {
   eaten: ExpeditionNode[];
   /** Stops whose world was bought back with cargo. */
   defended: number[];
+  /** ES-23C: the boss of this trip, wherever it was hurt before, and the meetings it already ran away from. */
+  quarry: Quarry;
+  met: Meeting[];
 }
 
 const WORLDS: readonly PlayableWorld[] = [ASTERIA_WORLD_CHOICE, FERRUM_WORLD_ID, PYRA_WORLD_ID];
@@ -113,10 +117,15 @@ export const createExpeditionMap = (seed: number): ExpeditionNode[][] => {
   });
 };
 
-export const createExpedition = (seed: number): ExpeditionState => ({
-  seed: seed >>> 0, map: createExpeditionMap(seed), path: [], choosing: true,
-  cargo: 0, secured: 0, outcome: "TRAVELLING", eaten: [], defended: [],
-});
+/** A boss that got away before waits in its own world, and the chart ends there. */
+export const createExpedition = (seed: number, wounded: Quarry | null = null, past: readonly string[] = []): ExpeditionState => {
+  const map = createExpeditionMap(seed), den = map[EXPEDITION_STOPS - 1][0];
+  if (wounded) den.world = wounded.world;
+  return {
+    seed: seed >>> 0, map, path: [], choosing: true, cargo: 0, secured: 0, outcome: "TRAVELLING", eaten: [], defended: [],
+    quarry: wounded ? { ...wounded } : createQuarry(seed, den.world, past), met: [],
+  };
+};
 
 /** Stops already behind; the pilot stands on this one. Zero before leaving. */
 export const currentStop = (state: ExpeditionState): number => state.path.length;
@@ -145,8 +154,22 @@ export const HOARD_SHARE = 0.5;
 export const doomedNode = (state: ExpeditionState): ExpeditionNode | null => {
   const stop = state.path.length + 2;
   if (!state.choosing || state.outcome !== "TRAVELLING" || stop >= EXPEDITION_STOPS || state.defended.includes(stop)) return null;
-  const nodes = state.map[stop - 1];
-  return nodes[Math.floor(dice(state.seed ^ Math.imul(stop, 0x9e3779b1))() * nodes.length)];
+  return state.map[stop - 1][doomedLane(state, stop)];
+};
+/** Which world of a stop he has his eye on, from the very beginning. */
+const doomedLane = (state: ExpeditionState, stop: number): number =>
+  Math.floor(dice(state.seed ^ Math.imul(stop, 0x9e3779b1))() * state.map[stop - 1].length);
+
+/** ES-23C: where the boss of this trip prowls before the end. Never in a world that is about to be eaten, and not once it has nothing left to lose. */
+export const prowlsAt = (state: ExpeditionState, node: ExpeditionNode): boolean => {
+  if (state.quarry.broken >= PIECES || !(HUNT_STOPS as readonly number[]).includes(node.stop) || state.met.some(({ stop }) => stop === node.stop)) return false;
+  const free = state.map[node.stop - 1].filter(({ lane }) => lane !== doomedLane(state, node.stop));
+  return free[Math.floor(dice(state.seed ^ Math.imul(node.stop, 0x5bd1e995))() * free.length)] === node;
+};
+/** It shows itself when the stop is about to close, and only once. */
+export const quarryWaits = (state: ExpeditionState, sector: number): boolean => {
+  const node = nodeAt(state, stopOfSector(sector));
+  return closesStop(sector) && node !== null && !node.boss && prowlsAt(state, node);
 };
 /** What it costs to throw him off: never a pittance, never everything. */
 export const defenceCost = (state: ExpeditionState): number =>

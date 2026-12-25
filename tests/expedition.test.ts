@@ -161,7 +161,7 @@ test("the engine applies what the map promises and leaves the other modes alone"
   assert.match(engine, /arriveInWorld\(node\.world, /);
   assert.match(engine, /routeRef\.current = \{ kind: node\.route, sector: currentWaveRef\.current, hordeMs: 0 \}/);
   assert.match(engine, /expeditionRef\.current \? missionOfSector\(expeditionRef\.current, sector\)/);
-  assert.match(engine, /expeditionRef\.current = expedition\s*\? createExpedition\([\s\S]{0,80}\) : null;/);
+  assert.match(engine, /expeditionRef\.current = expedition\s*(?:\/\/[^\n]*\s*)?\? dailyRef\.current \? createExpedition\(dailyRef\.current\.seed\)\s*: createExpedition\([\s\S]{0,160}\) : null;/);
   assert.match(engine, /raidProfile\?\.healthMultiplier[\s\S]{0,200}hungerHealth\(expeditionRef\.current\)/);
   // Camp credits reach the disk immediately: closing the app cannot lose them.
   assert.match(engine, /const bankCargo = [\s\S]{0,400}updateStatsAndSave\(\{ \.\.\.loadGameStats\(\), totalNanoCredits/);

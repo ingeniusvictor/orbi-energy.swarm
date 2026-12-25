@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Home } from "lucide-react";
 import { playBossPulseSound, playClickSound } from "../game/audio";
 import {
   CAMP_STOP, canDefend, canReturn, defenceCost, doomedNode, EXPEDITION_LANES, EXPEDITION_STOPS, hoardOf,
-  HUNGER_HEALTH, LOST_SHARE, reachableNodes,
+  HUNGER_HEALTH, LOST_SHARE, prowlsAt, reachableNodes,
   type ExpeditionNode, type ExpeditionState,
 } from "../game/expedition";
 import { ASTERIA_WORLD_CHOICE, FERRUM_WORLD_ID } from "../game/ferrumWorld";
@@ -16,6 +16,7 @@ import { getBossChassisProfile } from "../game/bossChassis";
 import { forgedImage, forgedUrl } from "./command/forgedUrl";
 import { FoePortrait } from "./command/FoePortrait";
 import { EnemyType } from "../game/types";
+import { lostPieces, PIECE_CARGO, PIECE_HEALTH, PIECES } from "../game/theHunt";
 
 interface ExpeditionMapProps {
   expedition: ExpeditionState;
@@ -121,6 +122,11 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({ expedition, langua
   const lastEaten = expedition.eaten.at(-1);
   /** Where the Devourer comes from: the world he swallowed last or, at first, the dark outside the chart. */
   const lair = lastEaten ? place(lastEaten) : upright ? { x: 104, y: 30 } : { x: 62, y: -12 };
+  /** ES-23C: the one that waits at the end walks around before it, and carries what it lost everywhere. */
+  const { quarry } = expedition;
+  const foe = getBossChassisProfile(bossOfWorld(quarry.world)).enemyType;
+  const missing = lostPieces(quarry.broken, language), cornered = quarry.broken >= PIECES;
+  const prowled = prowlsAt(expedition, node) && node.stop > stop;
   const todayRule = day && RULE_STOPS.includes(node.stop);
 
   return (
@@ -139,7 +145,12 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({ expedition, langua
             ? (es ? `Universo del ${dayLabel(day.key, "es")}: hoy es el mismo para todos. En las paradas 2 y 4: ${day.rule.short.es.toLowerCase()}.`
               : `Universe of ${dayLabel(day.key, "en")}: the same for everyone today. At stops 2 and 4: ${day.rule.short.en.toLowerCase()}.`)
             : stop === 0
-            ? (es ? "Cinco paradas y un jefe al final. En cada viaje, el Devorador se come un mundo: el mapa te dice cuál." : "Five stops and a boss at the end. On every jump the Devourer eats one world: the chart tells you which.")
+            ? (es ? cornered ? `${quarry.name} se te escapó con ${missing}. Ya no ronda: te espera al final del mapa.`
+              : missing ? `${quarry.name} se te escapó y vuelve con ${missing}. Lo que le rompas en el camino ya no le crece.`
+              : `${quarry.name} espera al final, pero antes ronda otros dos mundos. Lo que le rompas ahí ya no le crece.`
+              : cornered ? `${quarry.name} got away with ${missing}. It no longer prowls: it waits at the end of the chart.`
+              : missing ? `${quarry.name} got away and comes back with ${missing}. What you break on the way will not grow back.`
+              : `${quarry.name} waits at the end, but prowls two other worlds first. What you break there will not grow back.`)
             : stop === CAMP_STOP
               ? (es ? "Campamento: la mitad de la carga ya está a salvo." : "Camp: half of the cargo is already safe.")
               : doomed ? (es ? `El Devorador va por ${prey}. Elige la próxima parada.` : `The Devourer is after ${prey}. Choose the next stop.`)
@@ -181,15 +192,18 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({ expedition, langua
               aria-pressed={item === node}
               onClick={() => { playClickSound(); setPicked(item); }}>
               <span className="orbi-expedition-globe" aria-hidden="true">
-                {item.boss ? <FoePortrait type={getBossChassisProfile(bossOfWorld(item.world)).enemyType} />
+                {item.boss ? <FoePortrait type={foe} broken={quarry.broken} />
                   : <img src={forgedUrl(`worlds/${name}`)} alt="" draggable={false} width={420} height={420} />}
                 {item === doomed && <span className="orbi-expedition-hunter"><FoePortrait type={EnemyType.BOSS_DEVOURER} /></span>}
+                {item.stop > stop && prowlsAt(expedition, item) && <span className="orbi-expedition-prowler" data-testid="orbi-expedition-prowler"><FoePortrait type={foe} broken={quarry.broken} /></span>}
                 {here && <img className="orbi-expedition-here" src={forgedUrl("menu/energy-hero")} alt="" draggable={false} />}
               </span>
               <span className="orbi-expedition-node-copy">
                 <strong>{name.toUpperCase()}{!gone && <em>+{item.cargo + (item.boss ? hoardOf(expedition) : 0)}</em>}</strong>
                 {gone ? <span data-dark>{es ? "Devorado" : "Devoured"}</span> : <>
-                  <span>{item.boss ? (es ? "Jefe final" : "Final boss") : THREAT_WORD[item.route][language]}</span>
+                  {item.boss ? <span data-prowl>{quarry.name}{missing && `, ${missing}`}</span>
+                    : item.stop > stop && prowlsAt(expedition, item) ? <span data-prowl>{es ? `${quarry.name} ronda aquí` : `${quarry.name} prowls here`}</span>
+                    : <span>{THREAT_WORD[item.route][language]}</span>}
                   {item === doomed ? <span data-dark>{es ? "Caerá al viajar" : "Falls when you jump"}</span>
                     : <span data-mission>{MISSION_WORD[item.mission][language]}</span>}
                 </>}
@@ -207,12 +221,16 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({ expedition, langua
             ? `${es ? "Regla de hoy" : "Rule of the day"}: ${day.rule.short[language].toLowerCase()}` : law?.tame[language]}</small></li>
           <li><span>{es ? "Misión" : "Mission"}</span><strong>{MISSION_TEXT[node.mission].title[language]}</strong>
             <small>{es ? "Cumplirla da media carga más" : "Completing it adds half a load"}</small></li>
-          <li><span>{node.boss ? (es ? "Final" : "Finale") : (es ? "Amenaza" : "Threat")}</span>
-            <strong>{node.boss ? (es ? "El jefe de este mundo" : "The boss of this world") : THREAT(node, language)}</strong>
+          <li><span>{node.boss ? (es ? "Final" : "Finale") : prowled ? (es ? "Cacería" : "Hunt") : (es ? "Amenaza" : "Threat")}</span>
+            <strong>{node.boss || prowled ? <>{quarry.name}<span className="orbi-boss-pieces" aria-hidden="true">{Array.from({ length: PIECES }, (_, index) => <i key={index} data-broken={index < quarry.broken} />)}</span></> : THREAT(node, language)}</strong>
             <small>{node.boss && expedition.eaten.length > 0
               ? (es ? `Lleva adentro ${expedition.eaten.length} ${expedition.eaten.length === 1 ? "mundo" : "mundos"}: +${Math.round(expedition.eaten.length * HUNGER_HEALTH * 100)} % de vida y +${hoardOf(expedition)} de carga si lo vences`
                 : `It carries ${expedition.eaten.length} ${expedition.eaten.length === 1 ? "world" : "worlds"} inside: +${Math.round(expedition.eaten.length * HUNGER_HEALTH * 100)}% health and +${hoardOf(expedition)} cargo if you beat it`)
-              : node.boss ? (es ? "Vencerlo multiplica la carga por 1,5" : "Beating it multiplies the cargo by 1.5")
+              : node.boss ? (missing ? (es ? `Con ${missing} llega con ${Math.round(quarry.broken * PIECE_HEALTH * 100)} % menos de vida. Vencerlo multiplica la carga por 1,5`
+                  : `With ${missing} it arrives with ${Math.round(quarry.broken * PIECE_HEALTH * 100)}% less health. Beating it multiplies the cargo by 1.5`)
+                : es ? "Vencerlo multiplica la carga por 1,5" : "Beating it multiplies the cargo by 1.5")
+              : prowled ? (es ? `Aparece al final de la parada y huye. Cada pieza que le arranques da +${PIECE_CARGO} de carga y lo debilita para siempre`
+                : `It shows up at the end of the stop and runs away. Every piece you tear off gives +${PIECE_CARGO} cargo and weakens it for good`)
               : `${es ? "Premio" : "Reward"}: ${offer.reward[language]}`}</small></li>
         </ul>
         <div className="orbi-expedition-actions">

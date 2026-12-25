@@ -58,6 +58,8 @@ interface ResultScreenProps {
   dailyResult?: { best: number; tries: number; improved: boolean } | null;
   echoSector?: number | null;
   expedition?: ExpeditionState | null;
+  /** ES-23C: bosses brought down in expeditions, this one included. */
+  trophies?: number;
   summit?: SummitState | null;
   summitRecord?: SummitRecord | null;
   /** Time played, without pauses. */
@@ -90,7 +92,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
   activeRunUpgrades, strongestAffinity, formationMostUsed, bestOrbiType, bossResult, wasRerollUsed = false,
   runDuration = 0, followersRemaining = 0, bossDamageDealt = 0, shieldNodesDestroyed = 0, damageTaken = 0,
   phaseReached = 1, firstVictoryUnlocked = false,
-  shareRun = null, dailyResult = null, findings = [], creatures = [], echoSector = null, expedition = null, summit = null, summitRecord = null, summitMs = 0,
+  shareRun = null, dailyResult = null, findings = [], creatures = [], echoSector = null, expedition = null, trophies = 0, summit = null, summitRecord = null, summitMs = 0,
 }) => {
   const { language, t } = useGameTranslation();
   const es = language === "es";
@@ -146,7 +148,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
       <div className="orbi-end-stage" data-run-result="true">
         <div className="orbi-end-words">
           {summit ? <SummitHeading summit={summit} record={summitRecord} ms={summitMs} language={language} />
-            : expedition ? <ExpeditionHeading expedition={expedition} language={language} /> : victory ? (
+            : expedition ? <ExpeditionHeading expedition={expedition} trophies={trophies} day={dailyResult !== null} language={language} /> : victory ? (
             <header>
               <h2 id="run-result-title">{es ? "El universo vuelve a brillar" : "The universe shines again"}</h2>
               <p>{shareRun && ROUTE_BOSSES[shareRun.worldName]

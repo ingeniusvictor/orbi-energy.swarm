@@ -61,6 +61,16 @@ export const COMPANION = {
     : kind === "ARCHON" ? say("El Arconte del Umbral. Sal de las líneas que dibuja y golpea cuando se abra.", "The Threshold Archon. Leave the lines it draws and strike when it opens.")
     : kind === "OMEGA" ? say("La Fundición Omega. Golpea el reactor cuando se abra.", "The Omega Foundry. Hit the reactor when it opens.")
     : say("El Devorador Blackout. Primero rompe los nodos que lo rodean.", "The Blackout Devourer. First break the nodes around it."),
+  huntNear: (name: string, broken: number) => broken > 0
+    ? say(`Es ${name}, y todavía le falta lo que le arrancamos. Quítale más antes de que huya.`, `It is ${name}, still missing what we tore off. Take more before it runs.`)
+    : say(`Es ${name}. No vino a morir: rómpele piezas antes de que huya.`, `It is ${name}. It did not come to die: tear pieces off before it runs.`),
+  huntFled: (name: string, torn: number) => torn > 0
+    ? say(`${name} huye. Lo que le rompimos no le vuelve a crecer.`, `${name} runs away. What we broke will not grow back.`)
+    : say(`${name} se fue entero. Volverá.`, `${name} left in one piece. It will be back.`),
+  huntLast: (name: string, broken: number) => broken > 0
+    ? say(`${name} ya no tiene a dónde huir, y le ${broken === 1 ? "falta una pieza" : `faltan ${broken} piezas`}.`, `${name} has nowhere left to run, and it is missing ${broken === 1 ? "one piece" : `${broken} pieces`}.`)
+    : say(`${name} ya no tiene a dónde huir.`, `${name} has nowhere left to run.`),
+  huntWon: (name: string) => say(`${name} cayó. Ya habrá otro.`, `${name} has fallen. There will be another.`),
   fight: (name: string) => say(`Ahora sí: contra ${boss(name)}.`, `Here we go: against ${boss(name)}.`),
   guardsUp: (chassis: BossChassisId) =>
     chassis === "WORM_SEGMENTS" ? say("El Gusano tiene seis segmentos. Empieza por los de adelante.", "The Worm has six segments. Start with the front ones.")

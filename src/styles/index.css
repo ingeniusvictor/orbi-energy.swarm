@@ -835,6 +835,12 @@ body {
 .orbi-boss-heading { display: flex; align-items: baseline; justify-content: center; gap: 12px; }
 .orbi-boss-title { margin: 0; font-size: 22px; font-weight: 900; line-height: 1; letter-spacing: -0.02em; }
 .orbi-boss-phase { font-size: 14px; font-weight: 700; color: #ffb3d1; }
+/* ES-23C — the pieces of a boss that is being hunted: whole ones shine, torn ones are holes. */
+.orbi-boss-pieces { display: inline-flex; gap: 5px; align-self: center; }
+.orbi-boss-pieces i { width: 13px; height: 13px; background: linear-gradient(135deg, #ffe7b0, #ff9a4a); clip-path: polygon(50% 0, 100% 34%, 82% 100%, 22% 92%, 0 38%); }
+.orbi-boss-pieces i[data-broken="true"] { background: rgba(190, 206, 255, 0.42); scale: 0.72; rotate: 24deg; }
+.orbi-boss-alert--flees { font-weight: 800; color: #ffd166; }
+strong.orbi-boss-alert--flees { font-size: 1.3em; }
 .orbi-boss-health { display: flex; gap: 5px; height: 9px; }
 .orbi-boss-health-segment { flex: 35; overflow: hidden; border-radius: 9px; background: rgba(190, 206, 255, 0.2); }
 .orbi-boss-health-segment:first-child { flex: 30; }

@@ -261,7 +261,7 @@ import {
   REACTION_FIELD_COOLDOWN_MS, resolveEnergyReaction, type EnergyReactionId,
 } from "./energyReactions";
 import {
-  INFINITE_WORLD_NAMES, getInfiniteNativeWorld, getInfiniteWorld, getNativeTypeCap,
+  bossOfWorld, INFINITE_WORLD_NAMES, getInfiniteNativeWorld, getInfiniteWorld, getNativeTypeCap,
   grantsInfiniteUpgrade, selectInfiniteWorldBoss,
 } from "./infiniteWorldDirector";
 import { drawAsteriaAtmosphere, drawForgedSpace, drawQuietStars, forgedSkyId, prewarmWorldArt, type BackdropView } from "./forgedWorlds";
@@ -300,7 +300,7 @@ import {
   MISSION_TEXT, projectMissionGoal, projectMissionProgress, REACTOR_RADIUS, stepMission, type MissionState,
 } from "./sectorMissions";
 import {
-  chooseNode, closesStop, createExpedition, defendWorld, doomedNode, EXPEDITION_STOPS, hungerHealth, missionOfSector, settleExpedition,
+  chooseNode, closesStop, createExpedition, defendWorld, doomedNode, EXPEDITION_STOPS, hungerHealth, missionOfSector, prowlsAt, quarryWaits, settleExpedition,
   stopOfSector, unloadStop, type ExpeditionState,
 } from "./expedition";
 import { ExpeditionMap } from "../components/ExpeditionMap";
@@ -322,6 +322,10 @@ import {
 } from "./orbiLab";
 import { LabHud } from "../components/LabHud";
 import { LabMap } from "../components/LabMap";
+import {
+  createMeeting, fellQuarry, FLEE_MS, fleesAt, HUNT_MS, keepWounds, loadHunt, MEETING_POWER, PIECE_CARGO, quarryHealth, quarryPace, quarryPower,
+  stepMeeting, type Meeting,
+} from "./theHunt";
 import {
   createFoodChain, endFeast, FOODS, GUESTS, hungerOf, isFeasting, knowsFood, learnFood, openFoodChain, seatGuest, servesFood, stepFoodChain,
   weighEnemies, type FoodEvent,
@@ -760,6 +764,8 @@ export const EnergySwarmGame: React.FC = () => {
   const labRef = useRef<LabState | null>(null);
   const [, refreshLab] = useState(0);
   const [labMapOpen, setLabMapOpen] = useState(false);
+  const [trophies, setTrophies] = useState(0);
+  const [huntSeconds, setHuntSeconds] = useState<number | null>(null);
   /** Where the pilot was, and what the free space held, to come back to the map as it was left. */
   const labLastRef = useRef<{ at: number | "FREE" | null; free: Pick<LabState, "crew" | "visitors"> }>({
     at: null, free: { crew: ["FOTON", "HYDRO", "TERMO"], visitors: "STILL" },
@@ -2304,6 +2310,8 @@ export const EnergySwarmGame: React.FC = () => {
     spaceNoticeMsRef.current = 0;
     foodRef.current = createFoodChain();
     foodNoticeRef.current = null;
+    huntRef.current = null;
+    setHuntSeconds(null);
     foodTallyRef.current = { open: 0, cut: 0, fed: 0, thin: 0 };
     duoNoticeMsRef.current = 0;
     signalRef.current = createSignal();
@@ -2506,7 +2514,9 @@ export const EnergySwarmGame: React.FC = () => {
     dailyDrawRef.current = { draw: 0, reroll: 0 };
     setDailyResult(null);
     expeditionRef.current = expedition
-      ? createExpedition(dailyRef.current?.seed ?? Math.floor(Math.random() * 4_294_967_296)) : null;
+      // Today's universe is the same for everyone, so nobody brings an old wound to it.
+      ? dailyRef.current ? createExpedition(dailyRef.current.seed)
+        : createExpedition(Math.floor(Math.random() * 4_294_967_296), loadHunt().quarry, loadHunt().trophies.map(({ name }) => name)) : null;
     labRef.current = lab;
     summitRef.current = summit ? createSummit(Math.floor(Math.random() * 4_294_967_296)) : null;
     if (summitRef.current) worldRouteThemeRef.current = summitRef.current.duels[0].world ?? worldRouteThemeRef.current;
@@ -2779,6 +2789,8 @@ export const EnergySwarmGame: React.FC = () => {
   /** ES-23B: what the enemies of this world are eating, and how the next wave arrives. */
   const foodRef = useRef(createFoodChain());
   const foodNoticeRef = useRef<FoodNotice | null>(null);
+  /** ES-23C: the meeting with the boss of the expedition, while it lasts. */
+  const huntRef = useRef<Meeting | null>(null);
   const foodTallyRef = useRef({ open: 0, cut: 0, fed: 0, thin: 0 });
   /** ES-22A: what two enemies agreed on. */
   const duoRef = useRef(createDuo());
@@ -3239,7 +3251,10 @@ export const EnergySwarmGame: React.FC = () => {
     setVictory(won);
     stopBgm();
     const trip = expeditionRef.current;
-    if (trip) bankCargo(settleExpedition(trip, won ? "COMPLETE" : "LOST"));
+    if (trip) {
+      bankCargo(settleExpedition(trip, won ? "COMPLETE" : "LOST"));
+      if (won && !dailyRef.current) setTrophies(fellQuarry(trip.quarry, dayKey(new Date())).trophies.length);
+    }
     const cameHome = trip?.outcome === "RETURNED";
     const climb = summitRef.current;
     if (climb) {
@@ -3257,7 +3272,7 @@ export const EnergySwarmGame: React.FC = () => {
       postDialogue("COMPANION", say("De vuelta en casa, con toda la carga.", "Back home with the whole cargo."));
     } else if (won) {
       playVictorySound();
-      postDialogue("COMPANION", climb ? COMPANION.summitTop() : COMPANION.won());
+      postDialogue("COMPANION", climb ? COMPANION.summitTop() : trip ? COMPANION.huntWon(trip.quarry.name) : COMPANION.won());
     } else {
       playGameOverSound();
       postDialogue("COMPANION", COMPANION.lost());
@@ -3337,6 +3352,72 @@ export const EnergySwarmGame: React.FC = () => {
     const safe = unloadStop(trip, mission?.key === `C${sector}` && mission.outcome === "DONE");
     bankCargo(safe);
     refreshExpedition((version) => version + 1);
+  };
+
+  // --- THE HUNT (ES-23C) ---
+  const quarryOnMap = () => { const trip = expeditionRef.current; return trip && bossActiveRef.current ? trip.quarry : null; };
+  const meetQuarry = (trip: ExpeditionState) => {
+    const stop = trip.path.length;
+    huntRef.current = createMeeting(stop, trip.quarry);
+    trip.met.push(huntRef.current);
+    // The sector itself is already won: when it runs away, the stop closes.
+    waveTimeRemainingRef.current = 0;
+    waveBudgetSpawnedRef.current = Number.MAX_SAFE_INTEGER;
+    bossContractRef.current = null;
+    bossBreakRef.current = createBossBreakState();
+    playBossChargeSound();
+    spawnBoss();
+  };
+  /** Its wounds are written down as they happen. */
+  const woundQuarry = (broken: number) => {
+    const quarry = quarryOnMap();
+    if (!quarry || broken <= quarry.broken) return;
+    quarry.broken = broken;
+    if (!dailyRef.current) keepWounds(quarry);
+  };
+  const updateHunt = (delta: number) => {
+    const meeting = huntRef.current, boss = bossRef.current, trip = expeditionRef.current;
+    if (!meeting || !boss || !trip) return;
+    const { quarry } = trip;
+    if (stepMeeting(meeting, boss.health / boss.maxHealth, bossIntroTimeRef.current === null, delta)) {
+      const { x, y } = playerPosRef.current, gap = Math.hypot(boss.x - x, boss.y - y) || 1;
+      boss.vx = (boss.x - x) / gap;
+      boss.vy = Math.min(-0.35, (boss.y - y) / gap);
+      bossCurrentAttackRef.current = null;
+      bossAttackTelegraphRef.current = 0;
+      setBossAttackName(null);
+      hazardZonesRef.current = [];
+      shieldNodesRef.current = [];
+      projectilesRef.current = projectilesRef.current.filter((shot) => shot.fromPlayer);
+      enemiesRef.current = enemiesRef.current.filter((enemy) => enemy === boss);
+      setHuntSeconds(0);
+      setBossTransitionName(null);
+      setIsCoreExposed(false);
+      // What it was about to throw goes with it.
+      if (boss.archonAttack) boss.archonAttack = createThresholdArchonAttack();
+      if (boss.omegaAttack) boss.omegaAttack = createOmegaFoundryAttack();
+      if (boss.solfernaxAttack) boss.solfernaxAttack = createSolfernaxAttack();
+      const torn = quarry.broken - meeting.before;
+      trip.cargo += torn * PIECE_CARGO;
+      quarry.escapes += 1;
+      if (!dailyRef.current) keepWounds(quarry);
+      playBossPulseSound();
+      pushShockwave(shockwavesRef.current, boss.x, boss.y, "#ffd166", 380, 900, 14);
+      if (torn > 0) addFloatingText(language === "es" ? `+${torn * PIECE_CARGO} DE CARGA` : `+${torn * PIECE_CARGO} CARGO`, x, y - 52, "#86efac");
+      postDialogue("COMPANION", COMPANION.huntFled(quarry.name, torn));
+      return;
+    }
+    if (meeting.fleeMs < 0) { setHuntSeconds(Math.max(1, Math.ceil((HUNT_MS - meeting.ageMs) / 1000))); return; }
+    const pace = 2 + (meeting.fleeMs / FLEE_MS) ** 2 * 26, frames = delta / 16.6;
+    boss.x += boss.vx * pace * frames;
+    boss.y += boss.vy * pace * frames;
+    if (meeting.fleeMs < FLEE_MS) return;
+    pushShockwave(shockwavesRef.current, boss.x, boss.y, "#ffffff", 260, 520, 10);
+    huntRef.current = null;
+    setHuntSeconds(null);
+    clearDuel();
+    bossBreakRef.current = createBossBreakState();
+    startBgm("EXPLORATION");
   };
 
   /** Going home from the map happens before the next sector is fought. */
@@ -3975,6 +4056,10 @@ export const EnergySwarmGame: React.FC = () => {
           milestoneEncounter,
         );
 
+      if (waveComplete && expeditionRef.current && quarryWaits(expeditionRef.current, currentWaveRef.current)) {
+        meetQuarry(expeditionRef.current);
+        return;
+      }
       if (waveComplete) {
         const activeScoreAttack = scoreAttackActivationRef.current;
         if (activeScoreAttack) {
@@ -4963,7 +5048,9 @@ export const EnergySwarmGame: React.FC = () => {
     // ES-14C: Infinite rematches meet the boss of the world being crossed.
     const infiniteWorldBoss = rematchProfile && stage === "PRIMARY"
       ? selectInfiniteWorldBoss(rematchProfile.sector) : null;
-    const chassisId=solfernaxEncounter?"PYRA_SOLFERNAX":
+    // ES-23C: the boss of the trip is the same one wherever it is met, with whatever it is still missing.
+    const trip = expeditionRef.current, quarry = !isRematch && stage === "PRIMARY" && trip ? trip.quarry : null, meeting = huntRef.current;
+    const chassisId=quarry?bossOfWorld(quarry.world):solfernaxEncounter?"PYRA_SOLFERNAX":
       omegaEncounter?"FERRUM_OMEGA":
       archonEncounter?"ASTERIA_ARCHON":
       infiniteWorldBoss ?? (raidProfile?.chassis??"DEVOURER");
@@ -4980,7 +5067,7 @@ export const EnergySwarmGame: React.FC = () => {
       activeBossRematchProfileRef.current = rematchProfile;
     }
 
-    if (!isRematch) {
+    if (!isRematch && !meeting) {
       bossSessionStartTimeRef.current = Date.now();
       const currentStats = statsRef.current || stats;
       const nextStats = {
@@ -4997,9 +5084,10 @@ export const EnergySwarmGame: React.FC = () => {
       (summitRef.current ? SUMMIT_HEALTH[summitRef.current.duel] : hungerHealth(expeditionRef.current));
     const health = chassisProfile.baseHealth * healthMultiplier * BOSS_RESILIENCE;
     const damageMultiplier =
-      raidProfile?.damageMultiplier ?? rematchProfile?.damageMultiplier;
+      raidProfile?.damageMultiplier ?? rematchProfile?.damageMultiplier ??
+      (quarry ? quarryPower(quarry.broken) * (meeting ? MEETING_POWER[meeting.stop] ?? 1 : 1) : undefined);
     const attackRateMultiplier =
-      raidProfile?.attackRateMultiplier ?? rematchProfile?.attackRateMultiplier;
+      raidProfile?.attackRateMultiplier ?? rematchProfile?.attackRateMultiplier ?? (quarry ? quarryPace(quarry.broken) : undefined);
     const rewardMultiplier =
       raidProfile?.rewardMultiplier ?? rematchProfile?.rewardMultiplier;
 
@@ -5044,6 +5132,15 @@ export const EnergySwarmGame: React.FC = () => {
       milestoneRewardMultiplier: rewardMultiplier,
     };
 
+    if (quarry) {
+      boss.health = health * quarryHealth(quarry.broken);
+      boss.bornBroken = boss.brokenPlates = quarry.broken;
+      if (meeting) {
+        boss.id = `${boss.id}_meeting_${meeting.stop}`;
+        boss.fleesAt = health * fleesAt(quarry.broken);
+      }
+    }
+
     // Opening on another pattern is not a change of phase: no transition plays.
     const phase = contractPattern(bossContractRef.current, chassisId, 1);
     if (boss.archonAttack) boss.archonAttack = { ...boss.archonAttack, phase };
@@ -5055,7 +5152,7 @@ export const EnergySwarmGame: React.FC = () => {
 
     bossIntroTimeRef.current = chassisProfile.introDurationMs;
     setBossIntroTime(chassisProfile.introDurationMs);
-    setBossHp(health);
+    setBossHp(boss.health);
     setBossMaxHp(health);
     setBossPhase(1);
     setBossAttackName(null);
@@ -5108,7 +5205,8 @@ export const EnergySwarmGame: React.FC = () => {
     startBgm("HIGH_INTENSITY");
     playBossArrivalSound();
     feelTogether(feelingsRef.current, "AWE", timeElapsedRef.current, 2_800);
-    postDialogue("COMPANION", stage === "RAID_ESCALATION" ? COMPANION.raid(chassisProfile.displayName, chassisProfile.weakpoints.count)
+    postDialogue("COMPANION", quarry ? meeting ? COMPANION.huntNear(quarry.name, quarry.broken) : COMPANION.huntLast(quarry.name, quarry.broken)
+        : stage === "RAID_ESCALATION" ? COMPANION.raid(chassisProfile.displayName, chassisProfile.weakpoints.count)
         : isRematch ? COMPANION.bossReturns(familyProfile?.displayName ?? chassisProfile.displayName)
         : COMPANION.bossEnters(solfernaxEncounter ? "SOLFERNAX" : archonEncounter ? "ARCHON" : omegaEncounter ? "OMEGA" : "DEVOURER"));
 
@@ -5222,6 +5320,7 @@ export const EnergySwarmGame: React.FC = () => {
   };
 
   const updateBossAI = (boss: Enemy, delta: number) => {
+    if (huntRef.current && huntRef.current.fleeMs >= 0) return;
     const chassisProfile = getBossChassisProfile(boss.bossChassis ?? "DEVOURER");
 
     // 1. INTRO CINEMATIC TICK
@@ -7016,6 +7115,7 @@ export const EnergySwarmGame: React.FC = () => {
     updatePosts(delta);
     updateSpace(delta);
     updateFood(delta, walkedX, walkedY, dashStep?.activeDuringFrame === true);
+    updateHunt(delta);
     updateLoan(delta);
     updateAnomaly(delta, Math.hypot(walkedX, walkedY));
     const gain = dashStep?.activeDuringFrame ? 0 : breathPilotGain(breathRef.current);
@@ -10274,6 +10374,7 @@ export const EnergySwarmGame: React.FC = () => {
         chunk.x, chunk.y, "#ff9a4a", 26, 2.6);
       screenShakeRef.current = Math.max(screenShakeRef.current, dyingMs === null ? 13 : 9);
       if (dyingMs === null) {
+        woundQuarry(boss?.brokenPlates ?? 0);
         // What it had swallowed comes back out: one ORBI core per piece.
         spawnResource(chunk.x, chunk.y, "ORBI");
         addFloatingText(language === "es" ? "PIEZA ARRANCADA" : "PIECE TORN OFF",
@@ -10592,6 +10693,8 @@ export const EnergySwarmGame: React.FC = () => {
 
   /** Defeat never kills a corrupted ORBI: it kneels and waits for help. */
   const spareCorrupted = (enemy: Enemy) => {
+    // ES-23C: whoever came only to measure you runs away before falling.
+    if (enemy.fleesAt !== undefined) enemy.health = Math.max(enemy.health, enemy.fleesAt);
     if (!enemy.corrupt || enemy.health > 0) return;
     enemy.health = 1;
     if (enemy.corrupt.phase === "KNEEL") return;
@@ -13123,7 +13226,7 @@ export const EnergySwarmGame: React.FC = () => {
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
       triggerUpgradeSelection, relicFallRef, logbookRef, runFindingsRef, trailPointsRef, expeditionRef, startExpeditionGame, startDailyGame, dailyRef, dailyDrawRef, upgradeChoices, travelTo, defendFromMap, returnFromExpedition, readsExpeditionMap,
-      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, cargoHoldRef, duoRef, duoNoticeMsRef, postsRef, holdAt, postNoticeMsRef, spaceRef, spaceNamedRef, touchSpace, floodSpace, foodRef, foodTallyRef, summitRef, startSummitGame, takeLoan, labRef, startLab, labPuzzles: LAB_PUZZLES, propulsionDashRef, handleConvergenceActivation, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
+      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, cargoHoldRef, duoRef, duoNoticeMsRef, postsRef, holdAt, postNoticeMsRef, spaceRef, spaceNamedRef, touchSpace, floodSpace, foodRef, foodTallyRef, huntRef, prowlsAt, summitRef, startSummitGame, takeLoan, labRef, startLab, labPuzzles: LAB_PUZZLES, propulsionDashRef, handleConvergenceActivation, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,
@@ -13400,6 +13503,7 @@ export const EnergySwarmGame: React.FC = () => {
           creatures={creaturesRef.current.news}
           echoSector={echoSector}
           expedition={expeditionRef.current}
+          trophies={trophies}
           summit={summitRef.current} summitRecord={summitRecord} summitMs={timeElapsedRef.current}
           firstVictoryUnlocked={victory && !(stats.bossVictories && stats.bossVictories > 0)}
         />
@@ -13444,7 +13548,8 @@ export const EnergySwarmGame: React.FC = () => {
                 : `Sector ${currentWave}`}
               {waveIntroText.modifier && <em>{waveIntroText.modifier}</em>}
             </span>
-            <h2>{waveIntroText.title}</h2>
+            {/* ES-23C: at the end of a trip waits someone with a name. */}
+            <h2>{expeditionRef.current && currentWave === BOSS_WAVE_NUMBER ? expeditionRef.current.quarry.name : waveIntroText.title}</h2>
             {waveIntroMission ? (
               <p className="orbi-wave-intro-mission" data-testid="orbi-sector-mission">
                 <strong>{waveIntroMission.title[language]}</strong> {waveIntroMission.how[language]}
@@ -13691,6 +13796,8 @@ export const EnergySwarmGame: React.FC = () => {
                     isCoreExposed={isCoreExposed}
                     bossLabelsMode={stats.bossLabelsMode || "FULL"}
                     bossChassis={bossRef.current?.bossChassis ?? "DEVOURER"}
+                    quarry={expeditionRef.current && { name: expeditionRef.current.quarry.name, broken: bossRef.current?.brokenPlates ?? 0 }}
+                    fleesInS={huntSeconds}
                     infiniteBossIdentity={bossRef.current?.infiniteBossIdentity}
                     onSkipIntro={skipBossIntro}
                   />

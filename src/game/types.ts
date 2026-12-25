@@ -296,6 +296,9 @@ export interface Enemy {
   enemyFormation?: LiveEnemyFormationAssignment;
   /** ES-22A: while it lasts, the plan moves this enemy instead of its own instinct. */
   duoRole?: "HOLDER" | "PARTNER";
+  /** ES-23C: pieces it had already lost when it arrived, and the health at which it runs away instead of falling. */
+  bornBroken?: number;
+  fleesAt?: number;
   /** ES-23B: tied to its food, it does nothing but eat. */
   feeding?: boolean;
   /** Already looked at when it arrived, and whether it came without having eaten. */

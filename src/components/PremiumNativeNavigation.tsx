@@ -6,6 +6,7 @@ import { CreatureLog } from "./CreatureLog";
 import { SkyLog } from "./SkyLog";
 import { PremiumMissionArtwork } from "./presentation/PremiumMissionArtwork";
 import { loadSummitRecord } from "../game/bossSummit";
+import { huntLine, loadHunt } from "../game/theHunt";
 import { LAB_PUZZLES, loadLab } from "../game/orbiLab";
 import { SCORE_ATTACK_DURATION_MS } from "../game/scoreAttackTimeboxProjection";
 import { FormationDiagram, getFormationBrief, TACTICAL_FORMATION_IDS } from "./FormationDiagram";
@@ -102,6 +103,8 @@ export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
   const es = language === "es";
   const today = createDailyUniverse(dayKey(new Date()));
   const bestToday = loadDailyRecord(today.key).best;
+  /** ES-23C: who is still out there with missing pieces, or who already fell. */
+  const hunted = huntLine(loadHunt(), language);
   const summit = loadSummitRecord();
   const understood = loadLab().size;
   const [codexPage, setCodexPage] = useState<"ENERGIES" | "CREATURES" | "SKY">("ENERGIES");
@@ -259,7 +262,7 @@ export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
                     <h3>{es ? mode.es : mode.en}</h3>
                     <p>{mode.key === "infinite" && hasInfiniteRecord
                       ? (es ? "Viaja sin fin por ASTERIA, FERRUM, PYRA y las Grietas." : "Travel endlessly through ASTERIA, FERRUM, PYRA and the Rifts.")
-                      : es ? mode.descEs : mode.descEn}</p>
+                      : es ? mode.descEs : mode.descEn}{mode.key === "expedition" && hunted && <b className="orbi-hunt-line" data-testid="orbi-hunt-line"> {hunted}</b>}</p>
                     {mode.key === "infinite" && hasInfiniteRecord ? (
                       <button type="button" data-testid="orbi-infinite-start" className="orbi-ux10c-mode-start"
                         onClick={onInfinite} onFocus={() => setSelectedMode("infinite")}>

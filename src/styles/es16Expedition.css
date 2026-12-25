@@ -61,6 +61,13 @@
 }
 .orbi-expedition-hunter { position: absolute; top: -34%; right: -30%; z-index: 2; width: 72%; height: 72%; filter: drop-shadow(0 0 12px #c026d3); animation: expedition-hover 2.4s ease-in-out infinite; }
 .orbi-expedition-hunter .orbi-foe-portrait { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; translate: none; filter: none; animation: contract-turn 26s linear infinite; }
+/* ES-23C — the boss of the trip, seen before the end and missing what it lost. */
+.orbi-hunt-line { font-weight: 800; color: #ffd166; }
+.orbi-expedition-prowler { position: absolute; top: -30%; left: -34%; z-index: 2; width: 74%; height: 74%; filter: drop-shadow(0 0 10px #ffb347); animation: expedition-prowl 7s ease-in-out infinite; }
+.orbi-expedition-prowler .orbi-foe-portrait { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; translate: none; filter: none; animation: none; }
+.orbi-expedition-node .orbi-expedition-node-copy span[data-prowl] { font-weight: 800; color: #ffd166; }
+.orbi-expedition-facts strong .orbi-boss-pieces { margin-left: 9px; vertical-align: -1px; }
+@keyframes expedition-prowl { 0%, 100% { transform: translate(-6%, 8%) rotate(-7deg); } 50% { transform: translate(20%, -10%) rotate(8deg); } }
 .orbi-expedition-node[data-eaten="true"] { opacity: 1; }
 .orbi-expedition-node[data-eaten="true"] .orbi-expedition-globe { transform: scale(0.8); opacity: 0.9; }
 .orbi-expedition-node[data-eaten="true"] .orbi-expedition-globe > img { display: none; }
@@ -164,6 +171,7 @@
 .orbi-expedition-result li[data-state="done"] { border-color: #fff1c4; background: #ffd166; box-shadow: 0 0 10px rgba(255, 196, 80, 0.7); }
 .orbi-expedition-result li[data-state="fallen"] { border-color: #fb7185; background: #e11d48; }
 .orbi-expedition-result p { margin: 0; font-size: 15px; color: #d3ddf2; }
+.orbi-expedition-result p[data-hunt] { color: #ffd166; font-weight: 700; }
 .orbi-expedition-result strong { display: block; margin-top: 3px; font-size: 17px; font-weight: 800; color: #fde68a; }
 
 /* Five modes on one row; the one with three doors gets a little more room. */

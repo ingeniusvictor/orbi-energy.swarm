@@ -152,7 +152,9 @@ test("battlefield messages speak one language and never pile up", () => {
   assert.equal(localizeBossText("Threshold Archon", "es"), "Arconte del Umbral");
   assert.equal(localizeBossText("Threshold Archon", "en"), "Threshold Archon");
 
-  assert.ok(isBossAnnouncement("WARNING: GRAVITY WELL") && isBossAnnouncement("PISTON ARMS") && !isBossAnnouncement("NUCLEO EXPUESTO"));
+  assert.ok(isBossAnnouncement("WARNING: GRAVITY WELL") && isBossAnnouncement("PISTON ARMS") && !isBossAnnouncement("PIEZA ARRANCADA"));
+  // The panel already says "Núcleo abierto: golpea"; over the boss it was written twice, one line on the other.
+  assert.ok(isBossAnnouncement("NUCLEO EXPUESTO") && isBossAnnouncement("REACTOR EXPUESTO"));
 
   const texts: CombatText[] = [];
   for (let i = 0; i < 20; i += 1) pushCombatText(texts, "BLOQUEO", 100 + i, 100, "#fff");

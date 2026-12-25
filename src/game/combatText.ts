@@ -294,5 +294,5 @@ export const mutantName = (id: string, language: string): string =>
 
 /** The name of an attack is already written under the boss: there is no need to say it twice. */
 const ANNOUNCED: ReadonlySet<string> = new Set(["RESPIRADEROS", "COMPUERTAS", "COLAPSO ANUNCIADO", "TELESCOPIC SWEEP", "THREE BEACONS",
-  "RING OVERLOAD", "PISTON ARMS", "GEARS INBOUND", "CONVEYORS"]);
+  "RING OVERLOAD", "PISTON ARMS", "GEARS INBOUND", "CONVEYORS", "REACTOR ENFRIADO / EXPUESTO", "REACTOR EXPUESTO", "NUCLEO EXPUESTO"]);
 export const isBossAnnouncement = (text: string): boolean => ANNOUNCED.has(text) || /^(?:WARNING:|PREPARING) /.test(text);

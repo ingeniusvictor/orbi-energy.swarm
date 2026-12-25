@@ -28,6 +28,14 @@ export const createBossBreakState = (): BossBreakState => ({ bossId: null, chunk
 export const isWedgeBroken = (broken: number, wedge: number): boolean =>
   WEDGE_ORDER.indexOf(wedge as (typeof WEDGE_ORDER)[number]) < broken;
 
+/** The same missing pieces, for a picture of the boss outside the arena. */
+export const woundMask = (broken: number): string => {
+  const degrees = 360 / BOSS_WEDGES;
+  const rays = Array.from({ length: BOSS_WEDGES }, (_, wedge) =>
+    `${isWedgeBroken(broken, wedge) ? "transparent" : "#000"} ${wedge * degrees}deg ${(wedge + 1) * degrees}deg`);
+  return `radial-gradient(circle, #000 27%, transparent 29%), conic-gradient(from 90deg, ${rays.join(", ")})`;
+};
+
 /** How many pieces should be gone: by health in combat, by the clock at the end. */
 export const projectBrokenWedges = (
   health: number, maxHealth: number, dyingMs: number | null,
@@ -58,7 +66,8 @@ export const stepBossBreakage = (
   if (!boss) return [];
   if (state.bossId !== boss.id) {
     state.bossId = boss.id;
-    boss.brokenPlates = 0;
+    // ES-23C: what a boss lost in an earlier meeting is still missing.
+    boss.brokenPlates = boss.bornBroken ?? 0;
   }
   const before = boss.brokenPlates ?? 0;
   const target = Math.max(before, projectBrokenWedges(boss.health, boss.maxHealth, dyingMs));
