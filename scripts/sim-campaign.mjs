@@ -21,7 +21,8 @@
  *   npm run sim -- --plays=1                       seals every pact of two it is offered, and teaches and repeats a play
  *   npm run sim -- --truce=forgive --kin=save      what it does with whoever asks for a truce (finish, ignore) and with its young one (leave)
  *   npm run sim -- --pact=1                        signs the second clause before every boss
- *   npm run sim -- --world=SUMMIT                  the four bosses in a row, borrowing an attack each time
+ *   npm run sim -- --world=SUMMIT                  the six bosses in a row, borrowing an attack each time
+ *   npm run sim -- --world=SUMMIT --duels=play     steps off what El Reverso and La Cacofonía draw, and takes the instruments back (default: ignores it)
  *   npm run sim -- --world=LAB                     plays the stored solution of the twenty puzzles (--only=rail,two)
  *   npm run sim -- --world=EXPEDITION --home=3   five-stop trip; --home goes back at that stop
  *   npm run sim -- --tactical                    bot puts enemies in each other's line
@@ -59,6 +60,7 @@ const plans = args.plans === "break" ? "break" : "ignore";
 const hunt = ["follow", "avoid"].includes(args.hunt) ? args.hunt : "any";
 const food = args.food === "cut" ? "cut" : "ignore";
 const plays = args.plays === "1" || args.plays === "true";
+const duels = args.duels === "play" ? "play" : "ignore";
 const truce = ["forgive", "finish"].includes(args.truce) ? args.truce : "ignore";
 const kin = args.kin === "save" ? "save" : "leave";
 const pact = args.pact === undefined ? null : Number(args.pact);
@@ -97,7 +99,7 @@ const CLOCK = () => {
 };
 
 /** Plain steering: dodge, chase energy, stay in range of bosses. */
-const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant = "", signals = false, anomaly = "", plans = "ignore", guards = false, food = "ignore", plays = false, truce = "ignore", kin = "leave" }) => {
+const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant = "", signals = false, anomaly = "", plans = "ignore", guards = false, food = "ignore", plays = false, truce = "ignore", kin = "leave", duels = "ignore" }) => {
   const sim = () => window.__ORBI_SIM__;
   window.__ORBI_SIM_SKIP_RENDER__ = true;
   window.__simManual();
@@ -265,6 +267,38 @@ const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant =
           if (log.planCalled !== plan) { log.planCalled = plan; game.sendSignal(holder.x, holder.y); }
         }
       } else log.planShield = undefined;
+      const rival = game.bossActiveRef.current && game.bossIntroTimeRef.current === null ? game.bossRef.current : null, orchestra = rival?.cacophony;
+      if (rival?.reverse || orchestra) {
+        const told = (log.told ??= {}), key = orchestra ? "CACOPHONY" : "REVERSE";
+        const one = (told[key] ??= { hurt: 0, open: 0, frames: 0, took: 0 });
+        one.hurt += Math.max(0, (log.duelShield ?? shield) - shield);
+        log.duelShield = shield;
+        one.frames += 1;
+        if (orchestra ? orchestra.exposedMs > 0 : rival.reverse.stage === "DAZZLED") one.open += 1;
+        if (orchestra) one.took = Math.max(one.took, orchestra.recovered);
+        else one.uses = rival.reverse.energies.join("+");
+        if (duels === "play") {
+          const held = orchestra?.stolen.filter((item) => !item.free && item.flyMs <= 0)
+            .sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y))[0];
+          if (held) {
+            const dx = held.x - player.x, dy = held.y - player.y, d = Math.hypot(dx, dy) || 1;
+            ax += (dx / d) * 4.4; ay += (dy / d) * 4.4;
+          }
+          for (const { shape, inMs } of (orchestra ?? rival.reverse).blows) {
+            if (inMs > 700 || inMs < -200) continue;
+            if (shape.kind === "DISC") push(shape.x, shape.y, shape.reach + 46, 9);
+            else {
+              const dx = player.x - shape.x, dy = player.y - shape.y, d = Math.hypot(dx, dy) || 1;
+              const ring = shape.kind === "RING", off = ring ? d - shape.reach : dy * Math.cos(shape.angle) - dx * Math.sin(shape.angle);
+              const along = ring ? 1 : dx * Math.cos(shape.angle) + dy * Math.sin(shape.angle);
+              if (along < 0 || Math.abs(off) > shape.half + 34) continue;
+              const way = (off >= 0 ? 1 : -1) * 7 * (1 - Math.abs(off) / (shape.half + 60));
+              ax += (ring ? dx / d : -Math.sin(shape.angle)) * way;
+              ay += (ring ? dy / d : Math.cos(shape.angle)) * way;
+            }
+          }
+        }
+      } else log.duelShield = undefined;
       if (tactical) {
         // Whoever is about to strike should have a comrade in the way.
         const aim = game.collectOmens().filter((omen) => !omen.active)
@@ -406,7 +440,7 @@ try {
       await context.close();
       continue;
     }
-    await page.evaluate(BOT, { world, formation, mortal, tactical, anatomy, plant, signals, anomaly, plans, guards, food, plays, truce, kin });
+    await page.evaluate(BOT, { world, formation, mortal, tactical, anatomy, plant, signals, anomaly, plans, guards, food, plays, truce, kin, duels });
     await page.waitForTimeout(120);
     let outcome = "timeout", stall = null, stallSector = 0, stallFrom = 0;
     for (;;) {
@@ -498,7 +532,7 @@ try {
         food: game.foodTallyRef?.current.open ? { ...game.foodTallyRef.current } : null,
         duo: game.duoRef?.current.given ? { given: game.duoRef.current.given, broken: game.duoRef.current.broken,
           finished: game.duoRef.current.finished, hurt: Math.round(log.planHurt ?? 0) } : null,
-        climb: game.summitRef?.current && { beaten: game.summitRef.current.beaten, duels: log.duels, loans: log.loans,
+        climb: game.summitRef?.current && { beaten: game.summitRef.current.beaten, duels: log.duels, told: log.told, loans: log.loans,
           total: Math.round(game.timeElapsedRef.current / 1000), shield: Math.round(game.shieldRef.current) },
         circuit: game.circuitRef?.current.fired ?? 0,
         memory: game.memoryRef ? {
@@ -533,7 +567,7 @@ try {
       `${summary.hunt ? ` hunt=${summary.hunt.name}:${summary.hunt.world.split("_")[0]} broken=${summary.hunt.broken} met=${summary.hunt.met.join(",") || "none"}` : ""}` +
       `${summary.food ? ` food=${summary.food.open}:cut${summary.food.cut}/fed${summary.food.fed}/thin${summary.food.thin}` : ""}` +
       `${summary.duo ? ` plans=${summary.duo.given}/${summary.duo.broken}/${summary.duo.finished} hurt=${summary.duo.hurt}` : ""}` +
-      `${summary.climb ? ` climb=${summary.climb.beaten}/6 ${summary.climb.duels ?? ""} loans=${summary.climb.loans ?? "none"} shield=${summary.climb.shield}` : ""}` +
+      `${summary.climb ? ` climb=${summary.climb.beaten}/6 ${summary.climb.duels ?? ""} ${JSON.stringify(summary.climb.told ?? {})} loans=${summary.climb.loans ?? "none"} shield=${summary.climb.shield}` : ""}` +
       `${summary.circuit ? ` circuit=${summary.circuit}` : ""}` +
       `${summary.memory ? ` traits=${summary.memory.traits.length}[${summary.memory.traits.join(" ")}] ${summary.memory.top.join(" ")}` : ""}` +
       `${summary.plays?.pacts.length ? ` pacts=${summary.plays.pacts.join("+")} back=${summary.plays.returned}${summary.plays.changed ? " CHANGED" : ""}` : ""}` +
