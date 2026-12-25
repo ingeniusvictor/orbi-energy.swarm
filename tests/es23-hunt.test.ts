@@ -118,7 +118,7 @@ test("ES-23C a damaged save never stops an expedition", () => {
 test("ES-23C words in both languages and the same holes in the portrait", () => {
   assert.equal(lostPieces(0, "es"), null);
   assert.equal(lostPieces(1, "es"), "una pieza menos");
-  assert.equal(lostPieces(2, "en"), "2 pieces less");
+  assert.equal(lostPieces(2, "en"), "missing 2 pieces");
   const world = createExpedition(1).quarry.world;
   assert.equal(huntLine({ quarry: { name: "NIXAR", world, broken: 2, escapes: 1 }, trophies: [] }, "es"), "NIXAR se te escapó con 2 piezas menos y te espera.");
   assert.equal(huntLine({ quarry: null, trophies: ["A", "B", "C", "D"].map((name) => ({ name, world, day: "" })) }, "es"), "Tus trofeos: D, C, B y 1 más.");

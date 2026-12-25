@@ -89,13 +89,13 @@ export const loadHunt = (): HuntBook => { try { return parseHunt(localStorage.ge
 export const saveHunt = (book: HuntBook): void => { try { localStorage.setItem(HUNT_KEY, JSON.stringify(book)); } catch { /* the hunt goes on anyway */ } };
 /** "una pieza menos", "2 piezas menos": what it is missing, or nothing at all. */
 export const lostPieces = (broken: number, language: "es" | "en"): string | null => broken <= 0 ? null
-  : language === "es" ? (broken === 1 ? "una pieza menos" : `${broken} piezas menos`) : (broken === 1 ? "one piece less" : `${broken} pieces less`);
+  : language === "es" ? (broken === 1 ? "una pieza menos" : `${broken} piezas menos`) : (broken === 1 ? "missing one piece" : `missing ${broken} pieces`);
 /** One line for the menu: who is still out there, or who already fell. */
 export const huntLine = ({ quarry, trophies }: HuntBook, language: "es" | "en"): string | null => {
   const es = language === "es";
   if (quarry) {
     const lost = lostPieces(quarry.broken, language);
-    return es ? `${quarry.name} se te escapó${lost ? ` con ${lost}` : ""} y te espera.` : `${quarry.name} got away${lost ? ` with ${lost}` : ""} and is waiting for you.`;
+    return es ? `${quarry.name} se te escapó${lost ? ` con ${lost}` : ""} y te espera.` : `${quarry.name} got away${lost ? ` ${lost}` : ""} and is waiting for you.`;
   }
   if (trophies.length === 0) return null;
   const names = trophies.slice(-3).reverse().map(({ name }) => name).join(", "), more = trophies.length - 3;

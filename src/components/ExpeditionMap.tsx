@@ -148,8 +148,8 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({ expedition, langua
             ? (es ? cornered ? `${quarry.name} se te escapó con ${missing}. Ya no ronda: te espera al final del mapa.`
               : missing ? `${quarry.name} se te escapó y vuelve con ${missing}. Lo que le rompas en el camino ya no le crece.`
               : `${quarry.name} espera al final, pero antes ronda otros dos mundos. Lo que le rompas ahí ya no le crece.`
-              : cornered ? `${quarry.name} got away with ${missing}. It no longer prowls: it waits at the end of the chart.`
-              : missing ? `${quarry.name} got away and comes back with ${missing}. What you break on the way will not grow back.`
+              : cornered ? `${quarry.name} got away ${missing}. It no longer prowls: it waits at the end of the chart.`
+              : missing ? `${quarry.name} got away and comes back ${missing}. What you break on the way will not grow back.`
               : `${quarry.name} waits at the end, but prowls two other worlds first. What you break there will not grow back.`)
             : stop === CAMP_STOP
               ? (es ? "Campamento: la mitad de la carga ya está a salvo." : "Camp: half of the cargo is already safe.")
@@ -227,10 +227,10 @@ export const ExpeditionMap: React.FC<ExpeditionMapProps> = ({ expedition, langua
               ? (es ? `Lleva adentro ${expedition.eaten.length} ${expedition.eaten.length === 1 ? "mundo" : "mundos"}: +${Math.round(expedition.eaten.length * HUNGER_HEALTH * 100)} % de vida y +${hoardOf(expedition)} de carga si lo vences`
                 : `It carries ${expedition.eaten.length} ${expedition.eaten.length === 1 ? "world" : "worlds"} inside: +${Math.round(expedition.eaten.length * HUNGER_HEALTH * 100)}% health and +${hoardOf(expedition)} cargo if you beat it`)
               : node.boss ? (missing ? (es ? `Con ${missing} llega con ${Math.round(quarry.broken * PIECE_HEALTH * 100)} % menos de vida. Vencerlo multiplica la carga por 1,5`
-                  : `With ${missing} it arrives with ${Math.round(quarry.broken * PIECE_HEALTH * 100)}% less health. Beating it multiplies the cargo by 1.5`)
+                  : `It arrives ${missing}, with ${Math.round(quarry.broken * PIECE_HEALTH * 100)}% less health. Beating it multiplies the cargo by 1.5`)
                 : es ? "Vencerlo multiplica la carga por 1,5" : "Beating it multiplies the cargo by 1.5")
-              : prowled ? (es ? `Aparece al final de la parada y huye. Cada pieza que le arranques da +${PIECE_CARGO} de carga y lo debilita para siempre`
-                : `It shows up at the end of the stop and runs away. Every piece you tear off gives +${PIECE_CARGO} cargo and weakens it for good`)
+              : prowled ? (es ? `Cada pieza que le rompas da +${PIECE_CARGO} de carga y ya no le crece`
+                : `Every piece you break gives +${PIECE_CARGO} cargo and never grows back`)
               : `${es ? "Premio" : "Reward"}: ${offer.reward[language]}`}</small></li>
         </ul>
         <div className="orbi-expedition-actions">
