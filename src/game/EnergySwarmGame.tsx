@@ -317,11 +317,17 @@ import {
 } from "./bossSummit";
 import { SummitClimb } from "../components/SummitClimb";
 import {
+  LAB_CENTRE, LAB_PUZZLES, LAB_SECTOR, LAB_SHIELD_FLOOR, labPlace, noteLab, openLab, saveLab, settleFoes, visitorsOf,
+  type LabFoe, type LabState,
+} from "./orbiLab";
+import { LabHud } from "../components/LabHud";
+import { LabMap } from "../components/LabMap";
+import {
   createPosts, HOLD_MS, holdPoint, isPosted, knowsPosts, learnPosts, POSTS, recallPosts, stepPosts, type OrbiPost,
 } from "./orbiPosts";
 import { drawHold, drawPostNotice, drawPosts, POST_NOTICE_MS } from "./orbiPostsArt";
 import {
-  createDuo, DUO_FIRST_SECTOR, DUO_PLANS, knowsDuo, learnDuo, projectDuoOmens, ramHolder, stepDuo,
+  createDuo, DUO_FIRST_SECTOR, DUO_ORDER, type DuoPlanId, DUO_PLANS, knowsDuo, learnDuo, projectDuoOmens, ramHolder, stepDuo,
 } from "./duoPlans";
 import { drawDuo, drawDuoNotice, DUO_NOTICE_MS } from "./duoPlanArt";
 import {
@@ -740,6 +746,14 @@ export const EnergySwarmGame: React.FC = () => {
   /** ES-16D: the trip in course; every other mode leaves it empty. */
   const expeditionRef = useRef<ExpeditionState | null>(null);
   const [, refreshExpedition] = useState(0);
+  /** ES-22C: the laboratory, if ENERGY is in it. It earns nothing and nobody falls there. */
+  const labRef = useRef<LabState | null>(null);
+  const [, refreshLab] = useState(0);
+  const [labMapOpen, setLabMapOpen] = useState(false);
+  /** Where the pilot was, and what the free space held, to come back to the map as it was left. */
+  const labLastRef = useRef<{ at: number | "FREE" | null; free: Pick<LabState, "crew" | "visitors"> }>({
+    at: null, free: { crew: ["FOTON", "HYDRO", "TERMO"], visitors: "STILL" },
+  });
   /** ES-21C: the climb being fought, if this run is the Summit. */
   const summitRef = useRef<SummitState | null>(null);
   const [summitRecord, setSummitRecord] = useState<SummitRecord | null>(null);
@@ -1510,6 +1524,7 @@ export const EnergySwarmGame: React.FC = () => {
     if (!isPlaying || isGameOver || isPausedRef.current || isPhotoMode ||
         isUpgradeSelectionOpenRef.current || !releaseBreath(breathRef.current)) return false;
     setBreathCharges(breathRef.current.charges);
+    labNote("BREATH");
     playBiomeChangeSound();
     touch("GAIN");
     return true;
@@ -2448,6 +2463,7 @@ export const EnergySwarmGame: React.FC = () => {
     syncSwarmMusic(true);
     startBgm("EXPLORATION");
 
+    if (labRef.current) enterLab(labRef.current);
     loopActiveRef.current = true;
     lastTimeRef.current = performance.now();
     requestAnimationFrame(gameLoop);
@@ -2460,7 +2476,7 @@ export const EnergySwarmGame: React.FC = () => {
   const startGameWithMode = (
     mode: ScoreAttackLiveEngineStartMode,
     worldRoute: boolean = worldRouteRunActiveRef.current || (mode === "CAMPAIGN" && asteriaLiveQaRequested),
-    expedition = false, daily = false, summit = false,
+    expedition = false, daily = false, summit = false, lab: LabState | null = null,
   ) => {
     const activation = resolveScoreAttackLiveEngineActivation(mode);
     if (mode === "SCORE_ATTACK" && !activation) return false;
@@ -2475,6 +2491,7 @@ export const EnergySwarmGame: React.FC = () => {
     setDailyResult(null);
     expeditionRef.current = expedition
       ? createExpedition(dailyRef.current?.seed ?? Math.floor(Math.random() * 4_294_967_296)) : null;
+    labRef.current = lab;
     summitRef.current = summit ? createSummit(Math.floor(Math.random() * 4_294_967_296)) : null;
     if (summitRef.current) worldRouteThemeRef.current = summitRef.current.duels[0].world ?? worldRouteThemeRef.current;
     if(isAsteria(worldRouteRunActiveRef.current,worldRouteThemeRef.current)) preloadAsteriaPremiumWorld();
@@ -2487,7 +2504,7 @@ export const EnergySwarmGame: React.FC = () => {
   };
 
   const exitToMenu = () => {
-    keepCreatures(creaturesRef.current);
+    if (!labRef.current) keepCreatures(creaturesRef.current);
     stopBgm();
     setIsPhotoMode(false);
     setPhotoHintVisible(false);
@@ -2497,6 +2514,7 @@ export const EnergySwarmGame: React.FC = () => {
     setWorldRouteSelected(false);
     expeditionRef.current = null;
     summitRef.current = null;
+    labRef.current = null;
     dailyRef.current = null;
     setPausedState(false);
   };
@@ -2505,7 +2523,10 @@ export const EnergySwarmGame: React.FC = () => {
   const restartRun = () => {
     worldRouteRunActiveRef.current = runOriginRef.current.route;
     worldRouteThemeRef.current = runOriginRef.current.theme;
-    if (runOriginRef.current.daily) startDailyGame();
+    if (labRef.current) {
+      enterLab(labRef.current);
+      if (isPausedRef.current) togglePause();
+    } else if (runOriginRef.current.daily) startDailyGame();
     else if (runOriginRef.current.summit) startSummitGame();
     else if (runOriginRef.current.expedition) startExpeditionGame();
     else void startGameWithMode(presentationMode);
@@ -2815,6 +2836,7 @@ export const EnergySwarmGame: React.FC = () => {
 
   // --- GAIA NINE-ENERGY SYNTHESIS PROGRESSION ---
   const trackGaiaEnergyAcquisition = (energyId: OrbiEnergyId) => {
+    if (labRef.current) return;
     const previousGaiaLevel = gaiaEvolutionRef.current.gaiaLevel;
     const update = registerGaiaEnergy(
       gaiaEvolutionRef.current,
@@ -3524,6 +3546,7 @@ export const EnergySwarmGame: React.FC = () => {
 
   // --- PROCEDURAL REWARDS & ENEMY SPAWN MULTIPLIERS ---
   const spawnResource = (x: number, y: number, forceType?: "NANO" | "ENERGY" | "ORBI") => {
+    if (labRef.current) return;
     if (resourcesRef.current.length >= MAX_RESOURCES) return;
 
     const roll = Math.random();
@@ -3667,7 +3690,137 @@ export const EnergySwarmGame: React.FC = () => {
   };
 
   // --- WAVE TRANSITIONS DIRECTOR ---
+  // --- THE LABORATORY (ES-22C) ---
+  const startLab = (index: number | "FREE", free = labLastRef.current.free) => {
+    directInfiniteStartRef.current = false;
+    labLastRef.current = { at: index, free };
+    setLabMapOpen(false);
+    const next = index === "FREE" ? openLab(null, free.crew, free.visitors) : openLab(LAB_PUZZLES[index]);
+    if (labRef.current && isPlaying) { enterLab(next); return; }
+    void startGameWithMode("CAMPAIGN", false, false, false, false, next);
+  };
+  const leaveLab = () => { exitToMenu(); setLabMapOpen(true); };
+
+  const placeLabFoe = (foe: LabFoe) => {
+    const before = enemiesRef.current.length;
+    spawnEnemy(foe.type);
+    const placed = enemiesRef.current[before];
+    if (!placed) return;
+    Object.assign(placed, {
+      ...labPlace(foe, labRef.current?.upright === true), health: foe.health, maxHealth: foe.health,
+      speed: foe.still ? 0 : placed.speed, shootCooldown: foe.shoots ? 90 : 999_999, enemyFormation: undefined,
+    });
+    if (foe.still) labRef.current?.homes.set(placed.id, { x: placed.x, y: placed.y });
+  };
+  /** The cycle of plans is set on the one this puzzle is about. */
+  const agreeOn = (plan: DuoPlanId) =>
+    ((DUO_ORDER.indexOf(plan) - LAB_SECTOR) % DUO_ORDER.length + DUO_ORDER.length) % DUO_ORDER.length;
+  const bringVisitors = (lab: LabState) => {
+    enemiesRef.current = [];
+    lab.homes.clear();
+    for (const foe of lab.puzzle?.foes ?? visitorsOf(lab.visitors)) placeLabFoe(foe);
+    const given = duoRef.current.given;
+    duoRef.current = { ...createDuo(), restMs: 1_100, given: lab.puzzle?.plan ? agreeOn(lab.puzzle.plan) : given };
+  };
+
+  /** Everything back to the first instant of a session, with its crew and its visitors. */
+  const enterLab = (session: LabState) => {
+    const lab = openLab(session.puzzle, session.crew, session.visitors);
+    lab.upright = panoramicViewport.height > panoramicViewport.width;
+    labRef.current = lab;
+    currentWaveRef.current = LAB_SECTOR;
+    runtimeProgressionRef.current = createCampaignRuntimeState(LAB_SECTOR);
+    setCurrentWave(LAB_SECTOR);
+    firstNightRef.current = null;
+    playerPosRef.current = { ...LAB_CENTRE };
+    pointerRef.current = { ...LAB_CENTRE };
+    clickToMoveTargetRef.current = null;
+    shieldRef.current = SHIELD_MAX;
+    setShield(SHIELD_MAX);
+    projectilesRef.current = [];
+    resourcesRef.current = [];
+    floatingTextsRef.current = [];
+    groundStrikesRef.current = [];
+    postsRef.current = createPosts();
+    circuitRef.current = createCircuit();
+    circuitNoticeRef.current = null;
+    cargoHoldRef.current = createCargoHold();
+    thirdRef.current = createThirdElement();
+    thirdNoticeRef.current = null;
+    plantNoticesRef.current = [];
+    anatomyNoticesRef.current = [];
+    signalRef.current = createSignal();
+    swarmRef.current = [];
+    swarmDoctrineRef.current = createSwarmDoctrineState();
+    gaiaMemberRef.current = null;
+    anatomyRef.current = createAnatomy();
+    setAnatomyPlaces({ ...anatomyRef.current.places });
+    plantRef.current = createPlant();
+    breathRef.current = createBreath();
+    setBreathCharges(breathRef.current.charges);
+    // One by one: here two of the same energy are two bodies, not one that grew.
+    for (const energyId of lab.crew) {
+      const others = swarmRef.current;
+      swarmRef.current = [];
+      addSwarmMember(undefined, undefined, energyId);
+      swarmRef.current = [...others, ...swarmRef.current];
+    }
+    const formation = lab.puzzle?.formation ?? activeFormationRef.current;
+    activeFormationRef.current = formation;
+    setActiveFormation(formation);
+    formationCooldownRef.current = 0;
+    lastFormationChangeMsRef.current = null;
+    convergenceRef.current = createConvergenceState();
+    missionRef.current = lab.puzzle?.cargo ? createMission("HAUL", LAB_SECTOR, "LAB", playerPosRef.current) : null;
+    waveActiveRef.current = true;
+    setIsWaveBreak(false);
+    setWaveIntroConfig(null);
+    bringVisitors(lab);
+    floatingTextsRef.current = [];
+    refreshLab((version) => version + 1);
+  };
+
+  /** What the engine tells the laboratory. Everywhere else it is only a question that answers no. */
+  const labNote = (event: string) => {
+    const lab = labRef.current;
+    if (!lab) return;
+    const before = lab.puzzle && lab.tally.size;
+    if (noteLab(lab, event) && lab.puzzle) {
+      saveLab(lab.puzzle.id);
+      playVictorySound();
+      touch("TRIUMPH");
+      const { x, y } = playerPosRef.current;
+      pushShockwave(shockwavesRef.current, x, y, "#ffd166", 420, 900, 14);
+    }
+    if (before !== null) refreshLab((version) => version + 1);
+  };
+
+  const updateLab = (delta: number) => {
+    const lab = labRef.current;
+    if (!lab) return;
+    lab.ageMs += delta;
+    if (lab.solvedMs >= 0) lab.solvedMs += delta;
+    settleFoes(lab.homes, enemiesRef.current, delta);
+    if (lab.puzzle?.charged) combatResonanceRef.current = { ...combatResonanceRef.current, resonance: 100 };
+    const dash = propulsionDashRef.current, soon = timeElapsedRef.current + 2_500;
+    if (dash.cooldownUntilMs > soon) propulsionDashRef.current = { ...dash, cooldownUntilMs: soon };
+    if (lab.beamMs > 0 && (lab.beamMs -= delta) <= 0 && lab.solvedMs < 0) {
+      lab.tally.clear();
+      convergenceRef.current = createConvergenceState();
+      bringVisitors(lab);
+      refreshLab((version) => version + 1);
+    }
+    // Nobody is left without something to try on, and a plan that was carried out is agreed again.
+    const asked = lab.puzzle ? lab.puzzle.foes.length : 1, duo = duoRef.current;
+    const over = lab.puzzle?.plan ? duo.finished > 0 && !duo.plan : enemiesRef.current.every(({ isDead }) => isDead);
+    if (asked > 0 && lab.solvedMs < 0 && over) {
+      waveBreakTimerRef.current -= delta;
+      if (waveBreakTimerRef.current <= 0) { bringVisitors(lab); waveBreakTimerRef.current = 1_400; }
+    } else waveBreakTimerRef.current = 1_400;
+  };
+
   const handleWaveTransitions = (delta: number) => {
+    if (labRef.current) { updateLab(delta); return; }
     if (bossActiveRef.current) return;
 
     if (waveActiveRef.current) {
@@ -4673,7 +4826,7 @@ export const EnergySwarmGame: React.FC = () => {
     // Check for Threat Intel Popup triggering on spawn
     const knownThreats = statsRef.current?.discoveredThreats || stats.discoveredThreats || [];
     const targetThreats = [EnemyType.DRONE, EnemyType.DISRUPTOR, EnemyType.BLACKOUT_ELITE, EnemyType.BOSS_DEVOURER];
-    if (targetThreats.includes(type) && !knownThreats.includes(type)) {
+    if (!labRef.current && targetThreats.includes(type) && !knownThreats.includes(type)) {
       setPausedState(true);
       setActiveThreatIntel(type);
       
@@ -6974,7 +7127,7 @@ export const EnergySwarmGame: React.FC = () => {
       member.x = Math.max(WORLD_BOUNDS.minX, Math.min(WORLD_BOUNDS.maxX, member.x));
       member.y = Math.max(WORLD_BOUNDS.minY, Math.min(WORLD_BOUNDS.maxY, member.y));
       // ES-22B: whoever stays on guard works there instead of shooting.
-      if (guard) return;
+      if (guard || labRef.current?.puzzle?.unarmed) return;
 
       // Shooting logic
       member.shootCooldown -=
@@ -7184,7 +7337,7 @@ export const EnergySwarmGame: React.FC = () => {
       }
     }
 
-    if (waveActiveRef.current && !bossActiveRef.current) {
+    if (waveActiveRef.current && !bossActiveRef.current && !labRef.current) {
       if (currentWaveRef.current === 1) {
         const waveDuration =
           simulationDescriptor.completionPolicy.type === "TIMEBOX"
@@ -8255,6 +8408,7 @@ export const EnergySwarmGame: React.FC = () => {
             charge, timeElapsedRef.current, playerPosRef.current, aim,
           );
           playOrbiConvergenceSound("FIRE");
+          if (labRef.current) labRef.current.beamMs = 1_300;
         } else {
           convergenceRef.current = cancelConvergence(charge);
         }
@@ -8731,6 +8885,7 @@ export const EnergySwarmGame: React.FC = () => {
       ? resolveLiveCommandLinkBreakIntent(enemy.enemyFormation)
       : null;
     if (postsRef.current.posts.length > 0) fallenRef.current.push({ x: enemy.x, y: enemy.y });
+    labNote("DEFEAT");
     if (commandLinkBreakIntent) {
       pendingCommandLinkBreakRef.current = commandLinkBreakIntent;
     }
@@ -9067,6 +9222,7 @@ export const EnergySwarmGame: React.FC = () => {
                 REACTION_ENEMY_COOLDOWN_MS * (overloaded ? 0.5 : 1);
               reactionFieldReadyAtMsRef.current = nowMs + REACTION_FIELD_COOLDOWN_MS;
               presentEnergyReaction(energyReaction, enemy.x, enemy.y);
+              if (proj.circuitEnergy) labNote(`WIRE/${energyReaction.id}`);
             } else if (proj.energyId && proj.energyId !== "GAIA" &&
                 !proj.convergenceTargetId) {
               enemy.reactionMark = { energyId: proj.energyId, atMs: nowMs };
@@ -9548,6 +9704,7 @@ export const EnergySwarmGame: React.FC = () => {
       pushShockwave(shockwavesRef.current, member.x, member.y, member.color, 30, 260, 3);
       playShieldDeflectSound();
       if (verb === "REFLECT") {
+        labNote("RETURNED");
         shot.fromPlayer = true;
         shot.vx *= -1.35;
         shot.vy *= -1.35;
@@ -9640,6 +9797,7 @@ export const EnergySwarmGame: React.FC = () => {
   const say = (es: string, en: string) => (language === "es" ? es : en);
 
   const updateRaiderVisits = (delta: number) => {
+    if (labRef.current) return;
     if (!waveActiveRef.current || bossActiveRef.current ||
         scoreAttackActivationRef.current) return;
     let plan = raiderPlanRef.current;
@@ -9881,16 +10039,18 @@ export const EnergySwarmGame: React.FC = () => {
     const step = stepDuo(duo, {
       deltaMs: delta, sector: currentWaveRef.current, pilot: { x, y, dashing }, enemies: enemiesRef.current,
       open: waveActiveRef.current && !bossActiveRef.current && !firstNightRef.current && !scoreAttackActivationRef.current &&
-        (infinite || currentWaveRef.current >= DUO_FIRST_SECTOR),
+        (labRef.current ? Boolean(labRef.current.puzzle?.plan) || (!labRef.current.puzzle && labRef.current.visitors === "PLAN")
+          : infinite || currentWaveRef.current >= DUO_FIRST_SECTOR),
       isBusy: (enemy) => projectEnemyOmens(enemy, playerPosRef.current).length > 0,
     });
     duoNoticeMsRef.current = Math.max(0, duoNoticeMsRef.current - delta);
     if (step.started) {
       playEliteChargeSound();
-      if (!knowsDuo()) { learnDuo(); duoNoticeMsRef.current = DUO_NOTICE_MS; }
+      if (!labRef.current && !knowsDuo()) { learnDuo(); duoNoticeMsRef.current = DUO_NOTICE_MS; }
     }
     if (step.brokenAt) {
       const { x: bx, y: by, id } = step.brokenAt;
+      labNote("PLAN");
       pushShockwave(shockwavesRef.current, bx, by, "#ffd166", 190, 520, 9);
       triggerExplosion(particlesRef.current, getQualityConfig(stats.qualityPreset).maxParticles,
         ParticleType.FORMATION_CHANGE, bx, by, DUO_PLANS[id].color, 16);
@@ -9948,7 +10108,7 @@ export const EnergySwarmGame: React.FC = () => {
     const infinite = runtimeProgressionRef.current.mode === "INFINITE";
     const key = `${infinite ? "I" : "C"}${sector}`;
     const player = playerPosRef.current;
-    if (missionRef.current?.key !== key) {
+    if (missionRef.current?.key !== key && !labRef.current) {
       if (infinite) settleMission();
       const kind = expeditionRef.current ? missionOfSector(expeditionRef.current, sector)
         : planMission(currentScene(), sector, infinite);
@@ -9996,6 +10156,7 @@ export const EnergySwarmGame: React.FC = () => {
           screenShakeRef.current = Math.max(screenShakeRef.current, 9);
           playHeavyImpactSound();
           touch("IMPACT");
+          if (event.delivered) labNote("THROW_IN");
           if (event.delivered) addFloatingText(language === "es" ? "Directo al portal" : "Straight into the portal", event.x, event.y - 60, "#86efac");
           break;
         }
@@ -10199,6 +10360,7 @@ export const EnergySwarmGame: React.FC = () => {
   };
 
   const updateAnomaly = (delta: number, moved: number) => {
+    if (labRef.current) return;
     const today = dailyRuleAt(dailyRef.current, currentWaveRef.current);
     if (today && waveActiveRef.current && !bossActiveRef.current && anomalyRef.current.sector !== currentWaveRef.current) {
       surviveAnomaly();
@@ -10655,7 +10817,7 @@ export const EnergySwarmGame: React.FC = () => {
       anatomyNoticesRef.current = [];
       pushShockwave(shockwavesRef.current, player.x, player.y, step.lit.color, 210, 700, 9);
       playEnergyOverloadSound();
-    } else if (!plant.id && plantNoticesRef.current.length === 0 && anatomyNoticesRef.current.length === 0) {
+    } else if (!plant.id && !labRef.current?.puzzle && plantNoticesRef.current.length === 0 && anatomyNoticesRef.current.length === 0) {
       // The first time a whole trio is on board, say so once.
       const ready = buildablePlants(new Set(swarmRef.current.map((member) => member.energyId ?? "")))
         .find(({ id }) => !plantsToldRef.current.has(id));
@@ -10691,6 +10853,7 @@ export const EnergySwarmGame: React.FC = () => {
   // --- LOGBOOK (ES-19F) ---
   /** Writes a finding the first time in the pilot's life. It changes nothing in combat. */
   const note = (id: FindingId): boolean => {
+    if (labRef.current) { labNote(id); return false; }
     const finding = noteFinding(logbookRef.current, id, dayKey(new Date()));
     if (!finding) return false;
     runFindingsRef.current.push(finding);
@@ -10752,7 +10915,7 @@ export const EnergySwarmGame: React.FC = () => {
     if (signalHintMsRef.current >= 0) signalHintMsRef.current += delta;
     else if (swarmRef.current.length >= 4 && currentWaveRef.current >= 2 && waveActiveRef.current &&
       !firstNightRef.current && plantNoticesRef.current.length === 0 && anatomyNoticesRef.current.length === 0 &&
-      !thirdNoticeRef.current && (missionRef.current?.ageMs ?? 9e9) > 6_000 && !knowsSignal()) {
+      !thirdNoticeRef.current && (missionRef.current?.ageMs ?? 9e9) > 6_000 && !labRef.current && !knowsSignal()) {
       signalHintMsRef.current = 0;
     }
   };
@@ -10802,7 +10965,7 @@ export const EnergySwarmGame: React.FC = () => {
     if (fighting && swarmRef.current.length >= 6 && currentWaveRef.current >= 2 && postNoticeMsRef.current === 0 &&
         !firstNightRef.current && !circuitNoticeRef.current && !anatomyNoticesRef.current[0] && !plantNoticesRef.current[0] &&
         !thirdNoticeRef.current && duoNoticeMsRef.current === 0 && !cargoHoldRef.current.notice &&
-        (missionRef.current?.ageMs ?? 9e9) > 9_000 && knowsSignal() && !knowsPosts()) {
+        (missionRef.current?.ageMs ?? 9e9) > 9_000 && knowsSignal() && !labRef.current && !knowsPosts()) {
       learnPosts();
       postNoticeMsRef.current = POST_NOTICE_MS;
     }
@@ -10813,6 +10976,7 @@ export const EnergySwarmGame: React.FC = () => {
     });
     fallenRef.current = [];
     for (const { foe, damage, post } of step.impacts) {
+      if (!post) labNote("LINE");
       pushSwarmImpact("guard", foe, damage, post ? getCollectibleEnergyDefinition(post.energy).color : "#e0f2fe");
     }
     groundStrikesRef.current.push(...step.strikes);
@@ -10834,7 +10998,7 @@ export const EnergySwarmGame: React.FC = () => {
     }
     const ready = circuit.wires.find((wire) => wire.charge >= 1);
     if (ready && !firstNightRef.current && !plantNoticesRef.current[0] && !anatomyNoticesRef.current[0] &&
-        !thirdNoticeRef.current && (missionRef.current?.ageMs ?? 9e9) > 6_000 && !knowsCircuit()) {
+        !thirdNoticeRef.current && (missionRef.current?.ageMs ?? 9e9) > 6_000 && !labRef.current && !knowsCircuit()) {
       learnCircuit();
       circuitNoticeRef.current = { wire: { ...ready }, ageMs: 0 };
     }
@@ -10844,7 +11008,7 @@ export const EnergySwarmGame: React.FC = () => {
   const leaveNebula = (from: EnergyReactionId, x: number, y: number) => {
     const third = thirdRef.current;
     const owned = new Set(swarmRef.current.map((member) => member.energyId ?? ""));
-    if (!leaveCloud(third, from, x, y, owned) || thirdHintsRef.current >= 2 || thirdFoundRef.current.size > 0 ||
+    if (!leaveCloud(third, from, x, y, owned) || labRef.current?.puzzle || thirdHintsRef.current >= 2 || thirdFoundRef.current.size > 0 ||
         Object.keys(logbookRef.current.found).filter((id) => id.startsWith("CHAINS/")).length > 2) return;
     const waits = third.clouds[third.clouds.length - 1].waits[0];
     thirdHintsRef.current += 1;
@@ -10897,7 +11061,8 @@ export const EnergySwarmGame: React.FC = () => {
     const anatomy = anatomyRef.current;
     const seated = syncAnatomy(anatomy, swarmRef.current);
     if (seated.length > 0) {
-      anatomyNoticesRef.current.push(...seated.map((item) => ({ ...item, ageMs: 0 })));
+      // A puzzle is about one thing: who sits where is not told over it.
+      if (!labRef.current?.puzzle) anatomyNoticesRef.current.push(...seated.map((item) => ({ ...item, ageMs: 0 })));
       setAnatomyPlaces({ ...anatomy.places });
     }
     const notice = anatomyNoticesRef.current[0];
@@ -10988,6 +11153,7 @@ export const EnergySwarmGame: React.FC = () => {
     victim.crossfireReadyAtMs = now + CROSSFIRE_COOLDOWN_MS;
     victim.crossfireHitAtMs = now;
     crossfireTallyRef.current.hits += 1;
+    labNote("CROSSFIRE");
     scoreRef.current += CROSSFIRE_SCORE;
     combatResonanceRef.current = {
       ...combatResonanceRef.current,
@@ -11304,6 +11470,7 @@ export const EnergySwarmGame: React.FC = () => {
       const { x, y } = playerPosRef.current;
       lastFormationChangeMsRef.current = null;
       invincibilityTimerRef.current = PERFECT_SHIFT_GRACE_MS;
+      labNote("PERFECT");
       slowMotionMsRef.current = 420;
       gainBreath();
       combatResonanceRef.current = {
@@ -11346,7 +11513,7 @@ export const EnergySwarmGame: React.FC = () => {
     combatResonanceRef.current = applyCombatResonanceDamageBreak(
       combatResonanceRef.current,
     );
-    shieldRef.current = Math.max(0, shieldRef.current - finalDamage);
+    shieldRef.current = Math.max(labRef.current ? LAB_SHIELD_FLOOR : 0, shieldRef.current - finalDamage);
     missionHitRef.current = true;
     setShield(shieldRef.current);
 
@@ -12793,7 +12960,7 @@ export const EnergySwarmGame: React.FC = () => {
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
       triggerUpgradeSelection, relicFallRef, logbookRef, runFindingsRef, trailPointsRef, expeditionRef, startExpeditionGame, startDailyGame, dailyRef, dailyDrawRef, upgradeChoices, travelTo, defendFromMap, returnFromExpedition, readsExpeditionMap,
-      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, cargoHoldRef, duoRef, duoNoticeMsRef, postsRef, holdAt, postNoticeMsRef, summitRef, startSummitGame, takeLoan, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
+      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, cargoHoldRef, duoRef, duoNoticeMsRef, postsRef, holdAt, postNoticeMsRef, summitRef, startSummitGame, takeLoan, labRef, startLab, labPuzzles: LAB_PUZZLES, propulsionDashRef, handleConvergenceActivation, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,
@@ -12936,6 +13103,7 @@ export const EnergySwarmGame: React.FC = () => {
           onStartExpedition={startExpeditionGame}
           onStartDaily={startDailyGame}
           onStartSummit={startSummitGame}
+          onOpenLab={() => setLabMapOpen(true)}
           onStartScoreAttack={() => {
             void startGameWithMode("SCORE_ATTACK");
           }}
@@ -12967,6 +13135,11 @@ export const EnergySwarmGame: React.FC = () => {
           onToggleEffects={toggleEffects}
           onChangeSettings={changeSettings}
         />
+      )}
+
+      {!isPlaying && labMapOpen && (
+        <LabMap language={language} last={labLastRef.current.at} free={labLastRef.current.free} onEnter={startLab}
+          onEnterFree={(crew, visitors) => startLab("FREE", { crew, visitors })} onLeave={() => setLabMapOpen(false)} />
       )}
 
       {/* PAUSE MENU DRAWERS */}
@@ -13159,8 +13332,8 @@ export const EnergySwarmGame: React.FC = () => {
                 shieldMax={SHIELD_MAX + (upgradesLevel.hydrogen_deflector || 0) * 15 + (activeRunUpgrades.foton_integrity || 0) * 30}
                 swarmSize={swarmSize}
                 currentWave={currentWave}
-                placeName={summitRef.current ? duelName(summitRef.current) : undefined}
-                placeTitle={summitRef.current ? duelRival(summitRef.current) : undefined}
+                placeName={summitRef.current ? duelName(summitRef.current) : labRef.current ? (language === "es" ? "Laboratorio" : "Laboratory") : undefined}
+                placeTitle={summitRef.current ? duelRival(summitRef.current) : labRef.current ? labRef.current.puzzle?.title[language] ?? (language === "es" ? "Espacio libre" : "Free space") : undefined}
                 waveName={waveName}
                 isWaveBreak={isWaveBreak}
                 waveBreakTimeLeft={waveBreakTimeLeft}
@@ -13351,6 +13524,10 @@ export const EnergySwarmGame: React.FC = () => {
                   />
                 )}
 
+                {labRef.current && !isPaused && !isPhotoMode && mobilePanel === "closed" && (
+                  <LabHud key={labRef.current.puzzle?.id ?? "FREE"} lab={labRef.current} language={language}
+                    onAgain={() => enterLab(labRef.current!)} onNext={startLab} onMap={leaveLab} />
+                )}
                 {!isPaused && !isGameOver && !isPhotoMode && !isUpgradeSelectionOpen && (
                   <BreathButton charges={breathCharges} language={language}
                     touch={viewportProfile.touchControlsRecommended} onRelease={handleBreath} />

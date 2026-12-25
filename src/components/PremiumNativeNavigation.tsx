@@ -6,6 +6,7 @@ import { CreatureLog } from "./CreatureLog";
 import { SkyLog } from "./SkyLog";
 import { PremiumMissionArtwork } from "./presentation/PremiumMissionArtwork";
 import { loadSummitRecord } from "../game/bossSummit";
+import { LAB_PUZZLES, loadLab } from "../game/orbiLab";
 import { SCORE_ATTACK_DURATION_MS } from "../game/scoreAttackTimeboxProjection";
 import { FormationDiagram, getFormationBrief, TACTICAL_FORMATION_IDS } from "./FormationDiagram";
 import { FormationType } from "../game/types";
@@ -15,6 +16,7 @@ import {
   ArrowLeft, Atom, BookOpen, ChevronRight, Compass, Cpu, Gamepad2,
   Globe, Info, Infinity as InfinityIcon, LockKeyhole, Play, Settings, Shield, Sparkles, Zap,
   Gauge, Map as MapIcon, Orbit, Radio, Target, Move,
+  FlaskConical,
 } from "lucide-react";
 import type { MobileLaunchLayer, MobileLaunchSection, MobileLaunchTab } from "./MobileLaunchNavigation";
 
@@ -37,6 +39,7 @@ export interface LaunchNavigationProps {
   onExpedition: () => void;
   onDaily: () => void;
   onSummit: () => void;
+  onLab: () => void;
   onWorldRoute: () => void;
   onFerrumRoute: () => void;
   onPyraRoute: () => void;
@@ -94,12 +97,13 @@ const worldArt = (world: "asteria" | "ferrum" | "pyra") =>
 
 export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
   layer, section, tab, language, onLanguage, onEnter, onBack, onOpen,
-  onPlay, onScoreAttack, onExpedition, onDaily, onSummit, onWorldRoute, onFerrumRoute, onPyraRoute, nanoCredits = 0, purifiedEnergy = 0, hasInfiniteRecord, onInfinite,
+  onPlay, onScoreAttack, onExpedition, onDaily, onSummit, onLab, onWorldRoute, onFerrumRoute, onPyraRoute, nanoCredits = 0, purifiedEnergy = 0, hasInfiniteRecord, onInfinite,
 }) => {
   const es = language === "es";
   const today = createDailyUniverse(dayKey(new Date()));
   const bestToday = loadDailyRecord(today.key).best;
   const summit = loadSummitRecord();
+  const understood = loadLab().size;
   const [codexPage, setCodexPage] = useState<"ENERGIES" | "CREATURES" | "SKY">("ENERGIES");
   const [selectedMode, setSelectedMode] = useState("campaign");
   const [selectedFormation, setSelectedFormation] = useState<FormationType>(FormationType.LINE);
@@ -290,6 +294,17 @@ export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
                             : mode.key === "score"
                             ? <span className="orbi-es14-world-name"><b>Score Attack</b><small>{es ? `${SCORE_ATTACK_DURATION_MS / 1000} segundos` : `${SCORE_ATTACK_DURATION_MS / 1000} seconds`}</small></span>
                             : es ? "Volar" : "Fly"}<ChevronRight size={16}/></button>
+                        {mode.key === "campaign" && (
+                          <button type="button" data-testid="orbi-mobile-lab" className="orbi-ux10c-mode-start orbi-es14-world"
+                            style={{ "--orbi-es14-world": forgedImage("menu/lab-galaxy") } as React.CSSProperties}
+                            onClick={onLab} onFocus={() => setSelectedMode("campaign")}>
+                            <FlaskConical size={16} aria-hidden="true"/>
+                            <span className="orbi-es14-world-name"><b>{es ? "Laboratorio" : "Laboratory"}</b>
+                              <small>{understood > 0 ? `${understood} ${es ? "de" : "of"} ${LAB_PUZZLES.length} ${es ? "retos" : "puzzles"}`
+                                : es ? "Domina a tu enjambre" : "Master your swarm"}</small></span>
+                            <ChevronRight size={16}/>
+                          </button>
+                        )}
                         {mode.key === "score" && (
                           <button type="button" data-testid="orbi-mobile-summit" className="orbi-ux10c-mode-start orbi-es14-world"
                             style={{ "--orbi-es14-world": forgedImage("menu/summit") } as React.CSSProperties}
@@ -346,8 +361,12 @@ export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
                 <span>{getFormationBrief(selectedFormation, language).effect}</span>
                 <small>{getFormationBrief(selectedFormation, language).tradeoff}</small>
               </aside>
+              <div className="orbi-lab-doors">
               <button type="button" className="orbi-ux10c-manual" data-testid="orbi-ux09b-formation-manual"
                 onClick={() => onOpen("HOW_TO", "HANGAR")}><Radio size={17}/>{es ? "Cómo se juega" : "How to play"}<ChevronRight size={17}/></button>
+              <button type="button" className="orbi-ux10c-manual orbi-lab-door" data-testid="orbi-tactics-lab" onClick={onLab}>
+                <FlaskConical size={17}/>{es ? "Practícalo en el Laboratorio" : "Practise it in the Laboratory"}<ChevronRight size={17}/></button>
+              </div>
             </div>
           )}
           {isCodex && codexPage === "SKY" && <SkyLog language={language} />}

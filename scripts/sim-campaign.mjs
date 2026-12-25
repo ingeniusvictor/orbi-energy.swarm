@@ -18,6 +18,7 @@
  *   npm run sim -- --plant=NUCLEAR                 swarm wired as that power plant from its third ORBI
  *   npm run sim -- --pact=1                        signs the second clause before every boss
  *   npm run sim -- --world=SUMMIT                  the four bosses in a row, borrowing an attack each time
+ *   npm run sim -- --world=LAB                     plays the stored solution of the twenty puzzles (--only=rail,two)
  *   npm run sim -- --world=EXPEDITION --home=3   five-stop trip; --home goes back at that stop
  *   npm run sim -- --tactical                    bot puts enemies in each other's line
  *   npm run sim -- --view=900x900                 another window shape, painting as it plays
@@ -29,13 +30,14 @@ import { spawn } from "node:child_process";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
+import { solveLab } from "./lab-solver.mjs";
 
 const args = Object.fromEntries(process.argv.slice(2).map((raw) => {
   const [key, value = "true"] = raw.replace(/^--/, "").split("=");
   return [key, value];
 }));
 const CAMPAIGNS = ["CAMPAIGN", "ASTERIA", "FERRUM", "PYRA"];
-const WORLDS = [...CAMPAIGNS, "INFINITE", "EXPEDITION", "DAILY", "SUMMIT"];
+const WORLDS = [...CAMPAIGNS, "INFINITE", "EXPEDITION", "DAILY", "SUMMIT", "LAB"];
 const worlds = !args.world || args.world === "ALL"
   ? CAMPAIGNS : args.world.toUpperCase().split(",");
 const unknown = worlds.filter((world) => !WORLDS.includes(world));
@@ -348,6 +350,14 @@ try {
     await page.goto(url, { waitUntil: "load" });
     await page.waitForFunction(() => window.__ORBI_SIM__);
     await page.waitForTimeout(300);
+    if (world === "LAB") {
+      const puzzles = await solveLab(page, { only: args.only, onSolved: ({ id, solved, ms, tally }) => console.log(
+        `LAB       #${index + 1} ${id.padEnd(10)} ${solved ? "solved" : "NOT SOLVED"} ${(ms / 1000).toFixed(1)}s ${solved ? "" : JSON.stringify(tally)}`) });
+      results.push({ world, run: index + 1, outcome: puzzles.every(({ solved }) => solved) ? "victory" : "unsolved", errors, puzzles });
+      if (errors.length) console.log(errors.slice(0, 3));
+      await context.close();
+      continue;
+    }
     await page.evaluate(BOT, { world, formation, mortal, tactical, anatomy, plant, signals, anomaly, plans, guards });
     await page.waitForTimeout(120);
     let outcome = "timeout", stall = null, stallSector = 0, stallFrom = 0;
@@ -478,6 +488,6 @@ if (args.out) {
   await writeFile(args.out, `${JSON.stringify(results, null, 2)}\n`);
 }
 const broken = results.filter((result) => result.errors.length || result.bossLeftArena || result.stall ||
-  (!mortal && result.outcome !== "victory"));
+  ((!mortal || result.world === "LAB") && result.outcome !== "victory"));
 console.log(`SIM: ${broken.length ? "FAIL" : "PASS"} — ${results.length - broken.length}/${results.length} runs healthy`);
 if (broken.length) process.exitCode = 1;
