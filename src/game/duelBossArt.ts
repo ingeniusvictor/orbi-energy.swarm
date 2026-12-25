@@ -51,7 +51,7 @@ export const drawBlows = (ctx: CanvasRenderingContext2D, blows: readonly Blow[],
 };
 
 /** The energies you left out, dark, around whoever took them. The ones that speak now light up. */
-export const drawReflections = (ctx: CanvasRenderingContext2D, boss: Enemy, state: ReverseState, time: number, still: boolean): void => {
+export const drawReflections = (ctx: CanvasRenderingContext2D, boss: Enemy, state: ReverseState, time: number, still: boolean, lite: boolean): void => {
   const figure = figureOf("orbi"), reach = boss.size * figureOf("boss") * 1.62;
   state.energies.forEach((energy, index) => {
     const turn = index / state.energies.length * TURN - (still ? 0.6 : time * 0.0007), speaks = state.speaking.includes(energy), color = toneOf(energy);
@@ -60,9 +60,10 @@ export const drawReflections = (ctx: CanvasRenderingContext2D, boss: Enemy, stat
     ctx.translate(x, y);
     // Upside down and the wrong way round: a reflection.
     ctx.scale(-figure * 1.2, -figure * 1.2);
-    if (speaks) drawGlow(ctx, 0, 0, 40, color, 0.85);
+    if (speaks) drawGlow(ctx, 0, 0, lite ? 24 : 40, color, 0.85);
     ctx.globalAlpha = speaks ? 1 : 0.6;
-    drawForgedOrbi(ctx, { x: 0, y: 0, targetX: 0, targetY: 0, color, energyId: energy, evolutionStage: 3, flashTicks: 0 }, index, time, 0);
+    if (lite) drawForgedOrbiCore(ctx, energy, 13);
+    else drawForgedOrbi(ctx, { x: 0, y: 0, targetX: 0, targetY: 0, color, energyId: energy, evolutionStage: 3, flashTicks: 0 }, index, time, 0);
     ctx.globalAlpha = speaks ? 0.12 : 0.58;
     ctx.fillStyle = "#0b0720";
     ctx.beginPath(); ctx.arc(0, 0, 12, 0, TURN); ctx.fill();
@@ -90,12 +91,12 @@ export const drawOrchestra = (
   ctx.globalAlpha = (0.15 + 0.7 * share) * (options.soft ? 0.7 : 1);
   ctx.lineWidth = 2 + 3 * share;
   ctx.beginPath(); ctx.arc(boss.x, boss.y, size * 1.34 + (1 - share) * 92, 0, TURN); ctx.stroke();
-  if (share < 0.22 && !options.soft) drawGlow(ctx, boss.x, boss.y, size * 2.1, tone, 0.5 * (1 - share / 0.22));
+  if (share < 0.22 && !options.soft && !options.lite) drawGlow(ctx, boss.x, boss.y, size * 2.1, tone, 0.5 * (1 - share / 0.22));
   ctx.globalAlpha = 1;
   const now = beatInBar(state);
   for (let light = 0; light < BAR; light += 1) {
     const x = boss.x + (light - 1.5) * 21, y = boss.y + size * 1.52, lit = light === now, r = lit ? 7 - 2.4 * share : 3.6;
-    if (lit) drawGlow(ctx, x, y, 20, tone, 0.9 - 0.5 * share);
+    if (lit && !options.lite) drawGlow(ctx, x, y, 20, tone, 0.9 - 0.5 * share);
     ctx.fillStyle = lit ? "#ffffff" : "#8c7aa6";
     ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fill();
   }
@@ -121,7 +122,7 @@ export const drawOrchestra = (
     ctx.quadraticCurveTo(mx, my, one.x, one.y);
     ctx.stroke();
     ctx.globalAlpha = 1;
-    drawGlow(ctx, one.x, one.y, 34 * bounce, color, 0.75);
+    if (!options.lite) drawGlow(ctx, one.x, one.y, 34 * bounce, color, 0.75);
     ctx.save();
     ctx.translate(one.x, one.y);
     ctx.scale(bounce, bounce);

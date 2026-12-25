@@ -13133,7 +13133,7 @@ export const EnergySwarmGame: React.FC = () => {
     );
     if (bossRef.current && !bossDefeatedSequenceActiveRef.current) {
       const { reverse, cacophony } = bossRef.current, still = stats.screenShakeMode === "OFF";
-      if (reverse) drawReflections(ctx, bossRef.current, reverse, timeElapsedRef.current, still);
+      if (reverse) drawReflections(ctx, bossRef.current, reverse, timeElapsedRef.current, still, stats.qualityPreset === "LOW");
       if (cacophony) drawOrchestra(ctx, bossRef.current, cacophony, swarmRef.current, timeElapsedRef.current,
         { language, compact: smallScreen, soft: flashProfile.mode === "REDUCED", lite: stats.qualityPreset === "LOW" });
     }
