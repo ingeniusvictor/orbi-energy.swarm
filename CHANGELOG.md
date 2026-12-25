@@ -5,6 +5,11 @@ All notable changes to ORBI Energy Swarm are recorded here.
 The project uses Semantic Versioning for repository release metadata. Pre-release
 channels remain explicit until their certification gates are satisfied.
 
+## Sin publicar — ES-24.1
+
+- Cada partida empieza con ENERGY centrado. En vertical, la primera noche muestra enteras las tres luces que hay que buscar.
+- Al volar hacia arriba, ENERGY ya no baja hasta quedar tapado por los avisos.
+
 ## Sin publicar — ES-24
 
 ### El teléfono entero es el juego

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test, { afterEach } from "node:test";
 import {
-  createAscent, CRUISE, DRIFT_SHARE, driftLoot, driftWorldLaw, flightLine, fromAhead, sectorClimb, stepAscent,
+  createAscent, CRUISE, DRIFT_SHARE, driftLoot, driftWorldLaw, flightLine, fromAhead, lookAhead, sectorClimb, stepAscent,
 } from "../src/game/ascent";
 import { drawAscentSky, skyOf, visitDepth, type AscentPlace } from "../src/game/ascentSky";
 import { isTallWorld, shapeWorld, WORLD_BOUNDS, WORLD_HEIGHT, WORLD_WIDTH } from "../src/game/constants";
@@ -85,6 +85,17 @@ test("ES-24B ENERGY flies low on the screen, above the thumbs, with the way ahea
   const short = flightLine(653, 137, 184);
   assert.ok(short + 95 <= 653 - 252 - 20, "on a short phone the swarm still leaves room for a notice");
   assert.equal(flightLine(200, 150, 150), 150, "never outside a tiny screen");
+});
+
+test("ES-24C a run opens on ENERGY and flying up never sinks it onto the notices", () => {
+  assert.equal(lookAhead(-1, true), -0.4);
+  assert.equal(lookAhead(1, true), 1, "flying back shows what is behind");
+  assert.equal(lookAhead(-1, false), -1, "lying down nothing changes");
+  // Rest, dead zone and the push of flying up: the swarm still ends above the first line of a notice.
+  const height = 869, lowest = flightLine(height, 138, 184) + height * (0.045 + 0.12 * 0.4);
+  assert.ok(lowest + 32 < height - 252 - 17, `${lowest}`);
+  assert.equal(engine.match(/cameraFreshRef\.current = true;/g)?.length, 2, "a run and the Laboratory");
+  assert.match(engine, /const follow = fresh \? 1 : 0\.08/);
 });
 
 test("ES-24B holes and rivers pass by and come back from above, but wait while they are being tamed", () => {
@@ -173,7 +184,7 @@ test("ES-24B the engine climbs only upright, turns between sectors and keeps the
 });
 
 test("ES-24 both covers say which delivery is being played, the newest of the change notes", () => {
-  const newest = read("CHANGELOG.md").match(/^## .*?(ES-\d+)/m)?.[1];
+  const newest = read("CHANGELOG.md").match(/^## .*?(ES-\d+(?:\.\d+)?)/m)?.[1];
   assert.equal(GAME_EDITION, newest);
   for (const cover of ["PremiumNativeNavigation", "StartScreen"]) {
     assert.match(read(`src/components/${cover}.tsx`), /v0\.2\.0-beta\.1 · \{GAME_EDITION\}/);

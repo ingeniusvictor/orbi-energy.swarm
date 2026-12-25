@@ -9,7 +9,7 @@ import {
 } from "./types";
 import { projectWorldEnemyDeathAccent } from "./worldEnemyMotion";
 
-import { createAscent, driftLoot, driftWorldLaw, flightLine, fromAhead, sectorClimb, stepAscent, type AscentGoal } from "./ascent";
+import { createAscent, driftLoot, driftWorldLaw, flightLine, lookAhead, fromAhead, sectorClimb, stepAscent, type AscentGoal } from "./ascent";
 import { drawAscentSky, drawClimbGauge, type AscentPlace } from "./ascentSky";
 import { radarReach, radarSize } from "./hudClearance";
 import { HAND_MIN_ZOOM, HUD_STRIP, projectFigures, readSafeTop, setFigures } from "./closeUp";
@@ -2255,6 +2255,7 @@ export const EnergySwarmGame: React.FC = () => {
     // ES-24B: held upright, the arena stands up. The laboratory never does: its pieces have a place.
     shapeWorld(tallView && !labRef.current);
     ascentRef.current = createAscent();
+    cameraFreshRef.current = true;
     playerPosRef.current = { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT * (isTallWorld() ? 0.62 : 0.5) };
     pointerRef.current = { ...playerPosRef.current };
     touchDirectionsRef.current = createTouchDirectionState();
@@ -2800,6 +2801,8 @@ export const EnergySwarmGame: React.FC = () => {
   const foodRef = useRef(createFoodChain());
   const foodNoticeRef = useRef<FoodNotice | null>(null);
   /** ES-24B: how far the battle has climbed, held upright. */
+  /** A new run is seen from its place at once: the view never slides in from the last one. */
+  const cameraFreshRef = useRef(true);
   const ascentRef = useRef(createAscent());
   /** The whole clock of the sector being fought, to know how much of it is left. */
   const waveDurationRef = useRef(0);
@@ -3892,6 +3895,7 @@ export const EnergySwarmGame: React.FC = () => {
     setCurrentWave(LAB_SECTOR);
     firstNightRef.current = null;
     shapeWorld(false);
+    cameraFreshRef.current = true;
     playerPosRef.current = { ...LAB_CENTRE };
     pointerRef.current = { ...LAB_CENTRE };
     clickToMoveTargetRef.current = null;
@@ -6946,7 +6950,10 @@ export const EnergySwarmGame: React.FC = () => {
     const MIN_CAMERA_ZOOM = viewportProfile.touchControlsRecommended ? HAND_MIN_ZOOM : 0.70;
     const MAX_CAMERA_ZOOM = 1.08;
     cam.targetZoom = Math.max(MIN_CAMERA_ZOOM, Math.min(MAX_CAMERA_ZOOM, targetZoom));
-    cam.zoom += (cam.targetZoom - cam.zoom) * 0.02 * (delta / 16.6);
+    const fresh = cameraFreshRef.current;
+    cameraFreshRef.current = false;
+    if (fresh) cam.lookAheadX = cam.lookAheadY = 0;
+    cam.zoom += (cam.targetZoom - cam.zoom) * (fresh ? 1 : 0.02 * (delta / 16.6));
 
     // Calculate Foton center position in screen coordinates relative to camera
     const screenPx = (playerPosRef.current.x - cam.cameraX) * cam.zoom;
@@ -6959,8 +6966,8 @@ export const EnergySwarmGame: React.FC = () => {
     const dyScreen = screenPy - (climbs ? flightLine(cam.viewportHeight, tallTop, tallThumbs) : cam.viewportHeight / 2);
 
     // Dead zone: 15% of screen size
-    const deadZoneW = cam.viewportWidth * (climbs ? 0.1 : 0.15);
-    const deadZoneH = cam.viewportHeight * (climbs ? 0.045 : 0.15);
+    const deadZoneW = fresh ? 0 : cam.viewportWidth * (climbs ? 0.1 : 0.15);
+    const deadZoneH = fresh ? 0 : cam.viewportHeight * (climbs ? 0.045 : 0.15);
 
     let targetCamX = cam.cameraX;
     let targetCamY = cam.cameraY;
@@ -7007,7 +7014,7 @@ export const EnergySwarmGame: React.FC = () => {
     const lookAheadMaxX = (cam.viewportWidth * 0.12) / cam.zoom;
     const lookAheadMaxY = (cam.viewportHeight * 0.12) / cam.zoom;
     const targetLookX = dirX * lookAheadMaxX;
-    const targetLookY = dirY * lookAheadMaxY;
+    const targetLookY = lookAhead(dirY, climbs) * lookAheadMaxY;
 
     cam.lookAheadX += (targetLookX - cam.lookAheadX) * 0.05 * (delta / 16.6);
     cam.lookAheadY += (targetLookY - cam.lookAheadY) * 0.05 * (delta / 16.6);
@@ -7027,8 +7034,9 @@ export const EnergySwarmGame: React.FC = () => {
     targetCamY = clampTo(targetCamY, reachY);
 
     // LERP Damping (smooth follow)
-    cam.cameraX += (targetCamX - cam.cameraX) * 0.08 * (delta / 16.6);
-    cam.cameraY += (targetCamY - cam.cameraY) * 0.08 * (delta / 16.6);
+    const follow = fresh ? 1 : 0.08 * (delta / 16.6);
+    cam.cameraX += (targetCamX - cam.cameraX) * follow;
+    cam.cameraY += (targetCamY - cam.cameraY) * follow;
 
     cam.cameraX = clampTo(cam.cameraX, reachX);
     cam.cameraY = clampTo(cam.cameraY, reachY);
