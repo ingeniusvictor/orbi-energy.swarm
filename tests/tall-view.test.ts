@@ -15,7 +15,7 @@ test("a phone held upright fills its screen with the same size of world unit on 
       web: false, immersive: true });
     const view = projectPanoramicCanvasViewport({ width, height, immersive: true });
     assert.equal(view.width, 480);
-    assert.ok(Math.abs(view.height / view.width - (height - 45) / width) < 0.003);
+    assert.ok(Math.abs(view.height / view.width - height / width) < 0.003);
   }
 });
 
@@ -29,8 +29,8 @@ test("a tall window with a mouse gets it too, and a sliver of a window does not"
 });
 
 test("turning the device keeps the short side at 480 units", () => {
-  const wide = projectPanoramicCanvasViewport({ width: 852, height: 393 + 45, immersive: true });
-  const tall = projectPanoramicCanvasViewport({ width: 393, height: 852 + 45, immersive: true });
+  const wide = projectPanoramicCanvasViewport({ width: 852, height: 393, immersive: true });
+  const tall = projectPanoramicCanvasViewport({ width: 393, height: 852, immersive: true });
   assert.equal(wide.height, 480);
   assert.equal(tall.width, 480);
   assert.equal(wide.width, tall.height);

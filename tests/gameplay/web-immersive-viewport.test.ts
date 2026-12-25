@@ -19,8 +19,9 @@ test("WEB UX01 fine-pointer desktop and laptop landscape gets real panoramic wor
     assert.equal(mode.touchLandscape, false);
     const view = projectPanoramicCanvasViewport({ width, height, immersive: mode.immersive });
     assert.equal(view.height, CANVAS_HEIGHT);
-    assert.ok(view.width > CANVAS_WIDTH);
-    assert.ok(Math.abs(view.width / view.height - width / (height - 45)) < .002,
+    // ES-24A: the whole window is stage; at 16:10 that is 768 units across.
+    assert.ok(view.width >= 768);
+    assert.ok(Math.abs(view.width / view.height - width / height) < .002,
       "projection must match actual stage without CSS stretch or side-bars");
   }
 });

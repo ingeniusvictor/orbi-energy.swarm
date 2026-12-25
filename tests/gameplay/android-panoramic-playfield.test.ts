@@ -14,6 +14,7 @@ test("UX02 desktop, portrait and invalid viewport remain exact legacy 800x480", 
   });
 });
 
+// ES-24A: the stage is the whole window; the indicators float over it.
 test("UX02 true mobile landscape draws wider WORLD, without reducing FOTON height", () => {
   const options = [
     { width: 915, height: 368, immersive: true },
@@ -22,17 +23,16 @@ test("UX02 true mobile landscape draws wider WORLD, without reducing FOTON heigh
   ];
   for (const input of options) {
     const view = projectPanoramicCanvasViewport(input);
-    const stageHeight = input.height - (input.height <= 390 ? 42 : 45);
     assert.equal(view.height, CANVAS_HEIGHT);
     assert.ok(view.width > CANVAS_WIDTH, `not panoramic: ${view.width}`);
-    assert.ok(Math.abs((view.width / view.height) - input.width / stageHeight) < .003,
+    assert.ok(Math.abs((view.width / view.height) - input.width / input.height) < .003,
       "world viewport aspect must match real stage, not CSS stretch");
   }
 });
 
 test("UX02 native pointer world projection preserves camera midpoint and uniform scale", () => {
   const w = projectPanoramicCanvasViewport({width: 915, height: 368, immersive:true});
-  const cssWidth = 915, cssHeight = 368 - 42, zoom = .93;
+  const cssWidth = 915, cssHeight = 368, zoom = .93;
   const camera = {x:110,y:72};
   const pointer = {x:cssWidth *.75,y:cssHeight *.65};
   const world = {

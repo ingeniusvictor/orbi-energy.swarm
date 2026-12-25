@@ -1,4 +1,4 @@
-import { FULL_VIEW_UNITS, viewUnits } from "./closeUp";
+import { viewUnits } from "./closeUp";
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from "./constants";
 
 /**
@@ -22,7 +22,7 @@ export const projectPanoramicCanvasViewport = ({
 }): { width: number; height: number } => {
   if (!immersive || !Number.isFinite(width) || !Number.isFinite(height) ||
       width <= 0 || height <= 0) {
-    return { width: CANVAS_WIDTH, height: FULL_VIEW_UNITS };
+    return { width: CANVAS_WIDTH, height: CANVAS_HEIGHT };
   }
   const units = viewUnits(Math.min(width, height), inHand);
   return height > width
