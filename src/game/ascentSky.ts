@@ -184,8 +184,8 @@ export const drawAscentSky = (ctx: CanvasRenderingContext2D, place: AscentPlace,
     ctx.restore();
   });
   if (!lite) {
-    visitDepth(view, 0.8, 560, 260, (index, y) => {
-      drawNebula(ctx, index % 2 ? "loose" : "torn", wisp[wrap(index, 2)], width * dice(index, 13), y, 340 + dice(index, 14) * 220, dice(index, 15) * TURN, 0.16);
+    visitDepth(view, 0.8, 900, 220, (index, y) => {
+      drawNebula(ctx, index % 2 ? "loose" : "torn", wisp[wrap(index, 2)], width * dice(index, 13), y, 300 + dice(index, 14) * 140, dice(index, 15) * TURN, 0.2);
     });
   }
 
