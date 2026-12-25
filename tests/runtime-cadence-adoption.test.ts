@@ -138,7 +138,7 @@ test("gameplay probability rolls remain raw and semantically unchanged", () => {
   );
   assert.ok(
     game.includes(
-      "Math.random() < profile.criticalChance",
+      "Math.random() < criticalChance",
     ),
   );
   assert.ok(
@@ -151,7 +151,7 @@ test("gameplay probability rolls remain raw and semantically unchanged", () => {
     "Math.random() < effectiveEliteChance",
   );
   const critIndex = game.indexOf(
-    "Math.random() < profile.criticalChance",
+    "Math.random() < criticalChance",
   );
   const mitosisIndex = game.indexOf(
     "Math.random() < mitosisChance",

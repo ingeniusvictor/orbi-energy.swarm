@@ -3,6 +3,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FormationType } from "../src/game/types";
+import { FORMATION_VERBS, projectFormationShotEffects } from "../src/game/formationEffects";
 import { calculateSwarmOffset } from "../src/game/formations";
 import {
   FormationDiagram, getFormationBrief, TACTICAL_FORMATION_IDS,
@@ -35,9 +36,22 @@ test("UX11-B formation illustrations use finite real engine offsets", () => {
   }
 });
 
-test("UX11-B precise tactical copy does not invent unconnected damage or repulsion buffs", () => {
+test("UX11-B precise tactical copy only promises effects the engine applies", () => {
   assert.match(getFormationBrief(FormationType.LINE, "es").effect, /25%/);
   assert.match(getFormationBrief(FormationType.CIRCLE, "en").effect, /15%/);
   assert.match(getFormationBrief(FormationType.SCATTERED, "es").shape, /3 \/ 9 \/ 18/);
-  assert.doesNotMatch(getFormationBrief(FormationType.DELTA, "es").effect, /repuls|daño aumentado/i);
+  // ES-14B connected damageMod, critChanceMod and one verb per formation, so
+  // the copy must now quote the same numbers the engine reads.
+  for (const type of TACTICAL_FORMATION_IDS) {
+    const { damageMultiplier, critChanceBonus } = projectFormationShotEffects(type);
+    const brief = getFormationBrief(type, "es");
+    const text = brief.effect + " " + brief.tradeoff;
+    if (damageMultiplier !== 1)
+      assert.ok(text.includes(Math.abs(Math.round((damageMultiplier - 1) * 100)) + "%"), type);
+    if (critChanceBonus >= 0.1) assert.match(text, /crítico/, type);
+  }
+  assert.equal(FORMATION_VERBS[FormationType.DELTA], "REPEL");
+  assert.match(getFormationBrief(FormationType.DELTA, "es").effect, /empuja/);
+  assert.equal(FORMATION_VERBS[FormationType.V_SHAPE], "REFLECT");
+  assert.match(getFormationBrief(FormationType.V_SHAPE, "es").effect, /devuelven/);
 });

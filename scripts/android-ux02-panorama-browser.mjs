@@ -1,5 +1,6 @@
 /** UX02 — genuine mobile Chromium widescreen playfield and native touch aim. */
 import { chromium } from "playwright";
+import { withStorySeen } from "./story-already-seen.mjs";
 import { spawn } from "node:child_process";
 import { mkdir, writeFile, stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -132,8 +133,8 @@ await mkdir(output,{recursive:true});
 let browser;
 try {
   await boot();
-  browser=await chromium.launch({headless:true,args:[
-    "--disable-dev-shm-usage","--use-gl=angle","--use-angle=swiftshader"]});
+  browser=withStorySeen(await chromium.launch({headless:true,args:[
+    "--disable-dev-shm-usage","--use-gl=angle","--use-angle=swiftshader"]}));
   await run(browser,"panorama-915x412",915,412,true,true,true);
   await run(browser,"panorama-844x390",844,390,true,true,true);
   await run(browser,"panorama-740x360",740,360,true,true,true);

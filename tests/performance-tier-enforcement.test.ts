@@ -52,11 +52,11 @@ test("all four renderer budgets remain explicit and ordered", () => {
 test("runtime wires preset budgets to canvas and starfield", () => {
   const game = read("src/game/EnergySwarmGame.tsx");
   const canvas = read("src/game/EnergySwarmCanvas.tsx");
-  const start = read("src/components/StartScreen.tsx");
+  const settings = read("src/components/command/SettingsPanel.tsx");
 
   assert.match(game, /backgroundRenderer\.resizeStars\(quality\.maxStars\)/);
   assert.match(game, /maxDpr=\{getQualityConfig\(stats\.qualityPreset\)\.maxDPR\}/);
   assert.match(canvas, /maxDpr/);
   assert.match(canvas, /getCanvasBackingStoreSize[\s\S]*maxDpr/);
-  assert.match(start, /QualityPreset\.ULTRA/);
+  assert.match(settings, /QualityPreset\.ULTRA/);
 });

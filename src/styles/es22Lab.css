@@ -1,0 +1,142 @@
+/* ES-22C — the laboratory: a quiet galaxy with twenty stars, and a few words over the fight. */
+.orbi-lab {
+  position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; overflow: hidden; outline: none;
+  padding: max(clamp(8px, 2.2vh, 24px), env(safe-area-inset-top)) max(clamp(14px, 2.6vw, 44px), env(safe-area-inset-right))
+    max(clamp(8px, 2.2vh, 24px), env(safe-area-inset-bottom)) max(clamp(14px, 2.6vw, 44px), env(safe-area-inset-left));
+  background: radial-gradient(80% 80% at 50% 48%, rgba(5, 4, 24, 0.62), rgba(3, 3, 16, 0.93)), var(--sky) center / cover #04051a;
+  color: #f8fafc; font-family: Inter, system-ui, sans-serif;
+}
+.orbi-lab * { box-sizing: border-box; }
+.orbi-lab-head { flex: none; display: flex; align-items: flex-start; gap: 16px; }
+.orbi-lab-head > div { flex: 1; min-width: 0; }
+.orbi-lab-head h2 { margin: 0; font-size: clamp(22px, 5.4vh, 46px); font-weight: 900; line-height: 1; letter-spacing: -0.03em; text-shadow: 0 0 36px rgba(120, 130, 255, 0.8); }
+.orbi-lab-head p { margin: 5px 0 0; font-size: clamp(13px, 2.1vh, 17px); line-height: 1.35; color: #d3ddf2; text-wrap: pretty; }
+.orbi-lab-count { display: grid; justify-items: end; font-size: clamp(26px, 5.4vh, 46px); font-weight: 900; line-height: 0.95; color: #ffd166; font-variant-numeric: tabular-nums; }
+.orbi-lab-count small { font-size: 14px; font-weight: 500; color: #b9c6e0; }
+
+.orbi-lab-doors { flex: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 12px; }
+.orbi-ux10c[data-layer="DETAIL"] .orbi-lab-door { background: #ffd166; color: #1a1305; }
+
+.orbi-lab-galaxy { position: relative; flex: 1 1 auto; min-height: 0; width: min(100%, 178vh); margin: 0 auto; }
+.orbi-lab-galaxy > img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: fill; pointer-events: none; }
+.orbi-lab-galaxy > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.orbi-lab-galaxy line { stroke: rgba(214, 224, 255, 0.3); stroke-width: 1.2; stroke-dasharray: 2 7; }
+.orbi-lab-galaxy line[data-lit="true"] { stroke: #ffd166; stroke-width: 1.8; stroke-dasharray: none; filter: drop-shadow(0 0 5px #ffb52e); }
+.orbi-lab-star {
+  position: absolute; width: 48px; height: 48px; margin: -24px 0 0 -24px; padding: 0; display: grid; place-items: center;
+  border: 0; border-radius: 50%; background: none; color: #ffffff; cursor: pointer;
+}
+.orbi-lab-star i, .orbi-lab-star b { grid-area: 1 / 1; }
+.orbi-lab-star i {
+  width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle, rgba(8, 9, 36, 0.92) 52%, rgba(160, 182, 255, 0.95) 57%, rgba(110, 140, 255, 0.3) 66%, transparent 72%);
+  transition: transform 180ms cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+.orbi-lab-star b { z-index: 1; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.orbi-lab-star[data-solved="true"] i { width: 44px; height: 44px; background: radial-gradient(circle, #fff6d8 0 22%, #ffd166 38%, rgba(255, 176, 46, 0.45) 52%, transparent 70%); }
+.orbi-lab-star[data-solved="true"] b { color: #2a1b02; }
+.orbi-lab-star span {
+  position: absolute; top: 39px; left: 50%; width: max-content; max-width: 128px; transform: translateX(-50%); pointer-events: none;
+  font-size: 12.5px; font-weight: 700; line-height: 1.12; text-align: center; color: #e6ecfb; text-shadow: 0 0 4px #04051a, 0 0 9px #04051a, 0 0 14px #04051a;
+}
+.orbi-lab-star[data-side="over"] span { top: auto; bottom: 39px; }
+.orbi-lab-star[data-side="right"] span, .orbi-lab-star[data-side="left"] span { top: 50%; left: 44px; max-width: none; transform: translateY(-50%); }
+.orbi-lab-star[data-side="left"] span { right: 44px; left: auto; }
+.orbi-lab-star:hover i { transform: scale(1.16); }
+.orbi-lab-star[aria-pressed="true"] { z-index: 3; }
+.orbi-lab-star[aria-pressed="true"]::before, .orbi-lab-heart[aria-pressed="true"]::before {
+  content: ""; position: absolute; inset: -3px; border: 2px solid #ffffff; border-left-color: transparent; border-right-color: transparent; border-radius: 50%;
+  filter: drop-shadow(0 0 7px #ffffff); animation: contract-turn 7s linear infinite;
+}
+.orbi-lab-star[aria-pressed="true"] span { color: #ffffff; font-size: 14px; }
+.orbi-lab-star:focus-visible, .orbi-lab-heart:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+.orbi-lab-heart { position: absolute; top: 50%; left: 50%; width: 92px; height: 92px; margin: -46px 0 0 -46px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: #ffffff; cursor: pointer; }
+.orbi-lab-heart i { width: 92px; height: 92px; border-radius: 50%; background: radial-gradient(circle, #ffffff 34%, rgba(255, 236, 190, 0.75) 48%, transparent 70%); animation: sky-beat 3.4s ease-in-out infinite; }
+.orbi-lab-heart i, .orbi-lab-heart span { grid-area: 1 / 1; }
+.orbi-lab-heart span { z-index: 1; width: min-content; font-size: 14px; font-weight: 900; line-height: 1.05; text-align: center; color: #1b1238; }
+
+.orbi-lab-foot { flex: none; display: flex; align-items: center; gap: clamp(12px, 2.4vw, 36px); min-height: 78px; }
+.orbi-lab-words { flex: 1 1 0; min-width: 0; }
+.orbi-lab-words h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 0; font-size: clamp(19px, 3.8vh, 32px); font-weight: 900; line-height: 1.05; letter-spacing: -0.02em; }
+.orbi-lab-words em { display: inline-flex; align-items: center; gap: 5px; font-size: 15px; font-style: normal; font-weight: 800; letter-spacing: 0; color: #ffd166; }
+.orbi-lab-words p { margin: 5px 0 0; font-size: clamp(14px, 2.3vh, 18px); line-height: 1.3; color: #d3ddf2; text-wrap: pretty; }
+.orbi-lab-crew { display: flex; justify-content: center; }
+.orbi-lab-crew .orbi-mini { width: clamp(38px, 7vh, 60px); height: clamp(38px, 7vh, 60px); margin-left: -13px; }
+.orbi-lab-crew .orbi-mini:first-child { margin-left: 0; }
+.orbi-lab .orbi-lab-go { flex: none; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 6px 30px; border: 0; border-radius: 999px; font: 800 clamp(15px, 2.2vh, 18px)/1.15 Inter, system-ui, sans-serif; cursor: pointer; }
+.orbi-lab .orbi-lab-go:focus-visible { outline: 2px solid #ffffff; outline-offset: 4px; }
+
+.orbi-lab-choose { flex: 2.6 1 0; min-width: 0; display: grid; gap: 6px; }
+.orbi-lab-energies { display: flex; justify-content: center; gap: clamp(0px, 0.6vw, 10px); }
+.orbi-lab-energies button { position: relative; display: grid; justify-items: center; min-width: 54px; padding: 0; border: 0; background: none; color: #f1f5ff; opacity: 0.62; cursor: pointer; }
+.orbi-lab-energies button:not([data-count="0"]) { opacity: 1; }
+.orbi-lab-energies button:hover:not(:disabled) { opacity: 1; }
+.orbi-lab-energies .orbi-mini { width: clamp(42px, 7vh, 58px); height: clamp(42px, 7vh, 58px); }
+.orbi-lab-energies button:not([data-count="0"]) .orbi-mini { filter: drop-shadow(0 0 9px var(--tone)); }
+.orbi-lab-energies span:not(.orbi-mini) { font-size: 11.5px; font-weight: 800; }
+.orbi-lab-energies b { position: absolute; top: 0; right: 2px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: #ffd166; color: #1a1305; font-size: 13px; font-weight: 900; line-height: 20px; }
+.orbi-lab-row { display: flex; justify-content: center; align-items: center; gap: 6px 22px; }
+.orbi-lab-row button { min-height: 40px; padding: 4px 13px; border: 0; border-radius: 999px; background: none; color: #ccd7f0; font: 700 14px/1.1 Inter, system-ui, sans-serif; cursor: pointer; }
+.orbi-lab-row button:disabled { opacity: 0.4; cursor: default; }
+.orbi-lab-visitors { display: flex; }
+.orbi-lab-visitors button[aria-pressed="true"] { background: rgba(130, 150, 255, 0.26); color: #ffffff; box-shadow: inset 0 0 0 1.5px rgba(190, 206, 255, 0.6); }
+.orbi-lab-energies button:focus-visible, .orbi-lab-row button:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; border-radius: 12px; }
+
+@media (max-height: 560px) {
+  .orbi-lab-star { width: 40px; height: 40px; margin: -20px 0 0 -20px; }
+  .orbi-lab-star i { width: 25px; height: 25px; }
+  .orbi-lab-star[data-solved="true"] i { width: 36px; height: 36px; }
+  .orbi-lab-star b { font-size: 12px; }
+  .orbi-lab-star span { display: none; }
+  .orbi-lab-heart { width: 70px; height: 56px; margin: -28px 0 0 -35px; }
+  .orbi-lab-heart i { width: 78px; height: 58px; }
+  .orbi-lab-heart span { font-size: 12.5px; }
+  .orbi-lab-foot { min-height: 62px; }
+  .orbi-lab-head p { display: none; }
+  .orbi-lab-foot-free .orbi-lab-words { display: none; }
+}
+@media (max-width: 1000px) and (min-height: 561px) { .orbi-lab-star span { display: none; } }
+@media (orientation: portrait) {
+  .orbi-lab-head h2 { font-size: clamp(26px, 7.4vw, 46px); }
+  .orbi-lab-galaxy { margin: 6px 0; }
+  .orbi-lab-foot { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .orbi-lab-words p { min-height: 2.6em; }
+  .orbi-lab-crew { justify-content: flex-start; }
+  .orbi-lab-crew .orbi-mini { width: min(52px, 12.6vw); height: min(52px, 12.6vw); }
+  .orbi-lab .orbi-lab-go { width: 100%; }
+  .orbi-lab-energies { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px 0; }
+  .orbi-lab-row { flex-wrap: wrap; }
+  .orbi-lab-visitors { flex-wrap: wrap; justify-content: center; }
+  .orbi-lab-row button { padding: 4px 10px; }
+}
+
+/* Over the fight: what has to happen, and nothing else. */
+.orbi-lab-hud {
+  position: absolute; top: clamp(64px, 14%, 108px); left: 50%; z-index: 24; display: grid; justify-items: center; gap: 8px; width: min(620px, 62%);
+  transform: translateX(-50%); color: #f8fafc; font-family: Inter, system-ui, sans-serif; text-align: center; pointer-events: none;
+}
+.orbi-lab-hud-words { text-shadow: 0 0 5px #04051a, 0 0 12px #04051a, 0 0 20px #04051a; }
+.orbi-lab-hud h2 { margin: 0; font-size: clamp(17px, 2.9vh, 25px); font-weight: 900; line-height: 1.15; letter-spacing: -0.01em; text-wrap: balance; }
+.orbi-lab-hud h2 b { margin-left: 11px; color: #ffd166; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.orbi-lab-hud h2 small { font-size: 0.72em; color: #e8d6a6; }
+.orbi-lab-hud h2 em { margin-left: 11px; font-style: normal; color: #ffd166; }
+.orbi-lab-hud p { margin: 5px 0 0; font-size: clamp(14px, 2.1vh, 17px); font-weight: 600; line-height: 1.3; color: #d3ddf2; text-wrap: balance; }
+.orbi-lab-hud-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; pointer-events: auto; }
+.orbi-lab-hud-acts button {
+  display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 4px 15px; border: 0; border-radius: 999px; background: rgba(10, 13, 48, 0.55);
+  color: #dbe5fb; font: 700 14px/1 Inter, system-ui, sans-serif; cursor: pointer;
+}
+.orbi-lab-hud-acts button:hover, .orbi-lab-hud-acts button[aria-pressed="true"] { background: rgba(92, 112, 230, 0.6); color: #ffffff; }
+.orbi-lab-hud-acts button:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+.orbi-lab-hud[data-solved="true"] h2 { font-size: clamp(34px, 8vh, 68px); letter-spacing: -0.03em; color: #ffd166; text-shadow: 0 0 34px rgba(255, 181, 46, 0.9), 0 0 6px #1a1005; animation: lab-solved 520ms cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.orbi-lab-hud[data-solved="true"] p { font-size: clamp(16px, 2.6vh, 21px); color: #ffffff; }
+.orbi-lab-hud-acts .orbi-lab-next { min-height: 48px; padding: 4px 24px; background: #ffd166; color: #1a1305; font-size: 16px; font-weight: 800; box-shadow: 0 0 30px rgba(255, 196, 80, 0.45); }
+.orbi-lab-hud-acts .orbi-lab-next:hover { background: #ffe09a; color: #1a1305; }
+@keyframes lab-solved { from { transform: scale(0.5); opacity: 0; } }
+@media (max-height: 520px) { .orbi-lab-hud { top: 48px; gap: 3px; width: min(580px, 66%); } .orbi-lab-hud-acts button { min-height: 36px; padding: 3px 12px; font-size: 13px; } }
+@media (orientation: portrait) {
+  .orbi-lab-hud { width: 92%; top: 84px; }
+  .orbi-lab-hud[data-solved="true"] h2 { font-size: clamp(40px, 12vw, 68px); }
+  .orbi-lab-hud-acts button { padding: 4px 12px; font-size: 13.5px; }
+  .orbi-lab-hud-acts .orbi-lab-next { min-height: 44px; padding: 4px 16px; font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) { .orbi-lab *, .orbi-lab *::before, .orbi-lab-hud * { animation: none !important; transition: none !important; } }

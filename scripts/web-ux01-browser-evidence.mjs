@@ -1,6 +1,7 @@
 /** WEB UX01 — real Chromium evidence for native desktop panorama and panels.
  * No mock Canvas snapshots. QA diagnostics are not enabled by this script. */
 import { chromium } from "playwright";
+import { withStorySeen } from "./story-already-seen.mjs";
 import { spawn } from "node:child_process";
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -24,6 +25,13 @@ async function startServer() {
   for(let i=0;i<120;i++) {try{if((await fetch(url)).ok)return;}catch{} await sleep(250);}
   throw Error("Vite startup: " + logs.slice(-1400));
 }
+/** Keep a REAL press going until ENERGY answers. Fixed presses were too short on
+ * a busy software-GPU runner, which may simulate only a few ticks in that time.
+ * It never fails by itself: each caller still asserts its exact displacement. */
+const holdUntilRise=(page,from,units)=>page.waitForFunction(([y,n])=>Number(
+  document.querySelector('[data-testid="ux15-physical-qa"]')?.dataset.playerLocalY)<y-n-3,
+  [from,units],{timeout:9000}).catch(()=>{});
+
 async function shot(page,name) {
   const path=join(output,name+".png");
   await page.screenshot({path,animations:"disabled",fullPage:false});
@@ -84,7 +92,11 @@ async function run(name,width,height,coarse,immersive,webImmersive) {
       check(geometry.stage.height>=geometry.root.height-geometry.hud.height-3,
         name+": battlefield stage short "+JSON.stringify(geometry));
       check(geometry.hud.height<=48,name+": HUD too tall");
-      check(geometry.logicalWidth>800 && geometry.logicalHeight===480,
+      // ES-24A: the short side shows 480 units of world, or fewer in the hand, where everyone is
+      // larger; the long side shows as much more world as the whole window allows.
+      const short=Math.min(geometry.logicalWidth,geometry.logicalHeight);
+      const long=Math.max(geometry.logicalWidth,geometry.logicalHeight);
+      check(short<=480 && short>=360 && Math.abs(long/short-Math.max(width,height)/Math.min(width,height))<.025,
         name+": panoramic world is absent "+JSON.stringify(geometry));
       check(geometry.canvas.width>=geometry.stage.width*.985,
         name+": game Canvas remains letterboxed");
@@ -110,16 +122,21 @@ async function run(name,width,height,coarse,immersive,webImmersive) {
       check(await energyPreview.isVisible(),name+": ENERGY 3D status module absent");
       check(await premium.locator(".orbi-ux11d-ability-deck article").count()===4,
         name+": Estado combat ability cards missing");
-      check((await premium.locator(".orbi-ux11d-ability-deck").innerText()).includes("OVERDRIVE"),
+      check(/overdrive/i.test(await premium.locator(".orbi-ux11d-ability-deck").innerText()),
         name+": Overdrive details missing");
-      check((await premium.locator(".orbi-ux11d-ability-deck").innerText()).includes("CONVERGEN"),
+      check(/convergen/i.test(await premium.locator(".orbi-ux11d-ability-deck").innerText()),
         name+": Convergence details missing");
       check((await energyPreview.getAttribute("aria-label")).includes("ENERGY"),
         name+": hero identity is not ENERGY");
-      await page.waitForFunction(() => {
-        const el=document.querySelector('[data-testid="orbi-ux11d-energy-preview"]');
-        return el && ["READY","FALLBACK"].includes(el.getAttribute("data-3d-status"));
-      },{timeout:10000});
+      // ES-20A: Three.js arrives with this portrait. React waits for a timer before showing
+      // it and the evidence holds the clock, so the clock has to keep walking meanwhile.
+      for(let i=0;i<80;i++){
+        if(["READY","FALLBACK"].includes(await energyPreview.getAttribute("data-3d-status")))break;
+        await page.clock.runFor(120);
+        await sleep(250);
+      }
+      check(["READY","FALLBACK"].includes(await energyPreview.getAttribute("data-3d-status")),
+        name+": ENERGY never finished loading in Estado");
       const status=await energyPreview.getAttribute("data-3d-status");
       const hasHeroCanvas=(await energyPreview.locator(".orbi-ux11d-webgl-canvas").count())>0;
       const glbFallbackReason=await energyPreview.getAttribute("data-fallback-reason");
@@ -242,6 +259,9 @@ async function run(name,width,height,coarse,immersive,webImmersive) {
         const formationDock=await page.locator(".orbi-touch-formation-carousel").boundingBox();
         check(thumbBounds && formationDock && thumbBounds.y+thumbBounds.height+4<=formationDock.y,
           name+": Dash thumb overlaps formation buttons");
+        const skills=await page.getByTestId("orbi-touch-abilities").boundingBox();
+        const stick=await page.getByTestId("orbi-analog-joystick").boundingBox();
+        check(skills && stick && stick.x+stick.width<=skills.x+2,name+": thumbs share the same place");
         // UX12 true multi-pointer proof: thumb #1 keeps steering while
         // independent thumb #2 triggers Dash without releasing the joystick.
         const joystick=page.getByTestId("orbi-analog-joystick");
@@ -321,9 +341,16 @@ async function runRouteQa(name,width,height,touch){
     await shot(page,name+"-asteria-route-traversal");
 
     await page.getByTestId("ux15-route-pause").click();
-    await page.waitForTimeout(420);
-    const paused=Number(await lab.getAttribute("data-route-distance"));
-    await page.waitForTimeout(300);
+    // The lab reports its distance every few painted frames, so a slow machine
+    // still owes one report after the pause. Let it settle, then hold it still.
+    let paused=Number(await lab.getAttribute("data-route-distance"));
+    for(let wait=0;wait<8;wait+=1){
+      await page.waitForTimeout(420);
+      const now=Number(await lab.getAttribute("data-route-distance"));
+      if(now===paused)break;
+      paused=now;
+    }
+    await page.waitForTimeout(600);
     check(Number(await lab.getAttribute("data-route-distance"))===paused,
       name+": route progressed after pause");
     await page.getByTestId("ux15-route-reset").click();
@@ -584,6 +611,7 @@ async function runPhysicalRouteQa(name,width,height,touch){
       await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",
         touchPoints:[{x:startX+90,y:touchY-80}]});
       await page.waitForTimeout(650);
+      await holdUntilRise(page,startY,15);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       if(Number(await lab.getAttribute("data-player-local-y"))>=startY-15){
         const altX=bounds.x+bounds.width*.4,altY=bounds.y+bounds.height*.8;
@@ -593,12 +621,14 @@ async function runPhysicalRouteQa(name,width,height,touch){
         await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",
           touchPoints:[{x:altX+55,y:altY-65}]});
         await page.waitForTimeout(730);
+        await holdUntilRise(page,startY,15);
         await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       }
       await cdp.detach();
     }else{
       await page.keyboard.down("w");
       await page.waitForTimeout(520);
+      await holdUntilRise(page,startY,15);
       await page.keyboard.up("w");
     }
     await page.waitForFunction((y)=>Number(document.querySelector(
@@ -698,18 +728,23 @@ async function runDynamicRouteQa(name,width,height,touch){
       name+": shot cap exceeded");
     const startY=Number(await lab.getAttribute("data-player-local-y"));
     if(touch){
+      await page.getByTestId("ux15-physical-canvas").scrollIntoViewIfNeeded();
       const bounds=await page.getByTestId("ux15-physical-canvas").boundingBox();
       check(Boolean(bounds),name+": missing touch canvas");
       const cdp=await context.newCDPSession(page);
       const x=bounds.x+bounds.width*.5,y=bounds.y+bounds.height*.6;
       await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x,y}]});
+      // Allow the actual touch pointer to become captured before dragging.
+      await page.waitForTimeout(160);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:x+90,y:y-95}]});
       await page.waitForTimeout(550);
+      await holdUntilRise(page,startY,15);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       await cdp.detach();
     }else{
       await page.keyboard.down("w");
       await page.waitForTimeout(550);
+      await holdUntilRise(page,startY,15);
       await page.keyboard.up("w");
     }
     await page.waitForFunction(y=>Number(document.querySelector(
@@ -795,6 +830,7 @@ async function runRouteCombatBridgeQa(name,width,height,touch){
       await page.waitForTimeout(160);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:x+90,y:y-120}]});
       await page.waitForTimeout(650);
+      await holdUntilRise(page,initialY,12);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       // If the first native gesture was lost under concurrent Chromium GLB
       // rendering, repeat a second REAL touch movement; do not fake telemetry
@@ -805,12 +841,14 @@ async function runRouteCombatBridgeQa(name,width,height,touch){
         await page.waitForTimeout(160);
         await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:ax+45,y:ay-75}]});
         await page.waitForTimeout(750);
+        await holdUntilRise(page,initialY,12);
         await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       }
       await cdp.detach();
     }else{
       await page.keyboard.down("w");
       await page.waitForTimeout(650);
+      await holdUntilRise(page,initialY,12);
       await page.keyboard.up("w");
     }
     await page.waitForFunction(y=>Number(document.querySelector(
@@ -885,6 +923,7 @@ async function runCanonicalOrbiRouteQa(name,width,height,touch){
       await page.waitForTimeout(150);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:x+95,y:y-100}]});
       await page.waitForTimeout(650);
+      await holdUntilRise(page,startY,12);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       // A physical movement is still compulsory: retry the actual native
       // gesture when browser GLB compositing missed the initial touch-start.
@@ -894,12 +933,14 @@ async function runCanonicalOrbiRouteQa(name,width,height,touch){
         await page.waitForTimeout(180);
         await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:ax+45,y:ay-75}]});
         await page.waitForTimeout(750);
+        await holdUntilRise(page,startY,12);
         await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       }
       await cdp.detach();
     }else{
       await page.keyboard.down("w");
       await page.waitForTimeout(650);
+      await holdUntilRise(page,startY,12);
       await page.keyboard.up("w");
     }
     await page.waitForFunction(start=>Number(document.querySelector(
@@ -972,11 +1013,13 @@ async function runRouteOrbiImpactQa(name,width,height,touch){
       await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x,y}]});
       await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:x+85,y:y-105}]});
       await page.waitForTimeout(650);
+      await holdUntilRise(page,beforeY,12);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       await cdp.detach();
     }else{
       await page.keyboard.down("w");
       await page.waitForTimeout(650);
+      await holdUntilRise(page,beforeY,12);
       await page.keyboard.up("w");
     }
     await page.waitForFunction(y=>Number(document.querySelector(
@@ -1066,6 +1109,7 @@ async function runRouteOverdriveQa(name,width,height,touch){
       await page.waitForTimeout(120);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:x+90,y:y-100}]});
       await page.waitForTimeout(650);
+      await holdUntilRise(page,initialY,12);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       // A real native second attempt is preferable to falsely accepting a
       // zero-displacement mobile gesture if a render frame was dropped.
@@ -1077,12 +1121,14 @@ async function runRouteOverdriveQa(name,width,height,touch){
         await page.waitForTimeout(140);
         await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:altX+45,y:altY-75}]});
         await page.waitForTimeout(750);
+        await holdUntilRise(page,initialY,12);
         await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       }
       await cdp.detach();
     }else{
       await page.keyboard.down("w");
       await page.waitForTimeout(550);
+      await holdUntilRise(page,initialY,12);
       await page.keyboard.up("w");
     }
     await page.waitForFunction(y=>Number(document.querySelector(
@@ -1170,6 +1216,7 @@ async function runRouteConvergenceQa(name,width,height,touch){
       await page.waitForTimeout(120);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:x+95,y:y-105}]});
       await page.waitForTimeout(650);
+      await holdUntilRise(page,initialY,12);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       if(Number(await lab.getAttribute("data-player-local-y"))>=initialY-12){
         const altX=bounds.x+bounds.width*.35,altY=bounds.y+bounds.height*.8;
@@ -1179,12 +1226,14 @@ async function runRouteConvergenceQa(name,width,height,touch){
         await page.waitForTimeout(140);
         await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:altX+45,y:altY-75}]});
         await page.waitForTimeout(750);
+        await holdUntilRise(page,initialY,12);
         await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       }
       await cdp.detach();
     }else{
       await page.keyboard.down("w");
       await page.waitForTimeout(550);
+      await holdUntilRise(page,initialY,12);
       await page.keyboard.up("w");
     }
     await page.waitForFunction(y=>Number(document.querySelector(
@@ -1266,6 +1315,7 @@ async function runRouteCampaignWave1Qa(name,width,height,touch){
       await page.waitForTimeout(140);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:x+55,y:y-95}]});
       await page.waitForTimeout(700);
+      await holdUntilRise(page,startY,12);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       if(Number(await lab.getAttribute("data-player-local-y"))>=startY-12){
         const ax=bounds.x+bounds.width*.45,ay=bounds.y+bounds.height*.75;
@@ -1273,12 +1323,14 @@ async function runRouteCampaignWave1Qa(name,width,height,touch){
         await page.waitForTimeout(160);
         await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:ax+45,y:ay-75}]});
         await page.waitForTimeout(750);
+        await holdUntilRise(page,startY,12);
         await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       }
       await cdp.detach();
     }else{
       await page.keyboard.down("w");
       await page.waitForTimeout(650);
+      await holdUntilRise(page,startY,12);
       await page.keyboard.up("w");
     }
     await page.waitForFunction(y=>Number(document.querySelector(
@@ -1362,6 +1414,7 @@ async function runPhysicalParasiteDriftQa(name,width,height,touch){
    await page.waitForTimeout(140);
    await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:x+55,y:y-100}]});
    await page.waitForTimeout(700);
+   await holdUntilRise(page,preY,12);
    await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
    if(Number(await lab.getAttribute("data-player-local-y"))>=preY-12){
     const ax=bounds.x+bounds.width*.45,ay=bounds.y+bounds.height*.75;
@@ -1369,12 +1422,14 @@ async function runPhysicalParasiteDriftQa(name,width,height,touch){
     await page.waitForTimeout(150);
     await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:ax+45,y:ay-85}]});
     await page.waitForTimeout(750);
+    await holdUntilRise(page,preY,12);
     await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
    }
    await cdp.detach();
   }else{
    await page.keyboard.down("w");
    await page.waitForTimeout(650);
+   await holdUntilRise(page,preY,12);
    await page.keyboard.up("w");
   }
   await page.waitForFunction(y=>Number(document.querySelector(
@@ -1452,6 +1507,7 @@ async function runPhysicalEliteQa(name,width,height,touch){
     await page.waitForTimeout(160);
     await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:x+45,y:y-65}]});
     await page.waitForTimeout(650);
+    await holdUntilRise(page,startY,12);
     await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
     if(Number(await lab.getAttribute("data-player-local-y"))>=startY-12){
       const xx=rect.x+rect.width*.45,yy=rect.y+rect.height*.75;
@@ -1459,12 +1515,14 @@ async function runPhysicalEliteQa(name,width,height,touch){
       await page.waitForTimeout(150);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:xx+45,y:yy-75}]});
       await page.waitForTimeout(750);
+      await holdUntilRise(page,startY,12);
       await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
     }
     await cdp.detach();
   }else{
     await page.keyboard.down("w");
     await page.waitForTimeout(650);
+    await holdUntilRise(page,startY,12);
     await page.keyboard.up("w");
   }
   await page.waitForFunction(y=>Number(document.querySelector(
@@ -1728,13 +1786,13 @@ async function runFotonPropulsionQa(name,width,height,touch){
 await mkdir(output,{recursive:true});
 try {
   await startServer();
-  browser=await chromium.launch({headless:true,args:["--disable-dev-shm-usage",
-    "--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
+  browser=withStorySeen(await chromium.launch({headless:true,args:["--disable-dev-shm-usage",
+    "--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]}));
   await run("desktop-1440x900",1440,900,false,true,true);
   await run("desktop-1920x1080",1920,1080,false,true,true);
   await run("laptop-1366x768",1366,768,false,true,true);
   await run("mobile-touch-844x390",844,390,true,true,false);
-  await run("portrait-touch-390x844",390,844,true,false,false);
+  await run("portrait-touch-390x844",390,844,true,true,false);
   check(evidence.glbStatuses.some(entry=>entry.status==="READY"),
     "No real GLB rendered in any Chromium viewport; fallback is not UX14-C acceptance");
   await runRouteQa("ux15b-route-desktop-1440x900",1440,900,false);

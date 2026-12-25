@@ -11,7 +11,7 @@ ES-12I2 uses **Capacitor 8** as the native Android container. The application pa
 - Minimum SDK: 24
 - Compile SDK: 36
 - Target SDK: 36
-- Phone orientation: `sensorLandscape`
+- Phone orientation: `fullUser` (lying down or upright; the rotation lock of the phone is respected)
 
 Android 16 large-screen adaptive behavior is intentionally not disabled. The existing responsive viewport system remains authoritative for tablets and other large screens.
 

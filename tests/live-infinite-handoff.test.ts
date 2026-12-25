@@ -124,13 +124,14 @@ test("Threat Intel is descriptor-backed for Sector 11+ and campaign WaveConfig i
     game,
     /currentThreatDescriptor\.sourceMode === "INFINITE"/,
   );
+  // ES-20B: beyond sector 10 the pilot reads the world's own rules, never a campaign card.
   assert.match(
     game,
-    /currentThreatDescriptor\.display\.displayName/,
+    /const sectorKey = `waves\.\$\{currentThreatDescriptor\.sector\}`/,
   );
   assert.match(
     game,
-    /currentThreatDescriptor\.display\.tacticalAdvice/,
+    /place=\{sectorBrief\}/,
   );
   assert.doesNotMatch(
     game,

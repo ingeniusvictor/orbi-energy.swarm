@@ -14,7 +14,9 @@ const html=read("../index.html");
 test("ANDROID UX01 remains touch-scoped while WEB UX01 adds isolated fine-pointer landscape",()=>{
   const policy=read("../src/game/immersiveBattlefieldPolicy.ts");
   assert.match(policy,/profile\.orientation === "LANDSCAPE" &&\s*profile\.touchControlsRecommended/);
-  assert.match(policy,/!profile\.coarsePointer && profile\.width >= 800/);
+  assert.match(policy,/!profile\.coarsePointer && profile\.width >= 480/);
+  // ES-20D: held upright it fills the screen as well.
+  assert.match(policy,/profile\.orientation === "PORTRAIT" &&\s*profile\.touchControlsRecommended/);
   assert.match(game,/projectImmersiveBattlefieldMode\(viewportProfile\)/);
   assert.match(game,/data-immersive-landscape=\{isPlaying && immersiveLandscapeMode/);
   assert.match(game,/data-mobile-panel=\{isPlaying && immersiveLandscapeMode \? mobilePanel : "closed"\}/);
@@ -59,11 +61,11 @@ test("ANDROID UX01 keeps operable translucent controls and clear pressed/focus s
   assert.match(styles,/height: 42px/);
   assert.match(styles,/safe-area-inset-left/);
   assert.match(styles,/safe-area-inset-right/);
-  assert.match(styles,/orbi-boss-hud/);
 });
 
 test("ANDROID UX01 native orientation + immersive bars with user swipe escape",()=>{
-  assert.match(manifest,/android:screenOrientation="sensorLandscape"/);
+  // ES-24B: the phone decides, lying down or upright, and its rotation lock is respected.
+  assert.match(manifest,/android:screenOrientation="fullUser"/);
   assert.match(activity,/extends BridgeActivity/);
   assert.match(activity,/onWindowFocusChanged\(boolean hasFocus\)/);
   assert.match(activity,/WindowInsets\.Type\.statusBars\(\) \| WindowInsets\.Type\.navigationBars\(\)/);

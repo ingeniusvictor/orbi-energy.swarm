@@ -2,6 +2,7 @@
  * Purely visual, behind the AUTHENTIC ENERGY/ORBI combat canvas.
  * The existing live route clock and physical camera are reused unchanged.
  */
+import {drawForgedFerrum,type BackdropView} from "./forgedWorlds";
 export const FERRUM_WORLD_ID="FERRUM_MECHANICA" as const;
 export const ASTERIA_WORLD_CHOICE="ASTERIA_ORBITAL" as const;
 export const PYRA_WORLD_ID="PYRA_MAGMA_CORE" as const;
@@ -25,11 +26,14 @@ const hash=(v:number)=>Math.imul(v^0x5f3759df,2654435761)>>>0;
  */
 export function drawFerrumWorld(
  ctx:CanvasRenderingContext2D,travel:number,width:number,segmentOrdinal:number,
+ view?:BackdropView,
 ):void{
   if(![travel,width,segmentOrdinal].every(Number.isFinite)||
     travel<0||width<800||width>2400||
     !Number.isSafeInteger(segmentOrdinal)||segmentOrdinal<0)
     throw new RangeError("Invalid FERRUM backdrop");
+  // ES-14C: modelled layers; the vector city below stays as the fallback.
+  if(drawForgedFerrum(ctx,travel,width,view))return;
   const h=480;
   ctx.save();
   ctx.clearRect(0,0,width,h);

@@ -1,13 +1,17 @@
+import { GAME_EDITION } from "../edition";
 import React, { useEffect, useState } from "react";
-import { Play, Cpu, Volume2, VolumeX, Globe } from "lucide-react";
+import { Play, Globe } from "lucide-react";
 import { GameStats, QualityPreset } from "../game/types";
 import { playClickSound } from "../game/audio";
 import { getAdditionalGameModeProfile } from "../game/scoreAttackModeContract";
 import { SCORE_ATTACK_DURATION_MS } from "../game/scoreAttackTimeboxProjection";
 import { useGameTranslation, formatNumber } from "../i18n";
+import { WhenSeen } from "./presentation/WhenSeen";
 import PremiumBackdrop from "./presentation/PremiumBackdrop";
 import CampaignArc from "./CampaignArc";
 import RecentRunArchivePanel from "./RecentRunArchivePanel";
+import { CommandPage, commandPageOf } from "./command/CommandPage";
+import type { GameSettings } from "./command/SettingsPanel";
 import { MobileLaunchNavigation, type MobileLaunchLayer, type MobileLaunchSection, type MobileLaunchTab } from "./MobileLaunchNavigation";
 
 const LazyFoton3DHero = React.lazy(
@@ -18,30 +22,38 @@ interface StartScreenProps {
   stats: GameStats;
   onStartGame: () => void;
   onStartScoreAttack: () => void;
+  onStartInfinite: () => void;
+  onStartExpedition: () => void;
+  onStartDaily: () => void;
+  onStartSummit: () => void;
+  onOpenLab: () => void;
   onStartWorldRoute: () => void;
   onStartFerrumRoute: () => void;
   onStartPyraRoute: () => void;
   onResetStats: () => void;
-  onChangePreset: (preset: QualityPreset) => void;
   onToggleMute: () => void;
   onToggleMusic: () => void;
   onToggleEffects: () => void;
-  onToggleBossLabelsMode?: (mode: "FULL" | "IMPORTANT" | "OFF") => void;
+  onChangeSettings: GameSettings["onChange"];
 }
 
 export const StartScreen: React.FC<StartScreenProps> = ({
   stats,
   onStartGame,
   onStartScoreAttack,
+  onStartInfinite,
+  onStartExpedition,
+  onStartDaily,
+  onStartSummit,
+  onOpenLab,
   onStartWorldRoute,
   onStartFerrumRoute,
   onStartPyraRoute,
   onResetStats,
-  onChangePreset,
   onToggleMute,
   onToggleMusic,
   onToggleEffects,
-  onToggleBossLabelsMode
+  onChangeSettings,
 }) => {
   const { language, setLanguage, t } = useGameTranslation();
   const [activeTab, setActiveTab] = useState<MobileLaunchTab>("MAIN");
@@ -73,6 +85,23 @@ export const StartScreen: React.FC<StartScreenProps> = ({
     return () => window.removeEventListener("keydown", onEscape);
   }, [mobileLayer]);
 
+  // ES-20B: records, controls, settings and credits have a scene of their own.
+  const page = mobileLayer === "DETAIL" ? commandPageOf(activeTab, mobileSection) : null;
+  if (page) {
+    return (
+      <div className="orbi-premium-entry absolute inset-0 z-50" data-mobile-layer={mobileLayer}
+        data-mobile-tab={activeTab} data-mobile-section={mobileSection}>
+        <CommandPage page={page} stats={stats} language={language}
+          onLanguage={setLanguage} onBack={backMobileMenu} onResetStats={onResetStats}
+          settings={{
+            stats, audioMuted: stats.audioMuted, musicEnabled: stats.musicEnabled !== false,
+            soundEffectsEnabled: stats.soundEffectsEnabled !== false,
+            onToggleMute, onToggleMusic, onToggleEffects, onChange: onChangeSettings,
+          }} />
+      </div>
+    );
+  }
+
   return (
     <div className="orbi-premium-entry absolute inset-0 z-50 flex flex-col items-center justify-start xl:justify-center p-4 md:p-6 text-white select-none overflow-y-auto"
       data-mobile-layer={mobileLayer} data-mobile-tab={activeTab} data-mobile-section={mobileSection}>
@@ -83,19 +112,21 @@ export const StartScreen: React.FC<StartScreenProps> = ({
         onBack={backMobileMenu} onOpen={openMobileMenu}
         onPlay={() => { playClickSound(); onStartGame(); }}
         onScoreAttack={() => { playClickSound(); onStartScoreAttack(); }}
+        onInfinite={() => { playClickSound(); onStartInfinite(); }}
+        onExpedition={() => { playClickSound(); onStartExpedition(); }}
+        onDaily={() => { playClickSound(); onStartDaily(); }}
+        onSummit={() => { playClickSound(); onStartSummit(); }}
+        onLab={() => { playClickSound(); onOpenLab(); }}
         onWorldRoute={() => { playClickSound(); onStartWorldRoute(); }}
         onFerrumRoute={() => { playClickSound(); onStartFerrumRoute(); }}
         onPyraRoute={() => { playClickSound(); onStartPyraRoute(); }}
         hasInfiniteRecord={hasInfiniteRecord}
-        audioMuted={stats.audioMuted} musicEnabled={stats.musicEnabled !== false}
-        soundEffectsEnabled={stats.soundEffectsEnabled !== false}
-        onAudioToggle={onToggleMute} onMusicToggle={onToggleMusic} onEffectsToggle={onToggleEffects}
         nanoCredits={stats.totalNanoCredits} purifiedEnergy={stats.totalPurifiedEnergy} />
       {/* GLOWING HEADER */}
       <div className="orbi-start-header relative z-10 text-center mb-5">
         <div className="flex justify-center items-center gap-2 mb-1">
           <span className="orbi-premium-eyebrow px-2.5 py-1 text-[10px] md:text-xs font-mono rounded-full bg-cyan-400/8 text-cyan-200 border border-cyan-300/20 tracking-[0.12em]">
-            PUBLIC BETA v0.2.0-beta.1
+            PUBLIC BETA v0.2.0-beta.1 · {GAME_EDITION}
           </span>
           <span className="text-xs font-mono text-slate-400">© 2026 ORBI ECOSYSTEM</span>
         </div>
@@ -299,13 +330,15 @@ export const StartScreen: React.FC<StartScreenProps> = ({
                   </div>
                 </div>
 
-                {stats.qualityPreset !== QualityPreset.LOW && (
-                  <React.Suspense fallback={null}>
-                    <LazyFoton3DHero
-                      qualityPreset={stats.qualityPreset}
-                    />
-                  </React.Suspense>
-                )}
+                <WhenSeen className="absolute inset-0">
+                  {stats.qualityPreset !== QualityPreset.LOW && (
+                    <React.Suspense fallback={null}>
+                      <LazyFoton3DHero
+                        qualityPreset={stats.qualityPreset}
+                      />
+                    </React.Suspense>
+                  )}
+                </WhenSeen>
 
                 <div className="absolute left-4 top-4 z-20 rounded-full border border-cyan-500/20 bg-slate-950/75 px-3 py-1 text-[9px] font-mono uppercase tracking-[0.16em] text-cyan-300">
                   ENERGY // COMMAND CORE
@@ -499,365 +532,6 @@ export const StartScreen: React.FC<StartScreenProps> = ({
                 </button>
               </div>
             </aside>
-          </div>
-        )}
-
-        {/* TAB 2: HOW TO PLAY */}
-        {activeTab === "HOW_TO" && (
-          <div className="space-y-4 text-slate-300 text-xs leading-relaxed animate-fadeIn">
-            <h3 className="font-mono text-sm text-amber-400 border-b border-slate-800 pb-1">{t("startScreen.simulationOps")}</h3>
-            <ol className="list-decimal list-inside space-y-2.5">
-              <li>
-                {t("startScreen.howToStep1")}
-              </li>
-              <li>
-                {t("startScreen.howToStep2")}
-              </li>
-              <li>
-                {t("startScreen.howToStep3")}
-              </li>
-              <li>
-                {t("startScreen.howToStep4")}
-              </li>
-              <li>
-                {t("startScreen.howToStep5")}
-              </li>
-            </ol>
-            <div className="pt-2">
-              <button onClick={() => clickTab("MAIN")} className="px-3 py-1.5 bg-slate-800 rounded font-mono hover:bg-slate-700 text-slate-200">
-                &larr; {t("general.back")}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 3: CONTROLS MAP */}
-        {activeTab === "CONTROLS" && (
-          <div className="space-y-4 text-xs font-mono text-slate-300 animate-fadeIn">
-            <h3 className="text-sm text-amber-400 border-b border-slate-800 pb-1">{t("startScreen.controlKeybindings")}</h3>
-            <div className="grid grid-cols-2 gap-2 text-[11px]">
-              <div className="bg-slate-950/50 p-2 rounded flex justify-between border border-slate-800/40">
-                <span className="text-slate-400">WASD / ARROWS</span>
-                <span className="text-amber-400 font-bold">{t("startScreen.keys.movement")}</span>
-              </div>
-              <div className="bg-slate-950/50 p-2 rounded flex justify-between border border-slate-800/40">
-                <span className="text-slate-400">Mouse pointer</span>
-                <span className="text-amber-400 font-bold">{t("startScreen.keys.followCursor")}</span>
-              </div>
-              <div className="bg-slate-950/50 p-2 rounded flex justify-between border border-slate-800/40 col-span-2">
-                <span className="text-slate-400">Keys 1 - 6</span>
-                <span className="text-cyan-400 font-bold">{t("startScreen.keys.formations")}</span>
-              </div>
-              <div className="bg-slate-950/50 p-2 rounded flex justify-between border border-slate-800/40">
-                <span className="text-slate-400">P / Escape</span>
-                <span className="text-pink-400 font-bold">{t("startScreen.keys.pause")}</span>
-              </div>
-              <div className="bg-slate-950/50 p-2 rounded flex justify-between border border-slate-800/40">
-                <span className="text-slate-400">M Key</span>
-                <span className="text-cyan-400 font-bold">{t("startScreen.keys.mute")}</span>
-              </div>
-              <div className="bg-slate-950/50 p-2 rounded flex justify-between border border-slate-800/40">
-                <span className="text-slate-400">R Key</span>
-                <span className="text-rose-400 font-bold">{t("results.restartRun")}</span>
-              </div>
-              <div className="bg-slate-950/50 p-2 rounded flex justify-between border border-slate-800/40 col-span-2">
-                <span className="text-slate-400">Touch Device / D-Pad</span>
-                <span className="text-white">{t("startScreen.keys.mobile")}</span>
-              </div>
-            </div>
-            <div className="pt-2">
-              <button onClick={() => clickTab("MAIN")} className="px-3 py-1.5 bg-slate-800 rounded hover:bg-slate-700 text-slate-200">
-                &larr; {t("general.back")}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 4: SETTINGS */}
-        {activeTab === "SETTINGS" && (
-          <div className="space-y-4 animate-fadeIn">
-            <h3 className="font-mono text-sm text-amber-400 border-b border-slate-800 pb-1">{t("startScreen.simulationParams")}</h3>
-            
-            {/* EXPLICIT LANGUAGE SELECTOR WITHIN SETTINGS */}
-            <div className="space-y-2 pb-2 border-b border-slate-800/60">
-              <label className="text-xs font-mono text-slate-400 flex items-center gap-1.5">
-                <Globe size={12} className="text-amber-400" /> {t("settings.languageLabel").toUpperCase()}
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => {
-                    playClickSound();
-                    setLanguage("es");
-                  }}
-                  className={`py-1.5 rounded font-mono text-xs transition border ${
-                    language === "es"
-                      ? "bg-amber-500 text-black border-amber-500 font-bold"
-                      : "bg-slate-950 text-slate-400 border-slate-800 hover:bg-slate-800"
-                  }`}
-                >
-                  ESPAÑOL
-                </button>
-                <button
-                  onClick={() => {
-                    playClickSound();
-                    setLanguage("en");
-                  }}
-                  className={`py-1.5 rounded font-mono text-xs transition border ${
-                    language === "en"
-                      ? "bg-amber-500 text-black border-amber-500 font-bold"
-                      : "bg-slate-950 text-slate-400 border-slate-800 hover:bg-slate-800"
-                  }`}
-                >
-                  ENGLISH
-                </button>
-              </div>
-            </div>
-
-            {/* QUALITY PRESETS */}
-            <div className="space-y-2">
-              <label className="text-xs font-mono text-slate-400 flex items-center gap-1.5 uppercase">
-                <Cpu size={12} /> {t("startScreen.graphicsLabel")}
-              </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {([QualityPreset.LOW, QualityPreset.MEDIUM, QualityPreset.HIGH, QualityPreset.ULTRA]).map((preset) => (
-                  <button
-                    key={preset}
-                    onClick={() => {
-                      playClickSound();
-                      onChangePreset(preset);
-                    }}
-                    className={`py-2 rounded font-mono text-xs font-semibold transition ${
-                      stats.qualityPreset === preset
-                        ? "bg-amber-500 text-black shadow-md font-bold"
-                        : "bg-slate-850 hover:bg-slate-800 text-slate-300"
-                    }`}
-                  >
-                    {t(`settings.options.${preset.toLowerCase()}` as any) || preset}
-                  </button>
-                ))}
-              </div>
-              <p className="text-[10px] text-slate-500 font-mono italic leading-normal">
-                {t("startScreen.graphicsDesc")}
-              </p>
-            </div>
-
-            {/* MUTE CONTROL */}
-            <div className="flex justify-between items-center py-2 border-y border-slate-800/60">
-              <span className="text-xs font-mono text-slate-300 flex items-center gap-1.5 uppercase">
-                {stats.audioMuted ? <VolumeX size={14} className="text-rose-400" /> : <Volume2 size={14} className="text-cyan-400" />}
-                {t("startScreen.audioLabel")}
-              </span>
-              <button
-                onClick={onToggleMute}
-                className={`px-3 py-1 text-xs font-mono rounded ${
-                  stats.audioMuted ? "bg-rose-500/20 text-rose-400 border border-rose-500/40" : "bg-cyan-500/20 text-cyan-400 border border-cyan-500/40"
-                }`}
-              >
-                {stats.audioMuted ? t("startScreen.audioMuted") : t("startScreen.audioActive")}
-              </button>
-            </div>
-
-            {/* UX12: three distinct persisted audio switches; menu remains silent until play. */}
-            <div className="grid grid-cols-2 gap-2" data-testid="orbi-audio-settings">
-              <button type="button" onClick={onToggleMusic}
-                aria-pressed={stats.musicEnabled !== false}
-                data-testid="orbi-settings-music"
-                className="min-h-[38px] rounded-lg border border-cyan-500/30 bg-slate-950/60 px-2 py-1.5 text-xs text-cyan-100">
-                {language === "es" ? "MÚSICA" : "MUSIC"} · {stats.musicEnabled !== false ? "ON" : "OFF"}
-              </button>
-              <button type="button" onClick={onToggleEffects}
-                aria-pressed={stats.soundEffectsEnabled !== false}
-                data-testid="orbi-settings-effects"
-                className="min-h-[38px] rounded-lg border border-amber-500/30 bg-slate-950/60 px-2 py-1.5 text-xs text-amber-100">
-                {language === "es" ? "EFECTOS" : "EFFECTS"} · {stats.soundEffectsEnabled !== false ? "ON" : "OFF"}
-              </button>
-            </div>
-            <p className="text-[10px] text-slate-400">{language === "es" ?
-              "La música y los efectos se controlan por separado; AUDIO silencia ambos." :
-              "Music and effects can be disabled independently; AUDIO mutes both."}</p>
-
-            {/* BOSS LABELS MODE ACCESSIBILITY ACCENT */}
-            <div className="flex justify-between items-center py-2 border-b border-slate-800/60">
-              <span className="text-xs font-mono text-slate-300 flex flex-col">
-                <span className="uppercase">{t("settings.bossAttackLabels")}</span>
-                <span className="text-[10px] text-slate-500 italic font-sans">{t("startScreen.bossWarningsDesc")}</span>
-              </span>
-              <div className="flex gap-1">
-                {(["FULL", "IMPORTANT", "OFF"] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    onClick={() => {
-                      playClickSound();
-                      onToggleBossLabelsMode?.(mode);
-                    }}
-                    className={`px-2 py-1 text-[10px] font-mono rounded transition ${
-                      (stats.bossLabelsMode || "FULL") === mode
-                        ? "bg-amber-500 text-black font-bold border border-amber-500"
-                        : "bg-slate-950 text-slate-400 border border-slate-800 hover:bg-slate-800"
-                    }`}
-                  >
-                    {t(`settings.options.${mode.toLowerCase()}` as any) || mode}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* HARD RESET */}
-            <div className="pt-2 flex justify-between items-center">
-              <button
-                onClick={() => {
-                  if (confirm(language === "es" ? "¿Restablecer estadísticas permanentes y récords?" : "Reset permanent high scores and statistics?")) {
-                    onResetStats();
-                  }
-                }}
-                className="px-3 py-1.5 bg-red-950 text-red-400 border border-red-900 hover:bg-red-900 rounded font-mono text-[10px] uppercase"
-              >
-                {t("startScreen.resetStats")}
-              </button>
-              <button onClick={() => clickTab("MAIN")} className="px-3 py-1.5 bg-slate-800 rounded font-mono hover:bg-slate-700 text-slate-200 text-xs">
-                &larr; {t("general.back")}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 5: ABOUT */}
-        {activeTab === "ABOUT" && (
-          <div className="space-y-4 text-xs leading-relaxed text-slate-300 animate-fadeIn">
-            <h3 className="font-mono text-sm text-amber-400 border-b border-slate-800 pb-1 uppercase">{t("startScreen.aboutTitle")}</h3>
-            <p>
-              {t("startScreen.aboutDesc1")}
-            </p>
-            <p>
-              {t("startScreen.aboutDesc2")}
-            </p>
-            <div className="bg-slate-950/60 p-2.5 rounded border border-slate-800/80 font-mono text-[10px] text-slate-400 space-y-1">
-              <div>{t("startScreen.aboutEngine")}</div>
-              <div>{t("startScreen.aboutRenderer")}</div>
-              <div>{t("startScreen.aboutAudio")}</div>
-              <div>{t("startScreen.aboutDev")}</div>
-            </div>
-            <div className="pt-2">
-              <button onClick={() => clickTab("MAIN")} className="px-3 py-1.5 bg-slate-800 rounded font-mono hover:bg-slate-700 text-slate-200">
-                &larr; {t("general.back")}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 6: CODEX */}
-        {activeTab === "CODEX" && (
-          <div className="space-y-4 text-xs font-mono text-slate-300 animate-fadeIn overflow-y-auto max-h-[350px] pr-1">
-            <h3 className="text-sm text-amber-400 border-b border-slate-800 pb-1 uppercase tracking-wider">
-              {t("startScreen.codexTitle")}
-            </h3>
-            
-            {/* Intel summary */}
-            <div className="bg-slate-950/70 p-3 rounded border border-slate-800/80 space-y-2">
-              <div className="flex justify-between text-[11px] border-b border-slate-900 pb-1 uppercase">
-                <span className="text-slate-400">{t("settings.options.important")}:</span>
-                <span className="text-rose-400 font-bold">BLACKOUT DEVOURER</span>
-              </div>
-              <p className="text-[10px] text-slate-400 leading-relaxed italic">
-                {t("startScreen.codexDesc")}
-              </p>
-            </div>
-
-            {/* Combat Records */}
-            <div className="grid grid-cols-3 gap-2">
-              <div className="bg-slate-950/50 p-2 rounded text-center border border-slate-850">
-                <div className="text-slate-500 text-[8px] uppercase font-bold text-slate-400">{t("startScreen.encounters")}</div>
-                <div className="text-sm font-bold text-slate-300">{stats.bossAttempts || 0}</div>
-              </div>
-              <div className="bg-slate-950/50 p-2 rounded text-center border border-slate-850">
-                <div className="text-slate-500 text-[8px] uppercase font-bold text-slate-400">{t("startScreen.victories")}</div>
-                <div className="text-sm font-bold text-emerald-400">{stats.bossVictories || 0}</div>
-              </div>
-              <div className="bg-slate-950/50 p-2 rounded text-center border border-slate-850">
-                <div className="text-slate-500 text-[8px] uppercase font-bold text-slate-400">{t("startScreen.bestTime")}</div>
-                <div className="text-sm font-bold text-amber-400">
-                  {stats.fastestBossVictory && stats.fastestBossVictory < 999999
-                    ? `${(stats.fastestBossVictory / 1000).toFixed(1)}s`
-                    : "N/A"}
-                </div>
-              </div>
-            </div>
-
-            {/* Phases Discovered */}
-            <div className="space-y-2">
-              <div className="text-[10px] text-slate-400 uppercase tracking-wide border-b border-slate-900 pb-0.5 font-bold">
-                {t("startScreen.discoveredPhases")}
-              </div>
-              <div className="space-y-1.5">
-                {[1, 2, 3].map((phaseNum) => {
-                  const hasDiscovered = (stats.bossCodexSeenPhases || [1]).includes(phaseNum);
-                  const phaseName = t(`startScreen.phaseNames.${phaseNum}` as any);
-                  const phaseDesc = t(`startScreen.phaseDescs.${phaseNum}` as any);
-                  return (
-                    <div key={phaseNum} className="bg-slate-950/40 p-2 rounded border border-slate-900/60 flex flex-col gap-0.5">
-                      <div className="flex justify-between text-[10px]">
-                        <span className={hasDiscovered ? "text-cyan-400 font-bold" : "text-slate-600 font-semibold"}>
-                          {hasDiscovered ? phaseName : `PHASE ${phaseNum}: [${language === "es" ? "DESCONOCIDO" : "UNKNOWN"}]`}
-                        </span>
-                        <span className={`text-[8px] px-1 rounded uppercase font-bold ${hasDiscovered ? "bg-emerald-500/10 text-emerald-400" : "bg-slate-900 text-slate-600"}`}>
-                          {hasDiscovered ? (language === "es" ? "Descubierto" : "Discovered") : (language === "es" ? "Bloqueado" : "Locked")}
-                        </span>
-                      </div>
-                      {hasDiscovered && (
-                        <p className="text-[9px] text-slate-400 italic font-mono leading-normal mt-0.5">
-                          {phaseDesc}
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Attacks Seen */}
-            <div className="space-y-2 font-mono">
-              <div className="text-[10px] text-slate-400 uppercase tracking-wide border-b border-slate-900 pb-0.5 font-bold">
-                {t("startScreen.discoveredAttacks")}
-              </div>
-              <div className="space-y-1.5">
-                {[
-                  { id: "devourer_beam", key: "devourer_beam" },
-                  { id: "gravity_well", key: "gravity_well" },
-                  { id: "orbital_shards", key: "orbital_shards" },
-                  { id: "blackout_sweep", key: "blackout_sweep" },
-                  { id: "singularity_pulse", key: "singularity_pulse" },
-                  { id: "rotating_eclipse_lanes", key: "rotating_eclipse_lanes" },
-                  { id: "devourer_charge", key: "devourer_charge" }
-                ].map((atk) => {
-                  const hasDiscovered = (stats.bossCodexSeenAttacks || []).includes(atk.id);
-                  const atkName = t(`threatIntel.entries.${atk.key}.name`);
-                  const counterAdvice = t(`threatIntel.entries.${atk.key}.counter`);
-                  return (
-                    <div key={atk.id} className="bg-slate-950/40 p-2 rounded border border-slate-900/60 flex flex-col gap-0.5">
-                      <div className="flex justify-between text-[10px]">
-                        <span className={hasDiscovered ? "text-rose-400 font-bold" : "text-slate-600 font-semibold"}>
-                          {hasDiscovered ? atkName : `[${language === "es" ? "ATAQUE DESCONOCIDO" : "UNKNOWN ATTACK"}]`}
-                        </span>
-                        <span className={`text-[8px] px-1 rounded uppercase font-bold ${hasDiscovered ? "bg-red-500/10 text-red-400" : "bg-slate-900 text-slate-600"}`}>
-                          {hasDiscovered ? (language === "es" ? "Encontrado" : "Encountered") : (language === "es" ? "No descubierto" : "Undiscovered")}
-                        </span>
-                      </div>
-                      {hasDiscovered && (
-                        <p className="text-[9px] text-slate-400 leading-normal mt-0.5">
-                          <strong className="text-cyan-400 font-bold uppercase">{t("startScreen.counterLabel")}</strong> {counterAdvice}
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="pt-2">
-              <button onClick={() => clickTab("MAIN")} className="px-3 py-1.5 bg-slate-800 rounded font-mono hover:bg-slate-700 text-slate-200 text-xs">
-                &larr; {t("general.back")}
-              </button>
-            </div>
           </div>
         )}
       </div>

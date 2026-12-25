@@ -15,8 +15,8 @@ export const WebPhotoReturn: React.FC<{onExit: () => void}> = ({onExit}) => {
       onPointerDown={e => e.stopPropagation()}
       onClick={e => {e.stopPropagation(); onExit();}}>
       <ArrowLeft size={16} aria-hidden="true"/>
-      <span>{language === "es" ? "SALIR DEL MODO FOTO" : "EXIT PHOTO MODE"}</span>
-      <kbd>ESC</kbd>
+      <span>{language === "es" ? "Salir del modo foto" : "Exit photo mode"}</span>
+      <kbd>Esc</kbd>
     </button>
   );
 };

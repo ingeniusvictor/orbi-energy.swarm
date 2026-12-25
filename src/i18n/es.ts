@@ -45,45 +45,45 @@ export const es: TranslationSchema = {
   formations: {
     LINE: {
       name: "Línea de Asalto",
-      description: "+25% de resistencia de escudo, +Protector de escudo circular | -10% de daño de proyectil",
-      advantages: "Resistencia de escudo circular (+25%)",
-      disadvantages: "Daño de proyectil (-10%)",
-      recommendation: "Ideal para defender los vectores vitales de ENERGY contra ataques dispersos."
+      description: "Tus ORBI bloquean disparos con el cuerpo, +25% de resistencia | -10% de daño",
+      advantages: "Bloquean disparos enemigos, resistencia (+25%)",
+      disadvantages: "Daño de disparo (-10%)",
+      recommendation: "Úsala cuando te lluevan proyectiles y necesites aguantar."
     },
     CIRCLE: {
       name: "Círculo Colector",
-      description: "+30% de daño, +15% de velocidad de proyectil | Protección lateral reducida",
-      advantages: "Daño masivo (+30%), Velocidad de proyectil (+15%)",
-      disadvantages: "Protección lateral reducida",
-      recommendation: "Excelente para flanquear enemigos blindados y hacer daño concentrado."
+      description: "+30% de daño, +15% de velocidad de proyectil | -15% de resistencia",
+      advantages: "Daño (+30%), velocidad de proyectil (+15%)",
+      disadvantages: "Resistencia (-15%)",
+      recommendation: "Úsala para fundir blindados y jefes durante su ventana vulnerable."
     },
     DELTA: {
       name: "Delta Convergente",
-      description: "+Fuego de área orbital, +Repele enemigos cercanos | Alta dispersión de disparo",
-      advantages: "Fuego orbital, Repeler enemigos cercanos",
-      disadvantages: "Alta dispersión de disparo",
-      recommendation: "Ideal para mantener a raya a enjambres numerosos que se acercan desde los lados."
+      description: "Un pulso empuja a los enemigos cercanos, +10% de daño | Proyectiles 10% más lentos",
+      advantages: "Empuja a la multitud cada 2,4 s, daño (+10%)",
+      disadvantages: "Velocidad de proyectil (-10%)",
+      recommendation: "Úsala cuando el enjambre enemigo te esté rodeando."
     },
     SHIELD: {
       name: "Escudo Protector",
-      description: "+35% de rango, +Apuntado de precisión | -15% de resistencia de escudo",
-      advantages: "Rango aumentado (+35%), Apuntado preciso",
-      disadvantages: "Resistencia de escudo reducida (-15%)",
-      recommendation: "Perfecto para interceptar amenazas lejanas de forma rápida."
+      description: "Mayor alcance, +15% de daño, +10% crítico | -15% de resistencia",
+      advantages: "Alcance mayor, daño (+15%), crítico (+10%)",
+      disadvantages: "Resistencia (-15%), movimiento (-5%)",
+      recommendation: "Úsala para eliminar tiradores lejanos antes de que apunten."
     },
     V_SHAPE: {
       name: "Guardia Cruzada",
-      description: "Defensa cruzada en cuatro brazos separados | -10% de velocidad de movimiento",
-      advantages: "Protección cruzada del enjambre",
-      disadvantages: "Velocidad de movimiento reducida (-10%)",
-      recommendation: "Útil para crear una guardia defensiva abierta en cuatro diagonales."
+      description: "Tus ORBI devuelven disparos al enemigo, +30% de resistencia | -10% de movimiento",
+      advantages: "Reflejan disparos enemigos, resistencia (+30%)",
+      disadvantages: "Movimiento (-10%)",
+      recommendation: "Úsala contra artillería: sus propios disparos la destruyen."
     },
     SCATTERED: {
       name: "Delta Concéntrica",
-      description: "Delta en capas triangulares | Se mantienen los modificadores tácticos anteriores",
-      advantages: "Distribución triangular equilibrada del enjambre",
-      disadvantages: "Ajuste de posiciones cerca de bordes del mapa",
-      recommendation: "Distribuye los ORBI en triángulos concéntricos alrededor del líder."
+      description: "+20% crítico, +15% de movilidad, +10% de resistencia | Se comprime en los bordes",
+      advantages: "Crítico (+20%), movilidad (+15%)",
+      disadvantages: "Se comprime cerca de los bordes del mapa",
+      recommendation: "Úsala para cazar rápido y recoger cristales y ORBI."
     }
   },
   waves: {
@@ -121,7 +121,7 @@ export const es: TranslationSchema = {
       name: "Tormenta Disruptora",
       subtitle: "Interferencia electromagnética activa",
       description: "Unidades disruptoras emitiendo pulsos que dispersan la cohesión del enjambre.",
-      tacticalAdvice: "Dispersa con Delta Concéntrica o usa Escudo Protector para absorber choques y mantener amplitud."
+      tacticalAdvice: "Abre el enjambre con Delta Concéntrica: resiste más y esquiva mejor los pulsos."
     },
     7: {
       name: "Colapso de la Red",
@@ -139,7 +139,7 @@ export const es: TranslationSchema = {
       name: "Asedio Blackout",
       subtitle: "Fuerzas blackout de nivel de extinción",
       description: "Múltiples vectores de alta densidad combinándose. Resistencia al límite.",
-      tacticalAdvice: "Utiliza Guardia Cruzada de frente o cambia dinámicamente a Línea de Asalto para sobrevivir."
+      tacticalAdvice: "Guardia Cruzada devuelve disparos y Línea de Asalto los bloquea. Alterna según lo que venga."
     },
     10: {
       name: "Devorador Blackout",
@@ -149,42 +149,42 @@ export const es: TranslationSchema = {
     }
   },
   upgrades: {
-    chooseTitle: "ELIGE UNA EVOLUCIÓN PARA ESTA PARTIDA",
-    reroll: "REGENERAR OPCIONES",
+    chooseTitle: "Elige qué poder absorber",
+    reroll: "Buscar otros",
     rerollUsed: "REGENERACIÓN UTILIZADA",
     maxLevel: "NIVEL MÁXIMO",
     stack: "Nivel",
     categories: {
-      OFFENSE: "OFENSIVA",
-      DEFENSE: "DEFENSA",
-      SWARM: "ENJAMBRE",
-      TACTICAL: "TÁCTICA",
-      FUSION: "FUSIÓN"
+      OFFENSE: "Ataque",
+      DEFENSE: "Defensa",
+      SWARM: "Enjambre",
+      TACTICAL: "Táctica",
+      FUSION: "Fusión"
     },
     items: {
       solar_overcharge: {
         name: "Sobrecarga Solar",
-        description: "Aumenta el daño elemental Solar en +25% y mejora la densidad de brillo de los proyectiles."
+        description: "FOTON hace +25% de daño y su lanza atraviesa a un enemigo más por nivel."
       },
       hydro_regenesis: {
         name: "Regénesis Hydro",
-        description: "Añade una regeneración pasiva leve de escudo (+0.6/seg) y mejora la ralentización de Hydro en +20%."
+        description: "Recuperas +0,6 de escudo por segundo y HYDRO ralentiza un 20% más de tiempo."
       },
       wind_acceleration: {
         name: "Aceleración de Viento",
-        description: "Aumenta la cadencia de fuego de seguidores de Viento en +20% y la velocidad de proyectil en +25%."
+        description: "AERO dispara un 20% más seguido y sus proyectiles vuelan un 25% más rápido."
       },
       thermal_expansion: {
         name: "Expansión Térmica",
-        description: "Aumenta el radio de explosión pesada en +30% y mejora los efectos visuales de explosiones de fuego."
+        description: "Las explosiones de TERMO crecen un 30% y dañan un 20% más a los enemigos cercanos."
       },
       nuclear_density: {
         name: "Densidad Nuclear",
-        description: "Aumenta el daño físico cinético base en +25% con amortiguación segura contra impactos."
+        description: "ATON, KINETRIX y MAGNE hacen +25% de daño."
       },
       quantum_fracture: {
         name: "Fractura Cuántica",
-        description: "Mejora la probabilidad de golpe crítico general del enjambre en +8% hasta un límite seguro."
+        description: "Todo el enjambre gana +8% de probabilidad de golpe crítico."
       },
       foton_integrity: {
         name: "Integridad ENERGY",
@@ -192,7 +192,7 @@ export const es: TranslationSchema = {
       },
       swarm_cohesion: {
         name: "Cohesión del Enjambre",
-        description: "Mejora la fuerza de atracción del enjambre en +30% y reduce la duración de la dispersión electromagnética a la mitad."
+        description: "Los ORBI vuelven a su lugar un 30% más rápido y la dispersión electromagnética dura la mitad."
       },
       formation_synchronizer: {
         name: "Sincronizador de Formación",
@@ -200,15 +200,15 @@ export const es: TranslationSchema = {
       },
       core_magnetism: {
         name: "Magnetismo de Núcleo",
-        description: "Expande el radio de atracción gravitacional de ENERGY para recursos en +100 píxeles."
+        description: "ENERGY atrae energías y cristales desde mucho más lejos (+100)."
       },
       fusion_resonance: {
         name: "Resonancia de Fusión",
-        description: "Amplifica la velocidad de generación de energía de fusión en +25% al absorber núcleos de energía."
+        description: "Los cristales cargan la Sobrecarga Elemental un 25% más rápido."
       },
       command_velocity: {
         name: "Velocidad de Comando",
-        description: "Aumenta la velocidad de propulsión manual de ORBI ENERGY en +15% sin perder sincronía de cámara."
+        description: "ENERGY se mueve un 15% más rápido."
       },
       mitotic_mitosis: {
         name: "Mitosis Mitótica",
@@ -486,7 +486,7 @@ export const es: TranslationSchema = {
     simulationOps: "OPERACIONES DE SIMULACIÓN",
     howToStep1: "Pilota a ENERGY: ENERGY (líder ámbar) sigue automáticamente el puntero del mouse o las teclas WASD/Flechas.",
     howToStep2: "Recolecta Cristales de Energía: Pasa por encima de los cristales Cyan y hexágonos Rosas. Rescata Orbis Rosas Salvajes para reclutar nuevos seguidores a tu enjambre.",
-    howToStep3: "Cambia Formaciones (1 al 6): ¡Re-alinear tu enjambre cambia tus estadísticas pasivas! Por ejemplo, Línea de Asalto mejora tu escudo, mientras que Círculo Colector aumenta la velocidad de disparo.",
+    howToStep3: "Cambia Formaciones (1 al 6): cada una es una jugada. Línea de Asalto bloquea disparos, Guardia Cruzada los devuelve, Delta Convergente empuja a la multitud. Si cambias justo antes de un impacto haces un Cambio Perfecto y no recibes daño.",
     howToStep4: "Integridad del Escudo: Tus seguidores disparan automáticamente a las amenazas cercanas. ¡Evita que las colisiones dañen el núcleo central de ENERGY!",
     howToStep5: "Derrota al Devorador: Progresa a través de las oleadas, recolecta Nano-Créditos, desbloquea mejoras y sobrevive al jefe gigante en la Oleada 10.",
     controlKeybindings: "TECLAS DE CONTROL",
@@ -524,14 +524,14 @@ export const es: TranslationSchema = {
     discoveredAttacks: "ATAQUES DESCUBIERTOS",
     counterLabel: "Consejo táctico:",
     phaseNames: {
-      1: "FASE 1: INGRESO DEL DEVORADOR",
-      2: "FASE 2: MOTOR DE COLAPSO",
-      3: "FASE 3: CORONA DE SINGULARIDAD"
+      1: "Fase 1: la llegada",
+      2: "Fase 2: el motor de colapso",
+      3: "Fase 3: la corona de singularidad"
     },
     phaseDescs: {
-      1: "El Devorador entra en el centro de la cuadrícula, barriendo el espacio con su Rayo Devorador y lanzando fragmentos.",
-      2: "Entra en un estado invulnerable protegido por Nodos de Escudo orbitales. El núcleo queda expuesto una vez destruidos.",
-      3: "Estado final altamente caótico. Lanza líneas de eclipse giratorias, pozos de gravedad y embestidas rápidas al núcleo."
+      1: "Entra en el centro del sector, barre el espacio con su rayo y lanza fragmentos.",
+      2: "No se le puede dañar mientras giren sus nodos de escudo. Destrúyelos y el núcleo queda expuesto.",
+      3: "Todo a la vez: líneas de eclipse que giran, pozos de gravedad y embestidas."
     }
   }
 };

@@ -5,6 +5,294 @@ All notable changes to ORBI Energy Swarm are recorded here.
 The project uses Semantic Versioning for repository release metadata. Pre-release
 channels remain explicit until their certification gates are satisfied.
 
+## Sin publicar — ES-24
+
+### El teléfono entero es el juego
+- La pelea ocupa toda la pantalla, acostado o parado. El escudo, el sector y los botones flotan encima, sin franjas negras.
+- En la mano la cámara se acerca y los personajes se dibujan más grandes: entre 1,6 y 1,75 veces lo que medían antes. Su tamaño para los golpes no cambia, así que la dificultad es la misma. En computador se ve igual que siempre.
+
+### En vertical, un viaje hacia arriba
+- Con el teléfono parado, la batalla sube sin fin. El cielo, los planetas, las islas de ASTERIA, las fundiciones de FERRUM y los monumentos de PYRA vienen de arriba y quedan abajo.
+- ENERGY vuela en la parte baja de la pantalla, con el camino abierto por delante, y se mueve hacia donde quieras: nada te empuja. Casi todos los enemigos llegan de frente, y lo que sueltan baja hacia ti.
+- Entre un sector y otro el viaje acelera, y al llegar un jefe más todavía. Una línea a la izquierda muestra cuánto falta para el siguiente sector.
+- Los agujeros negros y los ríos de plasma también pasan de largo y vuelven por arriba. Si estás domando uno, te espera.
+- Puedes girar el teléfono en plena partida: la vista cambia al instante y el espacio toma su nueva forma al empezar el sector siguiente. El Laboratorio conserva su espacio de siempre.
+- La portada dice qué entrega estás jugando (por ejemplo, ES-24).
+- La app de Android ya no obliga a jugar acostado: sigue al teléfono y respeta su bloqueo de giro.
+
+## Sin publicar — ES-23
+
+### El espacio recuerda la pelea
+- HYDRO deja bruma donde golpea; TERMO y ATON, fuego; FOTON, MAGNE y QUANTUM, carga. El gas se queda unos segundos, se mueve y pesa en la pelea: la bruma frena, el fuego quema y sobre la carga se pega más fuerte.
+- Otra energía puede despertar lo que quedó: un rayo recorre toda la bruma, el viento la congela o aviva el fuego, el hidrógeno lo hace estallar y KINETRIX rompe la escarcha. Son cinco encuentros y cuentan como hallazgos en la Bitácora.
+- Todo se apaga solo antes de ocho segundos; nunca llena el mapa.
+
+### Cadena alimentaria
+- En ASTERIA, FERRUM y PYRA, tres enemigos llegan a comer: flor de luz, nudo de plasma o brasa madre. Un hilo los une a su alimento.
+- Corta los hilos, atravesándolos o venciendo al que come, y la oleada siguiente llega con hambre: 20, 28 o 35 % menos de vida según cuántos cortes. Si los dejas comer, no pasa nada peor que antes.
+
+### Cacería, en la Expedición
+- El jefe final tiene nombre y ronda dos mundos del mapa antes del final. Si vas a uno, aparece al cerrar la parada, pelea unos segundos y huye.
+- Cada pieza que le arrancas da carga y ya no le vuelve a crecer: en el duelo final llega con 15 % menos de vida por pieza y pega más suave.
+- Si la expedición termina antes de vencerlo, te espera en la siguiente con las mismas heridas, aunque cierres el juego. Al vencerlo queda entre tus trofeos y otro toma su lugar.
+- El Universo del día no guarda heridas: es igual para todos.
+
+### Peso
+- Los dibujos del juego pesan medio megabyte menos, con el mismo aspecto.
+
+## Sin publicar — ES-22
+
+### Laboratorio ORBI, en Modos de juego › Campaña y en Táctica
+- Veinte retos cortos, cada uno sobre una cosa que el juego nunca se detiene a explicar: reacciones, hilos, guardias, cambios perfectos, planes de dos, Convergencia, agujeros negros. Se eligen en una galaxia y se pueden hacer en cualquier orden.
+- Cada reto tiene pista, y el escudo nunca baja del todo: ahí nadie cae. Tampoco da créditos ni hallazgos.
+- En el centro está el Espacio libre: eliges hasta doce ORBI y quién viene (quietos, a buscarte, disparando o con un plan) y pruebas lo que quieras.
+
+### Planes de dos
+- Desde el sector 3, dos enemigos se ponen de acuerdo a la vista: un hilo los une y el del anillo dorado sostiene el plan. Son cinco: emboscada, honda, muralla, red y sobrecarga.
+- Atacar al del anillo dorado, o atravesarlo con el Dash, rompe el plan y los deja aturdidos.
+
+### ORBI de guardia
+- Mantén pulsado un punto del espacio (o la tecla T, o LT en el mando) y un ORBI se queda ahí convertido en instalación: panel solar, fuente, molino, géiser, torre magnética, reactor, resorte, portal o depósito.
+- Caben cuatro. Dos cercanos quedan unidos por una línea eléctrica que daña a quien la cruza. A cambio, el que se queda no dispara contigo. Vuelve al tocarlo o al terminar el sector.
+
+### Correcciones
+- Varios poderes mostraban su efecto pero no quitaban vida: la quemadura de la Estela, los rayos de las centrales y de las tormentas de tres energías, los de la carga viva, los ataques prestados de la Cumbre y el gemelo cuántico. Su golpe se borraba un instante antes de contar. Ahora hacen el daño que decían.
+
+## Sin publicar — ES-21
+
+### El Devorador se come el mapa de la Expedición
+- Cada vez que eliges un mundo, el Devorador se traga otro. El mapa muestra siempre cuál va a caer, y siempre queda un camino hasta el final.
+- Puedes salvar ese mundo tirando parte de la carga. Lo que se come lo hace más fuerte: el jefe final tiene 8 % más de vida por cada mundo, y si lo vences te devuelve la mitad de esa carga.
+
+### El enjambre es un circuito
+- Dos ORBI vecinos cuyas energías reaccionan quedan unidos por un hilo de luz. Cuando el hilo se llena, su siguiente disparo sale con la reacción completa.
+- Cada formación conecta de otra manera, así que cambiarla en medio de la pelea cambia qué reacciones tienes. Táctica dibuja tu equipo real y dice qué conecta cada una.
+- Un Cambio perfecto carga todos los hilos a la vez.
+
+### Cumbre de jefes, en Modos de juego › Desafíos
+- Los cuatro jefes seguidos, en un orden distinto cada vez y con el Devorador al final. Empiezas con un equipo ya formado.
+- Al vencer a uno te llevas uno de sus ataques: ENERGY lo dispara solo, pero únicamente en el duelo siguiente. Son nueve, y cuatro de ellos también paran o devuelven disparos.
+- Guarda tu mejor subida y tu mejor tiempo. No cuenta como terminar la Campaña.
+
+### Carga viva
+- En la misión de transporte cada fragmento tiene carácter: la tormenta fulmina a los cercanos y a veces a ti; la escarcha frena a todos, tú incluido; el agujero negro atrae cristales y enemigos; la brasa hace que tu enjambre pegue 25 % más, pero quema si tardas.
+- El Dash lanza el último que llevas. Estalla donde cae, y si cae en el portal queda entregado.
+
+### Correcciones
+- Táctica usaba menos de la mitad de su panel en los teléfonos. Ahora lo ocupa todo.
+- El retrato de ENERGY en Estado salía cortado mientras cargaba el modelo.
+
+## Sin publicar — ES-20
+
+### Se juega en vertical
+- Con el teléfono parado, la batalla ocupa toda la pantalla: antes aparecía un panel antiguo con el campo de juego en un recuadro. Los pulgares quedan abajo, la cámara puede mirar más allá del borde para que ENERGY nunca quede tapado, y nadie aparece de la nada en un lado visible.
+- Las tabletas grandes y las ventanas angostas del computador usan la misma pantalla.
+
+### La expedición es un mapa de estrellas
+- Las tarjetas dejaron su lugar a trece mundos dibujados en 3D (ASTERIA, FERRUM y PYRA), unidos por rutas de luz, con el jefe esperando dentro de un eclipse. En vertical el viaje sube.
+
+### Pantallas
+- Hangar, Controles, Ajustes, Acerca de, Cómo se juega, Archivo Blackout, Pausa, Estado, Táctica, Equipo, resultado y Códice comparten el mismo espacio, sin recuadros y con una sola letra que funciona sin conexión.
+- Criaturas: el Códice recuerda a cada enemigo que viste y cómo se vence.
+- Modo foto: cinco lentes, imagen limpia sin flechas ni textos, y un botón que guarda o comparte la foto.
+- El pacto antes del jefe muestra al jefe.
+
+### Sonido
+- Cada energía dispara con una voz propia. Los golpes tienen cuerpo, las explosiones tienen cola y todo suena hacia el lado donde ocurre. Los cristales seguidos suben una escala.
+- Todos los efectos y la música pasan por una sola mezcla con limitador: muchas explosiones juntas ya no se rompen.
+
+### Mando
+- Cualquier control compatible con el navegador vuela, manda al enjambre, vibra y recorre todos los menús.
+
+### Llegada
+- Hay algo que ver desde el primer instante, antes de que cargue el juego; al empezar y entre mundos hay un salto por el hiperespacio; y el enlace compartido muestra una imagen del juego.
+
+### Rendimiento
+- ENERGY se dibuja desde poses ya preparadas y el motor 3D solo se carga donde hace falta: el código inicial bajó de 1,78 a 1,19 MB. Los resplandores ya no usan sombras del navegador.
+
+### Correcciones
+- La tecla R reiniciaba la partida sin preguntar, al lado de la tecla del Dash. Ahora pregunta.
+- Enter sobre un botón del menú además iniciaba la campaña.
+- El Dash decía «recarga 0 s» o «1 s» estando listo.
+
+## Sin publicar — ES-19
+
+### Las misiones se explican solas
+- El panel de la misión dice qué hacer en ese momento, no solo la regla: «Entra en el círculo de la estrella», «¡Así! No te alejes: está despertando», «Vuelve a su círculo: quedó a medias». Vale para las ocho misiones.
+- La palabra que importa se escribe sobre el objeto (ENTRA AQUÍ, 66 %, VUELVE, DASH, ¡AHORA!) y la luz de ENERGY se ve entrar en la estrella mientras despierta.
+
+### El tercer elemento
+- Una reacción entre dos energías deja una nebulosa que espera a una tercera. Si ese ORBI, o uno de sus disparos, la cruza a tiempo, las tres juntas hacen algo nuevo: tormenta estelar, singularidad, lluvia de meteoros, aurora. Son trece cadenas; cada una de las doce reacciones tiene al menos una.
+- Dentro de la nebulosa se ve qué energía falta y cuánto queda. El piloto tiene la primera oportunidad; los disparos sueltos cuentan después.
+
+### Señal y vocación
+- Toca el espacio en el teléfono, usa el clic derecho o la tecla G, y van los ORBI que saben hacer lo que ese punto pide: FOTON e H2NOVA encienden estrellas, KINETRIX y TERMO rompen jaulas, ATON ataca, MAGNE y AERO traen cristales, HYDRO y QUANTUM cubren.
+- Mientras trabajan no te cubren, y vuelven solos. Tocar a ENERGY los llama de vuelta. No agrega ningún botón.
+- En teléfonos con control en pantalla, tocar el espacio da una señal en vez de mover a ENERGY.
+
+### Anomalías con cláusula
+- En los sectores impares, uno de los portales lleva a un universo con otra regla: solo dispara quien se mueve, los disparos pesan, el tiempo respira, enemigos gigantes o diminutos. Son doce. El portal dice la regla y lo que paga antes de entrar.
+- Duran un sector. Las que no pueden convivir con la ley del mundo o con un modificador de Infinito no se ofrecen juntas.
+
+### Universo del día
+- Una expedición igual para todos según la fecha: mismo mapa, mundos, misiones, regla del día, mejoras y pacto de jefe. Funciona sin conexión y guarda tu mejor puntaje del día.
+- La tarjeta para compartir dice de qué día era el universo.
+
+### Bitácora
+- Reacciones, cadenas, centrales, leyes domadas y anomalías superadas se anotan una vez como estrellas en un cielo de cinco constelaciones (52 en total), dentro del Códice. Cada constelación da una pista de su próxima estrella.
+- Con media constelación puedes ponerle a ENERGY una estela de luz. Es solo luz: la bitácora nunca da fuerza.
+- Al terminar una partida se ven las estrellas nuevas y la próxima pista.
+
+### Corregido
+- Con el teléfono en vertical, el Códice abría una página vacía. Ahora muestra la Bitácora y las diez energías.
+
+## Sin publicar — ES-18
+
+### Centrales: tu enjambre es una forma de producir energía
+- Doce tríos de energías forman una central cuando ocupan el Corazón, el Halo y la Estela, en cualquier orden. Cada una cambia una regla: el reactor nuclear se calienta con tus impactos y hay que soltarlo con el Dash, el anillo de fusión atrapa disparos enemigos, la marea gravitatoria atrae y luego lanza lejos.
+- Cada energía participa en cuatro centrales, así que cada recluta abre caminos nuevos.
+- En Pausa › Enjambre aparecen las que puedes encender con tus energías, a un toque. El juego avisa la primera vez que tienes un trío completo.
+- Alrededor de ENERGY, tres estrellas del color de tus energías y un aro dicen qué central eres y cuánto falta para que actúe.
+- Sin un trío completo nada cambia.
+
+### Respiro: tiempo lento que se gana jugando bien
+- Un Cambio Perfecto (cambiar de formación justo antes de un golpe) te da un Respiro; puedes guardar dos.
+- Al soltarlo, con F o con su botón, enemigos, ORBI, disparos y leyes del mundo van lentos casi tres segundos y ENERGY conserva dos tercios de su velocidad. Sirve para leer el Presagio y colocarte.
+- El botón solo aparece cuando tienes uno.
+
+### Pacto antes de un jefe
+- Antes de cada jefe puedes borrarle un ataque. A cambio, otro abre el duelo, sale más seguido y pega 35 % más fuerte. Si ganas, recibes 80 Nano Créditos y 4.000 puntos; si pierdes, nada.
+- Cada ataque se reconoce por su dibujo, el mismo que verás venir en la pelea. También se puede pelear sin pacto.
+- En los jefes de mundo, el ataque reforzado ocupa la fase del que borraste. Funciona en Campaña, los tres mundos, Expedición e Infinito; Score Attack sigue igual para todos.
+
+## Sin publicar — ES-17
+
+### Todo pasa en el espacio
+- Las torres de las misiones, que parecían piezas de ajedrez, son ahora estrellas apagadas que despiertan cuando te quedas a su lado. El reactor es un sol naciente rodeado de anillos, la cápsula es un arca que gira hacia donde va, la jaula es una prisión de materia oscura, los cristales son fragmentos de estrella y la base es un agujero de gusano.
+- FERRUM: las cintas transportadoras son corrientes de plasma entre anillos magnéticos, y las prensas son meteoritos de hierro que caen desde lejos y se rompen al chocar. Las reglas, los tiempos y las zonas de peligro no cambian.
+- ASTERIA: los pozos son agujeros negros, dibujados siguiendo cómo la gravedad dobla la luz a su alrededor.
+- PYRA: la caldera es un corazón de magma y las erupciones salen de una herida en el espacio.
+- FERRUM se ve ahora como una fundición en órbita y PYRA como un planeta de fuego roto, con sus seis monumentos flotando.
+- Los portales entre sectores son agujeros de gusano del color de lo que espera detrás.
+
+### Elegir una mejora
+- Las tarjetas desaparecen. Cada una de las 14 mejoras es un cuerpo celeste distinto que flota sobre la pelea: una supernova, un púlsar, un cometa, una galaxia.
+- Se lee un solo número grande con lo que tienes y lo que tendrás, y una línea corta con el resto.
+- El cuerpo elegido cae en espiral dentro de ENERGY al volver a la pelea.
+
+### Pantalla negra en ventanas casi cuadradas
+- Con el juego en una ventana poco ancha para su alto (junto a otro panel, en una tableta o en un monitor 5:4), ASTERIA, FERRUM y PYRA se quedaban en negro al empezar. Ahora se ven en cualquier forma de ventana, y si un dibujo falla se pierde ese cuadro, no la partida.
+- Los mundos se cargan al abrir Modos de juego. Mientras llegan se ven estrellas, no la antigua ciudad con grúas.
+- La frase inicial de la primera partida se ajusta al ancho de la ventana.
+
+### Textos a la vista
+- En ventanas angostas, las frases del centro bajan cuando iban a quedar detrás del radar.
+- ASTERIA también muestra estrellas mientras llega su paisaje, en vez del dibujo provisional.
+
+### Imagen que se borraba
+- Con el juego detenido (pausa, elección de mejora o modo foto) la pelea podía desaparecer y dejar el fondo vacío si en ese momento cambiaba la resolución del dibujo. Ahora la imagen se conserva. La comprobación automática que debía detectarlo aceptaba una pantalla vacía; ya no.
+
+## Sin publicar — ES-16
+
+### Expedición: un viaje de unos diez minutos
+- Modo nuevo: cinco paradas de dos sectores en un mapa que se ve entero desde el principio. Cada parada muestra su mundo, su ley, la amenaza y su premio, la misión y la carga, y eso es exactamente lo que se juega.
+- El primer sector de cada parada es para aprender y domar la ley; el segundo pide la misión, y cumplirla da media carga más. En la quinta espera el jefe de ese mundo.
+- En el campamento de la tercera parada la mitad de la carga queda a salvo en el momento, aunque se cierre el juego. Desde ahí se puede volver con todo o seguir: caer salva una quinta parte de lo que iba en riesgo, vencer al jefe lo multiplica por 1,5.
+- Cada viaje dibuja un mapa distinto. Campaña, Travesía de Mundos, Score Attack e Infinito no cambian.
+- El registro de vuelo y la tarjeta para compartir distinguen volver a casa de una derrota.
+
+### Pozos de ASTERIA
+- Un pozo sin domar retiene a un enemigo cinco segundos y luego lo suelta. Antes, en Infinito, un grupo podía quedar orbitando en una esquina y el sector no terminaba hasta ir a buscarlo.
+
+### Domar la ley del mundo
+- ASTERIA: orbitar un pozo lo pone de tu lado 6 segundos: atrapa enemigos a más del doble de distancia y al final colapsa sobre ellos.
+- FERRUM: viajar en una cinta la hace seguir tu paso; arrastra a quien se acerque y su prensa golpea donde vas, sin tocarte.
+- PYRA: la caldera se bebe tu calor y, una vez llena, la lava estalla bajo los enemigos cercanos.
+- Una energía afín carga casi el doble de rápido: MAGNE o QUANTUM, KINETRIX o MAGNE, TERMO o ATON.
+- Al terminar, la ley vuelve exactamente a donde estaba. Sin cargarla, nada cambia.
+
+### Corazón, Halo y Estela
+- Las tres primeras energías que reclutas ocupan tres lugares, y el lugar cambia su oficio: qué hace cada impacto, cómo te protege y qué deja tu movimiento.
+- Son 27 comportamientos distintos. TERMO enciende de Corazón, quema a quien se acerca de Halo y deja fuego de Estela.
+- En Pausa puedes sentar otra de tus energías con un toque; el enjambre tarda 2,5 segundos en reconectarse.
+- Si te roban la energía, su lugar se duerme hasta que vuelva.
+
+### Pausa
+- En teléfonos apaisados el menú de pausa ya cabe entero: antes se cortaba arriba y abajo.
+- La tarjeta de sector ya no tapa el menú de pausa.
+
+### Presagio: un solo lenguaje para el peligro
+- Dieciséis enemigos y los siete ataques compartidos de los jefes se anuncian en el suelo igual: rojo, con la forma exacta del golpe y un relleno que se completa cuando cae.
+- El rayo, el barrido, el pulso y los carriles del Devorador ahora se ven mientras hacen daño; antes solo había partículas. En el barrido, la única zona segura es verde azulada.
+- El jefe dice también qué ataque viene luego.
+- El Cazador de Grieta se detiene y muestra su línea antes de saltar.
+- Nunca hay más de doce avisos: primero los que te van a tocar.
+
+### Fuego cruzado
+- Un enemigo empujado, atraído o arrastrado queda descolocado un segundo, con un aro dorado roto: en ese momento los ataques de sus compañeros también lo hieren.
+- Descolocan AERO, KINETRIX, MAGNE, las reacciones que empujan o atraen, la formación Delta, una ley domada y el Dash, que ahora aparta a quien atraviesas.
+- Da puntos y resonancia. Los jefes no se descolocan.
+
+## Sin publicar — ES-15
+
+### Misiones
+- Los sectores 2 a 9 piden algo distinto: encender torres, atrapar chispas, liberar ORBI presos, proteger un reactor, recuperar cristales, seguir la luz, escoltar una cápsula y cargar el pulso final.
+- Cada mundo las trae en otro orden, y se mezclan con su ley: en PYRA cargar una torre calienta, en FERRUM la cinta te empuja.
+- Cumplirla da puntos, escudo y un núcleo ORBI; cada tres dan una mejora. Fallarla nunca corta la partida.
+- Limpiar el sector ya no lo termina si la misión sigue abierta, y una misión avanzada recibe hasta 15 segundos extra.
+- Infinito alterna un sector con misión y uno de puro combate. Score Attack no cambia.
+- La tarjeta de sector muestra la misión y ya no tapa el centro de la pantalla.
+
+### ORBI con cara
+- El vidrio oscuro de cada ORBI es también su cara: alegría, susto, tristeza, asombro, furia, curiosidad y sueño según lo que pasa.
+- Miran a los jefes, a los portales y a la meta. Con la vibración de cámara apagada no saltan ni tiemblan.
+
+## Sin publicar — ES-14
+
+### Combate
+- Las 14 mejoras, los 8 niveles EVO y las 6 formaciones cambian números reales.
+- 12 reacciones entre energías, Sobrecarga y Cambio Perfecto.
+- Infinito recorre los mundos, con enemigos nativos y jefes en los sectores 20, 30 y 40.
+- Los jefes de ASTERIA y FERRUM ya no se salen del mapa.
+- Los primeros ORBI están garantizados y al terminar un sector se recoge todo.
+
+### Mundos con ley propia
+- ASTERIA tiene pozos de gravedad que aceleran los disparos y sirven para salir catapultado.
+- FERRUM tiene cintas que arrastran a todos y prensas que golpean también a los enemigos.
+- PYRA calienta a ENERGY si se queda quieto: pega más fuerte, pero se quema si no suelta el calor con el Dash.
+
+### Enemigos que responden al enjambre
+- El Ladrón de energía se lleva un ORBI vivo y lo devuelve si lo alcanzas.
+- Los ORBI corruptos se purifican y se unen si les quitas el escudo sin destruirlos.
+- El Cartógrafo copia tu formación y queda expuesto cuando la cambias.
+- El Eco: tu enjambre derrotado vuelve corrompido en la partida siguiente.
+
+### Razones para volver
+- Desde el sector 3 se abren tres portales entre sectores: eliges la amenaza y el premio.
+- Al terminar se crea una imagen con tu enjambre para compartir, también en Android.
+- Jugar de nuevo queda siempre a la vista en la pantalla de resultados.
+
+### Primeros minutos y jefes
+- La primera Campaña empieza a oscuras, una sola vez: cada ORBI rescatado devuelve la luz y el primer sector espera.
+- Un piloto nuevo recibe menos daño en los sectores 1 a 3; Score Attack e Infinito no cambian.
+- Los jefes se desarman: pierden tres piezas en combate, cada una suelta un núcleo ORBI, y al caer estallan por partes.
+- El Devorador Blackout tiene cuerpo propio y ya no se vuelve un disco blanco al recibir disparos.
+- El sobrecalor de PYRA nunca da el golpe final.
+
+### Música y tacto
+- La música se compone en vivo: cada energía del enjambre toca su instrumento y cada mundo tiene su tema.
+- GAIA tiene su propio momento al despertar.
+- Vibración en Android para golpes, pérdidas y rescates; se apaga junto con la vibración de cámara.
+
+### Imagen
+- ORBI, enemigos, jefes, FERRUM, PYRA y los cielos de Campaña modelados en 3D.
+- Cinco enemigos de Infinito eran invisibles y ahora tienen cuerpo.
+- La escena se dibuja a la resolución real de la pantalla y baja sola si el equipo no alcanza.
+- Mensajes de combate en un solo idioma y sin encimarse.
+- Centro de Mando, modos de juego, Códice y mejoras con arte del propio juego.
+- ENERGY conserva su cuerpo mientras carga el modelo 3D o si el equipo no tiene WebGL.
+- La tarjeta de sector y la ficha de enemigos salen en el idioma elegido.
+
 ## [0.2.0-beta.1] — 2026-09-27
 
 This beta marks the transition from the recovered gameplay baseline into the

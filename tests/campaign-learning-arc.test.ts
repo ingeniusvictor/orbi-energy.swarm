@@ -24,7 +24,8 @@ test("campaign guide preserves the six-stage learning arc through Sector 10", ()
 test("campaign guide exposes bilingual contextual objectives", () => {
   assert.match(getCampaignObjective(1, "es") ?? "", /Muévete/);
   assert.match(getCampaignObjective(3, "en") ?? "", /formation/i);
-  assert.match(getCampaignObjective(10, "es") ?? "", /telegraphs/i);
+  assert.match(getCampaignObjective(10, "es") ?? "", /avisa cada ataque/i);
+  assert.doesNotMatch(getCampaignObjective(10, "es") ?? "", /telegraph/i);
   assert.match(getCampaignObjective(10, "en") ?? "", /shield nodes/i);
   assert.equal(getCampaignObjective(11, "en"), null);
 });

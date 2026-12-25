@@ -1,3 +1,4 @@
+import { drawGlow } from "./forgedArt";
 import { Particle, ParticleType } from "./types";
 
 /**
@@ -82,7 +83,14 @@ export function drawParticle(ctx: CanvasRenderingContext2D, p: Particle) {
     ctx.rotate(p.rotation);
   }
 
-  if (p.glow) {
+  // ES-14C: sparks add light and stretch along their speed.
+  if (p.glow && drawGlow(ctx, 0, 0, p.size * 3.2, p.color, 0.8)) {
+    const speed = Math.hypot(p.vx, p.vy);
+    if (speed > 0.7 && !p.rotation) {
+      ctx.rotate(Math.atan2(p.vy, p.vx));
+      ctx.scale(Math.min(2.2, 0.8 + speed * 0.5), 0.34);
+    }
+  } else if (p.glow) {
     ctx.shadowBlur = p.size * 2;
     ctx.shadowColor = p.color;
   }

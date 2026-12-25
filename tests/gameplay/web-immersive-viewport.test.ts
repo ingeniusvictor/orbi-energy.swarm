@@ -19,24 +19,27 @@ test("WEB UX01 fine-pointer desktop and laptop landscape gets real panoramic wor
     assert.equal(mode.touchLandscape, false);
     const view = projectPanoramicCanvasViewport({ width, height, immersive: mode.immersive });
     assert.equal(view.height, CANVAS_HEIGHT);
-    assert.ok(view.width > CANVAS_WIDTH);
-    assert.ok(Math.abs(view.width / view.height - width / (height - 45)) < .002,
+    // ES-24A: the whole window is stage; at 16:10 that is 768 units across.
+    assert.ok(view.width >= 768);
+    assert.ok(Math.abs(view.width / view.height - width / height) < .002,
       "projection must match actual stage without CSS stretch or side-bars");
   }
 });
 
-test("WEB UX01 preserves certified touch landscape, portrait and coarse tablet paths", () => {
-  for (const [width, height] of [[915, 412], [844, 390], [740, 360]]) {
-    const viewport = classifyViewportComposition({ width, height, coarsePointer: true });
-    const mode = projectImmersiveBattlefieldMode(viewport);
-    assert.deepEqual(mode, { touchLandscape: true, webLandscape: false, immersive: true });
-  }
+test("WEB UX01 keeps touch and mouse paths apart in every shape, and small windows on the first shell", () => {
+  const off = { touchLandscape: false, webLandscape: false, touchPortrait: false, webPortrait: false, web: false, immersive: false };
+  const at = (width: number, height: number, coarsePointer: boolean) =>
+    projectImmersiveBattlefieldMode(classifyViewportComposition({ width, height, coarsePointer }));
+  for (const [width, height] of [[915, 412], [844, 390], [740, 360], [1366, 1024]])
+    assert.deepEqual(at(width, height, true), { ...off, touchLandscape: true, immersive: true });
+  // ES-20D: held upright, the battlefield fills the screen too.
+  assert.deepEqual(at(390, 844, true), { ...off, touchPortrait: true, immersive: true });
+  assert.deepEqual(at(800, 1200, false), { ...off, webPortrait: true, web: true, immersive: true });
+  assert.deepEqual(at(799, 600, false), { ...off, webLandscape: true, web: true, immersive: true });
   for (const [width, height, coarsePointer] of [
-    [390, 844, true], [800, 1200, false], [1600, 900, true],
-    [799, 600, false], [1920, 300, false],
+    [1920, 1200, true], [460, 300, false], [1920, 300, false],
   ] as const) {
-    const profile = classifyViewportComposition({ width, height, coarsePointer });
-    const mode = projectImmersiveBattlefieldMode(profile);
+    const mode = at(width, height, coarsePointer);
     assert.equal(mode.immersive, false, JSON.stringify({ width, height, coarsePointer }));
     assert.deepEqual(projectPanoramicCanvasViewport({ width, height, immersive: mode.immersive }),
       { width: CANVAS_WIDTH, height: CANVAS_HEIGHT });

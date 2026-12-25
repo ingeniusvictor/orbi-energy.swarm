@@ -2,18 +2,20 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 const read = (name) => readFileSync(new URL("../" + name, import.meta.url), "utf8");
-const ui = read("src/components/MobileLaunchNavigation.tsx");
+const ui = read("src/components/PremiumNativeNavigation.tsx");
+const router = read("src/components/MobileLaunchNavigation.tsx");
+const upright = read("src/styles/es20Command.css");
 const start = read("src/components/StartScreen.tsx");
 const css = read("src/styles/index.css");
 const manifest = JSON.parse(read("public/manifest.webmanifest"));
 const icon = read("public/ux09/orbi-launcher.svg");
 const android = read("android/app/src/main/res/drawable/orbi_foton_launcher.xml");
 test("UX09 retains the entire welcome > hub > detail route and both genuine launch actions", () => {
-  for (const layer of ['"WELCOME"', '"HUB"', '"DETAIL"']) assert.match(ui, new RegExp(layer));
+  for (const layer of ['"WELCOME"', '"HUB"', '"DETAIL"']) assert.match(router, new RegExp(layer));
   assert.match(start, /setMobileLayer\("HUB"\)/);
   assert.match(ui, /onPlay: \(\) => void/);
   assert.match(ui, /onScoreAttack: \(\) => void/);
-  assert.match(ui, /"orbi-mobile-campaign"/);
+  assert.match(ui, /orbi-mobile-campaign"/);
   assert.match(ui, /orbi-mobile-score-attack/);
   assert.match(start, /onStartGame\(\)/);
   assert.match(start, /onStartScoreAttack\(\)/);
@@ -22,7 +24,7 @@ test("UX09 retains the entire welcome > hub > detail route and both genuine laun
 });
 test("UX09 has seven illustrated navigation modules with accessible back and language controls", () => {
   for (const name of ["modes","hangar","tactics","codex","controls","settings","about"]) {
-    assert.match(ui, new RegExp('art: "' + name + '"'));
+    assert.match(ui, new RegExp('key: "' + name + '"'));
   }
   assert.match(ui, /aria-pressed=\{es\}/);
   assert.match(ui, /aria-label="English"/);
@@ -31,7 +33,7 @@ test("UX09 has seven illustrated navigation modules with accessible back and lan
 });
 test("UX09 replaces the dark mobile background with a bundled scene on mobile and desktop", () => {
   assert.match(css, /orbi-ux09-scene/);
-  assert.ok(ui.includes("ux09/orbi-command-world.svg"),"portrait uses clean scenery without baked Spanish labels");
+  assert.ok(ui.includes("ux09/orbi-command-world.svg"),"clean scenery without baked Spanish labels");
   assert.match(css, /--orbi-ux09-world/);
   assert.match(css, /orbi-ux09-mode-card--violet/);
   assert.match(css, /orientation:portrait/);
@@ -70,7 +72,8 @@ test("UX09B uses native keyboard/touch controls instead of painting unclickable 
   assert.match(art,/orbi-mobile-infinite-locked/);
   assert.match(art,/orbi-mobile-menu-how_to-info/);
   assert.match(art,/orbi-ux09b-formation-manual/);
-  assert.ok(ui.includes("orientation: landscape"), "responsive art mode required");
+  // ES-20B: one menu for both ways of holding the phone, laid out by its sheet.
+  assert.match(upright, /@media \(orientation: portrait\)[\s\S]*orbi-ux10c-command-grid/);
   assert.match(css,/orbi-ux09b-illustration/);
 });
 

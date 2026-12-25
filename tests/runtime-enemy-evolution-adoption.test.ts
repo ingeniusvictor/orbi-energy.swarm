@@ -332,7 +332,7 @@ test("Canvas renders a bounded identity marker only for evolved instances", () =
   assert.match(drawing, /#22d3ee/);
   assert.match(
     drawing,
-    /enemy\.evolvedVariantId\.replace\(\/_\/g, " "\)/,
+    /mutantName\(enemy\.evolvedVariantId, getActiveLanguage\(\)\)/,
   );
   assert.match(
     drawing,

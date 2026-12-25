@@ -2,6 +2,7 @@
  * Synthetic intel/upgrade nodes check geometry only, not combat spawning.
  * Real W1 announcement is observed without bypassing any gameplay event. */
 import { chromium } from "playwright";
+import { withStorySeen } from "./story-already-seen.mjs";
 import { spawn } from "node:child_process";
 import { mkdir, writeFile, stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -56,7 +57,7 @@ async function run(width,height,mobile,deviceScaleFactor=1){
    ensure(evidence.banner.bottom<height*.55,name+": banner blocks center");
    ensure((await metrics(page,".orbi-wave-intro")).pointerEvents==="none",
     name+": notification intercepts input");
-   ensure(evidence.bannerText.includes("SECTOR"),name+": lost sector label");
+   ensure(evidence.bannerText.includes("Sector"),name+": lost sector label");
    evidence.sectorLabel=await metrics(page,".orbi-wave-intro-card > span");
    ensure(evidence.sectorLabel.y>=evidence.banner.y &&
       evidence.sectorLabel.bottom<=evidence.banner.bottom,
@@ -69,14 +70,14 @@ async function run(width,height,mobile,deviceScaleFactor=1){
     const root=document.querySelector(".orbi-game-root");
     const intel=document.createElement("div");
     intel.id="ux07-intel-fixture";
-    intel.className="orbi-threat-intel-overlay fixed inset-0 flex items-center justify-center p-4 z-50";
-    intel.innerHTML='<div class="orbi-threat-intel-dialog bg-slate-900 border border-cyan-500/40 rounded-xl p-5 max-w-md w-full shadow-2xl relative space-y-4 font-mono text-white text-xs"><div class="orbi-threat-intel-heading flex items-center gap-2 border-b border-cyan-950/60 pb-3"><h3>DRONE DE ASALTO</h3></div><div class="orbi-threat-intel-details space-y-3.5 leading-relaxed text-[11px]"><div>DESCRIPCIÓN OPERATIVA '+('Ficha operativa con datos de ataque. '.repeat(15))+'</div><div>TELÉGRAFO '+('Esquiva el proyectil enemigo. '.repeat(15))+'</div><div>RECOMENDACIÓN '+('Usa formación defensiva. '.repeat(15))+'</div></div><button class="orbi-threat-intel-continue w-full bg-cyan-500 py-2.5 rounded" type="button">ENTENDIDO - REANUDAR</button></div>';
+    intel.className="orbi-threat-intel-overlay";
+    intel.innerHTML='<div class="orbi-threat-intel-dialog"><img class="orbi-foe-portrait" alt="" width="560" height="560" src="/assets/forged/portraits/DRONE.webp"><div class="orbi-threat-intel-words"><div class="orbi-threat-intel-heading"><span>Alguien nuevo se acerca</span><h3>Dron de Asalto</h3><p>Enemigo ágil que apunta a distancia.</p></div><div class="orbi-threat-intel-details"><p>'+('Esquiva el proyectil enemigo. '.repeat(15))+'</p><p>'+('Usa formación defensiva. '.repeat(15))+'</p></div><button class="orbi-threat-intel-continue" type="button">A pelear</button></div></div>';
     root.append(intel);
    });
    evidence.intel=await metrics(page,"#ux07-intel-fixture .orbi-threat-intel-dialog");
    evidence.details=await metrics(page,"#ux07-intel-fixture .orbi-threat-intel-details");
    evidence.continueButton=await metrics(page,"#ux07-intel-fixture .orbi-threat-intel-continue");
-   ensure(evidence.intel.height<=Math.min(height*.58,310)+2,name+": intel too tall");
+   ensure(evidence.continueButton.bottom<=height,name+": the way out of the encounter is off screen");
    ensure(evidence.intel.y>=0&&evidence.intel.bottom<=height+2,name+": intel clipped");
    ensure(evidence.details.overflowY==="auto",name+": intel details not scrollable");
    ensure(evidence.continueButton.height>=43,name+": continue target too small");
@@ -104,8 +105,8 @@ try{
  let ready=false;
  for(let i=0;i<100;i++){try{if((await fetch(origin)).ok){ready=true;break;}}catch{}await pause(200);}
  ensure(ready,"Vite production preview unavailable");
- browser=await chromium.launch({channel:"chrome",headless:true,
-  args:["--disable-dev-shm-usage","--use-gl=angle","--use-angle=swiftshader"]});
+ browser=withStorySeen(await chromium.launch({channel:"chrome",headless:true,
+  args:["--disable-dev-shm-usage","--use-gl=angle","--use-angle=swiftshader"]}));
  for(const [w,h] of [[740,360],[844,390],[915,412]])await run(w,h,true);
  // Physical screenshots around 1536x691 are commonly DPR2: 768x346 CSS.
  // Emulate CSS viewport separately from real output pixel resolution.

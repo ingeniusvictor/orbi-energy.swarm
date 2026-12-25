@@ -24,7 +24,7 @@ test("UX10 Status/Tactics/Team use same tab and fixed panel geometry",()=>{
 });
 test("UX10 premium Status reads actual gameplay data",()=>{
  for (const s of ["shieldPercent","currentWave","swarmSize","formatNumber(score)","formatNumber(nanoCredits)","combatResonance","combatChain","audioMuted"]) assert.ok(hud.includes(s),s);
- assert.match(css,/orbi-premium-status-indicators/);
+ assert.match(read("src/styles/es20Command.css"),/\.orbi-premium-status/);
  assert.doesNotMatch(hud,/TEMPERATURA|TEMPERATURE|32%/);
 });
 test("UX10 upgrade options show three native selectable cards without horizontal carousel",()=>{

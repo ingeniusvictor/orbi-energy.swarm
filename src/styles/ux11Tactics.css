@@ -23,7 +23,7 @@
   flex:0 0 auto;
   margin:0;
   color:#a5d5e3;
-  font:600 clamp(9px,.9vw,12px)/1.25 "Space Grotesk",sans-serif;
+  font:600 clamp(9px,.9vw,12px)/1.25 Inter,system-ui,sans-serif;
 }
 .orbi-ux10c .orbi-ux10c-formation-grid {
   display:grid;
@@ -77,13 +77,13 @@
 }
 .orbi-ux11b-diagram {display:block;width:100%;height:100%;max-height:112px;object-fit:contain;}
 .orbi-ux10c .orbi-ux11b-card-copy {min-width:0;display:flex;flex-direction:column;justify-content:center;gap:4px;}
-.orbi-ux10c .orbi-ux11b-card-copy span {font:800 9px/1 monospace;letter-spacing:.1em;color:#f8d387;}
+.orbi-ux10c .orbi-ux11b-card-copy span {font:800 9px/1 Inter,system-ui,sans-serif;letter-spacing:.1em;color:#f8d387;}
 .orbi-ux10c .orbi-ux11b-card-copy strong {
-  color:#f4fcff;font:900 clamp(10px,1.15vw,17px)/1.13 "Space Grotesk",sans-serif;
+  color:#f4fcff;font:900 clamp(10px,1.15vw,17px)/1.13 Inter,system-ui,sans-serif;
   overflow-wrap:anywhere;
 }
-.orbi-ux10c .orbi-ux11b-card-copy small {font:600 clamp(8px,.8vw,11px)/1.2 "Space Grotesk",sans-serif;color:#9acbda;}
-.orbi-ux10c .orbi-ux11b-card-copy em {font:700 clamp(8px,.8vw,11px)/1.15 "Space Grotesk",sans-serif;color:#6deacb;font-style:normal;}
+.orbi-ux10c .orbi-ux11b-card-copy small {font:600 clamp(8px,.8vw,11px)/1.2 Inter,system-ui,sans-serif;color:#9acbda;}
+.orbi-ux10c .orbi-ux11b-card-copy em {font:700 clamp(8px,.8vw,11px)/1.15 Inter,system-ui,sans-serif;color:#6deacb;font-style:normal;}
 .orbi-ux10c .orbi-ux11b-formation-info {
   flex:0 0 auto;
   display:flex;
@@ -96,7 +96,7 @@
   border:1px solid rgba(250,207,113,.36);
   border-radius:9px;
   background:linear-gradient(100deg,rgba(86,58,17,.38),rgba(5,36,54,.8));
-  font:700 clamp(8px,.85vw,12px)/1.2 "Space Grotesk",sans-serif;
+  font:700 clamp(8px,.85vw,12px)/1.2 Inter,system-ui,sans-serif;
 }
 .orbi-ux11b-formation-info strong {color:#ffe6a9;white-space:nowrap;}
 .orbi-ux11b-formation-info span {color:#b0f6e5;}
@@ -111,58 +111,12 @@
   overflow-y:auto!important;
   overflow-x:hidden!important;
 }
-.orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="tactica"] .orbi-tactical-premium-content {
-  flex:0 0 auto!important;
-  display:grid!important;
-  min-height:min-content!important;
-  max-height:none!important;
-  overflow:visible!important;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  align-content:start;
-}
-.orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="tactica"] .orbi-tactical-premium-formation-grid {
-  grid-template-columns:repeat(3,minmax(0,1fr))!important;
-  grid-auto-rows:minmax(93px,auto);
-  align-items:stretch;
-}
-.orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="tactica"] .orbi-tactical-premium-formation-grid button {
-  display:grid!important;
-  grid-template-columns:minmax(64px,.7fr) minmax(0,1fr);
-  grid-template-rows:1fr auto;
-  align-items:center;
-  justify-items:stretch;
-  width:100%;
-  min-width:0;
-  min-height:93px;
-  height:auto;
-  padding:6px;
-  text-align:left;
-  gap:5px;
-  overflow:hidden;
-}
-.orbi-ux11b-combat-formation-art {
-  display:block;
-  min-width:0;
-  min-height:66px;
-  grid-row:1 / 3;
-  align-self:stretch;
-  border:1px solid rgba(94,224,249,.18);
-  border-radius:7px;
-  background:radial-gradient(circle,rgba(19,94,124,.30),rgba(1,9,28,.8));
-}
-.orbi-ux11b-combat-formation-copy {display:flex;flex-direction:column;gap:4px;min-width:0;}
-.orbi-ux11b-combat-formation-copy strong {font:800 clamp(10px,1vw,13px)/1.1 "Space Grotesk",sans-serif;overflow-wrap:anywhere;}
-.orbi-ux11b-combat-formation-copy small {color:#a9cfda;font:600 9px/1.1 "Space Grotesk",sans-serif;}
-.orbi-ux11b-combat-formation-copy em {font:700 9px/1.15 "Space Grotesk",sans-serif;color:#63e0c4;font-style:normal;}
-.orbi-ux11b-combat-formation-state {grid-column:2;justify-self:start;color:#f2cd77;overflow-wrap:anywhere;}
-.orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="tactica"] .orbi-tactical-premium-formation-grid button[aria-pressed="true"] {border-color:#fbd078;}
 
 /* Short horizontal phones scroll only within the card grid; no compressed tracks. */
 @media (orientation:landscape) and (max-width:1100px) {
   .orbi-ux10c .orbi-ux10c-formation-grid {grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(106px,auto);}
   .orbi-ux10c .orbi-ux10c-formation {min-height:106px;}
   .orbi-ux11b-formation-info small {display:none;}
-  .orbi-game-root[data-immersive-landscape="true"][data-mobile-panel="tactica"] .orbi-tactical-premium-formation-grid {grid-template-columns:repeat(2,minmax(0,1fr))!important;}
 }
 @media (orientation:landscape) and (max-width:690px) {
   .orbi-ux10c .orbi-ux10c-formation-grid {grid-template-columns:repeat(2,minmax(0,1fr));}

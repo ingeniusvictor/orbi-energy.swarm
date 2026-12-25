@@ -26,6 +26,17 @@ GitHub Pages overrides the base only during its build:
 
 No gameplay code depends on the hosting provider.
 
+## Vercel
+
+`https://orbi-energy-swarm-three.vercel.app/` follows `main`: every change
+integrated there is built and served by Vercel. New versions are played and
+validated on that address before they are taken to Android.
+
+- The cover says which delivery it is (`src/edition.ts`, for example `ES-24`).
+- `VERCEL_GIT_COMMIT_SHA` gives each version its own offline copy. Pictures keep
+  their name between versions, so the service worker asks the network first and
+  uses its copy only without a connection.
+
 ## Deployment gates
 
 Before the Pages artifact is uploaded, the workflow runs:

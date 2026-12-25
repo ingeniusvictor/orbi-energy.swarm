@@ -1,0 +1,629 @@
+"""Enemy bodies seen from above. Unit radius = `enemy.size` in the engine and
++X is the travel direction, so sprites reuse the original hitbox and heading.
+
+usage: enemies.py OUT [KIND,KIND|ALL] [samples]
+"""
+import math
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import *  # noqa
+
+OUT = sys.argv[1]
+ONLY = None if len(sys.argv) < 3 or sys.argv[2] == "ALL" else sys.argv[2].split(",")
+SAMPLES = int(sys.argv[3]) if len(sys.argv) > 3 else 40
+FRAME = {"default": 4.4}
+TAU = math.tau
+P = {}
+
+
+def paint(hull, plate, trim, neon, hot="#fff3c4", hull_rough=.42):
+    P.update(
+        hull=metal("hull", hull, hull_rough, .75, .12, 5),
+        plate=metal("plate", plate, .34, .85, .1, 6),
+        trim=metal("trim", trim, .28, .95, .06, 8),
+        dark=metal("dark", "#1d212c", .5, .6, .1, 6),
+        neon=glow("neon", neon, 1.35), hot=glow("hot", hot, 1.15), dim=glow("dim", neon, .55))
+
+
+ASTERIA = ("#33507a", "#a9bdd8", "#e3c06a", "#35dcff")
+FERRUM = ("#4a4f5e", "#8a93a6", "#d99a3e", "#ff9a2e")
+PYRA = ("#3b2f3f", "#6b5563", "#c9793a", "#ff7420")
+VOID = ("#2f2640", "#6a5b86", "#8f86a8", "#ff3d74")
+RIFT = ("#27304a", "#7582a8", "#b7c3e6", "#8f6bff")
+
+
+def poly(pts, z0, z1, mat, bevel=.05):
+    return prism(pts, z0, z1, mat, bevel)
+
+
+def edge(pts, z, r=.03, mat=None, closed=True):
+    return tube([(x, y, z) for x, y in pts], r, mat or P["neon"], closed)
+
+
+def ring(n, r, phase=0.0, r2=None):
+    out = []
+    for i in range(n):
+        a = TAU * i / n + phase
+        rr = r if r2 is None or i % 2 == 0 else r2
+        out.append((math.cos(a) * rr, math.sin(a) * rr))
+    return out
+
+
+def at(a, r):
+    return math.cos(a) * r, math.sin(a) * r
+
+
+def scale(pts, k, cx=0, cy=0):
+    return [(cx + (x - cx) * k, cy + (y - cy) * k) for x, y in pts]
+
+
+def mirror(pts):
+    return [(x, -y) for x, y in pts][::-1]
+
+
+def eye(r, x=0, y=0, z=.42, iris=True):
+    """The reactor: every enemy keeps its original readable core."""
+    cyl(r * 1.28, .22, (x, y, z - .10), mat=P["dark"], n=40, bevel=.03)
+    torus(r * 1.16, r * .13, (x, y, z + .02), mat=P["trim"], n=48)
+    ball(r, (x, y, z - .06), P["neon"], (1, 1, .5), 32)
+    if iris:
+        cyl(r * .36, .06, (x, y, z + r * .42), mat=P["hot"], n=24)
+
+
+def limb(points, r, mat=None, joints=True):
+    tube(points, r, mat or P["plate"])
+    if joints:
+        for p in points:
+            ball(r * 1.55, p, P["dark"], seg=20)
+            cyl(r * .75, .05, (p[0], p[1], p[2] + r * 1.45), mat=P["trim"], n=20)
+
+
+def crawler():
+    paint(*VOID)
+    poly(ring(6, 1.18), -.25, .12, P["hull"], .08); poly(ring(6, .92), .1, .34, P["plate"], .07)
+    for i in range(6):
+        a = TAU * i / 6
+        x, y = at(a, 1.02)
+        cyl(.23, .42, (x, y, .08), mat=P["dark"], n=24, bevel=.04); torus(.19, .035, (x, y, .30), mat=P["trim"], n=32)
+        b = a + TAU / 12
+        limb([(*at(b, .85), .05), (*at(b, 1.28), .16), (*at(b + .12, 1.52), -.1)], .06)
+    poly([(-.55, -.62), (.45, -.62), (.70, 0), (.45, .62), (-.55, .62), (-.72, 0)], .32, .5, P["hull"], .06)
+    for y in (-.28, .28):
+        ball(.15, (.36, y, .50), P["neon"], (1.35, 1, .6), 24)
+    edge(ring(6, 1.05), .13, .022)
+
+
+def parasite():
+    paint("#2a1230", "#5a2a55", "#a0547f", "#ff3fa4")
+    for i in range(6):
+        a = TAU * i / 6 + .3
+        k = .22 if i % 2 else -.22
+        limb([(*at(a, .4), .1), (*at(a + k, 1.0), .34), (*at(a - k * .4, 1.55), -.05)], .055)
+        x, y = at(a - k * .4, 1.55)
+        cyl(.07, .3, at(a - k * .3, 1.66) + (-.05,), (0, math.pi / 2, a), P["hot"], 12, r2=.005)
+    poly(ring(10, 1.08, 0, .52), -.15, .16, P["hull"], .05); poly(ring(10, .8, 0, .42), .14, .34, P["plate"], .05)
+    edge(ring(10, 1.0, 0, .5), .17, .02); eye(.33)
+
+
+def drone():
+    paint("#3a2a78", "#6d56d8", "#5bb8ff", "#b47bff")
+    w = [(1.05, 0), (.35, .55), (-1.15, 1.55), (-.72, .5)]
+    for q in (w, mirror(w)):
+        poly(q, -.12, .06, P["dark"], .04); edge(scale(q, .92, -.1, .55 if q is w else -.55), .07, .02)
+    b = [(1.3, 0), (.2, .62), (-.72, .5), (-.5, 0), (-.72, -.5), (.2, -.62)]
+    poly(b, -.08, .24, P["hull"], .08); poly(scale(b, .7), .22, .36, P["plate"], .06)
+    for y in (-.42, .42):
+        cyl(.13, .5, (-.72, y, .08), (0, math.pi / 2, 0), P["dark"], 20, .02); ball(.11, (-.98, y, .08), P["neon"], seg=16)
+    eye(.31, .05)
+
+
+def splitter():
+    paint("#5c1b22", "#a23a2e", "#d98048", "#ff7a28")
+    for s in (-1, 1):
+        ball(.80, (0, s * .52, 0), P["hull"], (1, 1, .55)); poly([(x + 0, y + s * .55) for x, y in ring(8, .56, .39)], .3, .46, P["plate"], .06)
+        eye(.30, 0, s * .55, .52)
+        for i in range(5):
+            a = s * (math.pi / 2) + (i - 2) * .42
+            x, y = at(a, .78)
+            cyl(.12, .34, (x, y + s * .52, .02), (0, math.pi / 2, a), P["trim"], 12, r2=.02)
+    box((2.0, .10, .5), (0, 0, .12), mat=P["dark"], bevel=.03); tube([(-1.0, 0, .40), (1.0, 0, .40)], .055, P["hot"])
+    for x in (-.55, 0, .55):
+        box((.16, .36, .12), (x, 0, .42), mat=P["trim"], bevel=.02)
+
+
+def siege_prism():
+    paint("#4a2358", "#8d4a96", "#6fe0f5", "#ff72c0")
+    d = [(0, 1.28), (.92, 0), (0, -1.28), (-.92, 0)]
+    mesh("gem", [(x, y, 0) for x, y in d] + [(x * .5, y * .5, .55) for x, y in d] + [(x * .5, y * .5, -.4) for x, y in d],
+         [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7), (1, 0, 8, 9), (2, 1, 9, 10), (3, 2, 10, 11), (0, 3, 11, 8)], P["plate"])
+    edge(d, .0, .035); edge(scale(d, .52), .55, .022, glow("cy", "#67e8f9", 1.2))
+    for x, y in d:
+        poly([(x * 1.02 + p, y * 1.02 + q) for p, q in ring(6, .2)], -.1, .16, P["dark"], .03)
+    eye(.27, z=.72)
+
+
+def railcutter():
+    paint(*ASTERIA)
+    b = [(1.55, 0), (.15, .52), (-1.1, .40), (-.66, 0), (-1.1, -.40), (.15, -.52)]
+    poly(b, -.12, .18, P["hull"], .07); poly([(1.2, 0), (.2, .32), (-.62, .24), (-.45, 0), (-.62, -.24), (.2, -.32)], .16, .34, P["plate"], .05)
+    k = [(.85, .62), (-.18, 1.26), (-1.34, .74), (-.3, .84)]
+    for q in (k, mirror(k)):
+        poly(q, -.03, .08, P["plate"], .03); edge(q, .09, .03)
+    for s in (-1, 1):
+        limb([(-.2, s * .4, .1), (-.35, s * .82, .1)], .07)
+        ball(.10, (-1.08, s * .28, .06), P["hot"], seg=16)
+    eye(.25, .32, z=.44)
+
+
+def sky_specter():
+    paint("#3b3f8e", "#8e98f0", "#d8defc", "#8fb4ff")
+    w = [(.9, .06), (.1, .42), (-.55, .98), (-.98, 1.68), (-1.0, .95), (-1.18, .34), (-.5, .2)]
+    for q in (w, mirror(w)):
+        poly(q, -.03, .05, P["plate"], .02); edge(q, .06, .022)
+        s = 1 if q is w else -1
+        for t in (.35, .6, .85):
+            tube([(.7 - t * .9, s * (.1 + t * .2), .07), (-.45 - t * .55, s * (.5 + t * 1.0), .07)], .018, P["neon"])
+    b = [(1.35, 0), (.1, .3), (-.7, .42), (-.55, 0), (-.7, -.42), (.1, -.3)]
+    poly(b, -.08, .26, P["hull"], .08); eye(.24, .02)
+
+
+def beacon_prism():
+    paint("#2b3a78", "#7f93d6", "#ffd45a", "#58f0d0")
+    for i in range(3):
+        a = TAU * i / 3
+        limb([(*at(a, .3), 0), (*at(a, 1.22), 0)], .065, P["trim"], False)
+        x, y = at(a, 1.27)
+        cyl(.17, .26, (x, y, 0), mat=P["dark"], n=24, bevel=.03); ball(.12, (x, y, .12), glow("y", "#ffd23c", 1.35), seg=20)
+    t = [at(math.pi / 2 + TAU * i / 3, 1.05) for i in range(3)]
+    poly(t, -.15, .2, P["hull"], .09); poly(scale(t, .72), .18, .36, P["plate"], .06); edge(scale(t, .92), .21, .028, glow("y2", "#ffd23c", 1.3))
+    eye(.30, z=.46)
+
+
+def ion_sail():
+    paint("#1d5a5a", "#4fb7a8", "#d6fff4", "#4ff0d2")
+    w = [(.9, .04), (.35, .62), (-.35, 1.10), (-1.36, 1.18), (-1.0, .72), (-.55, .2)]
+    for q in (w, mirror(w)):
+        s = 1 if q is w else -1
+        poly(q, -.02, .04, P["plate"], .015); edge(q, .05, .024)
+        for k in (.25, .5, .75):
+            tube([(.75, s * .06, .055), (-1.36 + k * .7, s * (1.16 - k * .86), .055)], .016, P["neon"])
+        tube([(.9, s * .04, .02), (.35, s * .62, .02), (-.35, s * 1.1, .02), (-1.36, s * 1.18, .02)], .05, P["trim"])
+    poly([(1.2, 0), (.2, .28), (-.45, .36), (-.45, -.36), (.2, -.28)], -.08, .24, P["hull"], .07); eye(.22, 0)
+
+
+def span_warden():
+    paint(*ASTERIA)
+    for s in (-1, 1):
+        for f in (-1, 1):
+            limb([(f * .5, s * .5, .1), (f * 1.2, s * 1.02, .22), (f * 1.52, s * .68, .0)], .10)
+            for d in (-.18, .18):
+                tube([(f * 1.52, s * .68, 0), (f * (1.72 + abs(d) * .2), s * (.86 + d), -.02)], .045, P["trim"], taper=lambda t: 1 - .7 * t)
+    b = [(1.05, 0), (.6, .77), (-.62, .84), (-1.05, 0), (-.62, -.84), (.6, -.77)]
+    poly(b, -.2, .2, P["hull"], .09); edge(scale(b, .95), .21, .022)
+    for s in (-1, 1):
+        poly([(-.42, s * .48), (-.38, s * .2), (.58, s * .17), (.3, s * .55)][::s], .18, .36, P["plate"], .05)
+    poly([(.62, .3), (.95, 0), (.62, -.3)], .18, .32, P["trim"], .04); eye(.36, z=.46)
+
+
+def toothed(n, r0, r1):
+    pts = []
+    for i in range(n):
+        a, s = TAU * i / n, TAU / n
+        for t, r in ((0, r0), (.24, r0), (.34, r1), (.62, r1), (.72, r0)):
+            pts.append(at(a + s * t, r))
+    return pts
+
+
+def shade_gear():
+    paint(*FERRUM)
+    poly(toothed(9, 1.02, 1.36), -.18, .16, P["hull"], .05); poly(ring(40, .86), .14, .24, P["trim"], .03)
+    for i in range(6):
+        x, y = at(TAU * i / 6, .74)
+        cyl(.085, .16, (x, y, .26), mat=P["dark"], n=16, bevel=.02)
+    for i in range(9):
+        x, y = at(TAU * (i + .48) / 9, 1.18)
+        ball(.055, (x, y, .16), P["neon"], seg=12)
+    torus(.52, .05, (0, 0, .28), mat=P["neon"]); eye(.30, z=.42)
+
+
+def m9_welder():
+    paint(*FERRUM)
+    for x in (-.5, .36):
+        for s in (-1, 1):
+            box((.62, .24, .3), (x, s * .92, -.12), mat=P["dark"], bevel=.06)
+            for k in (-.2, 0, .2):
+                box((.08, .27, .32), (x + k, s * .92, -.1), mat=P["plate"], bevel=.01)
+    poly([(-.85, -.78), (.62, -.78), (.92, -.3), (.92, .3), (.62, .78), (-.85, .78)], -.15, .3, P["hull"], .1)
+    poly([(-.7, -.5), (.3, -.5), (.3, .5), (-.7, .5)], .28, .46, P["trim"], .07)
+    cyl(.17, .5, (-.62, .42, .5), mat=P["dark"], n=24, bevel=.03); cyl(.17, .5, (-.62, -.42, .5), mat=P["dark"], n=24, bevel=.03)
+    box((.14, .72, .16), (.62, 0, .34), mat=P["dark"], bevel=.03); box((.06, .58, .08), (.70, 0, .37), mat=glow("visor", "#58d6ff", 1.4))
+    limb([(.55, -.55, .3), (1.25, -.62, .42), (1.72, -.28, .15)], .10)
+    cyl(.10, .36, (1.84, -.18, .12), (0, math.pi / 2, .7), P["trim"], 20, r2=.05); ball(.12, (1.97, -.06, .10), P["hot"], seg=16)
+    eye(.22, -.2, z=.56)
+
+
+def foundry_claw():
+    paint("#4c4657", "#9aa3b5", "#d99a3e", "#ff5a78")
+    for s in (-1, 1):
+        limb([(.1, s * .5, .1), (.35, s * 1.25, .24), (1.0, s * 1.62, .1)], .12)
+        jaw = [(.95, s * 1.78), (1.55, s * 1.62), (1.98, s * .92), (1.86, s * .62), (1.55, s * 1.12), (1.02, s * 1.42)]
+        poly(jaw[::s], -.06, .16, P["plate"], .04); edge(jaw, .17, .022)
+        for t in ((1.72, 1.0), (1.5, 1.28)):
+            cyl(.07, .22, (t[0] - .12, s * (t[1] - .12), .05), (0, math.pi / 2, math.pi + s * .7), P["hot"], 10, r2=.01)
+    b = [(1.0, 0), (.66, .72), (-.8, .66), (-1.06, 0), (-.8, -.66), (.66, -.72)]
+    poly(b, -.2, .2, P["hull"], .09); poly(scale(b, .68), .18, .34, P["trim"], .06); eye(.30, z=.46)
+
+
+def oxide_modulator():
+    paint("#2f4a33", "#6f9456", "#c8b04a", "#b4ff3c")
+    poly(ring(6, 1.18), -.18, .16, P["hull"], .08); edge(ring(6, 1.06), .17, .03); poly(ring(6, .78), .14, .3, P["plate"], .06)
+    for i in range(6):
+        a = TAU * i / 6
+        x, y = at(a, .88)
+        cyl(.15, .5, (x, y, .16), mat=P["trim"], n=20, bevel=.03); ball(.12, (x, y, .42), P["neon"], seg=18)
+        tube([(*at(a, .45), .3), (*at(a, .8), .34)], .05, P["dark"])
+    eye(.44, z=.40)
+
+
+def ferrite_foreman():
+    paint("#3f5068", "#8794a8", "#e0a23c", "#ffb52e")
+    pts = ring(8, 1.06, 0, .88)
+    poly(pts, -.22, .22, P["hull"], .09); edge(scale(pts, .95), .23, .026)
+    for s in (-1, 1):
+        box((1.0, .46, .5), (-.06, s * .66, .24), mat=P["trim"], bevel=.09)
+        for k in (-.3, 0, .3):
+            box((.09, .48, .06), (k - .06, s * .66, .51), mat=P["dark"])
+    limb([(.2, .46, .3), (.85, .92, .5), (1.4, .90, .4)], .13)
+    box((.86, .84, .8), (1.55, .92, .3), mat=P["plate"], bevel=.10); box((.12, .90, .86), (1.95, .92, .3), mat=P["dark"], bevel=.04)
+    for k in (-.22, 0, .22):
+        box((.42, .07, .03), (1.5, .92 + k, .715), mat=P["neon"])
+    limb([(.2, -.46, .3), (.8, -.9, .3), (1.2, -.62, .1)], .09); eye(.36, z=.5)
+
+
+def cracked(name, base, hot):
+    m = metal(name, base, .7, .2, .2, 4)
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    v = nt.nodes.new("ShaderNodeTexVoronoi"); v.feature = "DISTANCE_TO_EDGE"; v.inputs["Scale"].default_value = 2.6
+    c = nt.nodes.new("ShaderNodeTexCoord"); r = nt.nodes.new("ShaderNodeMapRange")
+    r.inputs["From Max"].default_value = .035; r.inputs["To Min"].default_value, r.inputs["To Max"].default_value = 1.4, 0
+    nt.links.new(c.outputs["Object"], v.inputs["Vector"]); nt.links.new(v.outputs[0], r.inputs["Value"])
+    nt.links.new(r.outputs[0], b.inputs["Emission Strength"]); b.inputs["Emission Color"].default_value = rgb(hot)
+    return m
+
+
+def ember_skater():
+    paint(*PYRA)
+    rock = cracked("rock", "#4a3a4c", "#ff7a1c")
+    for i in range(5):
+        a = TAU * i / 5
+        fin = [at(a - .30, .86), at(a - .12, 1.12), at(a + .10, 1.46), at(a + .16, 1.05), at(a + .30, .86)]
+        poly(fin, -.08, .1, P["trim"], .03); edge(fin, .11, .022)
+    poly(ring(30, .98), -.16, .14, rock, .06)
+    for i in range(5):
+        x, y = at(TAU * (i + .5) / 5, .74)
+        cyl(.14, .14, (x, y, .18), mat=P["dark"], n=20, bevel=.02); ball(.09, (x, y, .22), P["neon"], seg=14)
+    eye(.42, z=.34)
+
+
+def slag_spear():
+    paint(*PYRA)
+    rock = cracked("rock", "#43364a", "#ff7a1c")
+    b = [(1.0, 0), (.45, .74), (-.65, .66), (-1.1, 0), (-.65, -.66), (.45, -.74)]
+    poly(b, -.16, .2, rock, .08); edge(scale(b, .96), .21, .024)
+    for s in (-1, 1):
+        poly([(-.3, s * .5), (.72, s * .98), (1.5, s * .36), (1.36, s * .28), (.66, s * .72), (.0, s * .42)][::s], .02, .2, P["plate"], .04)
+    box((1.0, .40, .16), (.1, 0, .28), mat=P["dark"], bevel=.04); box((.86, .22, .06), (.1, 0, .37), mat=P["neon"])
+    cyl(.20, 1.0, (1.12, 0, .2), (0, math.pi / 2, 0), P["trim"], 24, .02, r2=.12); cyl(.17, .55, (1.75, 0, .2), (0, math.pi / 2, 0), P["hot"], 20, r2=.01)
+    for y in (-.3, .3):
+        ball(.11, (-.92, y, .1), P["neon"], seg=16)
+
+
+def lava_dredger():
+    paint(*PYRA)
+    for s in (-1, 1):
+        box((2.0, .5, .5), (.05, s * .82, -.05), mat=P["dark"], bevel=.12)
+        for i in range(9):
+            box((.09, .56, .54), (-.82 + i * .215, s * .82, -.04), mat=P["plate"], bevel=.015)
+        tube([(-.9, s * 1.08, .15), (1.0, s * 1.08, .15)], .03, P["neon"])
+    b = [(1.18, 0), (.6, .62), (-.96, .58), (-.96, -.58), (.6, -.62)]
+    poly(b, .0, .4, cracked("rock", "#4a3a44", "#ff7a1c"), .10); box((.72, .84, .2), (-.18, 0, .46), mat=P["trim"], bevel=.06)
+    for y in (-.38, .38):
+        cyl(.15, .5, (-.78, y, .55), mat=P["dark"], n=20, bevel=.03); ball(.11, (-.78, y, .8), P["neon"], seg=14)
+    cyl(.16, .8, (1.05, 0, .32), (0, math.pi / 2, 0), P["plate"], 24, .02)
+    cyl(.32, .52, (1.5, 0, .32), (0, math.pi / 2, 0), P["trim"], 8, r2=.03); eye(.27, -.12, z=.66)
+
+
+def cinderling():
+    paint("#3a2f42", "#6d5a68", "#e0a23c", "#ffa62e")
+    rock = cracked("rock", "#46384c", "#ffa02c")
+    for i in range(6):
+        a = TAU * i / 6
+        w = [at(a - .34, .62), at(a - .16, 1.0), at(a + .02, 1.52), at(a + .20, .98), at(a + .34, .62)]
+        poly(w, -.06, .1, rock, .03); edge([w[1], w[2], w[3]], .11, .024, closed=False)
+    poly(ring(12, .74), -.1, .2, P["hull"], .07); eye(.46, z=.30)
+
+
+def caldera_seraph():
+    paint(*PYRA)
+    rock = cracked("rock", "#43364a", "#ff7a1c")
+    for s in (-1, 1):
+        for i in range(3):
+            d, w = i * .43, 1.42 - i * .2
+            q = [(-.2 + d, s * .05), (-.34 + d, s * w * .72), (-.5 + d, s * (w + .12)), (-.72 + d, s * w * .9), (-.92 + d, s * w * .66), (-.6 + d, s * .34)]
+            poly(q[::s], -.10 + i * .05, -.02 + i * .05, P["trim"] if i == 1 else rock, .025)
+            edge([q[0], q[1], q[2]], i * .05, .024, closed=False)
+    b = [(1.25, 0), (.75, .34), (.1, .56), (-.6, .42), (-1.0, .16), (-1.0, -.16), (-.6, -.42), (.1, -.56), (.75, -.34)]
+    poly(b, .06, .34, P["hull"], .10); edge(scale(b, .93), .35, .022); eye(.38, .1, z=.48)
+
+
+def rift_hunter():
+    paint("#3a2a24", "#8a5a3e", "#d9a05a", "#ff8f3a")
+    b = [(1.45, 0), (.5, .26), (-.35, .44), (-1.05, .22), (-.8, 0), (-1.05, -.22), (-.35, -.44), (.5, -.26)]
+    poly(b, -.1, .22, P["hull"], .08)
+    for s in (-1, 1):
+        w = [(.45, s * .3), (.25, s * .85), (-.85, s * 1.42), (-.35, s * .8), (-.45, s * .4)]
+        poly(w[::s], -.03, .08, P["plate"], .03); edge(w[1:4], .09, .03, closed=False)
+        poly([(1.2, s * .1), (1.72, s * .34), (.8, s * .3)][::s], .0, .12, P["trim"], .02)
+    tube([(-.95, 0, .1), (-1.5, .12, .05), (-1.95, -.08, .0)], .06, P["neon"], taper=lambda t: 1 - .9 * t); eye(.24, .25, z=.36)
+
+
+def swarm_reaver():
+    paint("#4a2418", "#a2502c", "#e0a05a", "#ff6a1e")
+    for i in range(3):
+        a = TAU * i / 3
+        k = [at(a - .15, .5), at(a - .05, 1.05), at(a + .45, 1.62), at(a + .85, 1.5), at(a + .55, 1.12), at(a + .5, .55)]
+        poly(k, -.05, .09, P["plate"], .03); edge([k[1], k[2], k[3]], .10, .034, closed=False)
+    poly(ring(9, .78), -.14, .2, P["hull"], .08); torus(.56, .05, (0, 0, .22), mat=P["trim"]); eye(.32, z=.36)
+
+
+def void_anchor():
+    paint("#1c3d52", "#5d95ad", "#b8d4e0", "#2fdcff")
+    for i in range(4):
+        a = TAU * i / 4 + TAU / 8
+        limb([(*at(a, .6), .05), (*at(a, 1.25), .12)], .13)
+        c = [at(a - .34, 1.36), at(a - .16, 1.62), at(a + .16, 1.62), at(a + .34, 1.36), at(a + .14, 1.22), at(a - .14, 1.22)]
+        poly(c, -.1, .16, P["plate"], .04); edge(c[:4], .17, .026, closed=False)
+    poly(ring(8, .98, TAU / 16), -.24, .2, P["hull"], .10); torus(.72, .09, (0, 0, .24), mat=P["trim"]); torus(.90, .03, (0, 0, .2), mat=P["neon"])
+    eye(.42, z=.36)
+
+
+def mine_weaver():
+    paint("#4a4220", "#94853e", "#ded08a", "#ffd21e")
+    ball(.62, (-.5, 0, .05), P["hull"], (1.25, 1, .6)); ball(.42, (.45, 0, .05), P["plate"], (1, 1, .7))
+    for s in (-1, 1):
+        for i, x in enumerate((.55, .15, -.3, -.7)):
+            limb([(x, s * .35, .1), (x + (.45 - i * .28), s * 1.0, .38), (x + (.75 - i * .5), s * 1.5, -.05)], .055)
+        ball(.10, (.74, s * .16, .22), P["hot"], seg=14)
+    for i in range(3):
+        cyl(.13, .16, (-.85 + i * .34, 0, .40 - abs(i - 1) * .04), mat=P["dark"], n=18, bevel=.02); ball(.09, (-.85 + i * .34, 0, .48 - abs(i - 1) * .04), P["neon"], seg=14)
+    cyl(.14, .4, (-1.35, 0, .05), (0, math.pi / 2, 0), P["trim"], 16, r2=.05)
+
+
+def mirror_warden():
+    paint("#33486a", "#dcebff", "#a9c4ea", "#9fe0ff")
+    mir = metal("mir", "#eaf4ff", .06, 1)
+    for i in range(6):
+        a = TAU * i / 6
+        q = [at(a - .42, 1.02), at(a - .34, 1.42), at(a, 1.54), at(a + .34, 1.42), at(a + .42, 1.02), at(a, 1.08)]
+        poly(q, -.02, .10, mir, .03); edge(q, .11, .018)
+        limb([(*at(a, .55), .05), (*at(a, 1.05), .05)], .05, P["trim"], False)
+    poly(ring(12, .82), -.16, .2, P["hull"], .09); poly(ring(6, .60), .18, .34, mir, .06); eye(.28, z=.46)
+
+
+def energy_thief():
+    """A mechanical magpie: hooded, all claws, with the cage it hides loot in."""
+    paint("#241b3a", "#54467e", "#e0b040", "#c6ff3d", "#fbffe0")
+    # cage on its back, open to show the stolen ORBI drawn underneath
+    for i in range(9):
+        a = TAU * i / 9
+        limb([(-.78 + .62 * math.cos(a), .62 * math.sin(a), -.18), (-.78 + .5 * math.cos(a), .5 * math.sin(a), .22), (-.78, 0, .44)], .035, P["trim"], False)
+    torus(.62, .06, (-.78, 0, -.16), mat=P["trim"])
+    # swept wings
+    wing = [(.30, .22), (-.05, .62), (-.55, 1.22), (-1.25, 1.62), (-.92, 1.12), (-1.12, 1.02), (-.62, .70), (-.40, .30)]
+    for pts in (wing, mirror(wing)):
+        poly(pts, .0, .13, P["hull"], .05); poly(scale(pts, .74, -.38, .74 if pts is wing else -.74), .12, .2, P["plate"], .04)
+        edge([pts[i] for i in ((1, 2, 3) if pts is wing else (6, 5, 4))], .16, .024, closed=False)
+    # hooded head
+    poly([(1.05, 0), (.62, .40), (.02, .46), (-.28, .28), (-.28, -.28), (.02, -.46), (.62, -.40)], .12, .40, P["hull"], .09)
+    poly([(.92, 0), (.58, .28), (.1, .32), (-.05, 0), (.1, -.32), (.58, -.28)], .38, .52, P["plate"], .06)
+    poly([(1.42, 0), (.92, .12), (.92, -.12)], .16, .30, P["trim"], .03)
+    for y in (-.17, .17):
+        ball(.11, (.60, y, .52), P["neon"], (1.5, .8, .6), 20)
+    # grabbing claws
+    for s in (-1, 1):
+        limb([(.35, .40 * s, .1), (.92, .86 * s, .26), (1.46, .56 * s, .06)], .07)
+        for k in (-.32, .06, .44):
+            a = -.9 * s + k
+            limb([(1.46, .56 * s, .06), (1.46 + .32 * math.cos(a * .5), .56 * s + .32 * math.sin(a), .02)], .035, P["trim"], False)
+
+
+def cartographer():
+    """A living astrolabe: rings, ticks and three map plates around one eye."""
+    paint("#26304e", "#8593bd", "#e4bd62", "#59efff", "#eaffff")
+    torus(1.42, .075, (0, 0, .05), mat=P["trim"]); torus(1.28, .03, (0, 0, .08), mat=P["neon"])
+    for i in range(36):
+        a = TAU * i / 36
+        k = .17 if i % 3 == 0 else .09
+        box((k, .035, .06), (*at(a, 1.42 - .11 - k / 2), .08), (0, 0, a), P["trim"])
+    torus(1.0, .05, (0, 0, .16), (.34, .16, 0), P["plate"]); torus(.86, .035, (0, 0, .18), (-.30, .26, 0), P["neon"])
+    for i in range(3):
+        a = TAU * i / 3 + .35
+        x, y = at(a, 1.30)
+        c, s = math.cos(a), math.sin(a)
+        quad = [(x + c * u - s * v, y + s * u + c * v) for u, v in ((-.20, -.42), (.24, -.36), (.24, .36), (-.20, .42))]
+        poly(quad, .14, .26, P["hull"], .05); poly(scale(quad, .78, x, y), .25, .29, P["dim"], .02)
+        for v in (-.2, 0, .2):
+            tube([(x + c * -.08 - s * v, y + s * -.08 + c * v, .31), (x + c * .12 - s * v, y + s * .12 + c * v, .31)], .014, P["hot"])
+    limb([(0, 0, .36), (1.12, 0, .30)], .035, P["trim"], False)
+    poly([(1.36, 0), (1.02, .13), (1.10, 0), (1.02, -.13)], .27, .33, P["hot"], .01)
+    poly([(-.86, 0), (-.40, .10), (-.40, -.10)], .27, .33, P["trim"], .01)
+    poly(ring(8, .62), .06, .32, P["hull"], .08); poly(ring(8, .48), .3, .40, P["plate"], .05)
+    eye(.27, 0, 0, .50)
+
+
+def corruption_shell():
+    """Black crystal that grows around a captive ORBI. The centre stays open."""
+    import random
+    rng = random.Random(11)
+    paint("#120a1c", "#2c1838", "#4a2a5c", "#ff2f7d", "#ffd0e4", .22)
+    glass = metal("glass", "#1a0d26", .16, .35)
+    for i in range(17):
+        a = TAU * i / 17 + rng.uniform(-.09, .09)
+        r = rng.uniform(1.02, 1.12); long = rng.uniform(.45, 1.0) if i % 2 else rng.uniform(.28, .5)
+        w = rng.uniform(.13, .22)
+        base = at(a, r - .22)
+        o = cyl(w, long + .3, (*at(a, r + long / 2 - .1), rng.uniform(-.05, .2)), (0, math.pi / 2 - rng.uniform(.0, .28), a), rng.choice([glass, P["plate"]]), 5, r2=.01)
+        if i % 3 == 0:
+            tube([(*base, .24), (*at(a + .08, r + .1), .28), (*at(a - .03, r + long * .7), .12)], .022, P["neon"], taper=lambda t: 1 - .8 * t)
+    torus(.98, .11, (0, 0, .0), mat=glass, n=17); edge(ring(17, .95, .1, .90), .12, .02)
+
+
+def worm():
+    paint("#3a2358", "#7a55b8", "#cdb6f2", "#b56bff")
+    b = [(1.18, 0), (.75, .52), (.2, .80), (-.92, .58), (-1.1, 0), (-.92, -.58), (.2, -.80), (.75, -.52)]
+    poly(b, -.3, .2, P["hull"], .14)
+    for k, x in enumerate((-.75, -.38, 0)):
+        poly([(x + .18, 0), (x + .05, .62 + k * .06), (x - .24, .56 + k * .06), (x - .1, 0), (x - .24, -.56 - k * .06), (x + .05, -.62 - k * .06)], .16 + k * .06, .34 + k * .06, P["plate"], .05)
+    for s in (-1, 1):
+        limb([(.75, s * .4, .1), (1.25, s * .72, .2), (1.72, s * .26, .05)], .10)
+        cyl(.08, .4, (1.80, s * .16, .02), (0, math.pi / 2, -s * .9), P["hot"], 14, r2=.01)
+        ball(.10, (.62, s * .34, .42), P["neon"], seg=16)
+    eye(.30, .32, z=.62)
+
+
+def titan():
+    paint("#1e4560", "#6fa8c4", "#cfe8f2", "#45dcff")
+    b = [(-1.45, .18), (-.72, .64), (.72, .64), (1.45, .18), (1.12, -.52), (-1.12, -.52)]
+    poly(b, -.3, .15, P["hull"], .12); edge(scale(b, .95), .16, .026); poly(scale(b, .72), .14, .34, P["plate"], .10)
+    for x, y in ((-1.25, 0), (0, -.74), (1.25, 0), (0, .74)):
+        cyl(.24, .5, (x, y, .05), mat=P["dark"], n=32, bevel=.05); torus(.18, .04, (x, y, .31), mat=P["trim"]); ball(.13, (x, y, .28), P["neon"], seg=20)
+    for s in (-1, 1):
+        for k in range(3):
+            box((.16, .5, .1), (s * (.55 + k * .22), 0, .37), mat=P["trim"], bevel=.03)
+    eye(.40, z=.56)
+
+
+def archon():
+    paint("#24386a", "#a8b8dc", "#ffd45a", "#35dcff")
+    b = ring(16, 1.0, TAU / 32, .80)
+    poly(b, -.3, .18, P["hull"], .09); edge(scale(b, .95), .19, .02); poly(ring(8, .74, TAU / 16), .16, .36, P["plate"], .08)
+    for i in range(4):
+        a = TAU * i / 4 + TAU / 8
+        poly([at(a - .10, .5), at(a - .16, 1.0), at(a, 1.28), at(a + .16, 1.0), at(a + .10, .5)], .3, .48, P["trim"], .05)
+        x, y = at(a, 1.02)
+        ball(.09, (x, y, .5), P["neon"], seg=16)
+        c = TAU * i / 4
+        poly([at(c - .2, .86), at(c, 1.34), at(c + .2, .86)], .0, .16, P["plate"], .05)
+    torus(.56, .05, (0, 0, .40), mat=P["neon"]); eye(.36, z=.56)
+
+
+def omega():
+    """Side view, like the original walking factory (up is -Y in canvas)."""
+    paint(*FERRUM)
+    for s in (-1, 1):
+        box((.80, .60, .5), (s * .7, -.92, -.1), mat=P["dark"], bevel=.10)
+        for k in (-.24, 0, .24):
+            cyl(.12, .1, (s * .7 + k, -.94, .18), mat=P["trim"], n=24, bevel=.02)
+        tube([(s * .7 - .4, -1.24, .1), (s * .7 + .4, -1.24, .1)], .04, P["neon"])
+        limb([(s * .55, -.35, .1), (s * .82, -.62, .25), (s * .7, -.85, .1)], .13)
+        cyl(.18, .9, (s * .5, 1.10, 0), (math.pi / 2, 0, 0), P["hull"], 32, .03); torus(.19, .05, (s * .5, 1.50, 0), (math.pi / 2, 0, 0), P["trim"], 32); torus(.185, .035, (s * .5, 1.2, 0), (math.pi / 2, 0, 0), P["neon"], 32)
+        box((.80, .44, .4), (s * 1.26, .06, 0), mat=P["hull"], bevel=.07)
+        for k in range(3):
+            torus(.11, .035, (s * (1.02 + k * .25), .06, .22), mat=P["trim"], n=28)
+        limb([(s * 1.0, -.1, .2), (s * 1.42, -.5, .3), (s * 1.76, -.36, .2)], .10); ball(.15, (s * 1.80, -.34, .2), P["neon"], seg=20)
+    b = [(-.86, .85), (.86, .85), (.98, -.6), (-.98, -.6)][::-1]
+    poly(b, -.3, .24, P["hull"], .10); edge(scale(b, .95), .25, .022); box((1.24, .74, .16), (0, .06, .28), mat=P["dark"], bevel=.05)
+    for k in range(5):
+        box((.13, .5, .08), (-.46 + k * .23, .06, .37), mat=P["neon"] if k % 2 else P["hot"], bevel=.02)
+    box((1.4, .12, .14), (0, -.44, .30), mat=P["trim"], bevel=.03); cyl(.44, .3, (0, .68, .2), mat=P["trim"], n=40, bevel=.05); eye(.32, 0, .68, .46)
+
+
+def solfernax():
+    paint(*PYRA)
+    rock = cracked("rock", "#4b3a4a", "#ff7a1c")
+    for i in range(8):
+        a = TAU * i / 8
+        q = [(math.cos(a) * x - math.sin(a) * y, math.sin(a) * x + math.cos(a) * y) for x, y in ((.44, -.16), (.98, -.29), (1.10, 0), (.98, .29), (.44, .16))]
+        poly(q, -.1, .26, rock, .06)
+        x, y = at(a, .84)
+        box((.2, .14, .06), (x, y, .30), (0, 0, a), P["neon"], .02)
+    torus(.52, .08, (0, 0, .28), mat=P["trim"]); eye(.44, z=.40)
+
+
+def scythe(phase, reach, sweep, width, z0, z1, mat, rim):
+    """A hooked blade that spirals out of the maw and ends in a point."""
+    steps = 22
+    lead, trail = [], []
+    for k in range(steps + 1):
+        t = k / steps
+        a = phase + sweep * t ** 1.15
+        r = .58 + reach * t
+        w = width * (1 - t) ** .72 * (1 + .35 * math.sin(math.pi * t))
+        lead.append(at(a + w / r * .5, r + w * .12))
+        trail.append(at(a - w / r * .5, r - w * .12))
+    poly(lead + trail[::-1][1:], z0, z1, mat, .035)
+    if rim:
+        edge(lead[3:], z1 + .02, .017, P["neon"], False)
+
+
+def devourer():
+    """The Blackout itself: a maw that swallows light, dragged by its scythes."""
+    paint("#1c1830", "#e4d9f2", "#8b7ab8", "#d946ef", "#ffd9a0", .5)
+    rock = cracked("rock", "#4a4058", "#ff4a1c")
+    under = cracked("under", "#2c2440", "#c2185b")
+    blade = metal("blade", "#6f63a0", .34, .55, .14, 5)
+    dark = metal("void", "#050309", .2, .9)
+    for i in range(6):
+        scythe(TAU * (i + .5) / 6, .78, .95, .62, -.30, -.06, under, False)
+    for i in range(6):
+        scythe(TAU * i / 6, 1.12, 1.18, .60, -.10, .16, blade, True)
+        b = TAU * i / 6 + .30
+        shard = [(.56, -.24), (.94, -.30), (1.20, -.05), (1.02, .22), (.56, .24)]
+        poly([(math.cos(b) * x - math.sin(b) * y, math.sin(b) * x + math.cos(b) * y) for x, y in shard], .02, .34, rock, .06)
+    torus(.68, .11, (0, 0, .34), mat=P["trim"], n=96)
+    torus(.80, .035, (0, 0, .34), mat=P["neon"], n=96)
+    cyl(.66, .2, (0, 0, .28), mat=dark)
+    torus(.50, .05, (0, 0, .36), mat=glow("throat", "#ff3a12", 2.2), n=64)
+    for i in range(14):
+        a = TAU * i / 14
+        r, half = (.24, .10) if i % 2 == 0 else (.36, .085)
+        tooth = [(.66, -half), (r, 0), (.66, half)]
+        poly([(math.cos(a) * x - math.sin(a) * y, math.sin(a) * x + math.cos(a) * y) for x, y in tooth], .40, .54, P["plate"], .02)
+    ball(.15, (0, 0, .42), mat=glow("heart", "#ff6a2a", 2.4))
+    ball(.075, (0, 0, .54), mat=dark)
+
+
+def solfernax_ring(r, n, w):
+    paint(*PYRA)
+    torus(r, w, (0, 0, 0), mat=metal("dk", "#4a3630", .5, .6, .15, 5), n=128); torus(r, w * .34, (0, 0, w * .92), mat=P["neon"], n=128)
+    for i in range(n):
+        a = TAU * i / n
+        q = [(math.cos(a) * x - math.sin(a) * y, math.sin(a) * x + math.cos(a) * y) for x, y in ((r - .18, -.15), (r + .16, -.12), (r + .30, 0), (r + .16, .12), (r - .18, .15))]
+        poly(q, -.08, .2, P["trim"] if i % 2 else P["plate"], .04)
+
+
+ART = {
+    "CRAWLER": crawler, "PARASITE": parasite, "DRONE": drone, "SPLITTER": splitter, "SIEGE_PRISM": siege_prism,
+    "RAILCUTTER": railcutter, "SKY_SPECTER": sky_specter, "BEACON_PRISM": beacon_prism, "ION_SAIL": ion_sail, "SPAN_WARDEN": span_warden,
+    "SHADE_GEAR": shade_gear, "M9_WELDER": m9_welder, "FOUNDRY_CLAW": foundry_claw, "OXIDE_MODULATOR": oxide_modulator, "FERRITE_FOREMAN": ferrite_foreman,
+    "EMBER_SKATER": ember_skater, "SLAG_SPEAR": slag_spear, "LAVA_DREDGER": lava_dredger, "CINDERLING": cinderling, "CALDERA_SERAPH": caldera_seraph,
+    "RIFT_HUNTER": rift_hunter, "SWARM_REAVER": swarm_reaver, "VOID_ANCHOR": void_anchor, "MINE_WEAVER": mine_weaver, "MIRROR_WARDEN": mirror_warden,
+    "ENERGY_THIEF": energy_thief, "FORMATION_CARTOGRAPHER": cartographer, "CORRUPTION_SHELL": corruption_shell,
+    "BOSS_WORM": worm, "BOSS_TITAN": titan, "BOSS_ARCHON": archon, "BOSS_OMEGA": omega, "BOSS_SOLFERNAX": solfernax, "BOSS_DEVOURER": devourer,
+    "SOLFERNAX_RING_OUTER": lambda: solfernax_ring(1.62, 8, .075), "SOLFERNAX_RING_INNER": lambda: solfernax_ring(1.24, 8, .05),
+}
+
+for kind, build in ART.items():
+    if ONLY and kind not in ONLY:
+        continue
+    big = kind.startswith("BOSS") or kind.startswith("SOLF")
+    side = 720 if big else 360
+    reset(SAMPLES, (side, side))
+    world("#46557a", .95)
+    for lamp in (area((-3, 4, 7), (0, 0, 0), 4, 700), area((5, -3, 3), (0, 0, 0), 3, 210, "#9fc0ff"), area((-5, -3, 2.5), (0, 0, 0), 3, 170, "#ffb27a")):
+        lamp.data.shape = "DISK"
+    build()
+    top_camera(4.4)
+    render(f"{OUT}/{kind}.png")

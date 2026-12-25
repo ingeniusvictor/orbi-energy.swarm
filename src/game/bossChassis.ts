@@ -188,3 +188,28 @@ export const getBossChassisAttackWeight = (
   const override = PROFILES[chassis].attackWeights[attackId];
   return override === undefined ? baseWeight : Math.max(0.05, override);
 };
+
+/**
+ * Stationary world bosses own their position. ORBI knockback must never move
+ * them: a few hundred normal hits used to push the Threshold Archon and the
+ * Omega Foundry above the playable arena (y < 0), where they could no longer
+ * be hit and the encounter could never end.
+ */
+const ANCHORED_WORLD_BOSSES: ReadonlySet<EnemyType> = new Set([
+  EnemyType.BOSS_ARCHON,
+  EnemyType.BOSS_OMEGA,
+  EnemyType.BOSS_SOLFERNAX,
+]);
+
+/**
+ * ES-14B — bosses were tuned for a swarm that never got stronger. With EVO8,
+ * upgrades and reactions working, three phases went by in about 25 seconds.
+ */
+export const BOSS_RESILIENCE = 2.4;
+/** Same reason, for what a boss attack costs the pilot. */
+export const BOSS_FEROCITY = 1.6;
+/** Highest Y a mobile boss may hold: above it the boss panel covers it. */
+export const BOSS_CEILING = 130;
+
+export const isAnchoredWorldBoss = (type: EnemyType): boolean =>
+  ANCHORED_WORLD_BOSSES.has(type);

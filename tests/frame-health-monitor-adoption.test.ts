@@ -115,7 +115,7 @@ test("sustained recommendation is advisory and deduplicated", () => {
   );
   assert.match(
     loop,
-    /postDialogue\([\s\S]*"SYSTEM"[\s\S]*PERFORMANCE PRESSURE/,
+    /postDialogue\("COMPANION", COMPANION\.slower\(frameHealth\.completedWindow\.recommendedPreset\)\)/,
   );
 });
 
@@ -139,7 +139,7 @@ test("live monitor never changes or persists the user's quality preset", () => {
 test("lifecycle clock discontinuities clear in-progress samples", () => {
   const lifecycle = section(
     "// --- ANDROID / WEB APP LIFECYCLE SAFETY ---",
-    "const changeMinimapMode",
+    "const changeSettings",
   );
 
   assert.match(

@@ -23,3 +23,18 @@ test("web document exposes product description and dark theme hint", () => {
     /name="theme-color" content="#020617"/,
   );
 });
+
+test("a shared link shows the game, and the picture it names exists", () => {
+  const image = html.match(/property="og:image" content="https:\/\/[^/"]+\/([^"]+)"/);
+  assert.ok(image, "og:image must be a whole address");
+  const picture = readFileSync(new URL(`../public/${image[1]}`, import.meta.url));
+  assert.ok(picture.length > 20_000 && picture.length < 300_000);
+  assert.match(html, /property="og:title"/);
+  assert.match(html, /name="twitter:card" content="summary_large_image"/);
+});
+
+test("something of the game is on screen before its code arrives", () => {
+  assert.match(html, /<div id="root"><div id="orbi-dawn">/);
+  assert.match(html, /<noscript>/);
+  assert.match(html, /prefers-reduced-motion/);
+});

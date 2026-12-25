@@ -3,18 +3,21 @@ import {
   getAudioMixMultiplier,
   type AudioMixLane,
 } from "./audioMixPolicy";
+import { chordOf, climbLadder, LADDER_GAP_MS, SHOTS, SOUNDS, type SoundRecipe } from "./soundRecipes";
+import { createSoundStage, playRecipe, type PlayOptions, type SoundStage } from "./soundStage";
+import { createOrchestra, type Orchestra } from "./swarmOrchestra";
+import type { Ensemble, ScoreIntensity, ScoreWorld } from "./swarmScore";
+import type { OrbiEnergyId } from "./types";
 
-// Procedural Audio Engine for ORBI ENERGY SWARM
-// Generates deep synth waves and retro sound effects on the fly using Web Audio API
+// Procedural Audio Engine for ORBI ENERGY SWARM: no audio files. What each
+// moment sounds like is in soundRecipes.ts; soundStage.ts plays and mixes it.
 
 let audioCtx: AudioContext | null = null;
 let isMuted = false;
 let musicEnabled = true;
 let soundEffectsEnabled = true;
-let currentBgmNode: OscillatorNode | null = null;
-let bgmTimer: NodeJS.Timeout | null = null;
-let bgmSequenceActive = false;
 let tacticalPriorityUntil = 0;
+let liteMusic = false;
 
 const isTacticalPriorityActive = (
   ctx: AudioContext,
@@ -91,621 +94,211 @@ export const setSoundEffectsEnabled = (enabled:boolean):void => {
 export const getMusicEnabled = ():boolean => musicEnabled;
 export const getSoundEffectsEnabled = ():boolean => soundEffectsEnabled;
 
-// --- SYNTH PROCEDURAL SOUND GENERATORS ---
+// --- THE STAGE (ES-20E) ---
+let stage: SoundStage | null = null;
+const stageOf = (ctx: AudioContext): SoundStage => {
+  if (stage?.ctx !== ctx) stage = createSoundStage(ctx, liteMusic);
+  return stage;
+};
 
-function createGain(
-  ctx: AudioContext,
-  duration: number,
-  startVal = 0.1,
-  lane: AudioMixLane = "STANDARD",
-): GainNode {
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(
-    laneGain(ctx, startVal, lane),
-    ctx.currentTime,
-  );
-  gain.gain.exponentialRampToValueAtTime(
-    0.0001,
-    ctx.currentTime + duration,
-  );
-  return gain;
-}
+/** One sound, at the level its lane has right now. */
+const emit = (ctx: AudioContext, recipe: SoundRecipe, lane: AudioMixLane = "STANDARD", options: PlayOptions = {}): void => {
+  playRecipe(stageOf(ctx), recipe, { ...options, gain: laneGain(ctx, options.gain ?? 1, lane) });
+};
 
-// 1. Player/Swarm Shoot Sound
-export const playShootSound = () => {
+// --- SOUNDS OF THE GAME ---
+
+// 1. Player/Swarm Shoot Sound: every energy has a voice
+export const playShootSound = (energy: OrbiEnergyId = "FOTON", pan = 0) => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-
-  const osc = ctx.createOscillator();
-  const gain = createGain(ctx, 0.15, 0.08);
-
-  osc.type = "sine";
-  osc.frequency.setValueAtTime(800, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(200, ctx.currentTime + 0.15);
-
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-
-  osc.start();
-  osc.stop(ctx.currentTime + 0.15);
+  emit(ctx, SHOTS[energy], "STANDARD", { pan });
 };
 
 // 2. Enemy Shoot Sound
-export const playEnemyShootSound = () => {
+export const playEnemyShootSound = (pan = 0) => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-
-  const osc = ctx.createOscillator();
-  const gain = createGain(ctx, 0.25, 0.04);
-
-  osc.type = "triangle";
-  osc.frequency.setValueAtTime(300, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(80, ctx.currentTime + 0.25);
-
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-
-  osc.start();
-  osc.stop(ctx.currentTime + 0.25);
+  emit(ctx, SOUNDS.ENEMY_SHOT, "STANDARD", { pan });
 };
 
 // 3. Player Took Damage
 export const playDamageSound = () => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-
-  const osc = ctx.createOscillator();
-  const osc2 = ctx.createOscillator();
-  const gain = createGain(ctx, 0.4, 0.25);
-
-  osc.type = "sawtooth";
-  osc.frequency.setValueAtTime(120, ctx.currentTime);
-  osc.frequency.linearRampToValueAtTime(40, ctx.currentTime + 0.4);
-
-  osc2.type = "sine";
-  osc2.frequency.setValueAtTime(115, ctx.currentTime);
-  osc2.frequency.linearRampToValueAtTime(35, ctx.currentTime + 0.4);
-
-  osc.connect(gain);
-  osc2.connect(gain);
-  gain.connect(ctx.destination);
-
-  osc.start();
-  osc2.start();
-  osc.stop(ctx.currentTime + 0.4);
-  osc2.stop(ctx.currentTime + 0.4);
+  emit(ctx, SOUNDS.DAMAGE);
 };
 
 // 4. Enemy Exploded
-export const playEnemyExplodeSound = (isElite = false) => {
+export const playEnemyExplodeSound = (isElite = false, pan = 0) => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-
-  const duration = isElite ? 0.6 : 0.35;
-  const gainValue = isElite ? 0.2 : 0.1;
-
-  // Synthesize noise using buffer
-  const bufferSize = ctx.sampleRate * duration;
-  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < bufferSize; i++) {
-    data[i] = Math.random() * 2 - 1;
-  }
-
-  const noise = ctx.createBufferSource();
-  noise.buffer = buffer;
-
-  // Filter to make it rumbling
-  const filter = ctx.createBiquadFilter();
-  filter.type = "lowpass";
-  filter.frequency.setValueAtTime(isElite ? 200 : 400, ctx.currentTime);
-  filter.frequency.exponentialRampToValueAtTime(40, ctx.currentTime + duration);
-
-  const gain = createGain(ctx, duration, gainValue);
-
-  noise.connect(filter);
-  filter.connect(gain);
-  gain.connect(ctx.destination);
-
-  noise.start();
-  noise.stop(ctx.currentTime + duration);
+  emit(ctx, isElite ? SOUNDS.KILL_ELITE : SOUNDS.KILL, "STANDARD", { pan });
 };
 
 // 5. Recruit New Swarm Orbi
 export const playRecruitSound = () => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-
-  const now = ctx.currentTime;
-  const notes = [261.63, 329.63, 392.00, 523.25]; // C4, E4, G4, C5
-
-  notes.forEach((note, index) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(note, now + index * 0.08);
-
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(
-      laneGain(ctx, 0.08, "STANDARD"),
-      now + index * 0.08 + 0.02,
-    );
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + index * 0.08 + 0.25);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-
-    osc.start(now + index * 0.08);
-    osc.stop(now + index * 0.08 + 0.3);
-  });
+  emit(ctx, SOUNDS.RECRUIT);
 };
 
-// 6. Gather Crystal / Energy Sound
+let ladderStep = 0;
+let ladderAt = -1e9;
+// 6. Gather Crystal / Energy: a row of them climbs a scale
 export const playCrystalSound = (isEnergy = false) => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-
-  const osc = ctx.createOscillator();
-  const gain = createGain(ctx, 0.2, 0.08);
-
-  osc.type = "sine";
-  const startFreq = isEnergy ? 1200 : 900;
-  const endFreq = isEnergy ? 1800 : 1300;
-
-  osc.frequency.setValueAtTime(startFreq, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(endFreq, ctx.currentTime + 0.2);
-
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-
-  osc.start();
-  osc.stop(ctx.currentTime + 0.2);
+  const now = ctx.currentTime * 1000;
+  ladderStep = now - ladderAt < LADDER_GAP_MS ? ladderStep + 1 : 0;
+  ladderAt = now;
+  emit(ctx, isEnergy ? SOUNDS.ENERGY : SOUNDS.CRYSTAL, "STANDARD", { cents: climbLadder(ladderStep) });
 };
 
 // 7. Biome Portal Warp Shift
 export const playBiomeChangeSound = () => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-
-  const now = ctx.currentTime;
-  const duration = 0.8;
-  const osc = ctx.createOscillator();
-  const filter = ctx.createBiquadFilter();
-  const gain = createGain(ctx, duration, 0.15);
-
-  osc.type = "sawtooth";
-  osc.frequency.setValueAtTime(60, now);
-  osc.frequency.exponentialRampToValueAtTime(600, now + duration);
-
-  filter.type = "bandpass";
-  filter.frequency.setValueAtTime(100, now);
-  filter.frequency.exponentialRampToValueAtTime(1200, now + duration);
-  filter.Q.value = 5;
-
-  osc.connect(filter);
-  filter.connect(gain);
-  gain.connect(ctx.destination);
-
-  osc.start();
-  osc.stop(now + duration);
+  emit(ctx, SOUNDS.WARP);
 };
 
 // 8. General Click
 export const playClickSound = () => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-
-  const osc = ctx.createOscillator();
-  const gain = createGain(ctx, 0.05, 0.1);
-
-  osc.type = "sine";
-  osc.frequency.setValueAtTime(1000, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(400, ctx.currentTime + 0.05);
-
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-
-  osc.start();
-  osc.stop(ctx.currentTime + 0.05);
+  emit(ctx, SOUNDS.CLICK);
 };
 
 // 9. Pause Sound
 export const playPauseSound = () => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-
-  const osc = ctx.createOscillator();
-  const gain = createGain(ctx, 0.3, 0.1);
-
-  osc.type = "triangle";
-  osc.frequency.setValueAtTime(400, ctx.currentTime);
-  osc.frequency.linearRampToValueAtTime(200, ctx.currentTime + 0.3);
-
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-
-  osc.start();
-  osc.stop(ctx.currentTime + 0.3);
+  emit(ctx, SOUNDS.PAUSE);
 };
 
 // 10. Unpause Sound
 export const playUnpauseSound = () => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-
-  const osc = ctx.createOscillator();
-  const gain = createGain(ctx, 0.3, 0.1);
-
-  osc.type = "triangle";
-  osc.frequency.setValueAtTime(200, ctx.currentTime);
-  osc.frequency.linearRampToValueAtTime(400, ctx.currentTime + 0.3);
-
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-
-  osc.start();
-  osc.stop(ctx.currentTime + 0.3);
+  emit(ctx, SOUNDS.UNPAUSE);
 };
 
-// 11. Game Over Fanfare
+// 11. Game Over
 export const playGameOverSound = () => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-
   stopBgm();
-  const now = ctx.currentTime;
-  const sequence = [220, 207.65, 196, 164.81]; // A3, G#3, G3, E3
-
-  sequence.forEach((freq, index) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-
-    osc.type = "sawtooth";
-    osc.frequency.setValueAtTime(freq, now + index * 0.25);
-
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(0.12, now + index * 0.25 + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + index * 0.25 + 0.5);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-
-    osc.start(now + index * 0.25);
-    osc.stop(now + index * 0.25 + 0.6);
-  });
+  emit(ctx, SOUNDS.GAME_OVER);
 };
 
-// 12. Victory Fanfare
+// 12. Victory
 export const playVictorySound = () => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-
   stopBgm();
-  const now = ctx.currentTime;
-  const sequence = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99, 1046.50]; // C major scale up to C6
-
-  sequence.forEach((freq, index) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(freq, now + index * 0.1);
-
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(0.1, now + index * 0.1 + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + index * 0.1 + 0.4);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-
-    osc.start(now + index * 0.1);
-    osc.stop(now + index * 0.1 + 0.5);
-  });
+  emit(ctx, SOUNDS.VICTORY);
 };
 
 // 13. Drone Charge Sound
 export const playDroneChargeSound = () => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-
-  osc.type = "sine";
-  osc.frequency.setValueAtTime(300, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(1200, ctx.currentTime + 0.5);
-
-  gain.gain.setValueAtTime(0, ctx.currentTime);
-  gain.gain.linearRampToValueAtTime(
-    laneGain(ctx, 0.04, "STANDARD"),
-    ctx.currentTime + 0.1,
-  );
-  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.5);
-
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-
-  osc.start();
-  osc.stop(ctx.currentTime + 0.5);
+  emit(ctx, SOUNDS.DRONE_CHARGE);
 };
 
 // 14. Disruptor Charge Sound
-export const playDisruptorChargeSound = (
-  tacticalPriority = false,
-) => {
+export const playDisruptorChargeSound = (tacticalPriority = false) => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-
-  if (tacticalPriority) {
-    beginTacticalPriority(ctx, 1.0);
-  }
-  const lane: AudioMixLane =
-    tacticalPriority ? "TACTICAL" : "STANDARD";
-
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-
-  osc.type = "sawtooth";
-  osc.frequency.setValueAtTime(100, ctx.currentTime);
-  osc.frequency.linearRampToValueAtTime(600, ctx.currentTime + 1.0);
-
-  // High cut filter to make it rumble
-  const filter = ctx.createBiquadFilter();
-  filter.type = "lowpass";
-  filter.frequency.setValueAtTime(400, ctx.currentTime);
-
-  gain.gain.setValueAtTime(0, ctx.currentTime);
-  gain.gain.linearRampToValueAtTime(
-    laneGain(ctx, 0.05, lane),
-    ctx.currentTime + 0.8,
-  );
-  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1.0);
-
-  osc.connect(filter);
-  filter.connect(gain);
-  gain.connect(ctx.destination);
-
-  osc.start();
-  osc.stop(ctx.currentTime + 1.0);
+  if (tacticalPriority) beginTacticalPriority(ctx, 1.0);
+  const lane: AudioMixLane = tacticalPriority ? "TACTICAL" : "STANDARD";
+  emit(ctx, SOUNDS.DISRUPTOR_CHARGE, lane);
 };
 
 // 15. Disruptor Pulse Sound
-export const playDisruptorPulseSound = (
-  tacticalPriority = false,
-) => {
+export const playDisruptorPulseSound = (tacticalPriority = false) => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-
-  if (tacticalPriority) {
-    beginTacticalPriority(ctx, 0.4);
-  }
-  const lane: AudioMixLane =
-    tacticalPriority ? "TACTICAL" : "STANDARD";
-
-  const osc = ctx.createOscillator();
-  const gain = createGain(
-    ctx,
-    0.4,
-    0.15,
-    lane,
-  );
-
-  osc.type = "triangle";
-  osc.frequency.setValueAtTime(400, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(50, ctx.currentTime + 0.4);
-
-  const filter = ctx.createBiquadFilter();
-  filter.type = "lowpass";
-  filter.frequency.value = 300;
-
-  osc.connect(filter);
-  filter.connect(gain);
-  gain.connect(ctx.destination);
-
-  osc.start();
-  osc.stop(ctx.currentTime + 0.4);
+  if (tacticalPriority) beginTacticalPriority(ctx, 0.4);
+  const lane: AudioMixLane = tacticalPriority ? "TACTICAL" : "STANDARD";
+  emit(ctx, SOUNDS.DISRUPTOR_PULSE, lane);
 };
 
 // 16. Elite Charge Sound
 export const playEliteChargeSound = () => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-
-  const osc = ctx.createOscillator();
-  const gain = createGain(ctx, 0.3, 0.12);
-
-  osc.type = "sawtooth";
-  osc.frequency.setValueAtTime(80, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(450, ctx.currentTime + 0.3);
-
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-
-  osc.start();
-  osc.stop(ctx.currentTime + 0.3);
+  emit(ctx, SOUNDS.ELITE_CHARGE);
 };
 
-// 17. Shield Deflect Metal Clink Sound
+// 17. Shield Deflect: struck metal
 export const playShieldDeflectSound = () => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-
-  const osc = ctx.createOscillator();
-  const osc2 = ctx.createOscillator();
-  const gain = createGain(ctx, 0.08, 0.18);
-
-  osc.type = "triangle";
-  osc.frequency.setValueAtTime(2200, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(1500, ctx.currentTime + 0.08);
-
-  osc2.type = "sine";
-  osc2.frequency.setValueAtTime(3100, ctx.currentTime);
-  osc2.frequency.exponentialRampToValueAtTime(2400, ctx.currentTime + 0.08);
-
-  osc.connect(gain);
-  osc2.connect(gain);
-  gain.connect(ctx.destination);
-
-  osc.start();
-  osc2.start();
-  osc.stop(ctx.currentTime + 0.08);
-  osc2.stop(ctx.currentTime + 0.08);
+  emit(ctx, SOUNDS.DEFLECT);
 };
 
 // 18. Heavy Impact Sound
 export const playHeavyImpactSound = () => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-
-  const osc = ctx.createOscillator();
-  const gain = createGain(ctx, 0.3, 0.22);
-
-  osc.type = "sawtooth";
-  osc.frequency.setValueAtTime(150, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(30, ctx.currentTime + 0.3);
-
-  const filter = ctx.createBiquadFilter();
-  filter.type = "lowpass";
-  filter.frequency.value = 250;
-
-  osc.connect(filter);
-  filter.connect(gain);
-  gain.connect(ctx.destination);
-
-  osc.start();
-  osc.stop(ctx.currentTime + 0.3);
+  emit(ctx, SOUNDS.HEAVY);
 };
 
-// 19. Critical Hit Crisp Sound
+// 19. Critical Hit
 export const playCriticalHitSound = () => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-
-  const osc = ctx.createOscillator();
-  const osc2 = ctx.createOscillator();
-  const gain = createGain(ctx, 0.12, 0.12);
-
-  osc.type = "sine";
-  osc.frequency.setValueAtTime(1600, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(800, ctx.currentTime + 0.12);
-
-  osc2.type = "sine";
-  osc2.frequency.setValueAtTime(2200, ctx.currentTime);
-  osc2.frequency.exponentialRampToValueAtTime(1100, ctx.currentTime + 0.12);
-
-  osc.connect(gain);
-  osc2.connect(gain);
-  gain.connect(ctx.destination);
-
-  osc.start();
-  osc2.start();
-  osc.stop(ctx.currentTime + 0.12);
-  osc2.stop(ctx.currentTime + 0.12);
+  emit(ctx, SOUNDS.CRIT);
 };
 
+// --- BACKGROUND MUSIC: THE SWARM IS THE ORCHESTRA (ES-14E) ---
+// Same entry points as before; the score lives in swarmScore.ts and its
+// synthesizers in swarmOrchestra.ts. Still generated here, with no audio files.
 
-// --- BACKGROUND BGM SEQUENCER ---
+let orchestra: Orchestra | null = null;
+let musicWorld: ScoreWorld = "CAMPAIGN";
+let musicEnsemble: Ensemble = {};
+let musicDuckTimer: ReturnType<typeof setInterval> | null = null;
 
 export const stopBgm = () => {
-  bgmSequenceActive = false;
-  if (bgmTimer) {
-    clearInterval(bgmTimer);
-    bgmTimer = null;
-  }
-  if (currentBgmNode) {
-    try {
-      currentBgmNode.stop();
-    } catch (e) {}
-    currentBgmNode = null;
-  }
+  if (musicDuckTimer) clearInterval(musicDuckTimer);
+  musicDuckTimer = null;
+  orchestra?.stop();
+  orchestra = null;
 };
 
-export const startBgm = (intensity: "EXPLORATION" | "HIGH_INTENSITY" | "BOSS") => {
+export const startBgm = (intensity: ScoreIntensity) => {
   const ctx = initAudio();
   if (!ctx || isMuted || !musicEnabled) return;
-
-  stopBgm();
-  bgmSequenceActive = true;
-
-  let tempo = 150; // ms per step
-  let notes: number[] = [];
-
-  if (intensity === "EXPLORATION") {
-    // Soft deep minor pentatonic bassline
-    notes = [110,164.81,196,220,164.81,146.83,130.81,164.81,110,146.83,196,246.94,220,196,146.83,130.81]; // original 16-step synthwave exploration theme
-    tempo = 320;
-  } else if (intensity === "HIGH_INTENSITY") {
-    // Fast intense sci-fi arpeggio
-    notes = [146.83,220,293.66,261.63,196,261.63,349.23,293.66,146.83,196,293.66,392,261.63,220,196,174.61]; // energetic 16-step lead
-    tempo = 180;
-  } else {
-    // Dark Boss progression
-    notes = [87.31,87.31,103.83,98,87.31,110,103.83,123.47,87.31,98,103.83,110,130.81,123.47,98,87.31]; // 16-step dramatic boss ostinato
-    tempo = 200;
+  // Already playing: the band changes mood on the next bar, without a cut.
+  if (orchestra) {
+    orchestra.setScene(musicWorld, intensity);
+    return;
   }
+  const band = createOrchestra(ctx, musicWorld, intensity, musicEnsemble, liteMusic, stageOf(ctx).music);
+  orchestra = band;
+  // Boss warnings always win over the music.
+  musicDuckTimer = setInterval(() => band.setLevel(laneGain(ctx, 1, "BGM")), 120);
+};
 
-  let index = 0;
+export const setMusicWorld = (world: ScoreWorld, intensity: ScoreIntensity): void => {
+  if (world === musicWorld) return;
+  musicWorld = world;
+  orchestra?.setScene(world, intensity);
+};
 
-  const playStep = () => {
-    if (!bgmSequenceActive || isMuted) return;
-    const now = ctx.currentTime;
-    
-    const osc = ctx.createOscillator();
-    const filter = ctx.createBiquadFilter();
-    const gainNode = ctx.createGain();
+/** Who is in the swarm decides which instruments play. */
+export const setMusicEnsemble = (ensemble: Ensemble): void => {
+  musicEnsemble = ensemble;
+  orchestra?.setEnsemble(ensemble);
+};
 
-    const note = notes[index % notes.length];
-    
-    osc.type = intensity === "BOSS" ? "sawtooth" : "triangle";
-    osc.frequency.setValueAtTime(note, now);
-
-    // Apply quick frequency slide for techno filter feel
-    filter.type = "lowpass";
-    filter.frequency.setValueAtTime(intensity === "BOSS" ? 400 : 800, now);
-    filter.frequency.exponentialRampToValueAtTime(100, now + tempo / 1000);
-
-    const baseVolume =
-      intensity === "BOSS"
-        ? 0.04
-        : intensity === "HIGH_INTENSITY"
-          ? 0.03
-          : 0.05;
-    const volume = laneGain(
-      ctx,
-      baseVolume,
-      "BGM",
-    );
-    gainNode.gain.setValueAtTime(volume, now);
-    gainNode.gain.exponentialRampToValueAtTime(0.0001, now + (tempo / 1000) * 0.95);
-
-    osc.connect(filter);
-    filter.connect(gainNode);
-    gainNode.connect(ctx.destination);
-
-    // Soft atmospheric harmonic punctuates every fourth step. Independent
-    // hand-coded oscillator: no external audio file, licensing or network call.
-    if (index % 4 === 0) {
-      const harmonic = ctx.createOscillator();
-      const harmonicGain = ctx.createGain();
-      harmonic.type = "sine";
-      harmonic.frequency.setValueAtTime(note * (intensity === "BOSS" ? 1.5 : 2), now);
-      harmonicGain.gain.setValueAtTime(volume * .22, now);
-      harmonicGain.gain.exponentialRampToValueAtTime(.0001, now + tempo/1000*.85);
-      harmonic.connect(harmonicGain);
-      harmonicGain.connect(ctx.destination);
-      harmonic.start(now);
-      harmonic.stop(now + tempo/1000);
-    }
-
-    osc.start(now);
-    osc.stop(now + tempo / 1000);
-
-    index++;
-  };
-
-  playStep();
-  bgmTimer = setInterval(playStep, tempo);
+/** Low quality trades the hall reverb for two echoes. Applies on next start. */
+export const setLiteMusic = (lite: boolean): void => {
+  // The hall belongs to the stage: the next sound builds the right one.
+  if (lite !== liteMusic) stage = null;
+  liteMusic = lite;
 };
 
 // --- BOSS SPECIAL PROCEDURAL AUDIO LAYERS (PART 2/2) ---
@@ -714,242 +307,96 @@ export const startBgm = (intensity: "EXPLORATION" | "HIGH_INTENSITY" | "BOSS") =
 export const playBossArrivalSound = () => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-
-  const now = ctx.currentTime;
-  const duration = 1.5;
-  beginTacticalPriority(ctx, duration);
-
-  const subOsc = ctx.createOscillator();
-  const subGain = ctx.createGain();
-  subOsc.type = "sawtooth";
-  subOsc.frequency.setValueAtTime(55, now); // deep low A1
-  subOsc.frequency.linearRampToValueAtTime(30, now + duration);
-
-  const filter = ctx.createBiquadFilter();
-  filter.type = "lowpass";
-  filter.frequency.setValueAtTime(150, now);
-
-  subGain.gain.setValueAtTime(0, now);
-  subGain.gain.linearRampToValueAtTime(0.25, now + 0.1);
-  subGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-
-  subOsc.connect(filter);
-  filter.connect(subGain);
-  subGain.connect(ctx.destination);
-  subOsc.start(now);
-  subOsc.stop(now + duration);
-
-  // High Pitch Beep Alarm Overlay
-  [0, 0.4, 0.8].forEach((delay) => {
-    const alarmOsc = ctx.createOscillator();
-    const alarmGain = createGain(
-      ctx,
-      0.25,
-      0.1,
-      "TACTICAL",
-    );
-    alarmOsc.type = "sine";
-    alarmOsc.frequency.setValueAtTime(987.77, now + delay); // B5 alarm tone
-    alarmOsc.connect(alarmGain);
-    alarmGain.connect(ctx.destination);
-    alarmOsc.start(now + delay);
-    alarmOsc.stop(now + delay + 0.25);
-  });
+  beginTacticalPriority(ctx, 1.5);
+  emit(ctx, SOUNDS.BOSS_ARRIVAL, "TACTICAL");
 };
 
-// 21. Boss Phase Transition Screech
+// 21. Boss Phase Transition
 export const playBossPhaseTransitionSound = () => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-
-  const now = ctx.currentTime;
   beginTacticalPriority(ctx, 0.8);
-  const osc = ctx.createOscillator();
-  const filter = ctx.createBiquadFilter();
-  const gain = createGain(
-    ctx,
-    0.8,
-    0.15,
-    "TACTICAL",
-  );
-
-  osc.type = "sawtooth";
-  osc.frequency.setValueAtTime(80, now);
-  osc.frequency.exponentialRampToValueAtTime(1600, now + 0.5);
-  osc.frequency.linearRampToValueAtTime(100, now + 0.8);
-
-  filter.type = "peaking";
-  filter.frequency.setValueAtTime(100, now);
-  filter.frequency.exponentialRampToValueAtTime(4000, now + 0.5);
-  filter.Q.value = 10;
-
-  osc.connect(filter);
-  filter.connect(gain);
-  gain.connect(ctx.destination);
-
-  osc.start(now);
-  osc.stop(now + 0.8);
+  emit(ctx, SOUNDS.BOSS_PHASE, "TACTICAL");
 };
 
 // 22. Boss Charge Target Lock Sweeper
 export const playBossChargeSound = () => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-
   beginTacticalPriority(ctx, 0.4);
-
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-
-  osc.type = "sawtooth";
-  osc.frequency.setValueAtTime(180, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(900, ctx.currentTime + 0.4);
-
-  gain.gain.setValueAtTime(0, ctx.currentTime);
-  gain.gain.linearRampToValueAtTime(0.12, ctx.currentTime + 0.1);
-  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.4);
-
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-
-  osc.start();
-  osc.stop(ctx.currentTime + 0.4);
+  emit(ctx, SOUNDS.BOSS_CHARGE, "TACTICAL");
 };
 
-// 23. Boss Shard Burst Noise Sound
+// 23. Boss Shard Burst
 export const playBossShardsSound = () => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-
   beginTacticalPriority(ctx, 0.2);
-
-  const osc = ctx.createOscillator();
-  const gain = createGain(
-    ctx,
-    0.2,
-    0.08,
-    "TACTICAL",
-  );
-
-  osc.type = "triangle";
-  osc.frequency.setValueAtTime(700, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(1800, ctx.currentTime + 0.2);
-
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-
-  osc.start();
-  osc.stop(ctx.currentTime + 0.2);
+  emit(ctx, SOUNDS.BOSS_SHARDS, "TACTICAL");
 };
 
-// 24. Boss Singularity Pulse Resonance Sound
+// 24. Boss Singularity Pulse
 export const playBossPulseSound = () => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-
   beginTacticalPriority(ctx, 0.6);
-
-  const osc = ctx.createOscillator();
-  const filter = ctx.createBiquadFilter();
-  const gain = createGain(
-    ctx,
-    0.6,
-    0.2,
-    "TACTICAL",
-  );
-
-  osc.type = "sawtooth";
-  osc.frequency.setValueAtTime(120, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(45, ctx.currentTime + 0.6);
-
-  filter.type = "lowpass";
-  filter.frequency.setValueAtTime(800, ctx.currentTime);
-  filter.frequency.exponentialRampToValueAtTime(50, ctx.currentTime + 0.6);
-  filter.Q.value = 15;
-
-  osc.connect(filter);
-  filter.connect(gain);
-  gain.connect(ctx.destination);
-
-  osc.start();
-  osc.stop(ctx.currentTime + 0.6);
+  emit(ctx, SOUNDS.BOSS_PULSE, "TACTICAL");
 };
-
 
 // ES-13J2D-B: bounded tactical Overdrive activation stinger.
 // Called only after a successful explicit activation gesture; never on mount.
 export const playOverdriveActivationSound = () => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-
   beginTacticalPriority(ctx, 0.8);
-  const now = ctx.currentTime;
-  const frequencies = [220, 440, 880] as const;
-
-  frequencies.forEach((frequency, index) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    const startAt = now + index * 0.055;
-    const stopAt = startAt + 0.32;
-
-    osc.type = index === 2 ? "sine" : "triangle";
-    osc.frequency.setValueAtTime(frequency, startAt);
-    osc.frequency.exponentialRampToValueAtTime(
-      frequency * 1.35,
-      stopAt,
-    );
-
-    gain.gain.setValueAtTime(0.0001, startAt);
-    gain.gain.linearRampToValueAtTime(
-      laneGain(ctx, index === 2 ? 0.11 : 0.085, "TACTICAL"),
-      startAt + 0.025,
-    );
-    gain.gain.exponentialRampToValueAtTime(0.0001, stopAt);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(startAt);
-    osc.stop(stopAt);
-  });
+  emit(ctx, SOUNDS.OVERDRIVE, "TACTICAL");
 };
 
- 
-/** Short two-tone propulsion cue. Independent of the longer Overdrive stinger. */
+/** Short propulsion cue. Independent of the longer Overdrive stinger. */
 export const playPropulsionDashSound = () => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
-  const now = ctx.currentTime;
-  const duration = 0.16;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = "sawtooth";
-  osc.frequency.setValueAtTime(690, now);
-  osc.frequency.exponentialRampToValueAtTime(160, now + duration);
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.linearRampToValueAtTime(laneGain(ctx, 0.055, "TACTICAL"), now + 0.012);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + duration);
+  emit(ctx, SOUNDS.DASH, "TACTICAL");
 };
-
 
 /** UX14-B isolated lightning discharge. Bounded, mix-aware; no persistent voices. */
 export const playOrbiConvergenceSound = (phase: "CHARGE" | "FIRE") => {
   const ctx = initAudio();
   if (!ctx || isMuted || !soundEffectsEnabled) return;
   if (phase === "FIRE") beginTacticalPriority(ctx, .4);
-  const now = ctx.currentTime;
-  const duration = phase === "FIRE" ? .28 : .36;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = phase === "FIRE" ? "sawtooth" : "triangle";
-  osc.frequency.setValueAtTime(phase === "FIRE" ? 1200 : 185, now);
-  osc.frequency.exponentialRampToValueAtTime(phase === "FIRE" ? 95 : 760, now + duration);
-  gain.gain.setValueAtTime(.0001, now);
-  gain.gain.linearRampToValueAtTime(laneGain(ctx, phase === "FIRE" ? .09 : .04, "TACTICAL"), now + .019);
-  gain.gain.exponentialRampToValueAtTime(.0001, now + duration);
-  osc.connect(gain); gain.connect(ctx.destination);
-  osc.start(now); osc.stop(now + duration);
+  emit(ctx, phase === "FIRE" ? SOUNDS.CONVERGENCE_FIRE : SOUNDS.CONVERGE, "TACTICAL");
+};
+
+const REACTION_ROOT_HZ: Record<string, number> = {
+  STEAM: 392, RAIL: 587.33, FIRESTORM: 293.66, FUEL_CELL: 523.25,
+  FISSION: 246.94, ELECTROLYSIS: 493.88, PRISM: 659.25, COLLAPSE: 220,
+  TEMPEST: 440, METEOR: 261.63, SONIC: 698.46, SUPERCONDUCTOR: 554.37,
+};
+
+const reactionChords = new Map<string, SoundRecipe>();
+const chordFor = (key: string, root: number, ratios: readonly number[], step: number, decay: number, gain: number): SoundRecipe => {
+  let recipe = reactionChords.get(key);
+  if (!recipe) reactionChords.set(key, recipe = chordOf(root, ratios, step, decay, gain));
+  return recipe;
+};
+
+/** ES-14B — each energy reaction answers with its own two-note interval. */
+export const playEnergyReactionSound = (id: string) => {
+  const ctx = initAudio();
+  if (!ctx || isMuted || !soundEffectsEnabled) return;
+  emit(ctx, chordFor(id, REACTION_ROOT_HZ[id] ?? 440, [1, 1.5], 0.045, 0.34, 0.055));
+};
+
+/** ES-19B — the pair's interval, an octave lower, closed into a full chord by the third. */
+export const playThirdElementSound = (from: string) => {
+  const ctx = initAudio();
+  if (!ctx || isMuted || !soundEffectsEnabled) return;
+  emit(ctx, chordFor(`third:${from}`, (REACTION_ROOT_HZ[from] ?? 440) / 2, [1, 1.5, 2, 2.5], 0.06, 0.8, 0.07));
+};
+
+/** ES-14B — rising chord for Elemental Overload, distinct from Overdrive. */
+export const playEnergyOverloadSound = () => {
+  const ctx = initAudio();
+  if (!ctx || isMuted || !soundEffectsEnabled) return;
+  emit(ctx, chordFor("overload", 261.63, [1, 1.5, 2, 3], 0.07, 0.75, 0.07));
 };

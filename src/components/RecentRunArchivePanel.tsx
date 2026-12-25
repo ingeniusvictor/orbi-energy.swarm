@@ -139,6 +139,7 @@ export const RecentRunArchivePanel: React.FC<
             );
             const campaignCleared =
               entry.outcome === "CAMPAIGN_CLEARED";
+            const cameHome = entry.outcome === "RETURNED";
 
             return (
               <article
@@ -151,7 +152,7 @@ export const RecentRunArchivePanel: React.FC<
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
                         className={`rounded-full border px-1.5 py-0.5 text-[8px] font-black font-mono uppercase ${
-                          campaignCleared
+                          campaignCleared || cameHome
                             ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
                             : "border-rose-500/25 bg-rose-500/10 text-rose-300"
                         }`}
@@ -160,6 +161,8 @@ export const RecentRunArchivePanel: React.FC<
                           ? (language === "es"
                               ? "CAMPAÑA SUPERADA"
                               : "CAMPAIGN CLEARED")
+                          : cameHome
+                          ? (language === "es" ? "VOLVIÓ A CASA" : "CAME HOME")
                           : (language === "es"
                               ? "DERROTA"
                               : "DEFEAT")}

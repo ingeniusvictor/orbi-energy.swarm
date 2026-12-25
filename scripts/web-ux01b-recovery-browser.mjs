@@ -1,6 +1,7 @@
 /** WEB UX01B regression: actual production Chromium gameplay and recoverability,
  * including a browser with WebGL forcibly disabled before any app JS. */
 import {chromium} from "playwright";
+import { withStorySeen } from "./story-already-seen.mjs";
 import {spawn} from "node:child_process";
 import {mkdir,writeFile,stat} from "node:fs/promises";
 import {join} from "node:path";
@@ -15,7 +16,8 @@ async function screenshot(page,filename){
  const file=join(output,filename+".png");
  await page.screenshot({path:file,animations:"disabled",fullPage:false});
  const bytes=(await stat(file)).size;
- check(bytes>10000,filename+" screenshot blank");
+ // An empty stage with its HUD weighs ~10 KB; a drawn fight, more than 700 KB.
+ check(bytes>100000,filename+" screenshot blank");
  evidence.screenshots.push({filename,bytes});
 }
 async function boot(){
@@ -83,24 +85,29 @@ async function run(name,width,height,denyWebgl,skewRaf=false){
   const beginning=await state("starting");
   check(beginning.hudVisible&&beginning.canvasVisible,name+": game UI missing on start");
   await screenshot(page,name+"-starting");
-  // Require actual W1 while allowing real Chrome rendering time to differ
+  // Require the actual Sector 1 while allowing real Chrome rendering time to differ
   // on contended CI hosts. A frozen simulation still fails within 30 seconds.
   try {
    await page.waitForFunction(() =>
-     document.querySelector(".orbi-game-hud")?.textContent?.includes("W1") === true,
+     document.querySelector(".orbi-game-hud")?.textContent?.includes("Sector 1") === true,
      null, {timeout:30000,polling:250});
   } catch {
    const stalled=await state("w1-bounded-timeout");
-   throw Error(name+": W1 never reached within 30s: "+stalled.hudText+
+   throw Error(name+": Sector 1 never reached within 30s: "+stalled.hudText+
      "; browser errors: "+JSON.stringify(errors));
   }
   const running=await state("running");
-  check(running.hudText?.includes("W1"),name+": W1 must be visible "+running.hudText);
+  check(running.hudText?.includes("Sector 1"),name+": Sector 1 must be visible "+running.hudText);
   check(running.photo==="false",name+": photo mode appeared spontaneously");
   await page.keyboard.down("d");await sleep(550);await page.keyboard.up("d");
   await screenshot(page,name+"-real-gameplay");
   await page.keyboard.press("F10");
-  await sleep(2700);
+  // ES-20D: the picture really leaves the game.
+  await page.locator("#photo-lens-solar_film").click();
+  const [photo]=await Promise.all([page.waitForEvent("download",{timeout:15_000}),page.locator("#photo-save").click()]);
+  check(photo.suggestedFilename()==="orbi-energy-swarm.png",name+": the photo was not saved");
+  await photo.saveAs(output+"/"+name+"-photo.png").catch(()=>{});
+  await sleep(5700);
   const hidden=await state("photo-after-hint-fades");
   check(hidden.photo==="true"&&!hidden.hudVisible,name+": photo mode did not hide HUD");
   const recovery=page.locator('[data-testid="orbi-web-photo-return"]');
@@ -134,8 +141,8 @@ async function run(name,width,height,denyWebgl,skewRaf=false){
 await mkdir(output,{recursive:true});
 try{
  await boot();
- browser=await chromium.launch({channel:"chrome",headless:true,
-   args:["--disable-dev-shm-usage","--use-gl=angle","--use-angle=swiftshader"]});
+ browser=withStorySeen(await chromium.launch({channel:"chrome",headless:true,
+   args:["--disable-dev-shm-usage","--use-gl=angle","--use-angle=swiftshader"]}));
  await run("desktop-real-chrome",1728,850,false);
  await run("desktop-no-webgl-fallback",1728,850,true);
  await run("desktop-negative-raf-timestamp",1728,850,false,true);

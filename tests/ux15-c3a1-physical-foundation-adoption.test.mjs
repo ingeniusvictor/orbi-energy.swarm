@@ -19,8 +19,10 @@ test("UX15-C3A1: new physical foundation stays inert: no real combat/camera adop
   assert.match(engine,/backgroundRenderer\.render\(/);
   assert.match(engine,/const startWorldRouteGame/);
   assert.match(engine,/data-selected-game-mode=/);
-  assert.match(constants,/export const WORLD_WIDTH = 1600/);
-  assert.match(constants,/export const WORLD_HEIGHT = 960/);
+  assert.match(constants,/export let WORLD_WIDTH = 1600/);
+  assert.match(constants,/export let WORLD_HEIGHT = 960/);
+  // ES-24B: upright the same arena stands up; it never takes a third size.
+  assert.match(constants,/WORLD_WIDTH = tall \? ARENA_SHORT : ARENA_LONG;\s*WORLD_HEIGHT = tall \? ARENA_LONG : ARENA_SHORT;/);
 });
 
 test("UX15-C3A1: local physics modules are pure and never import UI, mutate live engine or spawn",()=>{

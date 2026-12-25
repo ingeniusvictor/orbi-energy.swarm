@@ -2,6 +2,7 @@
  * Tests responsive mobile views with native touch, not a physical Android phone.
  */
 import { chromium } from "playwright";
+import { withStorySeen } from "./story-already-seen.mjs";
 import { spawn } from "node:child_process";
 import { mkdir, writeFile, stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -127,8 +128,8 @@ async function run(browser,name,width,height,mobile,touch,immersive){
 await mkdir(output,{recursive:true});let browser;
 try{
   await boot();
-  browser=await chromium.launch({headless:true,args:["--disable-dev-shm-usage","--use-gl=angle",
-    "--use-angle=swiftshader"]});
+  browser=withStorySeen(await chromium.launch({headless:true,args:["--disable-dev-shm-usage","--use-gl=angle",
+    "--use-angle=swiftshader"]}));
   await run(browser,"landscape-915x412",915,412,true,true,true);
   await run(browser,"landscape-844x390",844,390,true,true,true);
   await run(browser,"landscape-740x360",740,360,true,true,true);

@@ -299,7 +299,7 @@ test("Blackout Warden receives a persistent Canvas aura and label", () => {
     drawing,
     /enemy\.milestoneKind === "MINIBOSS"/,
   );
-  assert.match(drawing, /BLACKOUT WARDEN/);
+  assert.match(drawing, /localizeBossText\("Blackout Warden", getActiveLanguage\(\)\)/);
   assert.match(drawing, /#fbbf24/);
 });
 
@@ -342,7 +342,7 @@ test("campaign Devourer runtime remains isolated from miniboss metadata", () => 
   );
   assert.match(
     boss,
-    /if \(!isRematch\)[\s\S]*bossAttempts/,
+    /if \(!isRematch && !meeting\)[\s\S]*bossAttempts/,
   );
   assert.match(
     boss,

@@ -178,13 +178,10 @@ test("ResultScreen accepts the archive as an optional compatibility prop", () =>
     result,
     /recentRunArchive\?: RunArchiveEntry\[\]/,
   );
+  // ES-20B: the result tells this run; the previous ones wait in the Hangar.
   assert.match(
-    result,
-    /recentRunArchive = \[\]/,
-  );
-  assert.match(
-    result,
-    /<RecentRunArchivePanel[\s\S]*entries=\{recentRunArchive\}[\s\S]*limit=\{3\}[\s\S]*compact/,
+    read("src/components/command/CommandPage.tsx"),
+    /stats\.recentRunArchive\.slice\(0, 4\)/,
   );
 });
 

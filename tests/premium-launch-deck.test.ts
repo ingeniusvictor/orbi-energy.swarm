@@ -66,7 +66,7 @@ test("Enter remains a documented keyboard fallback rather than primary-only laun
     start,
     /KEYBOARD SHORTCUT|ATAJO DE TECLADO/,
   );
-  assert.match(game, /if \(e\.key === "Enter"\)[\s\S]*startGame\(\)/);
+  assert.match(game, /if \(e\.key === "Enter"[\s\S]*startGame\(\)/);
 });
 
 test("launch deck has a visible scroll affordance for genuinely short viewports", () => {

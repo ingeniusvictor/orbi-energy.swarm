@@ -57,7 +57,7 @@ test("UX11-E visual/audio presentation stays separate from Dyson and Overdrive",
   assert.match(game,/playPropulsionDashSound\(\)/);
   assert.match(audio,/export const playPropulsionDashSound/);
   assert.match(hud,/20% de daño durante 8 s/);
-  assert.match(hud,/sin inmunidad ni gasto de resonancia/);
+  assert.match(hud,/Se recarga en 18 s y no te hace invulnerable/);
   assert.match(hud,/Los círculos de Overdrive no añaden escudos/);
   assert.doesNotMatch(physics,/TorusGeometry|Dyson|playerDamageMultiplier/);
 });

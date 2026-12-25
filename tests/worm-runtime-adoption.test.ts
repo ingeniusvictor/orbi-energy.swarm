@@ -34,7 +34,7 @@ test("Worm presentation stays inside existing Canvas2D and chassis-aware HUD", (
   assert.match(canvas, /case EnemyType\.BOSS_WORM/);
   assert.match(canvas, /drawWormSegmentChain/);
   assert.match(game, /drawWormSegmentChain/);
-  assert.match(hud, /bossChassis === "DEVOURER" \? "⚠ MAJOR COLLAPSE DETECTED" : "⚠ RAID ESCALATION DETECTED"/);
+  assert.match(hud, /localizeBossText\(displayName, language\)/);
   assert.match(hud, /chassis\.weakpoints\.hudLabel/);
   assert.doesNotMatch(canvas, /THREE|WebGLRenderer/);
 });

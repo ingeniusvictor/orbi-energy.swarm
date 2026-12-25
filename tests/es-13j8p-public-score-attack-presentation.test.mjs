@@ -25,7 +25,9 @@ test("public Score Attack delegates into frozen J8O and presentation identity st
 });
 
 test("Score Attack restarts reuse the same J8O start path and menu exit clears presentation identity", () => {
-  const restartMatches = game.match(/startGameWithMode\(presentationMode\)/g) ?? [];
+  // ES-14C: reboot, pause and result screens share one restart owner.
+  assert.match(game, /const restartRun = \(\) => \{[\s\S]*?startGameWithMode\(presentationMode\)/);
+  const restartMatches = game.match(/restartRun\(\)|onRestart=\{restartRun\}/g) ?? [];
   assert.ok(restartMatches.length >= 3);
   const menuResets = game.match(/setPresentationMode\("CAMPAIGN"\)/g) ?? [];
   assert.ok(menuResets.length >= 2);
@@ -41,7 +43,7 @@ test("HUD replaces Campaign objective vocabulary with Score Attack attribution w
 
 test("Score Attack result surface uses only the dedicated record and omits generic reward/archive semantics", () => {
   const branchStart = result.indexOf("if (isScoreAttack)");
-  const genericStart = result.indexOf("\n  return (\n", branchStart + 1);
+  const genericStart = result.indexOf("const isRecord", branchStart + 1);
   assert.ok(branchStart >= 0);
   assert.ok(genericStart > branchStart);
   const scoreAttackBranch = result.slice(branchStart, genericStart);

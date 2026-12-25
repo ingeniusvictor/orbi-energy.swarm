@@ -1,3 +1,4 @@
+import { calmText, localizeBossText } from "../game/combatText";
 import React from "react";
 import { BLACKOUT_DEVOURER_CANON } from "../game/waveDirector";
 import {ARCHON_ATTACK_NAMES} from "../game/asteriaThresholdArchon";
@@ -10,6 +11,7 @@ import type {
   InfiniteBossIdentity,
 } from "../game/types";
 import { getBossCounterHint, resolveBossAttackId } from "../game/bossTelegraphGuide";
+import { PIECES } from "../game/theHunt";
 import { useGameTranslation } from "../i18n";
 
 type BossLabelsMode = "FULL" | "IMPORTANT" | "OFF";
@@ -21,11 +23,16 @@ interface BossHudOverlayProps {
   bossIntroTime: number | null;
   bossTransitionName: string | null;
   bossAttackName: string | null;
+  /** Only bosses that choose among several attacks announce the following one. */
+  bossNextAttackName?: string | null;
   bossShieldNodes: number;
   isCoreExposed: boolean;
   bossLabelsMode: BossLabelsMode;
   bossChassis?: BossChassisId;
   infiniteBossIdentity?: InfiniteBossIdentity;
+  /** ES-23C: the boss of an expedition has a name, wounds that stay and a moment to run away. */
+  quarry?: { name: string; broken: number } | null;
+  fleesInS?: number | null;
   onSkipIntro: () => void;
 }
 
@@ -53,21 +60,25 @@ export const BossHudOverlay: React.FC<BossHudOverlayProps> = ({
   bossIntroTime,
   bossTransitionName,
   bossAttackName,
+  bossNextAttackName = null,
   bossShieldNodes,
   isCoreExposed,
   bossLabelsMode,
   bossChassis = "DEVOURER",
   infiniteBossIdentity,
+  quarry = null,
+  fleesInS = null,
   onSkipIntro,
 }) => {
   const { language } = useGameTranslation();
+  const es = language === "es";
   const chassis = getBossChassisProfile(bossChassis);
   const family =
     bossChassis === "DEVOURER" && infiniteBossIdentity
       ? getInfiniteBossFamilyProfile(infiniteBossIdentity)
       : null;
   const displayName = family?.displayName ?? chassis.displayName;
-  const subtitle = family?.subtitle ?? chassis.subtitle;
+  const spoken = (text: string) => calmText(localizeBossText(text, language));
   const healthRatio = bossMaxHp > 0 ? bossHp / bossMaxHp : 0;
   const bossAttackId = resolveBossAttackId(
     bossAttackName,
@@ -75,30 +86,30 @@ export const BossHudOverlay: React.FC<BossHudOverlayProps> = ({
   );
   const archonHint=bossChassis==="ASTERIA_ARCHON" && bossAttackName
     ?bossAttackName===ARCHON_ATTACK_NAMES[1]
-      ?(language==="es"?"Sal de la línea antes del barrido telescópico.":"Leave the marked line before the telescopic sweep.")
+      ?(language==="es"?"Sal de la línea que dibuja":"Leave the line it draws")
       :bossAttackName===ARCHON_ATTACK_NAMES[2]
-        ?(language==="es"?"Muévete entre las tres líneas: los corredores cian son seguros.":"Move between the three lines: cyan corridors remain safe.")
+        ?(language==="es"?"Quédate entre las líneas":"Stay between the lines")
         :bossAttackName===ARCHON_ATTACK_NAMES[3]
-          ?(language==="es"?"Cruza la onda anular; vuelve al núcleo cuando se abra.":"Cross the ring wave, then strike the exposed core.")
+          ?(language==="es"?"Cruza la onda y vuelve al núcleo":"Cross the wave and go back to the core")
           :null:null;
   const omegaHint=bossChassis==="FERRUM_OMEGA" && bossAttackName
     ?bossAttackName===OMEGA_ATTACK_NAMES[1]
-      ?(language==="es"?"Sal de las dos trayectorias diagonales de los pistones.":"Leave both diagonal piston lanes.")
+      ?(language==="es"?"Sal de las dos diagonales":"Leave both diagonals")
       :bossAttackName===OMEGA_ATTACK_NAMES[2]
-        ?(language==="es"?"Destruye los engranajes: máximo cuatro simultáneos.":"Destroy assembled gears: at most four at once.")
+        ?(language==="es"?"Destruye los engranajes":"Destroy the gears")
         :bossAttackName===OMEGA_ATTACK_NAMES[3]
-          ?(language==="es"?"Permanece entre las cintas y ataca el reactor abierto.":"Stay between belts and attack the open reactor.")
+          ?(language==="es"?"Quédate entre las corrientes":"Stay between the currents")
           :null:null;
   const pyraHint=bossChassis==="PYRA_SOLFERNAX" && bossAttackName
     ?bossAttackName===SOLFERNAX_ATTACK_NAMES[1]
-      ?(language==="es"?"Esquiva entre los tres respiraderos; evita sus radios marcados.":
-        "Move between the three vent rays and leave their marked paths.")
+      ?(language==="es"?"Quédate entre los rayos":
+        "Stay between the rays")
       :bossAttackName===SOLFERNAX_ATTACK_NAMES[2]
-        ?(language==="es"?"Cruza por el carril central; las dos compuertas laterales se alternan.":
-          "Use the central corridor while the side gates alternate.")
+        ?(language==="es"?"Cruza por el centro":
+          "Cross through the middle")
         :bossAttackName===SOLFERNAX_ATTACK_NAMES[3]
-          ?(language==="es"?"Evita los dos arcos que colapsan; el anillo NO se cierra por completo.":
-            "Dodge the two collapsing arcs; the ring never closes completely.")
+          ?(language==="es"?"Evita los dos arcos: el anillo no se cierra":
+            "Avoid both arcs: the ring never closes")
           :null:null;
   const counterHint = pyraHint ?? omegaHint ?? archonHint ?? getBossCounterHint(bossAttackId, language);
   const healthPercent = Math.max(0, Math.min(100, Math.round(healthRatio * 100)));
@@ -114,22 +125,15 @@ export const BossHudOverlay: React.FC<BossHudOverlayProps> = ({
       role="region"
       aria-labelledby="orbi-boss-title"
       data-boss-chassis={bossChassis}
+      data-open={isCoreExposed}
     >
       <div className="orbi-boss-heading">
-        <span className="orbi-boss-kicker">
-          {bossChassis === "PYRA_SOLFERNAX"
-            ? "⚠ PYRA // MAGMA CORE REACTOR"
-            : bossChassis === "ASTERIA_ARCHON"
-            ? "⚠ ASTERIA // ORBITAL THRESHOLD"
-            : bossChassis === "FERRUM_OMEGA"
-              ? "⚠ FERRUM // INDUSTRIAL REACTOR"
-              : bossChassis === "DEVOURER" ? "⚠ MAJOR COLLAPSE DETECTED" : "⚠ RAID ESCALATION DETECTED"}
-        </span>
-        <div className="orbi-boss-title-row">
-          <h2 id="orbi-boss-title" className="orbi-boss-title">{displayName}</h2>
-          <span className="orbi-boss-phase">PHASE {bossPhase}</span>
-        </div>
-        <p className="orbi-boss-subtitle">{subtitle}</p>
+        <h2 id="orbi-boss-title" className="orbi-boss-title">{quarry?.name ?? localizeBossText(displayName, language)}</h2>
+        <span className="orbi-boss-phase">{es ? <>Fase {bossPhase}</> : <>Phase {bossPhase}</>}</span>
+        {quarry && <span className="orbi-boss-pieces" data-testid="orbi-boss-pieces"
+          aria-label={es ? `Piezas arrancadas: ${quarry.broken} de ${PIECES}` : `Pieces torn off: ${quarry.broken} of ${PIECES}`}>
+          {Array.from({ length: PIECES }, (_, index) => <i key={index} data-broken={index < quarry.broken} />)}
+        </span>}
       </div>
 
       <div
@@ -147,27 +151,18 @@ export const BossHudOverlay: React.FC<BossHudOverlayProps> = ({
             style={{ width: `${Math.max(0, Math.min(100, (healthRatio - 0.7) / 0.3 * 100))}%` }}
           />
         </div>
-        <div className="orbi-boss-health-divider" />
         <div className="orbi-boss-health-segment">
           <div
             className="orbi-boss-health-fill orbi-boss-health-fill--phase2"
             style={{ width: `${Math.max(0, Math.min(100, (healthRatio - 0.35) / 0.35 * 100))}%` }}
           />
         </div>
-        <div className="orbi-boss-health-divider" />
         <div className="orbi-boss-health-segment">
           <div
             className="orbi-boss-health-fill orbi-boss-health-fill--phase3"
             style={{ width: `${Math.max(0, Math.min(100, healthRatio / 0.35 * 100))}%` }}
           />
         </div>
-      </div>
-
-      <div className="orbi-boss-integrity">
-        <span className="orbi-boss-integrity-label">
-          INTEGRITY: {Math.ceil(bossHp)} / {bossMaxHp}
-        </span>
-        <strong>{healthPercent}%</strong>
       </div>
 
       <div className="sr-only" role="status" aria-live="assertive" aria-atomic="true">
@@ -182,45 +177,36 @@ export const BossHudOverlay: React.FC<BossHudOverlayProps> = ({
 
       <div className="orbi-boss-alerts">
         {bossIntroTime !== null && (
-          <div className="orbi-boss-alert orbi-boss-alert--intro pointer-events-auto">
-            <span className="orbi-boss-alert-label">Threat approach</span>
-            <button type="button" onClick={onSkipIntro}>
-              <span className="orbi-boss-desktop-hint">[SPACE] </span>SKIP INTRO
-            </button>
+          <div className="orbi-boss-alert--intro pointer-events-auto">
+            <button type="button" onClick={onSkipIntro}>{es ? "Empezar ya" : "Start now"}</button>
           </div>
         )}
 
         {bossTransitionName !== null && (
-          <div className="orbi-boss-alert orbi-boss-alert--transition">
-            <span className="orbi-boss-alert-label">MUTATION</span>
-            <strong>{bossTransitionName}</strong>
+          <strong className="orbi-boss-alert--transition">{spoken(bossTransitionName)}</strong>
+        )}
+
+        {fleesInS === 0 ? (
+          <strong className="orbi-boss-alert--flees">{es ? `${quarry?.name} huye` : `${quarry?.name} runs away`}</strong>
+        ) : isCoreExposed ? (
+          <div className="orbi-boss-alert--critical">{es ? "Núcleo abierto: golpea" : "Core open: strike"}</div>
+        ) : showAttack && bossAttackName && (
+          <div className="orbi-boss-alert--attack">
+            <strong>{spoken(bossAttackName)}</strong>
+            {counterHint && <span className="orbi-boss-counter-hint">. {counterHint}</span>}
+            {bossNextAttackName && bossAttackId && (
+              <div className="orbi-boss-next-attack">{es ? "Luego: " : "Then: "}{spoken(bossNextAttackName).toLowerCase()}</div>
+            )}
           </div>
         )}
 
-        {showAttack && bossAttackName && (
-          <div className="orbi-boss-alert orbi-boss-alert--attack">
-            <span className="orbi-boss-alert-pulse" aria-hidden="true" />
-            <div className="orbi-boss-attack-copy">
-              <span>ATTACK: {bossAttackName}</span>
-              {counterHint && (
-                <span className="orbi-boss-counter-hint">
-                  {language === "es" ? "RESPUESTA" : "COUNTER"}: {counterHint}
-                </span>
-              )}
-            </div>
-          </div>
+        {fleesInS !== null && fleesInS > 0 && fleesInS <= 15 && (
+          <div className="orbi-boss-alert--flees">{es ? `Huye en ${fleesInS} s` : `Runs away in ${fleesInS} s`}</div>
         )}
 
-        {bossShieldNodes > 0 && (
-          <div className="orbi-boss-alert orbi-boss-alert--shield">
-            <span>🛡 {chassis.weakpoints.hudLabel}</span>
-            <strong>{bossShieldNodes}</strong>
-          </div>
-        )}
-
-        {isCoreExposed && (
-          <div className="orbi-boss-alert orbi-boss-alert--critical">
-            ⚠ CORE EXPOSED · INCREASED DAMAGE
+        {bossShieldNodes > 0 && !isCoreExposed && (
+          <div className="orbi-boss-alert--shield">
+            {localizeBossText(chassis.weakpoints.hudLabel, language).toLowerCase().replace(/^./, (first) => first.toUpperCase())}: <strong>{bossShieldNodes}</strong>
           </div>
         )}
       </div>

@@ -1,0 +1,27 @@
+/* ES-20D — a phone held upright and a tall window: the whole screen is space.
+   The markup is the one of the wide battlefield; here it only finds its place. */
+.orbi-game-root[data-immersive-landscape="true"][data-viewport-orientation="PORTRAIT"] .orbi-brand-footer { display: none; }
+.orbi-game-root[data-immersive-landscape="true"][data-viewport-orientation="PORTRAIT"] .orbi-breath[data-touch="true"] { top: auto; left: auto; right: max(14px, env(safe-area-inset-right)); bottom: 252px; width: 62px; height: 62px; }
+.orbi-game-root[data-immersive-landscape="true"][data-viewport-orientation="PORTRAIT"] .orbi-boss-hud { width: min(460px, 94vw); }
+
+/* Upright there is room to read: the drawers take the width and leave space on top to see where the fight stopped. */
+.orbi-game-root[data-immersive-landscape="true"][data-viewport-orientation="PORTRAIT"] .orbi-premium-pause-emblem { display: none; }
+
+/* The three drawers of a pause take the whole width. */
+.orbi-game-root[data-immersive-landscape="true"][data-viewport-orientation="PORTRAIT"] { --ux10-frame-right: max(8px, env(safe-area-inset-right)); --ux10-frame-width: min(620px, calc(100vw - 16px)); }
+@media (orientation: portrait) and (max-width: 620px) {
+  .orbi-game-root[data-immersive-landscape="true"] .orbi-immersive-panel-tabs button > svg { display: none; }
+  .orbi-game-root[data-immersive-landscape="true"] .orbi-immersive-panel-tabs button:last-child > svg { display: block; }
+  .orbi-status-hero { grid-template-columns: 34% minmax(0, 1fr); gap: 14px; }
+  .orbi-status-hero .orbi-status-shield { font-size: 58px; }
+  .orbi-premium-status .orbi-ux11d-energy-preview { height: 170px; }
+  .orbi-premium-status-counters strong { font-size: 25px; }
+
+  #pause-menu-title { font-size: 38px; }
+  #pause-menu-backdrop:not([data-view="MENU"], [data-view="RESTART"], [data-view="EXIT"]) #pause-menu-title { font-size: 32px; }
+
+  /* A new sector is announced under the mission card, not over it. */
+  .orbi-game-root[data-immersive-landscape="true"][data-web-immersive="false"] .orbi-wave-intro { padding: 136px 8px 0 !important; }
+  .orbi-game-root[data-immersive-landscape="true"][data-web-immersive="false"] .orbi-wave-intro-card { width: calc(100vw - 20px) !important; }
+  .orbi-game-root[data-immersive-landscape="true"][data-web-immersive="false"] .orbi-wave-intro-card h2 { font-size: 26px; white-space: normal; }
+}

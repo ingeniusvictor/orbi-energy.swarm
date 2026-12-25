@@ -1,7 +1,14 @@
 export const CANVAS_WIDTH = 800;
 export const CANVAS_HEIGHT = 480; // Keep a flexible 5:3 responsive aspect ratio
-export const WORLD_WIDTH = 1600;
-export const WORLD_HEIGHT = 960;
+/**
+ * ES-24B: the arena has one shape for a screen lying down and the same one
+ * standing up for a phone held upright. Same area, same rules, same enemies:
+ * only which side is the long one. Every reader sees the current shape.
+ */
+export let WORLD_WIDTH = 1600;
+export let WORLD_HEIGHT = 960;
+const ARENA_LONG = WORLD_WIDTH;
+const ARENA_SHORT = WORLD_HEIGHT;
 
 export const WORLD_BOUNDS = {
   minX: 8,
@@ -9,6 +16,19 @@ export const WORLD_BOUNDS = {
   maxX: WORLD_WIDTH - 8,
   maxY: WORLD_HEIGHT - 8,
 };
+
+export const isTallWorld = (): boolean => WORLD_HEIGHT > WORLD_WIDTH;
+/** Stands the arena up or lays it down. True when it really changed. */
+export const shapeWorld = (tall: boolean): boolean => {
+  if (isTallWorld() === tall) return false;
+  WORLD_WIDTH = tall ? ARENA_SHORT : ARENA_LONG;
+  WORLD_HEIGHT = tall ? ARENA_LONG : ARENA_SHORT;
+  WORLD_BOUNDS.maxX = WORLD_WIDTH - 8;
+  WORLD_BOUNDS.maxY = WORLD_HEIGHT - 8;
+  return true;
+};
+/** A place chosen for the arena lying down, wherever the arena is now. */
+export const standing = (x: number, y: number): readonly [number, number] => isTallWorld() ? [y, x] : [x, y];
 
 export const MAX_SWARM_MEMBERS = 30;
 export const MAX_ENEMIES = 80;

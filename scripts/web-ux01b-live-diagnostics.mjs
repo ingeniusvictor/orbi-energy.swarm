@@ -2,6 +2,7 @@
  * Intentional wall clock: previous UX01 tests froze browser time before first full wave.
  * Does not edit simulation, enemy health, score or data in page. */
 import {chromium} from "playwright";
+import { withStorySeen } from "./story-already-seen.mjs";
 import {mkdir,writeFile,stat} from "node:fs/promises";
 import {join} from "node:path";
 
@@ -108,7 +109,7 @@ async function scenario(name,serviceWorkers) {
 }
 await mkdir(output,{recursive:true});
 try{
- browser=await chromium.launch({channel:"chrome",headless:true,args:["--disable-dev-shm-usage","--use-gl=angle","--use-angle=swiftshader"]});
+ browser=withStorySeen(await chromium.launch({channel:"chrome",headless:true,args:["--disable-dev-shm-usage","--use-gl=angle","--use-angle=swiftshader"]}));
  await scenario("live-sw-blocked","block");
  await scenario("live-sw-active","allow");
 }catch(e){report.failures.push({type:"launch",error:String(e)});}

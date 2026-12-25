@@ -1,15 +1,20 @@
-import { FormationDiagram, getFormationBrief } from "../components/FormationDiagram";
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import { getFormationBrief } from "../components/FormationDiagram";
+import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 
 import { 
   BiomeType, OrbiType, EnemyType, FormationType, ParticleType, 
   OrbiMember, Enemy, Projectile, Resource, Particle, GameStats, 
   DialogueMessage, QualityPreset, WaveConfig, type RunArchiveEntry,
-  type OrbiAffinity, type OrbiCombatRole, type OrbiEnergyId, type BossEncounterStage
+  type OrbiAffinity, type OrbiCombatRole, type OrbiEnergyId, type BossEncounterStage, type BossChassisId
 } from "./types";
 import { projectWorldEnemyDeathAccent } from "./worldEnemyMotion";
 
-import { projectPanoramicCanvasViewport } from "./panoramicCanvasViewport";
+import { createAscent, driftLoot, driftWorldLaw, flightLine, fromAhead, sectorClimb, stepAscent, type AscentGoal } from "./ascent";
+import { drawAscentSky, drawClimbGauge, type AscentPlace } from "./ascentSky";
+import { radarReach, radarSize } from "./hudClearance";
+import { HAND_MIN_ZOOM, HUD_STRIP, projectFigures, readSafeTop, setFigures } from "./closeUp";
+import { projectBackdropFrame, projectPanoramicCanvasViewport } from "./panoramicCanvasViewport";
+import { cameraReach, clampTo, noticeFloor, pickSpawnSide, TALL_AIR, TALL_THUMBS, TALL_TOP } from "./tallView";
 import { createRouteCursor, projectRouteDistance } from "./worldRouteCore";
 import {
   createRailcutterAttack, selectAsteriaRailcutterSpawn,
@@ -64,12 +69,13 @@ import { drawWorldRouteQaScene } from "./worldRoutePreviewRenderer";
 import {
   drawAsteriaPremiumWorld,
   getAsteriaPremiumScene,
+  isAsteriaPremiumArriving,
   preloadAsteriaPremiumWorld,
 } from "./asteriaPremiumRenderer";
 import { projectImmersiveBattlefieldMode } from "./immersiveBattlefieldPolicy";
 import { nonNegativeAnimationFrameDelta } from "./animationFrameDelta";
 import { 
-  CANVAS_HEIGHT, WORLD_WIDTH, WORLD_HEIGHT, MAX_ENEMIES, 
+  CANVAS_HEIGHT, WORLD_WIDTH, WORLD_HEIGHT, isTallWorld, shapeWorld, MAX_ENEMIES, 
   MAX_PROJECTILES, MAX_RESOURCES, PLAYER_BASE_SPEED, 
   PLAYER_HIT_COOLDOWN, SHIELD_MAX, WORLD_BOUNDS, UPGRADE_REWARD_WAVES
 } from "./constants";
@@ -199,6 +205,10 @@ import {
 import {
   getBossChassisAttackWeight,
   getBossChassisProfile,
+  isAnchoredWorldBoss,
+  BOSS_CEILING,
+  BOSS_FEROCITY,
+  BOSS_RESILIENCE,
 } from "./bossChassis";
 import {
   createWormSegmentChain,
@@ -237,18 +247,186 @@ import {
   type RunCommitLedger,
 } from "./runPersistence";
 import { beginInfiniteAfterCampaignVictory } from "./campaignInfiniteHandoff";
-import { MID_RUN_UPGRADES, UpgradeDefinition, generateUpgradeChoices } from "./upgrades";
+import { createInfiniteSession } from "./infiniteSession";
+import { NEUTRAL_INFINITE_RUN_CONTEXT } from "./infinitePlanBuilder";
+import { UpgradeDefinition, generateUpgradeChoices } from "./upgrades";
+import { projectCommandUpgradeEffects, projectShotUpgradeEffects } from "./runUpgradeEffects";
+import { HARVEST_PULL_RADIUS, HARVEST_PULL_SPEED, isWildCoreGuaranteed } from "./recruitmentPity";
+import { getEvo8CombatScale, getWildCoreDensity } from "./evo8CombatScale";
+import {
+  FORMATION_VERBS, GUARD_COOLDOWN_MS, REPEL_DAMAGE, REPEL_FORCE, REPEL_INTERVAL_MS,
+  REPEL_RADIUS, PERFECT_SHIFT_GRACE_MS, PERFECT_SHIFT_RESONANCE,
+  isPerfectShift, projectFormationShotEffects,
+} from "./formationEffects";
+import { projectBiomeEffects } from "./biomeEffects";
+import {
+  OVERLOAD_DURATION_MS, OVERLOAD_POWER, REACTION_ENEMY_COOLDOWN_MS,
+  REACTION_FIELD_COOLDOWN_MS, resolveEnergyReaction, type EnergyReactionId,
+} from "./energyReactions";
+import {
+  bossOfWorld, INFINITE_WORLD_NAMES, getInfiniteNativeWorld, getInfiniteWorld, getNativeTypeCap,
+  grantsInfiniteUpgrade, selectInfiniteWorldBoss,
+} from "./infiniteWorldDirector";
+import { drawAsteriaAtmosphere, drawForgedSpace, drawQuietStars, forgedSkyId, prewarmWorldArt, type BackdropView } from "./forgedWorlds";
+import { BattleTactics } from "../components/command/BattleTactics";
+import { useGamepad } from "../components/useGamepad";
+import { HyperJump } from "../components/HyperJump";
+import { cycleFormation } from "./formationCycle";
+import { FoePortrait, foePortraitTone } from "../components/command/FoePortrait";
+import { drawGlow } from "./forgedArt";
+import { setSoftGlow } from "./softGlow";
+import { COMPANION } from "./companionVoice";
+import { COMBAT_FONT, drawCombatTexts, isBossAnnouncement, localizeBossText, localizeCombatText, pushCombatText } from "./combatText";
+import { describeThreatIntel, describeWaveIntro } from "./briefingText";
+import { drawGaiaMoment, GAIA_MOMENT_MS, GAIA_TIME_SCALE } from "./gaiaMoment";
+import { pulseHaptic, type HapticCue } from "./haptics";
+import {
+  createEcho, createEchoRecord, ECHO_REEL_DAMAGE, echoOrbPosition, echoSectorFor, loadEchoRecord,
+  saveEchoRecord, shedEchoOrbs, stepEcho, type EchoRecord,
+} from "./runEcho";
+import {
+  ARMOR_HEALTH, closedPortals, drawSectorPortals, HORDE_INTERVAL_MS, keepPortalsInView, openPortals, opensPortals,
+  PORTAL_OFFERS, stepPortals, SWIFT_DASH_RECOVERY, SWIFT_SPEED, type GateKind, gateOffer,
+} from "./sectorPortals";
+import type { ShareRun } from "./shareCard";
+import {
+  CORE_BURST_MS, createBossBreakState, drawBossChunks, stepBossBreakage,
+} from "./bossBreakage";
+import { getBossHeading, paintForgedBossBody } from "./forgedEnemies";
+import {
+  createFirstNight, drawFirstNightShade, drawFirstNightWords, FIRST_NIGHT_LIGHTS, hasSeenFirstNight,
+  holdsFirstSector, placeFirstLights, projectNewcomerDamage, rememberFirstNight,
+  stepFirstNight, type FirstNightState,
+} from "./firstNight";
+import {
+  closeMission, createMission, holdsSectorOpen, huntsReactor, MISSIONS_PER_UPGRADE, planMission,
+  MISSION_TEXT, projectMissionGoal, projectMissionProgress, REACTOR_RADIUS, stepMission, type MissionState,
+} from "./sectorMissions";
+import {
+  chooseNode, closesStop, createExpedition, defendWorld, doomedNode, EXPEDITION_STOPS, hungerHealth, missionOfSector, prowlsAt, quarryWaits, settleExpedition,
+  stopOfSector, unloadStop, type ExpeditionState,
+} from "./expedition";
+import { ExpeditionMap } from "../components/ExpeditionMap";
+import { drawRelicFall } from "./relicFallArt";
+import {
+  createThirdElement, leaveCloud, stepThirdElement, THIRD_ELEMENTS, type ThirdElementId,
+} from "./thirdElement";
+import {
+  chargeAll, createCircuit, knowsCircuit, learnCircuit, stepCircuit, syncCircuit, takeCharge, type Wire,
+} from "./swarmCircuit";
+import {
+  beatSummitBoss, borrowAttack, choosesLoan, createSummit, loanDamage, LOANS, saveSummitRun, stepLoan, SUMMIT_HEALTH,
+  type SummitRecord, type SummitState,
+} from "./bossSummit";
+import { SummitClimb } from "../components/SummitClimb";
+import {
+  LAB_CENTRE, LAB_PUZZLES, LAB_SECTOR, LAB_SHIELD_FLOOR, labPlace, noteLab, openLab, saveLab, settleFoes, visitorsOf,
+  type LabFoe, type LabState,
+} from "./orbiLab";
+import { LabHud } from "../components/LabHud";
+import { LabMap } from "../components/LabMap";
+import {
+  createMeeting, fellQuarry, FLEE_MS, fleesAt, HUNT_MS, keepWounds, loadHunt, MEETING_POWER, PIECE_CARGO, quarryHealth, quarryPace, quarryPower,
+  stepMeeting, type Meeting,
+} from "./theHunt";
+import {
+  createFoodChain, endFeast, FOODS, GUESTS, hungerOf, isFeasting, knowsFood, learnFood, openFoodChain, seatGuest, servesFood, stepFoodChain,
+  weighEnemies, type FoodEvent,
+} from "./foodChain";
+import { drawFoodChain, drawFoodNotice, FOOD_NOTICE_MS, type FoodNotice } from "./foodChainArt";
+import {
+  CHARGED_HIT, COOLING, createLivingSpace, dragShots, floodSpace, gasAt, knowsSpace, learnSpace, stepLivingSpace, touchSpace, visibleCells,
+  type Gas, type SpaceMixId,
+} from "./livingSpace";
+import { drawLivingSpace, drawSpaceNotice, SPACE_NOTICE_MS } from "./livingSpaceArt";
+import {
+  createPosts, HOLD_MS, holdPoint, isPosted, knowsPosts, learnPosts, POSTS, recallPosts, stepPosts, type OrbiPost,
+} from "./orbiPosts";
+import { drawHold, drawPostNotice, drawPosts, POST_NOTICE_MS } from "./orbiPostsArt";
+import {
+  createDuo, DUO_FIRST_SECTOR, DUO_ORDER, type DuoPlanId, DUO_PLANS, knowsDuo, learnDuo, projectDuoOmens, ramHolder, stepDuo,
+} from "./duoPlans";
+import { drawDuo, drawDuoNotice, DUO_NOTICE_MS } from "./duoPlanArt";
+import {
+  burstCargo, CARGO, CARGO_MERCY, cargoPace, cargoPower, createCargoHold, stepCargo, tellCargo, type CargoKind,
+} from "./liveCargo";
+import { drawCargo, drawCargoNotice } from "./liveCargoArt";
+import { drawLoan, drawLoanCharge, drawLoanTag } from "./bossSummitArt";
+import { CIRCUIT_NOTICE_MS, drawCircuit, drawCircuitNotice } from "./swarmCircuitArt";
+import { drawThirdElement, drawThirdNotice, THIRD_NOTICE_MS, type ThirdNotice } from "./thirdElementArt";
+import { clearLogbook, loadLogbook, noteFinding, type Finding, type FindingId } from "./logbook";
+import { beatCreature, clearBestiary, createCreatureWatch, keepCreatures, lookForCreatures } from "./bestiary";
+import { drawTrail, type TrailPoint } from "./logbookArt";
+import {
+  createDailyUniverse, dailyOffer, dailyRuleAt, dayKey, saveDailyRun, type DailyRecord, type DailyUniverse,
+} from "./dailyUniverse";
+import type { InfiniteMutator } from "./infiniteSectorDirector";
+import {
+  ANOMALY_CORES, ANOMALY_CREDITS, ANOMALY_UPGRADES, ANOMALY_BY_ID, anomalyClock, anomalyFireRate, anomalyHeals,
+  createAnomaly, HARVEST_HEAL, lastBreath, offerAnomaly, stepAnomaly, type AnomalyId,
+} from "./anomalies";
+import { drawAnomaly, drawAnomalyNotice, drawAnomalyTag, ANOMALY_NOTICE_MS } from "./anomalyArt";
+import {
+  CALLINGS, createSignal, giveSignal, HELPER_SHARE, SIGNAL_FOLLOW, SIGNAL_MAX_STEP, signalPost, stepSignal,
+  knowsSignal, rememberSignal,
+} from "./swarmSignal";
+import { drawSignal, drawSignalNotice, SIGNAL_NOTICE_MS } from "./swarmSignalArt";
+import { drawMission, drawMissionCue, drawMissionGuide, drawMissionNight, drawMissionWords } from "./missionArt";
+import { createSwarmFeelings, feelAlone, feelTogether } from "./orbiFeelings";
+import { drawRaiderGuides } from "./raiderArt";
+import {
+  cartographerDamageMultiplier, CORRUPT_PURIFY_RANGE, createCartographer, createCorrupt,
+  createThief, kneelCorrupt, planRaiderVisits, projectHolograms, purifiedLevel,
+  stepCartographer, stepCorrupt, stepThief, THIEF_MIN_SWARM,
+  type RaiderKind, type RaiderVisit,
+} from "./swarmRaiders";
+import {
+  canCatchCrossfire, CROSSFIRE_COOLDOWN_MS, CROSSFIRE_RESONANCE, CROSSFIRE_SCORE, displace,
+  DISPLACING_PUSH, isDisplaced, projectCrossfireDamage, projectDashShove,
+} from "./crossfire";
+import {
+  absorbHaloBlow, burstCoreKill, createAnatomy, landCoreHit, nextSeatEnergy, seatEnergy,
+  shapeCoreShot, stepAnatomy, syncAnatomy, type AnatomyPlace,
+} from "./swarmAnatomy";
+import { drawAnatomy, drawAnatomyNotice, NOTICE_MS, type AnatomyNotice } from "./swarmAnatomyArt";
+import {
+  buildablePlants, createPlant, POWER_PLANTS, plantOnBlow, plantOnHit, plantOnKill, plantOnSpareShield,
+  stepPlant, wirePlant, type PlantId,
+} from "./powerPlants";
+import { breathPilotGain, createBreath, earnBreath, releaseBreath, stepBreath } from "./breath";
+import { drawBreath } from "./breathArt";
+import { BreathButton } from "../components/BreathButton";
+import { BossContract as BossContractScreen } from "../components/BossContract";
+import {
+  chooseBossAttack, CONTRACT_CREDITS, CONTRACT_SCORE, contractDamage, contractPattern,
+  nameOfAttack, offerClauses, PHASED_ATTACKS, type BossContract, type ContractClause,
+} from "./bossContract";
+import { drawPlant, drawPlantNotice, PLANT_NOTICE_MS, type PlantNotice } from "./powerPlantArt";
+import { drawDisplacedMarks, drawOmens } from "./omenArt";
+import { isInsideOmen, isRushing, projectBossOmens, projectEnemyOmens, rankOmens, RIFT_LOCK_MS, type Omen } from "./omens";
+import { LAW_AFFINITY, projectTamingGoal } from "./lawTaming";
+import { drawLawTaming, drawLawTamingHint, TAMED_GOLD } from "./lawTamingArt";
+import { drawHeatGauge, drawWorldLawFloor, drawWorldLawOverlay } from "./worldLawArt";
+import {
+  createWorldLaw, findSlingshotWell, HEAT_BURN_DAMAGE, isInsideStrike,
+  projectHeatDamage, projectHeatDashRecovery, projectLawDrift, projectWorldLaw, stepWellGrip,
+  SLINGSHOT_DAMAGE, SLINGSHOT_SPEED, stepWorldLaw, WORLD_LAW_TEXT,
+  type GroundStrike,
+} from "./worldLaws";
+import { drawOverloadMeter, drawShockwaves, pushShockwave, stepShockwaves, type Shockwave } from "./impactFx";
 
 import { 
   playShootSound, playEnemyShootSound, playDamageSound, playEnemyExplodeSound, 
   playRecruitSound, playCrystalSound, playBiomeChangeSound, playClickSound, 
   playPauseSound, playUnpauseSound, playGameOverSound, playVictorySound, 
+  setLiteMusic, setMusicEnsemble, setMusicWorld,
   setMuteState, setMusicEnabled, setSoundEffectsEnabled, initAudio, startBgm, stopBgm,
   playDroneChargeSound, playDisruptorChargeSound, playEliteChargeSound,
   playDisruptorPulseSound, playHeavyImpactSound, playShieldDeflectSound,
   playCriticalHitSound,
   playBossArrivalSound, playBossPhaseTransitionSound, playBossChargeSound,
-  playBossShardsSound, playBossPulseSound, playOverdriveActivationSound, playPropulsionDashSound, playOrbiConvergenceSound
+  playBossShardsSound, playBossPulseSound, playOverdriveActivationSound, playPropulsionDashSound, playOrbiConvergenceSound,
+  playEnergyReactionSound, playEnergyOverloadSound, playThirdElementSound
 } from "./audio";
 
 import { 
@@ -262,6 +440,8 @@ import {
   cyclePhotoFilter,
   type PhotoFilterId,
 } from "./photoMode";
+import { composePhoto } from "./photoPicture";
+import { saveImage, shareImage } from "./shareImage";
 import {
   decayFrameTicks,
   projectFrameDamping,
@@ -270,7 +450,7 @@ import {
 } from "./runtimeCadence";
 
 import { StartScreen } from "../components/StartScreen";
-import { useGameTranslation } from "../i18n";
+import { getActiveLanguage, useGameTranslation } from "../i18n";
 import { GameHud } from "../components/GameHud";
 import { PauseMenu } from "../components/PauseMenu";
 import { ResultScreen } from "../components/ResultScreen";
@@ -336,6 +516,7 @@ import {
   getEvo8SwarmCapacity as getSwarmDoctrineCapacity,
   promoteEvo8Founder as registerSwarmDoctrineLevel,
   registerEvo8Founder as registerSwarmDoctrineMember,
+  shouldRecruitEnergyCopy,
 } from "./evo8SwarmDoctrine";
 import {
   applyMatchingEnergyCore,
@@ -398,8 +579,25 @@ type InfiniteBossRematchProfile = Extract<
   { kind: "BOSS_REMATCH" }
 >;
 
+/** Matching cores granted to each energy in a direct Infinite run (reaches E3). */
+const DIRECT_INFINITE_CORES = 3;
+const DIRECT_INFINITE_UPGRADES = 3;
+/** ES-21C: what a climb to the Summit starts with, and what each rest repairs. */
+const SUMMIT_UPGRADES = 2;
+const SUMMIT_REPAIR = 35;
+const STRAGGLER_GRACE_MS = 6000;
+
+/** ES-18C: a pact on the table, and the boss that waits behind it. */
+interface ContractOffer {
+  chassis: BossChassisId;
+  rematchProfile: InfiniteBossRematchProfile | null;
+  bossName: string;
+  color: string;
+  clauses: ContractClause[];
+}
+
 export const EnergySwarmGame: React.FC = () => {
-  const { language } = useGameTranslation();
+  const { language, t: translate } = useGameTranslation();
   // UX15-C1 is an opt-in live combat background pilot ONLY, not infinite
   // physics or a new game mode. No query => byte-for-byte legacy draw path.
   const asteriaLiveQaRequested = typeof window !== "undefined" &&
@@ -409,7 +607,7 @@ export const EnergySwarmGame: React.FC = () => {
   // It does not derive from a sector/wave value or the upgrade-selection UI.
   const viewportProfile = useViewportComposition();
   const {
-    webLandscape: immersiveWebLandscape,
+    web: immersiveWebLandscape,
     immersive: immersiveLandscapeMode,
   } = projectImmersiveBattlefieldMode(viewportProfile);
   const [browserFullscreen, setBrowserFullscreen] = useState(false);
@@ -431,19 +629,31 @@ export const EnergySwarmGame: React.FC = () => {
       void document.documentElement.requestFullscreen().catch(() => {});
     }
   }, []);
-  // Shared visual viewport + reserved compact HUD: camera, Canvas and
-  // pointer projection must always use the same geometry.
+  // Camera, Canvas and pointer projection must always use the same geometry.
   const panoramicViewport = projectPanoramicCanvasViewport({
     width: viewportProfile.width,
     height: viewportProfile.height,
     immersive: immersiveLandscapeMode,
+    inHand: viewportProfile.touchControlsRecommended,
   });
+  const tallView = panoramicViewport.height > panoramicViewport.width;
+  // ES-24A: the indicators float over the fight. Nothing important is written under them.
+  const safeTop = useMemo(readSafeTop, [viewportProfile.width, viewportProfile.height]);
+  const hudTop = immersiveLandscapeMode
+    ? (HUD_STRIP + safeTop) * panoramicViewport.height / Math.max(1, viewportProfile.height) : 0;
+  // Words grow on a phone in the hand. A tablet already shows them large.
+  const smallScreen = viewportProfile.touchControlsRecommended &&
+    viewportProfile.height / panoramicViewport.height < 0.86;
 
   // --- REACT VIEWPORT GAME STATES (Low-frequency updates) ---
   const [isPlaying, setIsPlaying] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
+  const [pauseAsksRestart, setPauseAsksRestart] = useState(false);
+  /** ES-20E: one more every time ENERGY arrives somewhere new. */
+  const [jumps, setJumps] = useState(0);
   const [isPhotoMode, setIsPhotoMode] = useState(false);
   const [photoHintVisible, setPhotoHintVisible] = useState(false);
+  const [photoSaved, setPhotoSaved] = useState<"YES" | "NO" | null>(null);
   const [photoFilterId, setPhotoFilterId] = useState<PhotoFilterId>(
     DEFAULT_PHOTO_FILTER_ID,
   );
@@ -470,6 +680,8 @@ export const EnergySwarmGame: React.FC = () => {
 
   const [score, setScore] = useState(0);
   const [highScore, setHighScore] = useState(0);
+  const [runStory, setRunStory] = useState<ShareRun | null>(null);
+  const [echoSector, setEchoSector] = useState<number | null>(null);
   const [shield, setShield] = useState(100);
   const [nanoCredits, setNanoCredits] = useState(0);
   const [swarmSize, setSwarmSize] = useState(1);
@@ -527,12 +739,15 @@ export const EnergySwarmGame: React.FC = () => {
   const [rerollsRemaining, setRerollsRemaining] = useState(1);
   const [wasRerollUsed, setWasRerollUsed] = useState(false);
   const [waveIntroConfig, setWaveIntroConfig] = useState<WaveConfig | null>(null);
+  const waveIntroText = waveIntroConfig ? describeWaveIntro(waveIntroConfig, language) : null;
+  const threatIntelText = activeThreatIntel ? describeThreatIntel(activeThreatIntel, language) : null;
 
   // Boss HUD React states
   const [bossHp, setBossHp] = useState(1500);
   const [bossMaxHp, setBossMaxHp] = useState(1500);
   const [bossPhase, setBossPhase] = useState(1);
   const [bossAttackName, setBossAttackName] = useState<string | null>(null);
+  const [bossNextAttackName, setBossNextAttackName] = useState<string | null>(null);
   const [bossShieldNodes, setBossShieldNodes] = useState<number>(0);
   const [isCoreExposed, setIsCoreExposed] = useState(false);
   const [bossIntroTime, setBossIntroTime] = useState<number | null>(null);
@@ -542,12 +757,43 @@ export const EnergySwarmGame: React.FC = () => {
   // --- HIGH-FREQUENCY GAME ENGINE REF BUFFERS (Avoid re-renders) ---
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const loopActiveRef = useRef(false);
+  const liveGameLoopRef = useRef<(timestamp: number) => void>(() => {});
   const suspendedFrameRenderedRef = useRef(false);
   const lastTimeRef = useRef(0);
   const timeElapsedRef = useRef(0);
   const asteriaLiveCursorRef = useRef(createRouteCursor("asteria-campaign-qa"));
   const worldRouteRunActiveRef = useRef(false);
   const worldRouteThemeRef = useRef<PlayableWorld>(ASTERIA_WORLD_CHOICE);
+  /** ES-16D: the trip in course; every other mode leaves it empty. */
+  const expeditionRef = useRef<ExpeditionState | null>(null);
+  const [, refreshExpedition] = useState(0);
+  /** ES-22C: the laboratory, if ENERGY is in it. It earns nothing and nobody falls there. */
+  const labRef = useRef<LabState | null>(null);
+  const [, refreshLab] = useState(0);
+  const [labMapOpen, setLabMapOpen] = useState(false);
+  const [trophies, setTrophies] = useState(0);
+  const [huntSeconds, setHuntSeconds] = useState<number | null>(null);
+  /** Where the pilot was, and what the free space held, to come back to the map as it was left. */
+  const labLastRef = useRef<{ at: number | "FREE" | null; free: Pick<LabState, "crew" | "visitors"> }>({
+    at: null, free: { crew: ["FOTON", "HYDRO", "TERMO"], visitors: "STILL" },
+  });
+  /** ES-21C: the climb being fought, if this run is the Summit. */
+  const summitRef = useRef<SummitState | null>(null);
+  const [summitRecord, setSummitRecord] = useState<SummitRecord | null>(null);
+  const duelName = (climb: SummitState) => language === "es"
+    ? `Duelo ${climb.duel + 1} de ${climb.duels.length}` : `Duel ${climb.duel + 1} of ${climb.duels.length}`;
+  const duelRival = (climb: SummitState) =>
+    localizeBossText(getBossChassisProfile(climb.duels[climb.duel].boss).displayName, language);
+  const readsExpeditionMap = () => expeditionRef.current?.choosing === true &&
+    expeditionRef.current.outcome === "TRAVELLING";
+  const introLawId = projectWorldLaw(worldRouteRunActiveRef.current, worldRouteThemeRef.current);
+  const waveIntroLaw = introLawId === "NONE" ? null : WORLD_LAW_TEXT[introLawId];
+  const introMissionKind = !waveIntroConfig ? null
+    : expeditionRef.current ? missionOfSector(expeditionRef.current, currentWave)
+    : planMission(!worldRouteRunActiveRef.current ? "CAMPAIGN"
+    : isFerrum(true, worldRouteThemeRef.current) ? "FERRUM"
+    : isPyra(true, worldRouteThemeRef.current) ? "PYRA" : "ASTERIA", currentWave, false);
+  const waveIntroMission = introMissionKind ? MISSION_TEXT[introMissionKind] : null;
   const performanceDiagnosticsEnabledRef = useRef(false);
   const performanceDiagnosticsStateRef =
     useRef<PerformanceDiagnosticsState>(
@@ -595,6 +841,7 @@ export const EnergySwarmGame: React.FC = () => {
   const collisionTraceRunEpochRef = useRef<number | null>(0);
   const collisionTracePhysicsFrameRef = useRef<number | null>(0);
   const collisionTracePlayerShotRef = useRef<number | null>(0);
+  const dropsWithoutCoreRef = useRef(0);
   const resourcesRef = useRef<Resource[]>([]);
   const particlesRef = useRef<Particle[]>([]);
 
@@ -650,6 +897,7 @@ export const EnergySwarmGame: React.FC = () => {
   const bossIntroTimeRef = useRef<number | null>(null); // introduction remaining time
   const bossAttackTimerRef = useRef<number>(200); // initial delay before first attack
   const bossCurrentAttackRef = useRef<string | null>(null); // active/charging attack ID
+  const bossNextAttackRef = useRef<string | null>(null);
   const bossAttackTelegraphRef = useRef<number>(0); // charging ticker
   const bossAttackDurationRef = useRef<number>(0); // active action ticker
   const bossAttackAngleRef = useRef<number>(0); // sweep/rotation angle
@@ -763,16 +1011,12 @@ export const EnergySwarmGame: React.FC = () => {
   const floatingTextsRef = useRef<Array<{ id: string; text: string; x: number; y: number; color: string; life: number; maxLife: number; vy: number }>>([]);
 
   const addFloatingText = (text: string, x: number, y: number, color: string) => {
-    floatingTextsRef.current.push({
-      id: Math.random().toString(),
-      text,
-      x,
-      y,
-      color,
-      life: 800, // 800 ms of display
-      maxLife: 800,
-      vy: -0.65 // Float upwards slightly
-    });
+    if (bossActiveRef.current && statsRef.current?.bossLabelsMode !== "OFF" && isBossAnnouncement(text)) return;
+    const said = localizeCombatText(text, language);
+    const pilot = playerPosRef.current;
+    // ES-20C: what concerns ENERGY rises over its swarm instead of covering its faces.
+    const overSwarm = said.length > 9 && x === pilot.x && swarmRef.current.length > 3;
+    pushCombatText(floatingTextsRef.current, said, x, overSwarm ? Math.min(y, pilot.y - 78) : y, color);
   };
 
   // Historical 10-frame @ 60 Hz HUD cadence, now time-based for 60/90/120 Hz parity.
@@ -852,7 +1096,8 @@ export const EnergySwarmGame: React.FC = () => {
       35
     );
 
-    addFloatingText(`ACQUIRED: ${card.name.toUpperCase()}`, playerPosRef.current.x, playerPosRef.current.y - 40, "#38bdf8");
+    relicFallRef.current = { id: card.id, category: card.category, startedMs: timeElapsedRef.current };
+    addFloatingText(`ACQUIRED: ${translate(`upgrades.items.${card.id}.name`).toUpperCase()}`, playerPosRef.current.x, playerPosRef.current.y - 40, "#38bdf8");
 
     if (card.id === "foton_integrity") {
       const currentShieldMax = SHIELD_MAX + (upgradesLevel.hydrogen_deflector || 0) * 15 + (currentStacks + 1) * 30;
@@ -860,8 +1105,12 @@ export const EnergySwarmGame: React.FC = () => {
       setShield(shieldRef.current);
     }
 
-    postDialogue("COMPANION", "La Red ha adoptado una nueva configuración.");
+    postDialogue("COMPANION", COMPANION.upgraded());
     setUpgradeSelectionOpen(false);
+    if (pendingUpgradePicksRef.current > 0) {
+      pendingUpgradePicksRef.current -= 1;
+      triggerUpgradeSelection();
+    }
   };
 
   const selectUpgradeByIndex = (index: number) => {
@@ -888,7 +1137,7 @@ export const EnergySwarmGame: React.FC = () => {
       else if (m.affinity === "thermal") hasThermal = true;
     });
 
-    const choices = generateUpgradeChoices(
+    const choices = offerOfTheDay(true) ?? generateUpgradeChoices(
       activeRunUpgradesRef.current,
       hasSolar,
       hasHydro,
@@ -896,6 +1145,16 @@ export const EnergySwarmGame: React.FC = () => {
       hasThermal
     );
     setUpgradeChoices(choices);
+  };
+
+  /** ES-19E: in the universe of the day everybody is offered the same. */
+  const offerOfTheDay = (again: boolean): UpgradeDefinition[] | null => {
+    const day = dailyRef.current;
+    if (!day) return null;
+    const count = dailyDrawRef.current;
+    if (again) count.reroll += 1;
+    else { count.draw += 1; count.reroll = 0; }
+    return dailyOffer(day, count.draw, count.reroll, activeRunUpgradesRef.current);
   };
 
   const triggerUpgradeSelection = () => {
@@ -911,7 +1170,7 @@ export const EnergySwarmGame: React.FC = () => {
       else if (m.affinity === "thermal") hasThermal = true;
     });
 
-    const choices = generateUpgradeChoices(
+    const choices = offerOfTheDay(false) ?? generateUpgradeChoices(
       activeRunUpgradesRef.current,
       hasSolar,
       hasHydro,
@@ -920,10 +1179,7 @@ export const EnergySwarmGame: React.FC = () => {
     );
 
     if (choices.length === 0) {
-      postDialogue(
-        "SYSTEM",
-        "No quedan mejoras de intermisión disponibles para esta partida."
-      );
+      postDialogue("COMPANION", COMPANION.noUpgrades());
       setUpgradeChoices([]);
       setUpgradeSelectionOpen(false);
       return;
@@ -1020,7 +1276,7 @@ export const EnergySwarmGame: React.FC = () => {
     });
 
     // Companion greets player
-    postDialogue("COMPANION", "Estación LUX-8 sincronizada. ENERGY listo para cosechar.");
+    postDialogue("COMPANION", COMPANION.ready());
   }, [postDialogue]);
 
   // --- SYNC STATS STATE TO REF AND PERSISTENCE HELPER ---
@@ -1130,7 +1386,7 @@ export const EnergySwarmGame: React.FC = () => {
     const fresh = loadGameStats();
     updateRunMaxSwarmSize();
     const bestSwarmSize = runMaxSwarmSizeRef.current;
-    const bestWaveReached = currentWaveRef.current;
+    const bestWaveReached = lastSectorFought();
     const memories = Object.entries(upgradesLevel).map(
       ([k, v]) => `${k}:${v}`,
     );
@@ -1166,7 +1422,9 @@ export const EnergySwarmGame: React.FC = () => {
       completedAt: new Date(completedAtMs).toISOString(),
       outcome: workingLedger.campaignVictoryCommitted
         ? "CAMPAIGN_CLEARED"
-        : "DEFEAT",
+        : expeditionRef.current?.outcome === "RETURNED" || summitRef.current?.outcome === "TOP"
+          ? "RETURNED"
+          : "DEFEAT",
       score: currentScore,
       campaignWaveReached: Math.min(
         bestWaveReached,
@@ -1228,7 +1486,7 @@ export const EnergySwarmGame: React.FC = () => {
     const runtime = runtimeProgressionRef.current;
     return runtime.mode === "INFINITE"
       ? `INFINITE:${getRuntimeSector(runtime)}:${getRuntimeWaveNumber(runtime)}`
-      : `CAMPAIGN:${currentWaveRef.current}`;
+      : `CAMPAIGN:${currentWaveRef.current}:${summitRef.current?.duel ?? 0}`;
   };
 
   // UX14-B: real target scan only on activation; no target, no cost.
@@ -1282,6 +1540,16 @@ export const EnergySwarmGame: React.FC = () => {
     propulsionDashRef.current = resolution.state;
     setDashView(projectPropulsionDash(resolution.state, timeElapsedRef.current));
     playPropulsionDashSound();
+    return true;
+  };
+
+  const handleBreath = () => {
+    if (!isPlaying || isGameOver || isPausedRef.current || isPhotoMode ||
+        isUpgradeSelectionOpenRef.current || !releaseBreath(breathRef.current)) return false;
+    setBreathCharges(breathRef.current.charges);
+    labNote("BREATH");
+    playBiomeChangeSound();
+    touch("GAIN");
     return true;
   };
 
@@ -1529,7 +1797,8 @@ export const EnergySwarmGame: React.FC = () => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!isPlaying) {
-        if (e.key === "Enter") {
+        // Enter on a button belongs to that button; anywhere else it means "play".
+        if (e.key === "Enter" && !(e.target instanceof Element && e.target.closest("button, a, input, select, summary, [role='radio']"))) {
           startCampaignGame();
         }
         return;
@@ -1620,6 +1889,20 @@ export const EnergySwarmGame: React.FC = () => {
         return;
       }
 
+      // The map answers its own keys.
+      if (readsExpeditionMap()) return;
+
+      if (choosesLoan(summitRef.current)) {
+        if (["1", "2", "3"].includes(key)) takeLoan(Number(key) - 1);
+        return;
+      }
+
+      if (contractOfferRef.current) {
+        if (["1", "2", "3"].includes(key)) signBossContract(Number(key) - 1);
+        else if (e.key === "Escape") signBossContract(null);
+        return; // Tab and Enter keep working on the seals.
+      }
+
       if (isUpgradeSelectionOpenRef.current) {
         e.preventDefault();
         if (key === "1") {
@@ -1644,6 +1927,21 @@ export const EnergySwarmGame: React.FC = () => {
         if (!e.repeat) handleDashActivation();
         return;
       }
+      if (key === "F") {
+        e.preventDefault();
+        if (!e.repeat) handleBreath();
+        return;
+      }
+      if (key === "T") {
+        e.preventDefault();
+        if (!e.repeat) holdAt(playerPosRef.current.x, playerPosRef.current.y);
+        return;
+      }
+      if (key === "G") {
+        e.preventDefault();
+        if (!e.repeat) sendSignalFromKeyboard();
+        return;
+      }
       if (key === "Q") {
         e.preventDefault();
         if (!e.repeat) handleConvergenceActivation();
@@ -1665,7 +1963,12 @@ export const EnergySwarmGame: React.FC = () => {
       } else if (key === "M") {
         toggleMute();
       } else if (key === "R") {
-        rebootGame();
+        // Next to the Dash key: it asks before throwing a run away.
+        if (isGameOver) rebootGame();
+        else {
+          setPauseAsksRestart(true);
+          if (!isPausedRef.current) togglePause();
+        }
       } else if (["1", "2", "3", "4", "5", "6"].includes(key)) {
         const idx = parseInt(key, 10);
         const forms = [
@@ -1727,7 +2030,7 @@ export const EnergySwarmGame: React.FC = () => {
           isPlaying,
           isPaused: isPausedRef.current,
           isGameOver,
-          isModalSuspended: isUpgradeSelectionOpenRef.current,
+          isModalSuspended: isUpgradeSelectionOpenRef.current || readsExpeditionMap(),
         },
         signal,
       );
@@ -1763,18 +2066,9 @@ export const EnergySwarmGame: React.FC = () => {
     };
   }, [isPlaying, isGameOver, setPausedState]);
 
-  const changeMinimapMode = (mode: "FULL" | "COMPACT" | "OFF") => {
-    const next = { ...stats, minimapMode: mode };
-    setStats(next);
-    saveGameStats(next);
-    playClickSound();
-  };
-
-  const changeQualityPreset = (preset: QualityPreset) => {
-    const next = { ...stats, qualityPreset: preset };
-    setStats(next);
-    saveGameStats(next);
-    playClickSound();
+  /** ES-20B: the menu and the pause change the same settings the same way. */
+  const changeSettings = (change: Partial<GameStats>) => {
+    updateStatsAndSave({ ...(statsRef.current ?? stats), ...change });
   };
 
   // --- TRIGGER FORMATION MODIFIER SCRIPT ---
@@ -1784,6 +2078,9 @@ export const EnergySwarmGame: React.FC = () => {
       return;
     }
 
+    if (activeFormationRef.current !== nextForm) {
+      lastFormationChangeMsRef.current = timeElapsedRef.current;
+    }
     activeFormationRef.current = nextForm;
     setActiveFormation(nextForm);
     playClickSound();
@@ -1794,7 +2091,6 @@ export const EnergySwarmGame: React.FC = () => {
     formationCooldownRef.current = finalCooldown;
 
     // Spawn gorgeous visual rings
-    const cfg = FORMATIONS[nextForm];
     triggerExplosion(
       particlesRef.current,
       getQualityConfig(stats.qualityPreset).maxParticles,
@@ -1806,9 +2102,9 @@ export const EnergySwarmGame: React.FC = () => {
     );
 
     // Floating text feedback (Section 5)
-    addFloatingText(`FORMATION: ${cfg.name.toUpperCase()}`, playerPosRef.current.x, playerPosRef.current.y - 25, "#c084fc");
+    addFloatingText(`FORMATION: ${getFormationBrief(nextForm, language).name.toUpperCase()}`, playerPosRef.current.x, playerPosRef.current.y - 25, "#c084fc");
 
-    postDialogue("SYSTEM", `Vectores alienados: ${cfg.name}`);
+    postDialogue("COMPANION", COMPANION.formation(getFormationBrief(nextForm, language).name));
   };
 
   // --- GAME START TRIGGER ---
@@ -1889,9 +2185,12 @@ export const EnergySwarmGame: React.FC = () => {
       scoreAttackActivationRef.current;
     initAudio();
     setIsPlaying(true);
+    setJumps((count) => count + 1);
     setIsPhotoMode(false);
     setPhotoHintVisible(false);
     setPausedState(false);
+    setRunStory(null);
+    setEchoSector(null);
     setIsGameOver(false);
     setVictory(false);
 
@@ -1953,8 +2252,11 @@ export const EnergySwarmGame: React.FC = () => {
     if(worldRouteThemeRef.current===PYRA_WORLD_ID)
       asteriaLiveCursorRef.current = createRouteCursor("pyra-world-03");
     // Initial cleanups
-    playerPosRef.current = { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2 };
-    pointerRef.current = { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2 };
+    // ES-24B: held upright, the arena stands up. The laboratory never does: its pieces have a place.
+    shapeWorld(tallView && !labRef.current);
+    ascentRef.current = createAscent();
+    playerPosRef.current = { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT * (isTallWorld() ? 0.62 : 0.5) };
+    pointerRef.current = { ...playerPosRef.current };
     touchDirectionsRef.current = createTouchDirectionState();
     shieldRef.current = SHIELD_MAX + (upgradesLevel.hydrogen_deflector || 0) * 15;
     scoreRef.current = 0;
@@ -1985,11 +2287,76 @@ export const EnergySwarmGame: React.FC = () => {
     enemiesRef.current = [];
     projectilesRef.current = [];
     resourcesRef.current = [];
+    dropsWithoutCoreRef.current = 0;
     particlesRef.current = [];
     recruitBagRef.current = [];
     gaiaEvolutionRef.current = createGaiaEvolutionState();
     gaiaMemberRef.current = null;
     swarmDoctrineRef.current = createSwarmDoctrineState();
+    lastFormationChangeMsRef.current = null;
+    reactionFieldReadyAtMsRef.current = 0;
+    overloadUntilMsRef.current = 0;
+    repelReadyAtMsRef.current = 0;
+    slowMotionMsRef.current = 0;
+    shockwavesRef.current = [];
+    discoveredReactionsRef.current = new Set();
+    worldLawRef.current = createWorldLaw("NONE", 1);
+    lawsTamedRef.current = 0;
+    crossfireTallyRef.current = { hits: 0, kills: 0 };
+    anatomyRef.current = createAnatomy();
+    anatomyNoticesRef.current = [];
+    plantRef.current = createPlant();
+    thirdRef.current = createThirdElement();
+    circuitRef.current = createCircuit();
+    circuitNoticeRef.current = null;
+    cargoHoldRef.current = createCargoHold();
+    duoRef.current = createDuo();
+    postsRef.current = createPosts();
+    fallenRef.current = [];
+    holdRef.current = null;
+    postNoticeMsRef.current = 0;
+    spaceRef.current = createLivingSpace();
+    spaceNamedRef.current = {};
+    spaceNoticeMsRef.current = 0;
+    foodRef.current = createFoodChain();
+    foodNoticeRef.current = null;
+    huntRef.current = null;
+    setHuntSeconds(null);
+    foodTallyRef.current = { open: 0, cut: 0, fed: 0, thin: 0 };
+    duoNoticeMsRef.current = 0;
+    signalRef.current = createSignal();
+    logbookRef.current = loadLogbook();
+    runFindingsRef.current = [];
+    creaturesRef.current = createCreatureWatch();
+    trailPointsRef.current = [];
+    anomalyRef.current = createAnomaly();
+    anomalySeedRef.current = Math.floor(Math.random() * 12);
+    signalHintMsRef.current = -1;
+    thirdNoticeRef.current = null;
+    thirdFoundRef.current = new Set();
+    thirdHintsRef.current = 0;
+    breathRef.current = createBreath();
+    bossContractRef.current = null;
+    closeContractOffer();
+    setBreathCharges(0);
+    plantNoticesRef.current = [];
+    plantsToldRef.current = new Set();
+    setAnatomyPlaces(anatomyRef.current.places);
+    groundStrikesRef.current = [];
+    gaiaMomentMsRef.current = 0;
+    // The universe of the day is the same for all: nobody brings an old swarm to it.
+    echoRecordRef.current = scoreAttackActivationRef.current || dailyRef.current ? null : loadEchoRecord();
+    portalsRef.current = closedPortals();
+    bossBreakRef.current = createBossBreakState();
+    missionRef.current = null;
+    missionTallyRef.current = 0;
+    feelingsRef.current = createSwarmFeelings();
+    missionHitRef.current = false;
+    missionOvertimeMsRef.current = 0;
+    routeRef.current = null;
+    raiderPlanRef.current = { sector: 0, clockMs: 0, visits: [] };
+    stolenOrbiRef.current = [];
+    raiderTallyRef.current = { stolen: 0, rescued: 0, escaped: 0, purified: 0, mapsBroken: 0, echoes: 0 };
 
     if (requestedScoreAttackActivation) {
       runtimeProgressionRef.current =
@@ -2026,6 +2393,7 @@ export const EnergySwarmGame: React.FC = () => {
 
     // Reset mid-run upgrades
     updateActiveRunUpgrades({});
+    relicFallRef.current = null;
     setUpgradeSelectionOpen(false);
     setRerollsRemaining(1);
     setWasRerollUsed(false);
@@ -2047,7 +2415,11 @@ export const EnergySwarmGame: React.FC = () => {
     setBossHp(BLACKOUT_DEVOURER_CANON.maxHealth);
     setBossMaxHp(BLACKOUT_DEVOURER_CANON.maxHealth);
     setBossPhase(1);
+    bossNextAttackRef.current = null;
+    setBossNextAttackName(null);
     setBossAttackName(null);
+    bossNextAttackRef.current = null;
+    setBossNextAttackName(null);
     setBossShieldNodes(0);
     setIsCoreExposed(false);
     setBossIntroTime(null);
@@ -2077,6 +2449,14 @@ export const EnergySwarmGame: React.FC = () => {
 
     // Recruits initial Orbi member
     addSwarmMember();
+    // ES-14H: everyone's first Campaign begins in the dark, once.
+    firstNightRef.current = null;
+    if (!scoreAttackActivationRef.current && !worldRouteRunActiveRef.current &&
+        runtimeProgressionRef.current.mode === "CAMPAIGN" &&
+        !hasSeenFirstNight()) {
+      firstNightRef.current = createFirstNight(swarmRef.current.length);
+      floatingTextsRef.current = [];
+    }
     // PYRA-07A-2: E2E-only late-campaign fixture. Replay ordinary ORBI
     // acquisitions through the original doctrine/EVO8/GAIA engine.
     // Does not fabricate shots, damage, boss HP, rewards or timing.
@@ -2103,29 +2483,55 @@ export const EnergySwarmGame: React.FC = () => {
     setWaveBreakTimeLeft(Math.ceil(2500 / 1000));
     setWaveName("PREPARATION PROTOCOL");
 
+    pendingUpgradePicksRef.current = 0;
+    if (directInfiniteStartRef.current) beginDirectInfiniteRun();
+    else if (summitRef.current) beginSummitRun();
+
     setActiveBiome(BiomeType.SOLAR_PLAINS);
     activeFormationRef.current = FormationType.LINE;
     setActiveFormation(FormationType.LINE);
 
-    postDialogue("COMPANION", "Sincronización activada. Núcleo ENERGY operando a resonancia base.");
+    postDialogue("COMPANION", COMPANION.start());
 
+    setLiteMusic((statsRef.current?.qualityPreset ?? stats.qualityPreset) === "LOW");
+    syncSwarmMusic(true);
     startBgm("EXPLORATION");
 
+    if (labRef.current) enterLab(labRef.current);
     loopActiveRef.current = true;
     lastTimeRef.current = performance.now();
     requestAnimationFrame(gameLoop);
+    if (pendingUpgradePicksRef.current > 0) {
+      pendingUpgradePicksRef.current -= 1;
+      triggerUpgradeSelection();
+    }
   };
 
   const startGameWithMode = (
     mode: ScoreAttackLiveEngineStartMode,
     worldRoute: boolean = worldRouteRunActiveRef.current || (mode === "CAMPAIGN" && asteriaLiveQaRequested),
+    expedition = false, daily = false, summit = false, lab: LabState | null = null,
   ) => {
     const activation = resolveScoreAttackLiveEngineActivation(mode);
     if (mode === "SCORE_ATTACK" && !activation) return false;
     // A stable run-owned identity survives upgrade cards, wave transitions,
     // Estado, pause, restart and eventual campaign→Infinite handoff.
     worldRouteRunActiveRef.current = mode === "CAMPAIGN" && worldRoute;
+    if (mode !== "CAMPAIGN") directInfiniteStartRef.current = false;
+    runOriginRef.current = {
+      route: worldRouteRunActiveRef.current, theme: worldRouteThemeRef.current, expedition, daily, summit };
+    dailyRef.current = daily ? createDailyUniverse(dayKey(new Date())) : null;
+    dailyDrawRef.current = { draw: 0, reroll: 0 };
+    setDailyResult(null);
+    expeditionRef.current = expedition
+      // Today's universe is the same for everyone, so nobody brings an old wound to it.
+      ? dailyRef.current ? createExpedition(dailyRef.current.seed)
+        : createExpedition(Math.floor(Math.random() * 4_294_967_296), loadHunt().quarry, loadHunt().trophies.map(({ name }) => name)) : null;
+    labRef.current = lab;
+    summitRef.current = summit ? createSummit(Math.floor(Math.random() * 4_294_967_296)) : null;
+    if (summitRef.current) worldRouteThemeRef.current = summitRef.current.duels[0].world ?? worldRouteThemeRef.current;
     if(isAsteria(worldRouteRunActiveRef.current,worldRouteThemeRef.current)) preloadAsteriaPremiumWorld();
+    prewarmWorldArt(worldRouteRunActiveRef.current,worldRouteThemeRef.current,tallView);
     setWorldRouteSelected(worldRouteRunActiveRef.current);
     scoreAttackActivationRef.current = activation;
     setPresentationMode(mode);
@@ -2133,20 +2539,71 @@ export const EnergySwarmGame: React.FC = () => {
     return true;
   };
 
+  const exitToMenu = () => {
+    if (!labRef.current) keepCreatures(creaturesRef.current);
+    stopBgm();
+    setIsPhotoMode(false);
+    setPhotoHintVisible(false);
+    setIsPlaying(false);
+    setPresentationMode("CAMPAIGN");
+    worldRouteRunActiveRef.current = false;
+    setWorldRouteSelected(false);
+    expeditionRef.current = null;
+    summitRef.current = null;
+    labRef.current = null;
+    dailyRef.current = null;
+    setPausedState(false);
+  };
+
+  /** Same mode and world the player originally chose. */
+  const restartRun = () => {
+    worldRouteRunActiveRef.current = runOriginRef.current.route;
+    worldRouteThemeRef.current = runOriginRef.current.theme;
+    if (labRef.current) {
+      enterLab(labRef.current);
+      if (isPausedRef.current) togglePause();
+    } else if (runOriginRef.current.daily) startDailyGame();
+    else if (runOriginRef.current.summit) startSummitGame();
+    else if (runOriginRef.current.expedition) startExpeditionGame();
+    else void startGameWithMode(presentationMode);
+  };
+
+  const startInfiniteGame = () => {
+    if ((statsRef.current ?? stats).bestInfiniteSector < 11) return;
+    directInfiniteStartRef.current = true;
+    void startGameWithMode("CAMPAIGN", false);
+  };
+
   const startCampaignGame = () => {
+    directInfiniteStartRef.current = false;
     // Historical QA link continues to open the route even when Campaign
     // was selected explicitly; ordinary / launches only legacy Campaign.
     void startGameWithMode("CAMPAIGN");
   };
   const startWorldRouteGame = () => {
+    directInfiniteStartRef.current = false;
     worldRouteThemeRef.current=ASTERIA_WORLD_CHOICE;
     void startGameWithMode("CAMPAIGN", true);
   };
+  const startExpeditionGame = () => {
+    directInfiniteStartRef.current = false;
+    void startGameWithMode("CAMPAIGN", true, true);
+  };
+  const startDailyGame = () => {
+    directInfiniteStartRef.current = false;
+    void startGameWithMode("CAMPAIGN", true, true, true);
+  };
+  const startSummitGame = () => {
+    directInfiniteStartRef.current = false;
+    void startGameWithMode("CAMPAIGN", true, false, false, true);
+  };
   const startFerrumWorldRouteGame = () => {
+    directInfiniteStartRef.current = false;
     worldRouteThemeRef.current=FERRUM_WORLD_ID;
     void startGameWithMode("CAMPAIGN", true);
   };
   const startPyraWorldRouteGame = () => {
+    directInfiniteStartRef.current = false;
     worldRouteThemeRef.current=PYRA_WORLD_ID;
     void startGameWithMode("CAMPAIGN", true);
   };
@@ -2154,15 +2611,16 @@ export const EnergySwarmGame: React.FC = () => {
   // --- REBOOT GAME ON LOSS ---
   const rebootGame = () => {
     playClickSound();
-    void startGameWithMode(presentationMode);
+    restartRun();
   };
 
   // --- TOGGLE PAUSE ---
   const togglePause = () => {
-    if (!isPlaying || isGameOver) return;
+    if (!isPlaying || isGameOver || readsExpeditionMap()) return;
     
     if (isPausedRef.current) {
       playUnpauseSound();
+      setPauseAsksRestart(false);
       setPausedState(false);
       lastTimeRef.current = performance.now();
       // Resume background music based on current combat tension
@@ -2203,6 +2661,24 @@ export const EnergySwarmGame: React.FC = () => {
     setPhotoHintVisible(true);
   };
 
+  const pickPhotoFilter = (id: PhotoFilterId) => {
+    playClickSound();
+    setPhotoFilterId(id);
+  };
+
+  /** ES-20D: the picture leaves the game, with the light of its lens and a small signature. */
+  const savePhoto = async () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    playClickSound();
+    const picture = composePhoto(canvas, photoFilterId);
+    const touch = viewportProfile.touchControlsRecommended;
+    const outcome = await (touch ? shareImage(picture, "ORBI Energy Swarm", window.location.href) : saveImage(picture))
+      .catch(() => "UNAVAILABLE" as const);
+    setPhotoSaved(outcome === "SHARED" || outcome === "SAVED" ? "YES" : outcome === "UNAVAILABLE" ? "NO" : null);
+    setPhotoHintVisible(true);
+  };
+
   const resetPhotoModeFilter = () => {
     setPhotoFilterId(DEFAULT_PHOTO_FILTER_ID);
     setPhotoHintVisible(true);
@@ -2218,6 +2694,7 @@ export const EnergySwarmGame: React.FC = () => {
     }
 
     setPhotoFilterId(DEFAULT_PHOTO_FILTER_ID);
+    setPhotoSaved(null);
     setIsPhotoMode(true);
     setPhotoHintVisible(true);
   };
@@ -2234,17 +2711,26 @@ export const EnergySwarmGame: React.FC = () => {
 
     const timeout = window.setTimeout(() => {
       setPhotoHintVisible(false);
-    }, 2400);
+    }, 5200);
 
     return () => window.clearTimeout(timeout);
-  }, [isPhotoMode, photoHintVisible]);
+  }, [isPhotoMode, photoHintVisible, photoFilterId, photoSaved]);
+
+  // The battle stands still: one more look at it, with or without its signs.
+  useEffect(() => {
+    if (isPlaying && isPausedRef.current) renderCanvasScene();
+  }, [isPhotoMode]);
 
   useEffect(() => {
     if (!isPhotoMode) return;
 
     const revealPhotoControls = () => setPhotoHintVisible(true);
     window.addEventListener("pointerdown", revealPhotoControls, { passive: true });
-    return () => window.removeEventListener("pointerdown", revealPhotoControls);
+    window.addEventListener("pointermove", revealPhotoControls, { passive: true });
+    return () => {
+      window.removeEventListener("pointerdown", revealPhotoControls);
+      window.removeEventListener("pointermove", revealPhotoControls);
+    };
   }, [isPhotoMode]);
 
   // --- TOGGLE MUTE ---
@@ -2282,6 +2768,113 @@ export const EnergySwarmGame: React.FC = () => {
   const gaiaEvolutionRef = useRef(createGaiaEvolutionState());
   const gaiaMemberRef = useRef<OrbiMember | null>(null);
   const swarmDoctrineRef = useRef(createSwarmDoctrineState());
+  // ES-14B combat state. Simulation-time stamps, reset on every run.
+  const lastFormationChangeMsRef = useRef<number | null>(null);
+  const reactionFieldReadyAtMsRef = useRef(0);
+  const overloadUntilMsRef = useRef(0);
+  const repelReadyAtMsRef = useRef(0);
+  const slowMotionMsRef = useRef(0);
+  const shockwavesRef = useRef<Shockwave[]>([]);
+  const discoveredReactionsRef = useRef<Set<EnergyReactionId>>(new Set());
+  const worldLawRef = useRef(createWorldLaw("NONE", 1));
+  const groundStrikesRef = useRef<GroundStrike[]>([]);
+  const crossfireTallyRef = useRef({ hits: 0, kills: 0 });
+  /** ES-16C: who sits in the Heart, the Halo and the Trail. */
+  const anatomyRef = useRef(createAnatomy());
+  const anatomyNoticesRef = useRef<AnatomyNotice[]>([]);
+  /** ES-18A: the power plant the three places form, if any. */
+  const plantRef = useRef(createPlant());
+  const thirdRef = useRef(createThirdElement());
+  /** ES-21B: who is wired to whom, as the formation seats them. */
+  const circuitRef = useRef(createCircuit());
+  /** ES-22B: the ORBI that stayed on guard, and the finger that is still deciding. */
+  const postsRef = useRef(createPosts());
+  const fallenRef = useRef<{ x: number; y: number }[]>([]);
+  const holdRef = useRef<{ clientX: number; clientY: number; heldMs: number } | null>(null);
+  const postNoticeMsRef = useRef(0);
+  /** ES-23A: what space remembers of the fight, how often each meeting was named, and its one explanation. */
+  const spaceRef = useRef(createLivingSpace());
+  const spaceNamedRef = useRef<Partial<Record<SpaceMixId, number>>>({});
+  const spaceNoticeMsRef = useRef(0);
+  /** ES-23B: what the enemies of this world are eating, and how the next wave arrives. */
+  const foodRef = useRef(createFoodChain());
+  const foodNoticeRef = useRef<FoodNotice | null>(null);
+  /** ES-24B: how far the battle has climbed, held upright. */
+  const ascentRef = useRef(createAscent());
+  /** The whole clock of the sector being fought, to know how much of it is left. */
+  const waveDurationRef = useRef(0);
+  /** ES-23C: the meeting with the boss of the expedition, while it lasts. */
+  const huntRef = useRef<Meeting | null>(null);
+  const foodTallyRef = useRef({ open: 0, cut: 0, fed: 0, thin: 0 });
+  /** ES-22A: what two enemies agreed on. */
+  const duoRef = useRef(createDuo());
+  const duoNoticeMsRef = useRef(0);
+  /** ES-21D: what the fragments on the pilot's back are doing. */
+  const cargoHoldRef = useRef(createCargoHold());
+  const circuitNoticeRef = useRef<{ wire: Wire; ageMs: number } | null>(null);
+  const signalRef = useRef(createSignal());
+  const anomalyRef = useRef(createAnomaly());
+  /** Where the round of anomalies starts in this run. */
+  const anomalySeedRef = useRef(0);
+  const signalHintMsRef = useRef(-1);
+  const harvestingRef = useRef(false);
+  const signalHelpersRef = useRef<{ x: number; y: number }[]>([]);
+  const thirdNoticeRef = useRef<ThirdNotice | null>(null);
+  const thirdFoundRef = useRef<Set<ThirdElementId>>(new Set());
+  const thirdHintsRef = useRef(0);
+  /** ES-18B: slow time earned with Perfect Shifts. */
+  const breathRef = useRef(createBreath());
+  const [breathCharges, setBreathCharges] = useState(0);
+  /** ES-18C: what was agreed before the boss now in the arena. */
+  const bossContractRef = useRef<BossContract | null>(null);
+  const contractOfferRef = useRef<ContractOffer | null>(null);
+  const [contractOffer, setContractOffer] = useState<ContractOffer | null>(null);
+  const plantNoticesRef = useRef<PlantNotice[]>([]);
+  const plantsToldRef = useRef(new Set<PlantId>());
+  const pilotMovingRef = useRef(false);
+  const [anatomyPlaces, setAnatomyPlaces] = useState(anatomyRef.current.places);
+  /** Laws tamed in this run: the hint beside each object stops after the first. */
+  const lawsTamedRef = useRef(0);
+  /** ES-17C: last drawing failure, so the console hears it once. */
+  const paintFailureRef = useRef("");
+  /** ES-17B: the body just chosen, while it falls into ENERGY. */
+  const relicFallRef = useRef<{ id: string; category: UpgradeDefinition["category"]; startedMs: number } | null>(null);
+  const raiderPlanRef = useRef<{ sector: number; clockMs: number; visits: RaiderVisit[] }>({
+    sector: 0, clockMs: 0, visits: [] });
+  const gaiaMomentMsRef = useRef(0);
+  const echoRecordRef = useRef<EchoRecord | null>(null);
+  const portalsRef = useRef(closedPortals());
+  const bossBreakRef = useRef(createBossBreakState());
+  const firstNightRef = useRef<FirstNightState | null>(null);
+  // ES-15A: what this sector asks for, and how many the run has delivered.
+  const missionRef = useRef<MissionState | null>(null);
+  const missionTallyRef = useRef(0);
+  const feelingsRef = useRef(createSwarmFeelings());
+  const missionHitRef = useRef(false);
+  const missionOvertimeMsRef = useRef(0);
+  /** The route flown for one sector: its threat now, its reward when cleared. */
+  const routeRef = useRef<{ kind: GateKind; sector: number; hordeMs: number } | null>(null);
+  const musicSignatureRef = useRef("");
+  const raiderTallyRef = useRef({ stolen: 0, rescued: 0, escaped: 0, purified: 0, mapsBroken: 0, echoes: 0 });
+  /** ORBI a thief got away with: they come back corrupted next sector. */
+  const stolenOrbiRef = useRef<OrbiMember[]>([]);
+  // Direct Infinite start, kept across restarts until another mode is chosen.
+  const directInfiniteStartRef = useRef(false);
+  const pendingUpgradePicksRef = useRef(0);
+  const stragglerMsRef = useRef(0);
+  /** World the run was started in; Infinite travel must not leak into restarts. */
+  const runOriginRef = useRef<{ route: boolean; theme: PlayableWorld; expedition: boolean; daily?: boolean; summit?: boolean }>({
+    route: false, theme: ASTERIA_WORLD_CHOICE, expedition: false });
+  /** ES-19E: today's universe while it is being played, and what has been offered in it. */
+  const dailyRef = useRef<DailyUniverse | null>(null);
+  /** ES-19F: what the pilot has found in all its runs, and in this one. */
+  const logbookRef = useRef(loadLogbook());
+  const runFindingsRef = useRef<Finding[]>([]);
+  /** ES-20D: creatures met so far and how many of each have been beaten. */
+  const creaturesRef = useRef(createCreatureWatch());
+  const trailPointsRef = useRef<TrailPoint[]>([]);
+  const dailyDrawRef = useRef({ draw: 0, reroll: 0 });
+  const [dailyResult, setDailyResult] = useState<(DailyRecord & { improved: boolean }) | null>(null);
   const personalities = ["Curious", "Bold", "Cynical", "Joyful", "Silent", "Anxious", "Enthusiastic", "Calm", "Fiery", "Stoic"];
 
   const getNextEnergyIdFromBag = (): OrbiEnergyId => {
@@ -2293,6 +2886,7 @@ export const EnergySwarmGame: React.FC = () => {
 
   // --- GAIA NINE-ENERGY SYNTHESIS PROGRESSION ---
   const trackGaiaEnergyAcquisition = (energyId: OrbiEnergyId) => {
+    if (labRef.current) return;
     const previousGaiaLevel = gaiaEvolutionRef.current.gaiaLevel;
     const update = registerGaiaEnergy(
       gaiaEvolutionRef.current,
@@ -2326,10 +2920,7 @@ export const EnergySwarmGame: React.FC = () => {
         swarmRef.current.length >=
         getSwarmDoctrineCapacity(swarmDoctrineRef.current)
       ) {
-        postDialogue(
-          "SYSTEM",
-          "GAIA LISTA, PERO SIN SLOT: eleva un Orbi veterano para completar la síntesis física.",
-        );
+        postDialogue("COMPANION", COMPANION.gaiaNeedsRoom());
         return;
       }
       isNewGaia = true;
@@ -2382,6 +2973,10 @@ export const EnergySwarmGame: React.FC = () => {
 
     playRecruitSound();
     screenShakeRef.current = isNewGaia ? 18 : 12;
+    if (isNewGaia) {
+      gaiaMomentMsRef.current = GAIA_MOMENT_MS;
+      touch("TRIUMPH");
+    }
     triggerExplosion(
       particlesRef.current,
       getQualityConfig(stats.qualityPreset).maxParticles,
@@ -2402,14 +2997,9 @@ export const EnergySwarmGame: React.FC = () => {
       playerPosRef.current.y - 52,
       gaiaDefinition.color,
     );
-    postDialogue(
-      "SYSTEM",
-      isNewGaia
-        ? "GAIA DESPERTADA: las nueve energías coleccionables han entrado en síntesis. Unidad atacante/defensora enlazada."
-        : update.state.gaiaLevel > previousGaiaLevel
-          ? `GAIA EVOLUCIONA A E${update.state.gaiaLevel}: síntesis de nueve energías.`
-          : `GAIA guarda una esencia adicional: ciclo ${update.state.completedCycles}. Nivel actual E${update.state.gaiaLevel} (máximo E8).`,
-    );
+    postDialogue("COMPANION", isNewGaia ? COMPANION.gaiaAwake()
+        : update.state.gaiaLevel > previousGaiaLevel ? COMPANION.gaiaLevel(update.state.gaiaLevel)
+        : COMPANION.gaiaStores(update.state.completedCycles, 29));
   };
 
   // --- ADD ORBI FOLLOWER TO ACTIVE SWARM ---
@@ -2417,6 +3007,7 @@ export const EnergySwarmGame: React.FC = () => {
     predefinedAffinity?: OrbiAffinity,
     predefinedCombatRole?: OrbiCombatRole,
     predefinedEnergyId?: OrbiEnergyId,
+    coreDensity: number = 1,
   ) => {
     const energyDefinition = predefinedEnergyId
       ? getCollectibleEnergyDefinition(predefinedEnergyId)
@@ -2455,21 +3046,34 @@ export const EnergySwarmGame: React.FC = () => {
         b.level - a.level ||
         (b.matchingCoresAtLevel ?? 0) - (a.matchingCoresAtLevel ?? 0)
       );
-    const targetOrbi = matchingFollowers[0];
+    const energyBodies = swarmRef.current.filter((member) =>
+      member.energyId === energyDefinition.id);
+    const recruitCopy = shouldRecruitEnergyCopy({
+      copies: energyBodies.length,
+      topLevel: Math.max(0, ...energyBodies.map((member) => member.level)),
+      freeSlots: capacityLimit - regularSwarmCount,
+    });
+    const targetOrbi = recruitCopy ? undefined : matchingFollowers[0];
     if (targetOrbi) {
       const oldLevel = targetOrbi.level;
       const oldStage = getEvo8VisualStage(oldLevel);
-      const update = applyMatchingEnergyCore({
+      let update = applyMatchingEnergyCore({
         energyId: energyDefinition.id,
         level: Math.max(1, Math.min(8, oldLevel)) as OrbiEvolutionLevel,
         matchingCoresAtLevel: targetOrbi.matchingCoresAtLevel ?? 0,
       }, energyDefinition.id);
+      // Dense cores (later sectors) are several genuine acquisitions at once.
+      for (let extra = 1; extra < coreDensity && !update.capped; extra += 1) {
+        const next = applyMatchingEnergyCore(update.progress, energyDefinition.id);
+        update = { ...next, levelUp: next.levelUp || update.levelUp };
+      }
 
       targetOrbi.level = update.progress.level;
       targetOrbi.matchingCoresAtLevel = update.progress.matchingCoresAtLevel;
       targetOrbi.xp = acquisitionsForLevel(targetOrbi.level) - 1 +
         targetOrbi.matchingCoresAtLevel;
       targetOrbi.evolutionStage = getEvo8VisualStage(targetOrbi.level);
+      if (update.levelUp) feelAlone(feelingsRef.current, targetOrbi.id, "JOY", timeElapsedRef.current, 1_700);
       // Physical hitboxes remain as before; visual radius is independently
       // capped to ENERGY in the Canvas renderer, even for E8 and fusions.
       targetOrbi.size = Math.min(10.5, 5 + (targetOrbi.evolutionStage - 1) * 1.5 +
@@ -2486,10 +3090,7 @@ export const EnergySwarmGame: React.FC = () => {
       }
       const capacityAfter = getSwarmDoctrineCapacity(swarmDoctrineRef.current);
       if (capacityAfter > capacityBefore) {
-        postDialogue(
-          "SYSTEM",
-          `DOCTRINA EVO8: ${targetOrbi.name} E${targetOrbi.level} habilita slot ${capacityAfter}/30.`,
-        );
+        postDialogue("COMPANION", COMPANION.moreRoom(energyDefinition.displayName, capacityAfter));
       }
 
       addFloatingText(
@@ -2504,10 +3105,7 @@ export const EnergySwarmGame: React.FC = () => {
           playerPosRef.current.x, playerPosRef.current.y - 38,
           targetOrbi.color,
         );
-        postDialogue(
-          "SYSTEM",
-          `${targetOrbi.name} asciende E${oldLevel} → E${targetOrbi.level}${evolved ? " · nueva forma" : ""}.`,
-        );
+        postDialogue("COMPANION", COMPANION.grew(energyDefinition.displayName, targetOrbi.level, evolved));
       }
       playRecruitSound();
       screenShakeRef.current = update.levelUp ? 14 : 5;
@@ -2561,6 +3159,7 @@ export const EnergySwarmGame: React.FC = () => {
     };
 
     swarmRef.current.push(member);
+    feelAlone(feelingsRef.current, member.id, "JOY", timeElapsedRef.current, 1_900);
     swarmDoctrineRef.current = registerSwarmDoctrineMember(
       swarmDoctrineRef.current,
       member.id,
@@ -2588,11 +3187,7 @@ export const EnergySwarmGame: React.FC = () => {
       3.5
     );
 
-    const displayRole = combatRole.toUpperCase();
-    postDialogue(
-      "SYSTEM",
-      "+1 ORBI " + energyDefinition.displayName + " // " + energyDefinition.energyLabel.toUpperCase() + " [" + displayRole + "]",
-    );
+    postDialogue("COMPANION", COMPANION.joined(energyDefinition.displayName));
 
     // A full meter may have been waiting for this exact third compatible source.
     tryTriggerAffinityFusion();
@@ -2651,7 +3246,7 @@ export const EnergySwarmGame: React.FC = () => {
         15
       );
 
-      postDialogue("COMPANION", `Tecnología instalada con éxito: ${upgradeId.replace("_", " ")}.`);
+      postDialogue("COMPANION", COMPANION.installed());
     }
   };
 
@@ -2663,23 +3258,38 @@ export const EnergySwarmGame: React.FC = () => {
     const scoreAttackAttemptActive =
       scoreAttackActivationRef.current !== null;
     loopActiveRef.current = false;
+    keepCreatures(creaturesRef.current);
     setIsPhotoMode(false);
     setPhotoHintVisible(false);
     setIsGameOver(true);
     setVictory(won);
     stopBgm();
+    const trip = expeditionRef.current;
+    if (trip) {
+      bankCargo(settleExpedition(trip, won ? "COMPLETE" : "LOST"));
+      if (won && !dailyRef.current) setTrophies(fellQuarry(trip.quarry, dayKey(new Date())).trophies.length);
+    }
+    const cameHome = trip?.outcome === "RETURNED";
+    const climb = summitRef.current;
+    if (climb) {
+      if (!won) climb.outcome = "FALLEN";
+      setSummitRecord(saveSummitRun(climb, timeElapsedRef.current));
+    }
 
     runEndTimeRef.current = Date.now();
     if (bossActiveRef.current && bossSessionEndTimeRef.current === 0) {
       bossSessionEndTimeRef.current = Date.now();
     }
 
-    if (won) {
+    if (cameHome) {
       playVictorySound();
-      postDialogue("COMPANION", "¡RESONANCIA PURIFICADA! El Devorador de la red ha sido desmantelado.");
+      postDialogue("COMPANION", say("De vuelta en casa, con toda la carga.", "Back home with the whole cargo."));
+    } else if (won) {
+      playVictorySound();
+      postDialogue("COMPANION", climb ? COMPANION.summitTop() : trip ? COMPANION.huntWon(trip.quarry.name) : COMPANION.won());
     } else {
       playGameOverSound();
-      postDialogue("SYSTEM", "ENIGM-CORE CRASHED. Sincronización del enjambre perdida.");
+      postDialogue("COMPANION", COMPANION.lost());
     }
 
     if (scoreAttackAttemptActive) {
@@ -2687,8 +3297,349 @@ export const EnergySwarmGame: React.FC = () => {
       return;
     }
 
+    setScore(scoreRef.current);
+    if (dailyRef.current) {
+      const { record, improved } = saveDailyRun(dailyRef.current.key, scoreRef.current);
+      setDailyResult({ ...record, improved });
+    }
+    setRunStory(composeRunStory(won));
+    if (!won && !cameHome && !dailyRef.current && !climb) {
+      const lost = [...swarmRef.current,
+        ...enemiesRef.current.flatMap((enemy) => enemy.thief?.captive ?? [])];
+      const record = createEchoRecord(lost, (getFormationMostUsed() as FormationType) in FORMATIONS
+        ? getFormationMostUsed() as FormationType : activeFormationRef.current,
+        currentWaveRef.current, scoreRef.current);
+      if (record) {
+        saveEchoRecord(record);
+        setEchoSector(echoSectorFor(record, runtimeProgressionRef.current.mode === "INFINITE"));
+      }
+    }
+
     // Persist scores
-    commitStats(won, scoreRef.current);
+    // The Summit has its own record: reaching it does not finish the Campaign.
+    commitStats(won && !climb, scoreRef.current);
+  };
+
+  /** Scenery and natives of the world this Infinite sector belongs to. */
+  const enterInfiniteWorld = (sector: number) => {
+    if (scoreAttackActivationRef.current) return;
+    const world = getInfiniteWorld(sector);
+    // Two sectors per world: the next one loads while this one is played.
+    for (const next of [world, getInfiniteWorld(sector + 2)]) {
+      prewarmWorldArt(next !== "RIFT", next, tallView);
+    }
+    arriveInWorld(world, `infinite-${sector}-${world.toLowerCase()}`);
+  };
+
+  /** The run goes on in another world: scenery, natives, law and boss. */
+  const arriveInWorld = (world: ReturnType<typeof getInfiniteWorld>, routeKey: string) => {
+    setJumps((count) => count + 1);
+    const current = worldRouteRunActiveRef.current ? worldRouteThemeRef.current : "RIFT";
+    if (world !== "RIFT") worldRouteThemeRef.current = world;
+    worldRouteRunActiveRef.current = world !== "RIFT";
+    if (isAsteria(worldRouteRunActiveRef.current, worldRouteThemeRef.current)) {
+      preloadAsteriaPremiumWorld();
+    }
+    if (world === current) return;
+    asteriaLiveCursorRef.current = createRouteCursor(routeKey);
+    const { x, y } = playerPosRef.current;
+    const name = INFINITE_WORLD_NAMES[world][language === "es" ? "es" : "en"];
+    pushShockwave(shockwavesRef.current, x, y, "#c4b5fd", 420, 1100, 12);
+    addFloatingText(name, x, y - 58, "#ddd6fe");
+    postDialogue("COMPANION", language === "es"
+      ? `Cruzando a ${name}. Sus criaturas ya saben que estamos aquí.`
+      : `Crossing into ${name}. Its creatures already know we are here.`);
+  };
+
+  /** Cargo that is home stays home, even if the app closes right now. */
+  const bankCargo = (credits: number) => {
+    if (credits <= 0) return;
+    nanoCreditsRef.current += credits;
+    runNanoCreditsEarnedRef.current += credits;
+    setNanoCredits(nanoCreditsRef.current);
+    updateStatsAndSave({ ...loadGameStats(), totalNanoCredits: nanoCreditsRef.current });
+  };
+
+  /** The stop is behind: its cargo goes to the hold and the map opens. */
+  const closeExpeditionStop = (trip: ExpeditionState, sector: number) => {
+    const mission = missionRef.current;
+    const safe = unloadStop(trip, mission?.key === `C${sector}` && mission.outcome === "DONE");
+    bankCargo(safe);
+    refreshExpedition((version) => version + 1);
+  };
+
+  // --- THE WAY UP (ES-24B) ---
+  /** Turning the phone never breaks a fight: the arena takes the new shape when the next sector begins. */
+  const turnWorld = () => {
+    const width = WORLD_WIDTH, height = WORLD_HEIGHT;
+    if (!shapeWorld(tallView && !labRef.current)) return;
+    const move = (thing: { x: number; y: number }) => {
+      thing.x = Math.max(24, Math.min(WORLD_WIDTH - 24, thing.x / width * WORLD_WIDTH));
+      thing.y = Math.max(24, Math.min(WORLD_HEIGHT - 24, thing.y / height * WORLD_HEIGHT));
+    };
+    const { x, y } = playerPosRef.current;
+    move(playerPosRef.current);
+    const dx = playerPosRef.current.x - x, dy = playerPosRef.current.y - y;
+    // The swarm keeps its place around ENERGY; the rest keeps its place in the arena.
+    for (const member of swarmRef.current) {
+      member.x += dx; member.y += dy;
+      member.targetX += dx; member.targetY += dy;
+    }
+    pointerRef.current = { ...playerPosRef.current };
+    clickToMoveTargetRef.current = null;
+    for (const thing of [...enemiesRef.current, ...resourcesRef.current]) move(thing);
+    projectilesRef.current = [];
+    trailPointsRef.current = [];
+    spaceRef.current = createLivingSpace();
+    worldLawRef.current = createWorldLaw("NONE", 1);
+    const camera = cameraStateRef.current;
+    camera.cameraX += dx;
+    camera.cameraY += dy;
+  };
+  const ascentPlace = (): AscentPlace => !worldRouteRunActiveRef.current ? activeBiome
+    : isFerrum(true, worldRouteThemeRef.current) ? "FERRUM" : isPyra(true, worldRouteThemeRef.current) ? "PYRA" : "ASTERIA";
+  const updateAscent = (delta: number) => {
+    if (!isTallWorld()) return;
+    const goal: AscentGoal = bossActiveRef.current ? (bossIntroTimeRef.current !== null ? "ENTRANCE" : "DUEL")
+      : bossDefeatedSequenceActiveRef.current ? "DUEL" : waveActiveRef.current ? "CRUISE" : "TRAVEL";
+    const down = stepAscent(ascentRef.current, goal, delta);
+    if (bossActiveRef.current) return;
+    driftWorldLaw(worldLawRef.current, down);
+    for (const resource of resourcesRef.current) resource.y = driftLoot(resource.y, playerPosRef.current.y, down);
+  };
+
+  // --- THE HUNT (ES-23C) ---
+  const quarryOnMap = () => { const trip = expeditionRef.current; return trip && bossActiveRef.current ? trip.quarry : null; };
+  const meetQuarry = (trip: ExpeditionState) => {
+    const stop = trip.path.length;
+    huntRef.current = createMeeting(stop, trip.quarry);
+    trip.met.push(huntRef.current);
+    // The sector itself is already won: when it runs away, the stop closes.
+    waveTimeRemainingRef.current = 0;
+    waveBudgetSpawnedRef.current = Number.MAX_SAFE_INTEGER;
+    bossContractRef.current = null;
+    bossBreakRef.current = createBossBreakState();
+    playBossChargeSound();
+    spawnBoss();
+  };
+  /** Its wounds are written down as they happen. */
+  const woundQuarry = (broken: number) => {
+    const quarry = quarryOnMap();
+    if (!quarry || broken <= quarry.broken) return;
+    quarry.broken = broken;
+    if (!dailyRef.current) keepWounds(quarry);
+  };
+  const updateHunt = (delta: number) => {
+    const meeting = huntRef.current, boss = bossRef.current, trip = expeditionRef.current;
+    if (!meeting || !boss || !trip) return;
+    const { quarry } = trip;
+    if (stepMeeting(meeting, boss.health / boss.maxHealth, bossIntroTimeRef.current === null, delta)) {
+      const { x, y } = playerPosRef.current, gap = Math.hypot(boss.x - x, boss.y - y) || 1;
+      boss.vx = (boss.x - x) / gap;
+      boss.vy = Math.min(-0.35, (boss.y - y) / gap);
+      bossCurrentAttackRef.current = null;
+      bossAttackTelegraphRef.current = 0;
+      setBossAttackName(null);
+      hazardZonesRef.current = [];
+      shieldNodesRef.current = [];
+      compactArrayInPlace(projectilesRef.current, (shot) => shot.fromPlayer);
+      enemiesRef.current = enemiesRef.current.filter((enemy) => enemy === boss);
+      setHuntSeconds(0);
+      setBossTransitionName(null);
+      setIsCoreExposed(false);
+      // What it was about to throw goes with it.
+      if (boss.archonAttack) boss.archonAttack = createThresholdArchonAttack();
+      if (boss.omegaAttack) boss.omegaAttack = createOmegaFoundryAttack();
+      if (boss.solfernaxAttack) boss.solfernaxAttack = createSolfernaxAttack();
+      const torn = quarry.broken - meeting.before;
+      trip.cargo += torn * PIECE_CARGO;
+      quarry.escapes += 1;
+      if (!dailyRef.current) keepWounds(quarry);
+      playBossPulseSound();
+      pushShockwave(shockwavesRef.current, boss.x, boss.y, "#ffd166", 380, 900, 14);
+      if (torn > 0) addFloatingText(language === "es" ? `+${torn * PIECE_CARGO} DE CARGA` : `+${torn * PIECE_CARGO} CARGO`, x, y - 52, "#86efac");
+      postDialogue("COMPANION", COMPANION.huntFled(quarry.name, torn));
+      return;
+    }
+    if (meeting.fleeMs < 0) { setHuntSeconds(Math.max(1, Math.ceil((HUNT_MS - meeting.ageMs) / 1000))); return; }
+    const pace = 2 + (meeting.fleeMs / FLEE_MS) ** 2 * 26, frames = delta / 16.6;
+    boss.x += boss.vx * pace * frames;
+    boss.y += boss.vy * pace * frames;
+    if (meeting.fleeMs < FLEE_MS) return;
+    pushShockwave(shockwavesRef.current, boss.x, boss.y, "#ffffff", 260, 520, 10);
+    huntRef.current = null;
+    setHuntSeconds(null);
+    clearDuel();
+    bossBreakRef.current = createBossBreakState();
+    startBgm("EXPLORATION");
+  };
+
+  /** Going home from the map happens before the next sector is fought. */
+  const lastSectorFought = () => summitRef.current ? summitRef.current.beaten : currentWaveRef.current -
+    (expeditionRef.current?.outcome === "RETURNED" ? 1 : 0);
+
+  const travelTo = (lane: number) => {
+    const trip = expeditionRef.current;
+    const falling = trip && doomedNode(trip);
+    const node = trip && chooseNode(trip, lane);
+    if (!trip || !node) return;
+    const { x, y } = playerPosRef.current;
+    const offer = PORTAL_OFFERS[node.route];
+    prewarmWorldArt(true, node.world, tallView);
+    arriveInWorld(node.world, `expedition-${trip.seed}-${node.stop}`);
+    if (falling) {
+      postDialogue("COMPANION", COMPANION.worldEaten(
+        INFINITE_WORLD_NAMES[falling.world][language === "es" ? "es" : "en"], trip.eaten.length));
+    }
+    routeRef.current = { kind: node.route, sector: currentWaveRef.current, hordeMs: 0 };
+    if (node.route === "CALM") restoreShield(40);
+    if (!node.boss) addFloatingText(offer.name[language], x, y - 34, offer.color);
+    playEnergyOverloadSound();
+    touch("GAIN");
+    // Choosing was the rest: straight to the fight.
+    waveBreakTimerRef.current = 2_200;
+    setWaveBreakTimeLeft(3);
+    lastTimeRef.current = performance.now();
+    refreshExpedition((version) => version + 1);
+  };
+
+  /** ES-21A: part of the cargo goes overboard, and the Devourer after it. */
+  const defendFromMap = () => {
+    const trip = expeditionRef.current;
+    if (!trip || defendWorld(trip) === 0) return;
+    playOrbiConvergenceSound("FIRE");
+    touch("IMPACT");
+    refreshExpedition((version) => version + 1);
+  };
+
+  const completeExpedition = () => triggerGameOver(true);
+
+  const returnFromExpedition = () => {
+    const trip = expeditionRef.current;
+    if (!trip) return;
+    bankCargo(settleExpedition(trip, "RETURNED"));
+    triggerGameOver(false);
+  };
+
+  /** The nine energies, already grown, for the modes that start late. */
+  const gatherVeterans = () => {
+    swarmRef.current = [];
+    gaiaEvolutionRef.current = createGaiaEvolutionState();
+    gaiaMemberRef.current = null;
+    swarmDoctrineRef.current = createSwarmDoctrineState();
+    for (const energyId of ORBI_COLLECTIBLE_ENERGY_IDS) {
+      addSwarmMember(undefined, undefined, energyId);
+      addSwarmMember(undefined, undefined, energyId, DIRECT_INFINITE_CORES);
+    }
+    floatingTextsRef.current = [];
+    gaiaMomentMsRef.current = 0;
+  };
+
+  /** Direct Infinite: a veteran swarm and two upgrades, no campaign replay. */
+  const beginDirectInfiniteRun = () => {
+    const runtime = createInfiniteRuntimeState(createInfiniteSession(
+      `orbi-run-${runStartTimeRef.current}`, NEUTRAL_INFINITE_RUN_CONTEXT));
+    runtimeProgressionRef.current = runtime;
+    currentWaveRef.current = getRuntimeSector(runtime);
+    setCurrentWave(currentWaveRef.current);
+    gatherVeterans();
+    pendingUpgradePicksRef.current = DIRECT_INFINITE_UPGRADES;
+    worldRouteRunActiveRef.current = false;
+    enterInfiniteWorld(currentWaveRef.current);
+    persistInfiniteReach(currentWaveRef.current, getRuntimeWaveNumber(runtime));
+  };
+
+  // --- THE SUMMIT OF THE BOSSES (ES-21C) ---
+  /** Straight to the first boss, with a crew that already knows how to fight. */
+  const beginSummitRun = () => {
+    currentWaveRef.current = BOSS_WAVE_NUMBER;
+    runtimeProgressionRef.current = createCampaignRuntimeState(BOSS_WAVE_NUMBER);
+    setCurrentWave(BOSS_WAVE_NUMBER);
+    gatherVeterans();
+    pendingUpgradePicksRef.current = SUMMIT_UPGRADES;
+  };
+
+  /** The duel is over: everything of that boss leaves the arena. */
+  const clearDuel = () => {
+    bossActiveRef.current = false;
+    bossRef.current = null;
+    returnEveryCaptive();
+    enemiesRef.current = [];
+    projectilesRef.current = [];
+    hazardZonesRef.current = [];
+    shieldNodesRef.current = [];
+    bossCurrentAttackRef.current = null;
+    bossIntroTimeRef.current = null;
+    setBossAttackName(null);
+    setBossIntroTime(null);
+    setBossTransitionName(null);
+    setBossShieldNodes(0);
+    setIsCoreExposed(false);
+  };
+
+  /** A boss fell. At the top the climb ends; before it, the pilot takes one of its attacks. */
+  const climbSummit = () => {
+    const summit = summitRef.current;
+    if (!summit) return;
+    bankCargo(beatSummitBoss(summit));
+    clearDuel();
+    if (summit.outcome === "TOP") { triggerGameOver(true); return; }
+    waveActiveRef.current = false;
+    setUpgradeSelectionOpen(true);
+    playEnergyOverloadSound();
+    refreshExpedition((version) => version + 1);
+  };
+
+  const takeLoan = (index: number) => {
+    const summit = summitRef.current;
+    const taken = summit && borrowAttack(summit, index);
+    if (!summit || !taken) return;
+    const { world } = summit.duels[summit.duel];
+    setUpgradeSelectionOpen(false);
+    playOrbiConvergenceSound("FIRE");
+    touch("GAIN");
+    prewarmWorldArt(world !== null, world ?? worldRouteThemeRef.current, tallView);
+    arriveInWorld(world ?? "RIFT", `summit-${summit.seed}-${summit.duel}`);
+    restoreShield(SUMMIT_REPAIR);
+    waveBudgetSpawnedRef.current = 0;
+    waveTimeRemainingRef.current = 0;
+    waveBreakTimerRef.current = 2_600;
+    setIsWaveBreak(true);
+    setWaveBreakTimeLeft(3);
+    lastTimeRef.current = performance.now();
+    triggerUpgradeSelection();
+  };
+
+  /** ES-21C: the attack on loan loads and fires by itself; the engine resolves what it touches. */
+  const updateLoan = (delta: number) => {
+    const loan = summitRef.current?.loan;
+    if (!loan) return;
+    const fighting = bossActiveRef.current && bossIntroTimeRef.current === null && !bossDefeatedSequenceActiveRef.current;
+    const step = stepLoan(loan, {
+      deltaMs: delta, pilot: playerPosRef.current, boss: fighting ? bossRef.current : null,
+      foes: enemiesRef.current, shots: projectilesRef.current,
+    });
+    const { color } = LOANS[loan.id];
+    if (step.cast) {
+      playBossChargeSound();
+      pushShockwave(shockwavesRef.current, playerPosRef.current.x, playerPosRef.current.y, color, 90, 360, 6);
+    }
+    for (const { foe, share } of step.impacts) pushSwarmImpact("loan", foe, loanDamage(foe, share), color);
+    for (const { x, y, radius } of step.bursts) {
+      pushShockwave(shockwavesRef.current, x, y, color, radius * 1.3, 420, 9);
+      screenShakeRef.current = Math.max(screenShakeRef.current, 8);
+      playHeavyImpactSound();
+    }
+    for (const shot of step.erased) {
+      shot.life = 0;
+      pushShockwave(shockwavesRef.current, shot.x, shot.y, color, 22, 220, 3);
+    }
+    for (const shot of step.turned) {
+      Object.assign(shot, {
+        fromPlayer: true, color, vx: shot.vx * -1.35, vy: shot.vy * -1.35, damage: shot.damage * 1.5,
+        life: Math.max(shot.life, 1_200),
+      });
+    }
   };
 
   const enterInfiniteAfterCampaignVictory = () => {
@@ -2716,6 +3667,7 @@ export const EnergySwarmGame: React.FC = () => {
 
     currentWaveRef.current = infiniteSector;
     setCurrentWave(infiniteSector);
+    enterInfiniteWorld(infiniteSector);
     persistInfiniteReach(
       infiniteSector,
       infiniteWave,
@@ -2731,22 +3683,10 @@ export const EnergySwarmGame: React.FC = () => {
       Math.ceil(INTER_WAVE_DURATION / 1000),
     );
 
-    bossActiveRef.current = false;
-    bossRef.current = null;
     bossRematchGateRef.current =
       createRuntimeBossRematchGateState();
     activeBossRematchProfileRef.current = null;
-    enemiesRef.current = [];
-    projectilesRef.current = [];
-    hazardZonesRef.current = [];
-    shieldNodesRef.current = [];
-    bossCurrentAttackRef.current = null;
-    bossIntroTimeRef.current = null;
-    setBossAttackName(null);
-    setBossIntroTime(null);
-    setBossTransitionName(null);
-    setBossShieldNodes(0);
-    setIsCoreExposed(false);
+    clearDuel();
 
     if (handoff.descriptor.biomeIntent) {
       setActiveBiome(handoff.descriptor.biomeIntent);
@@ -2758,19 +3698,14 @@ export const EnergySwarmGame: React.FC = () => {
     );
 
     playVictorySound();
-    postDialogue(
-      "COMPANION",
-      "¡RESONANCIA PURIFICADA! El Devorador ha caído, pero la red continúa expandiéndose.",
-    );
-    postDialogue(
-      "SYSTEM",
-      `CAMPAÑA COMPLETADA. ENLACE INFINITO ABIERTO: SECTOR ${infiniteSector} · OLEADA ${infiniteWave}/${handoff.descriptor.waveCount}.`,
-    );
+    postDialogue("COMPANION", COMPANION.onwards());
+    postDialogue("COMPANION", COMPANION.infinite(infiniteSector, infiniteWave, handoff.descriptor.waveCount));
     startBgm("HIGH_INTENSITY");
   };
 
   // --- PROCEDURAL REWARDS & ENEMY SPAWN MULTIPLIERS ---
   const spawnResource = (x: number, y: number, forceType?: "NANO" | "ENERGY" | "ORBI") => {
+    if (labRef.current) return;
     if (resourcesRef.current.length >= MAX_RESOURCES) return;
 
     const roll = Math.random();
@@ -2782,7 +3717,12 @@ export const EnergySwarmGame: React.FC = () => {
     if (forceType) {
       type = forceType;
     } else {
-      if (roll < 0.12) {
+      dropsWithoutCoreRef.current += 1;
+      if (
+        roll < 0.12 ||
+        isWildCoreGuaranteed(dropsWithoutCoreRef.current, swarmRef.current.length)
+      ) {
+        dropsWithoutCoreRef.current = 0;
         type = "ORBI"; // Recruits new member
         color = "#ec4899"; // pink fallback
         size = 8;
@@ -2821,10 +3761,7 @@ export const EnergySwarmGame: React.FC = () => {
         25,
         3.5
       );
-      postDialogue(
-        "COMPANION",
-        "¡Núcleo silvestre " + energyDefinition.displayName + " liberado! " + energyDefinition.energyLabel + " [" + orbiCombatRole.toUpperCase() + "].",
-      );
+      postDialogue("COMPANION", COMPANION.freed(energyDefinition.displayName));
     }
 
     resourcesRef.current.push({
@@ -2907,15 +3844,148 @@ export const EnergySwarmGame: React.FC = () => {
       playerPosRef.current.y - 42,
       applied.fusedMember.color,
     );
-    postDialogue(
-      "COMPANION",
-      `${applied.fusedMember.name} ONLINE // 3→1 AFFINITY FUSION`,
-    );
+    postDialogue("COMPANION", COMPANION.fused(applied.fusedMember.name.split("-")[0]));
     return true;
   };
 
   // --- WAVE TRANSITIONS DIRECTOR ---
+  // --- THE LABORATORY (ES-22C) ---
+  const startLab = (index: number | "FREE", free = labLastRef.current.free) => {
+    directInfiniteStartRef.current = false;
+    labLastRef.current = { at: index, free };
+    setLabMapOpen(false);
+    const next = index === "FREE" ? openLab(null, free.crew, free.visitors) : openLab(LAB_PUZZLES[index]);
+    if (labRef.current && isPlaying) { enterLab(next); return; }
+    void startGameWithMode("CAMPAIGN", false, false, false, false, next);
+  };
+  const leaveLab = () => { exitToMenu(); setLabMapOpen(true); };
+
+  const placeLabFoe = (foe: LabFoe) => {
+    const before = enemiesRef.current.length;
+    spawnEnemy(foe.type);
+    const placed = enemiesRef.current[before];
+    if (!placed) return;
+    Object.assign(placed, {
+      ...labPlace(foe, labRef.current?.upright === true), health: foe.health, maxHealth: foe.health,
+      speed: foe.still ? 0 : placed.speed, shootCooldown: foe.shoots ? 90 : 999_999, enemyFormation: undefined,
+    });
+    if (foe.still) labRef.current?.homes.set(placed.id, { x: placed.x, y: placed.y });
+  };
+  /** The cycle of plans is set on the one this puzzle is about. */
+  const agreeOn = (plan: DuoPlanId) =>
+    ((DUO_ORDER.indexOf(plan) - LAB_SECTOR) % DUO_ORDER.length + DUO_ORDER.length) % DUO_ORDER.length;
+  const bringVisitors = (lab: LabState) => {
+    enemiesRef.current = [];
+    lab.homes.clear();
+    for (const foe of lab.puzzle?.foes ?? visitorsOf(lab.visitors)) placeLabFoe(foe);
+    const given = duoRef.current.given;
+    duoRef.current = { ...createDuo(), restMs: 1_100, given: lab.puzzle?.plan ? agreeOn(lab.puzzle.plan) : given };
+  };
+
+  /** Everything back to the first instant of a session, with its crew and its visitors. */
+  const enterLab = (session: LabState) => {
+    const lab = openLab(session.puzzle, session.crew, session.visitors);
+    lab.upright = panoramicViewport.height > panoramicViewport.width;
+    labRef.current = lab;
+    currentWaveRef.current = LAB_SECTOR;
+    runtimeProgressionRef.current = createCampaignRuntimeState(LAB_SECTOR);
+    setCurrentWave(LAB_SECTOR);
+    firstNightRef.current = null;
+    shapeWorld(false);
+    playerPosRef.current = { ...LAB_CENTRE };
+    pointerRef.current = { ...LAB_CENTRE };
+    clickToMoveTargetRef.current = null;
+    shieldRef.current = SHIELD_MAX;
+    setShield(SHIELD_MAX);
+    projectilesRef.current = [];
+    resourcesRef.current = [];
+    floatingTextsRef.current = [];
+    groundStrikesRef.current = [];
+    postsRef.current = createPosts();
+    spaceRef.current = createLivingSpace();
+    circuitRef.current = createCircuit();
+    circuitNoticeRef.current = null;
+    cargoHoldRef.current = createCargoHold();
+    thirdRef.current = createThirdElement();
+    thirdNoticeRef.current = null;
+    plantNoticesRef.current = [];
+    anatomyNoticesRef.current = [];
+    signalRef.current = createSignal();
+    swarmRef.current = [];
+    swarmDoctrineRef.current = createSwarmDoctrineState();
+    gaiaMemberRef.current = null;
+    anatomyRef.current = createAnatomy();
+    setAnatomyPlaces({ ...anatomyRef.current.places });
+    plantRef.current = createPlant();
+    breathRef.current = createBreath();
+    setBreathCharges(breathRef.current.charges);
+    // One by one: here two of the same energy are two bodies, not one that grew.
+    for (const energyId of lab.crew) {
+      const others = swarmRef.current;
+      swarmRef.current = [];
+      addSwarmMember(undefined, undefined, energyId);
+      swarmRef.current = [...others, ...swarmRef.current];
+    }
+    const formation = lab.puzzle?.formation ?? activeFormationRef.current;
+    activeFormationRef.current = formation;
+    setActiveFormation(formation);
+    formationCooldownRef.current = 0;
+    lastFormationChangeMsRef.current = null;
+    convergenceRef.current = createConvergenceState();
+    missionRef.current = lab.puzzle?.cargo ? createMission("HAUL", LAB_SECTOR, "LAB", playerPosRef.current) : null;
+    waveActiveRef.current = true;
+    setIsWaveBreak(false);
+    setWaveIntroConfig(null);
+    bringVisitors(lab);
+    floatingTextsRef.current = [];
+    refreshLab((version) => version + 1);
+  };
+
+  /** What the engine tells the laboratory. Everywhere else it is only a question that answers no. */
+  const labNote = (event: string) => {
+    const lab = labRef.current;
+    if (!lab) return;
+    const before = lab.puzzle && lab.tally.size;
+    if (noteLab(lab, event) && lab.puzzle) {
+      saveLab(lab.puzzle.id);
+      playVictorySound();
+      touch("TRIUMPH");
+      const { x, y } = playerPosRef.current;
+      pushShockwave(shockwavesRef.current, x, y, "#ffd166", 420, 900, 14);
+    }
+    if (before !== null) refreshLab((version) => version + 1);
+  };
+
+  const updateLab = (delta: number) => {
+    const lab = labRef.current;
+    if (!lab) return;
+    lab.ageMs += delta;
+    if (lab.solvedMs >= 0) lab.solvedMs += delta;
+    settleFoes(lab.homes, enemiesRef.current, delta);
+    if (lab.puzzle?.charged) combatResonanceRef.current = { ...combatResonanceRef.current, resonance: 100 };
+    const dash = propulsionDashRef.current, soon = timeElapsedRef.current + 2_500;
+    if (dash.cooldownUntilMs > soon) propulsionDashRef.current = { ...dash, cooldownUntilMs: soon };
+    if (lab.beamMs > 0 && (lab.beamMs -= delta) <= 0 && lab.solvedMs < 0) {
+      lab.tally.clear();
+      convergenceRef.current = createConvergenceState();
+      bringVisitors(lab);
+      refreshLab((version) => version + 1);
+    }
+    // Every fragment was carried in by hand: there are more.
+    if (lab.puzzle?.cargo && lab.solvedMs < 0 && missionRef.current?.outcome !== "ACTIVE") {
+      missionRef.current = createMission("HAUL", LAB_SECTOR, "LAB", playerPosRef.current);
+    }
+    // Nobody is left without something to try on, and a plan that was carried out is agreed again.
+    const asked = lab.puzzle ? lab.puzzle.foes.length : 1, duo = duoRef.current;
+    const over = lab.puzzle?.plan ? duo.finished > 0 && !duo.plan : enemiesRef.current.every(({ isDead }) => isDead);
+    if (asked > 0 && lab.solvedMs < 0 && over) {
+      waveBreakTimerRef.current -= delta;
+      if (waveBreakTimerRef.current <= 0) { bringVisitors(lab); waveBreakTimerRef.current = 1_400; }
+    } else waveBreakTimerRef.current = 1_400;
+  };
+
   const handleWaveTransitions = (delta: number) => {
+    if (labRef.current) { updateLab(delta); return; }
     if (bossActiveRef.current) return;
 
     if (waveActiveRef.current) {
@@ -2980,17 +4050,15 @@ export const EnergySwarmGame: React.FC = () => {
           rematchRequest.state;
 
         if (rematchRequest.telegraphStarted) {
-          const familyProfile = getInfiniteBossFamilyProfile(
-            bossRematchProfile.bossIdentity,
-          );
+          const inboundWorldBoss = selectInfiniteWorldBoss(bossRematchProfile.sector);
+          const familyProfile = inboundWorldBoss
+            ? getBossChassisProfile(inboundWorldBoss)
+            : getInfiniteBossFamilyProfile(bossRematchProfile.bossIdentity);
           setWaveName(
             `BOSS MILESTONE INBOUND // ${familyProfile.displayName.toUpperCase()}`,
           );
           playBossChargeSound();
-          postDialogue(
-            "SYSTEM",
-            `MILESTONE BOSS LOCKED: ${bossRematchProfile.milestoneId}. ${familyProfile.displayName} inbound.`,
-          );
+          postDialogue("COMPANION", COMPANION.bossReturns(familyProfile.displayName));
           addFloatingText(
             `⚠ ${familyProfile.displayName.toUpperCase()} INBOUND`,
             playerPosRef.current.x,
@@ -3000,7 +4068,7 @@ export const EnergySwarmGame: React.FC = () => {
         }
 
         if (rematchRequest.readyToSpawn) {
-          spawnBoss(bossRematchProfile);
+          if (!offerBossContract(bossRematchProfile)) spawnBoss(bossRematchProfile);
           return;
         }
       }
@@ -3015,13 +4083,38 @@ export const EnergySwarmGame: React.FC = () => {
         completionDescriptor,
         completionSnapshot,
       );
+      // ES-14B: clearing the whole sector ends it. Good play used to be paid
+      // with an empty arena until the timer ran out.
+      const sectorCleared =
+        !baseWaveComplete &&
+        descriptor.sourceMode === "CAMPAIGN" &&
+        descriptor.completionPolicy.type === "TIMEBOX" &&
+        !scoreAttackActivationRef.current &&
+        !holdsSectorOpen(missionRef.current) &&
+        waveBudgetSpawnedRef.current >= effectiveEnemyBudget &&
+        livingEnemyCount === 0;
+      if (sectorCleared) {
+        const secondsSaved = Math.max(0, Math.floor(waveTimeRemainingRef.current / 1000));
+        const bonus = secondsSaved * 25;
+        scoreRef.current += bonus;
+        const { x, y } = playerPosRef.current;
+        pushShockwave(shockwavesRef.current, x, y, "#86efac", 240, 700, 8);
+        addFloatingText(language === "es"
+          ? `SECTOR DESPEJADO +${bonus}` : `SECTOR CLEARED +${bonus}`,
+          x, y - 50, "#86efac");
+        spawnResource(Math.min(WORLD_WIDTH - 60, x + 70), y, "ORBI");
+      }
       const waveComplete =
-        baseWaveComplete &&
+        ((baseWaveComplete && !runsMissionOvertime(descriptor.sourceMode, delta)) || sectorCleared) &&
         isRuntimeBossRematchResolved(
           bossRematchGateRef.current,
           milestoneEncounter,
         );
 
+      if (waveComplete && expeditionRef.current && quarryWaits(expeditionRef.current, currentWaveRef.current)) {
+        meetQuarry(expeditionRef.current);
+        return;
+      }
       if (waveComplete) {
         const activeScoreAttack = scoreAttackActivationRef.current;
         if (activeScoreAttack) {
@@ -3048,6 +4141,7 @@ export const EnergySwarmGame: React.FC = () => {
         }
 
         // Wave complete! Transition into intermission
+        if (descriptor.sourceMode === "CAMPAIGN") settleMission();
         waveActiveRef.current = false;
         waveBreakTimerRef.current = INTER_WAVE_DURATION;
         setIsWaveBreak(true);
@@ -3070,8 +4164,6 @@ export const EnergySwarmGame: React.FC = () => {
         if (completedRuntime.mode === "INFINITE") {
           const completedSector =
             getRuntimeSector(completedRuntime);
-          const completedWave =
-            getRuntimeWaveNumber(completedRuntime);
           const nextRuntime =
             advanceInfiniteRuntimeState(completedRuntime);
           const nextDescriptor =
@@ -3094,10 +4186,7 @@ export const EnergySwarmGame: React.FC = () => {
           setWaveName(
             `INFINITE LINK // SECTOR ${nextSector} · WAVE ${nextWave}/${nextDescriptor.waveCount}`,
           );
-          postDialogue(
-            "COMPANION",
-            `Sector ${completedSector} · oleada ${completedWave} purificada. Preparando Sector ${nextSector} · oleada ${nextWave}/${nextDescriptor.waveCount}.`,
-          );
+          postDialogue("COMPANION", COMPANION.nextInfinite(nextSector, nextWave, nextDescriptor.waveCount));
 
           if (
             nextSector !== completedSector &&
@@ -3114,6 +4203,11 @@ export const EnergySwarmGame: React.FC = () => {
               "#a78bfa",
               20,
             );
+          }
+
+          if (nextSector !== completedSector) {
+            enterInfiniteWorld(nextSector);
+            if (grantsInfiniteUpgrade(nextSector)) triggerUpgradeSelection();
           }
 
           startBgm("HIGH_INTENSITY");
@@ -3145,20 +4239,11 @@ export const EnergySwarmGame: React.FC = () => {
               : asteriaBoss
                 ? "BOSS WARNING: THRESHOLD ARCHON APPROACHING"
                 : "BOSS WARNING: DEVOURER APPROACHING");
-            postDialogue("COMPANION",pyraBoss
-              ? "¡ALERTA PYRA! Solfernax despierta en el núcleo magmático. Respeta los corredores térmicos anunciados."
-              : ferrumBoss
-              ? "¡ALERTA FERRUM! La Factoría Omega camina hacia el sector con sus pistones y cintas activos."
-              : asteriaBoss
-                ? "¡ALERTA ASTERIA! El Arconte del Umbral despierta entre sus anillos orbitales."
-                : "¡ALERTA MÁXIMA! Firma del Blackout Devourer detectada en el sector.");
+            postDialogue("COMPANION", COMPANION.bossNear(pyraBoss ? "PYRA" : ferrumBoss ? "FERRUM" : asteriaBoss ? "ASTERIA" : null));
             startBgm("BOSS");
           } else {
             setWaveName("PREPARATION BREAK");
-            postDialogue(
-              "COMPANION",
-              `Oleada completada. Prepárate para el Sector ${currentWaveRef.current}.`,
-            );
+            postDialogue("COMPANION", COMPANION.nextSector(currentWaveRef.current));
             
             // Rotate Biome procedurally on new campaign wave.
             const bIdx =
@@ -3179,14 +4264,19 @@ export const EnergySwarmGame: React.FC = () => {
             );
           }
         }
+        settleSectorRoute();
       }
     } else {
       // In intermission break
-      waveBreakTimerRef.current -= delta;
+      updatePortals(delta);
+      updateFirstNight(delta);
+      if (!holdsFirstSector(firstNightRef.current)) waveBreakTimerRef.current -= delta;
       setWaveBreakTimeLeft(Math.ceil(waveBreakTimerRef.current / 1000));
 
       if (waveBreakTimerRef.current <= 0) {
         // Start the wave!
+        portalsRef.current = closedPortals();
+        turnWorld();
         waveActiveRef.current = true;
         const descriptor = getCurrentRuntimeDescriptor();
         const cfg =
@@ -3197,6 +4287,7 @@ export const EnergySwarmGame: React.FC = () => {
           descriptor.completionPolicy.type === "TIMEBOX"
             ? descriptor.completionPolicy.durationMs
             : (cfg?.duration ?? 0);
+        waveDurationRef.current = waveTimeRemainingRef.current;
         waveBudgetSpawnedRef.current = 0;
         enemyFormationDirectorRef.current =
           createLiveEnemyFormationDirectorState();
@@ -3219,7 +4310,8 @@ export const EnergySwarmGame: React.FC = () => {
           : solfernaxWaveIntro ? "Solfernax" : descriptor.display.name;
         setWaveName(activeWaveName);
 
-        postDialogue("SYSTEM", `OLEADA ${currentWaveRef.current} ACTIVA: ${activeWaveName}`);
+        postDialogue("COMPANION", COMPANION.sector(summitRef.current ? duelName(summitRef.current) : currentWaveRef.current, cfg
+          ? describeWaveIntro({ ...cfg, displayName: activeWaveName }, getActiveLanguage()).title : localizeBossText(activeWaveName, getActiveLanguage())));
 
         // Set up hazards if applicable
         if (descriptor.modifiers.includes("BLACKOUT_HAZARD_ZONES")) {
@@ -3246,7 +4338,7 @@ export const EnergySwarmGame: React.FC = () => {
           ...cfg,name:"Omega Foundry",displayName:"Omega Foundry",
           subtitle:"FERRUM // Walking Assembly Sovereign",
           description:"Fábrica caminante con pistones extensibles, engranajes y reactor superior.",
-          tacticalAdvice:"Evita los pistones; destruye engranajes y cruza entre las cintas.",
+          tacticalAdvice:"Evita los pistones; destruye engranajes y cruza entre las corrientes.",
           introColor:"#fb923c",
         } : solfernaxWaveIntro && cfg ? {
           ...cfg,name:"Solfernax",displayName:"Solfernax",
@@ -3260,7 +4352,9 @@ export const EnergySwarmGame: React.FC = () => {
         }, 2500);
 
         if (descriptor.completionPolicy.type === "BOSS_DEFEAT") {
-          spawnBoss();
+          // The Summit keeps the pact for the last one: before, the choice is what to borrow.
+          const climb = summitRef.current;
+          if ((climb && climb.duel < climb.duels.length - 1) || !offerBossContract()) spawnBoss();
         } else {
           // Increase background tracks
           if (currentWaveRef.current >= 5) {
@@ -3322,10 +4416,7 @@ export const EnergySwarmGame: React.FC = () => {
         setWaveName(
           "MINIBOSS INBOUND // BLACKOUT WARDEN",
         );
-        postDialogue(
-          "SYSTEM",
-          `MILESTONE THREAT LOCKED: ${minibossProfile.milestoneId}. Blackout Warden inbound.`,
-        );
+        postDialogue("COMPANION", COMPANION.warden());
         addFloatingText(
           "⚠ BLACKOUT WARDEN INBOUND",
           playerPosRef.current.x,
@@ -3356,20 +4447,39 @@ export const EnergySwarmGame: React.FC = () => {
     // Keep the original evolution budget count allocation-free, before extra
     // ASTERIA spawn routing; existing adoption tests inspect this early seam.
     const activeEvolvedEnemies = countActiveEvolvedEnemies(enemiesRef.current);
+    // ES-14C: Infinite borrows the campaign's own native slots, late-sector
+    // roster included. Campaign worlds keep their exact original routing.
+    const infiniteNatives = descriptor.sourceMode === "INFINITE" &&
+      !scoreAttackActivationRef.current;
+    const nativeRoute = infiniteNatives || worldRouteRunActiveRef.current;
+    const nativeTheme = infiniteNatives
+      ? getInfiniteNativeWorld(descriptor.sector, waveBudgetSpawnedRef.current)
+      : worldRouteThemeRef.current;
+    const nativeMode = infiniteNatives ? "CAMPAIGN" : descriptor.sourceMode;
+    // World runs introduce their natives in the very first sector.
+    const nativeWave = infiniteNatives ? 9 : nativeRoute
+      ? Math.max(2, descriptor.waveNumber) : descriptor.waveNumber;
+    const nativeCap = getNativeTypeCap(infiniteNatives, descriptor.waveNumber);
+    const nativeSaturated = (type: EnemyType, cap: number = nativeCap) => {
+      let living = 0;
+      for (const enemy of enemiesRef.current) {
+        if (enemy.type === type && !enemy.isDead) living += 1;
+      }
+      return living >= cap;
+    };
     // WBE-01E: use an existing ordinary wave budget slot, NEVER a parallel encounter.
     const spanWardenSpawn=shouldSpawnSpanWarden(
-      isAsteria(worldRouteRunActiveRef.current,worldRouteThemeRef.current),descriptor.sourceMode,
-      descriptor.waveNumber,waveBudgetSpawnedRef.current,
+      isAsteria(nativeRoute,nativeTheme),nativeMode,
+      nativeWave,waveBudgetSpawnedRef.current,
       Boolean(forcedType),spawningMiniboss,
-      enemiesRef.current.some(e=>e.type===EnemyType.SPAN_WARDEN&&!e.isDead),
+      nativeSaturated(EnemyType.SPAN_WARDEN,1),
     )?selectSpanWardenSpawn(routeCamera,playerPosRef.current,
       WORLD_WIDTH,WORLD_HEIGHT,Math.max(210,combatPressure.spawnSafetyRadius)):null;
     const railcutterSpawn = shouldSpawnAsteriaRailcutter(
-      isAsteria(worldRouteRunActiveRef.current,worldRouteThemeRef.current),descriptor.sourceMode,
-      descriptor.waveNumber,waveBudgetSpawnedRef.current,
+      isAsteria(nativeRoute,nativeTheme),nativeMode,
+      nativeWave,waveBudgetSpawnedRef.current,
       Boolean(forcedType),spawningMiniboss,
-      enemiesRef.current.some(enemy=>
-        enemy.type===EnemyType.RAILCUTTER && !enemy.isDead),
+      nativeSaturated(EnemyType.RAILCUTTER),
     )
       ? selectAsteriaRailcutterSpawn(
           routeCamera,playerPosRef.current,WORLD_WIDTH,WORLD_HEIGHT,
@@ -3377,10 +4487,10 @@ export const EnergySwarmGame: React.FC = () => {
         )
       : null;
     const originalFoe=resolveAsteriaNewFoe(
-      isAsteria(worldRouteRunActiveRef.current,worldRouteThemeRef.current),descriptor.sourceMode,
-      descriptor.waveNumber,waveBudgetSpawnedRef.current,
+      isAsteria(nativeRoute,nativeTheme),nativeMode,
+      nativeWave,waveBudgetSpawnedRef.current,
       Boolean(forcedType),spawningMiniboss,
-      candidate=>enemiesRef.current.some(e=>e.type===EnemyType[candidate] && !e.isDead),
+      candidate=>nativeSaturated(EnemyType[candidate]),
     );
     const originalFoeSpawn=originalFoe
       ?selectAsteriaNewFoeSpawn(
@@ -3390,54 +4500,54 @@ export const EnergySwarmGame: React.FC = () => {
       :null;
     // FERRUM replaces ordinary live campaign slots; global budgets unchanged.
     const foremanSpawn=shouldSpawnForeman(
-      isFerrum(worldRouteRunActiveRef.current,worldRouteThemeRef.current),
-      descriptor.sourceMode,descriptor.waveNumber,waveBudgetSpawnedRef.current,
+      isFerrum(nativeRoute,nativeTheme),
+      nativeMode,nativeWave,waveBudgetSpawnedRef.current,
       Boolean(forcedType),spawningMiniboss,
-      enemiesRef.current.some(e=>e.type===EnemyType.FERRITE_FOREMAN&&!e.isDead))
+      nativeSaturated(EnemyType.FERRITE_FOREMAN,1))
       ?selectForemanSpawn(routeCamera,playerPosRef.current,WORLD_WIDTH,WORLD_HEIGHT,
         combatPressure.spawnSafetyRadius):null;
     const ferrumFoe=resolveFerrumFoe(
-      isFerrum(worldRouteRunActiveRef.current,worldRouteThemeRef.current),
-      descriptor.sourceMode,descriptor.waveNumber,waveBudgetSpawnedRef.current,
+      isFerrum(nativeRoute,nativeTheme),
+      nativeMode,nativeWave,waveBudgetSpawnedRef.current,
       Boolean(forcedType),spawningMiniboss,
-      candidate=>enemiesRef.current.some(e=>e.type===EnemyType[candidate]&&!e.isDead));
+      candidate=>nativeSaturated(EnemyType[candidate]));
     const ferrumSpawn=ferrumFoe?selectFerrumFoeSpawn(routeCamera,
       playerPosRef.current,WORLD_WIDTH,WORLD_HEIGHT,
       Math.max(170,combatPressure.spawnSafetyRadius)):null;
     // PYRA replaces one genuine ordinary Campaign spawn slot, never rematches.
     const emberSpawn=shouldSpawnEmberSkater(
-      isPyra(worldRouteRunActiveRef.current,worldRouteThemeRef.current),
-      descriptor.sourceMode,descriptor.waveNumber,waveBudgetSpawnedRef.current,
+      isPyra(nativeRoute,nativeTheme),
+      nativeMode,nativeWave,waveBudgetSpawnedRef.current,
       Boolean(forcedType),spawningMiniboss,
-      enemiesRef.current.some(e=>e.type===EnemyType.EMBER_SKATER&&!e.isDead))
+      nativeSaturated(EnemyType.EMBER_SKATER))
       ?selectEmberSkaterSpawn(routeCamera,playerPosRef.current,
         WORLD_WIDTH,WORLD_HEIGHT,combatPressure.spawnSafetyRadius):null;
     const slagSpawn=shouldSpawnSlagSpear(
-      isPyra(worldRouteRunActiveRef.current,worldRouteThemeRef.current),
-      descriptor.sourceMode,descriptor.waveNumber,waveBudgetSpawnedRef.current,
+      isPyra(nativeRoute,nativeTheme),
+      nativeMode,nativeWave,waveBudgetSpawnedRef.current,
       Boolean(forcedType),spawningMiniboss,
-      enemiesRef.current.some(e=>e.type===EnemyType.SLAG_SPEAR&&!e.isDead))
+      nativeSaturated(EnemyType.SLAG_SPEAR))
       ?selectSlagSpearSpawn(routeCamera,playerPosRef.current,
         WORLD_WIDTH,WORLD_HEIGHT,combatPressure.spawnSafetyRadius):null;
     const dredgerSpawn=shouldSpawnLavaDredger(
-      isPyra(worldRouteRunActiveRef.current,worldRouteThemeRef.current),
-      descriptor.sourceMode,descriptor.waveNumber,waveBudgetSpawnedRef.current,
+      isPyra(nativeRoute,nativeTheme),
+      nativeMode,nativeWave,waveBudgetSpawnedRef.current,
       Boolean(forcedType),spawningMiniboss,
-      enemiesRef.current.some(e=>e.type===EnemyType.LAVA_DREDGER&&!e.isDead))
+      nativeSaturated(EnemyType.LAVA_DREDGER,Math.min(2,nativeCap)))
       ?selectLavaDredgerSpawn(routeCamera,playerPosRef.current,
         WORLD_WIDTH,WORLD_HEIGHT,combatPressure.spawnSafetyRadius):null;
     const cinderlingSpawn=shouldSpawnCinderling(
-      isPyra(worldRouteRunActiveRef.current,worldRouteThemeRef.current),
-      descriptor.sourceMode,descriptor.waveNumber,waveBudgetSpawnedRef.current,
+      isPyra(nativeRoute,nativeTheme),
+      nativeMode,nativeWave,waveBudgetSpawnedRef.current,
       Boolean(forcedType),spawningMiniboss,
-      enemiesRef.current.some(e=>e.type===EnemyType.CINDERLING&&!e.isDead))
+      nativeSaturated(EnemyType.CINDERLING))
       ?selectCinderlingSpawn(routeCamera,playerPosRef.current,
         WORLD_WIDTH,WORLD_HEIGHT,combatPressure.spawnSafetyRadius):null;
     const seraphSpawn=shouldSpawnCalderaSeraph(
-      isPyra(worldRouteRunActiveRef.current,worldRouteThemeRef.current),
-      descriptor.sourceMode,descriptor.waveNumber,waveBudgetSpawnedRef.current,
+      isPyra(nativeRoute,nativeTheme),
+      nativeMode,nativeWave,waveBudgetSpawnedRef.current,
       Boolean(forcedType),spawningMiniboss,
-      enemiesRef.current.some(e=>e.type===EnemyType.CALDERA_SERAPH&&!e.isDead))
+      nativeSaturated(EnemyType.CALDERA_SERAPH,1))
       ?selectCalderaSeraphSpawn(routeCamera,playerPosRef.current,
         WORLD_WIDTH,WORLD_HEIGHT,combatPressure.spawnSafetyRadius):null;
     const type = seraphSpawn?EnemyType.CALDERA_SERAPH:
@@ -3475,10 +4585,12 @@ export const EnergySwarmGame: React.FC = () => {
           });
 
     const healthMultiplier =
-      combatPressure.enemyHealthMultiplier;
+      combatPressure.enemyHealthMultiplier *
+      (routeRef.current?.kind === "ARMOR" ? ARMOR_HEALTH : 1);
     const movementSpeedMultiplier =
       combatPressure.enemyMovementSpeedMultiplier *
-      mutatorEffects.enemySpeedMultiplier;
+      mutatorEffects.enemySpeedMultiplier *
+      (routeRef.current?.kind === "SWIFT" ? SWIFT_SPEED : 1);
 
     // Pick spawn boundaries (coherently outside the camera viewport but within 1600x960 world)
     const cam = routeCamera;
@@ -3488,7 +4600,10 @@ export const EnergySwarmGame: React.FC = () => {
     let ey = 0;
     
     // Pick one of four sides of the viewport
-    const side = Math.floor(Math.random() * 4);
+    const side = pickSpawnSide(Math.random(), {
+      left: cam.cameraX, top: cam.cameraY,
+      right: cam.cameraX + cam.viewportWidth / cam.zoom, bottom: cam.cameraY + cam.viewportHeight / cam.zoom,
+    }, { width: WORLD_WIDTH, height: WORLD_HEIGHT });
     if (side === 0) { // TOP
       ex = cam.cameraX + Math.random() * (cam.viewportWidth / cam.zoom);
       ey = cam.cameraY - margin;
@@ -3546,6 +4661,13 @@ export const EnergySwarmGame: React.FC = () => {
     } else if (originalFoeSpawn) {
       ex = originalFoeSpawn.x;
       ey = originalFoeSpawn.y;
+    }
+
+    // ES-24B: on the way up, whoever attacks comes from ahead.
+    if (isTallWorld()) {
+      const ahead = fromAhead({ x: ex, y: ey }, playerPosRef.current,
+        { top: cam.cameraY, bottom: cam.cameraY + cam.viewportHeight / cam.zoom }, Math.random());
+      if (Math.hypot(ahead.x - playerPosRef.current.x, ahead.y - playerPosRef.current.y) >= spawnSafetyRadius) { ex = ahead.x; ey = ahead.y; }
     }
 
     // Class Attributes
@@ -3874,10 +4996,7 @@ export const EnergySwarmGame: React.FC = () => {
         30,
         2.2,
       );
-      postDialogue(
-        "COMPANION",
-        "¡BLACKOUT WARDEN EN CAMPO! Rompe su carga frontal y castiga los flancos.",
-      );
+      postDialogue("COMPANION", COMPANION.warden());
     }
 
     waveBudgetSpawnedRef.current += 1;
@@ -3885,7 +5004,7 @@ export const EnergySwarmGame: React.FC = () => {
     // Check for Threat Intel Popup triggering on spawn
     const knownThreats = statsRef.current?.discoveredThreats || stats.discoveredThreats || [];
     const targetThreats = [EnemyType.DRONE, EnemyType.DISRUPTOR, EnemyType.BLACKOUT_ELITE, EnemyType.BOSS_DEVOURER];
-    if (targetThreats.includes(type) && !knownThreats.includes(type)) {
+    if (!labRef.current && targetThreats.includes(type) && !knownThreats.includes(type)) {
       setPausedState(true);
       setActiveThreatIntel(type);
       
@@ -3896,6 +5015,62 @@ export const EnergySwarmGame: React.FC = () => {
       };
       updateStatsAndSave(nextStats);
     }
+  };
+
+  // --- THE PACT BEFORE A BOSS (ES-18C) ---
+  const closeContractOffer = () => {
+    if (contractOfferRef.current) setUpgradeSelectionOpen(false);
+    contractOfferRef.current = null;
+    setContractOffer(null);
+  };
+
+  /** The fight waits, with the same pause as an upgrade, until the pilot answers. */
+  const offerBossContract = (rematchProfile: InfiniteBossRematchProfile | null = null): boolean => {
+    bossContractRef.current = null;
+    if (scoreAttackActivationRef.current) return false;
+    const world = worldRouteRunActiveRef.current ? worldRouteThemeRef.current : null;
+    const chassis = rematchProfile ? selectInfiniteWorldBoss(rematchProfile.sector) ?? "DEVOURER"
+      : isAsteria(Boolean(world), worldRouteThemeRef.current) ? "ASTERIA_ARCHON"
+      : isFerrum(Boolean(world), worldRouteThemeRef.current) ? "FERRUM_OMEGA"
+      : isPyra(Boolean(world), worldRouteThemeRef.current) ? "PYRA_SOLFERNAX" : "DEVOURER";
+    const family = rematchProfile && chassis === "DEVOURER"
+      ? getInfiniteBossFamilyProfile(rematchProfile.bossIdentity) : null;
+    const profile = getBossChassisProfile(chassis);
+    const offer: ContractOffer = {
+      chassis, rematchProfile,
+      bossName: localizeBossText(family?.displayName ?? profile.displayName, language),
+      color: family?.color ?? profile.color,
+      clauses: offerClauses(chassis, (dailyRef.current?.seed ?? runStartTimeRef.current) + currentWaveRef.current * 7),
+    };
+    contractOfferRef.current = offer;
+    setContractOffer(offer);
+    setUpgradeSelectionOpen(true);
+    playBossArrivalSound();
+    return true;
+  };
+
+  const signBossContract = (index: number | null) => {
+    const offer = contractOfferRef.current;
+    if (!offer) return;
+    const clause = index === null ? null : offer.clauses[index];
+    bossContractRef.current = clause
+      ? { chassis: offer.chassis, veto: clause.veto.id, boost: clause.boost.id } : null;
+    closeContractOffer();
+    playClickSound();
+    spawnBoss(offer.rematchProfile);
+  };
+
+  /** Only a victory pays, and only once. */
+  const payBossContract = () => {
+    if (!bossContractRef.current) return;
+    bossContractRef.current = null;
+    nanoCreditsRef.current += CONTRACT_CREDITS;
+    runNanoCreditsEarnedRef.current += CONTRACT_CREDITS;
+    setNanoCredits(nanoCreditsRef.current);
+    scoreRef.current += CONTRACT_SCORE;
+    const { x, y } = playerPosRef.current;
+    addFloatingText(language === "es" ? `PACTO CUMPLIDO · +${CONTRACT_CREDITS}` : `PACT FULFILLED · +${CONTRACT_CREDITS}`,
+      x, y - 70, "#fde68a");
   };
 
   // --- SPAWN GIANT DEVOURER BOSS ---
@@ -3909,6 +5084,7 @@ export const EnergySwarmGame: React.FC = () => {
     architectEncounterSlotRef.current = revokeBlackoutArchitectDormantEncounter();
     clearArchitectQaDiagnostic();
     architectEngineIdentityOwnerRef.current?.revoke();
+    returnEveryCaptive();
     enemiesRef.current = [];
     enemyFormationDirectorRef.current =
       createLiveEnemyFormationDirectorState();
@@ -3933,12 +5109,20 @@ export const EnergySwarmGame: React.FC = () => {
     const solfernaxEncounter=!isRematch && stage==="PRIMARY"
       ?resolveSolfernaxEncounter(isPyra(worldRouteRunActiveRef.current,worldRouteThemeRef.current),
         getCurrentRuntimeDescriptor()):null;
-    const chassisId=solfernaxEncounter?"PYRA_SOLFERNAX":
+    // ES-14C: Infinite rematches meet the boss of the world being crossed.
+    const infiniteWorldBoss = rematchProfile && stage === "PRIMARY"
+      ? selectInfiniteWorldBoss(rematchProfile.sector) : null;
+    // ES-23C: the boss of the trip is the same one wherever it is met, with whatever it is still missing.
+    const trip = expeditionRef.current, quarry = !isRematch && stage === "PRIMARY" && trip ? trip.quarry : null, meeting = huntRef.current;
+    const chassisId=quarry?bossOfWorld(quarry.world):solfernaxEncounter?"PYRA_SOLFERNAX":
       omegaEncounter?"FERRUM_OMEGA":
-      archonEncounter?"ASTERIA_ARCHON":(raidProfile?.chassis??"DEVOURER");
+      archonEncounter?"ASTERIA_ARCHON":
+      infiniteWorldBoss ?? (raidProfile?.chassis??"DEVOURER");
+    // A pact binds the boss it was offered for, never the raid that follows.
+    if (stage !== "PRIMARY") bossContractRef.current = null;
     const chassisProfile = getBossChassisProfile(chassisId);
     const familyProfile =
-      rematchProfile && stage === "PRIMARY"
+      rematchProfile && stage === "PRIMARY" && !infiniteWorldBoss
         ? getInfiniteBossFamilyProfile(rematchProfile.bossIdentity)
         : null;
     bossActiveRef.current = true;
@@ -3947,7 +5131,7 @@ export const EnergySwarmGame: React.FC = () => {
       activeBossRematchProfileRef.current = rematchProfile;
     }
 
-    if (!isRematch) {
+    if (!isRematch && !meeting) {
       bossSessionStartTimeRef.current = Date.now();
       const currentStats = statsRef.current || stats;
       const nextStats = {
@@ -3960,12 +5144,14 @@ export const EnergySwarmGame: React.FC = () => {
     const healthMultiplier =
       raidProfile?.healthMultiplier ??
       rematchProfile?.healthMultiplier ??
-      1;
-    const health = chassisProfile.baseHealth * healthMultiplier;
+      // ES-21A: the last boss of a trip is as strong as what the Devourer fed it.
+      (summitRef.current ? SUMMIT_HEALTH[summitRef.current.duel] : hungerHealth(expeditionRef.current));
+    const health = chassisProfile.baseHealth * healthMultiplier * BOSS_RESILIENCE;
     const damageMultiplier =
-      raidProfile?.damageMultiplier ?? rematchProfile?.damageMultiplier;
+      raidProfile?.damageMultiplier ?? rematchProfile?.damageMultiplier ??
+      (quarry ? quarryPower(quarry.broken) * (meeting ? MEETING_POWER[meeting.stop] ?? 1 : 1) : undefined);
     const attackRateMultiplier =
-      raidProfile?.attackRateMultiplier ?? rematchProfile?.attackRateMultiplier;
+      raidProfile?.attackRateMultiplier ?? rematchProfile?.attackRateMultiplier ?? (quarry ? quarryPace(quarry.broken) : undefined);
     const rewardMultiplier =
       raidProfile?.rewardMultiplier ?? rematchProfile?.rewardMultiplier;
 
@@ -3997,11 +5183,12 @@ export const EnergySwarmGame: React.FC = () => {
       milestoneId: rematchProfile?.milestoneId,
       milestoneSector: rematchProfile?.sector,
       infiniteBossIdentity:
-        stage === "PRIMARY" ? rematchProfile?.bossIdentity : undefined,
+        stage === "PRIMARY" && !infiniteWorldBoss
+          ? rematchProfile?.bossIdentity : undefined,
       bossChassis: chassisId,
-      archonAttack:archonEncounter?createThresholdArchonAttack():undefined,
-      omegaAttack:omegaEncounter?createOmegaFoundryAttack():undefined,
-      solfernaxAttack:solfernaxEncounter?createSolfernaxAttack():undefined,
+      archonAttack:chassisId==="ASTERIA_ARCHON"?createThresholdArchonAttack():undefined,
+      omegaAttack:chassisId==="FERRUM_OMEGA"?createOmegaFoundryAttack():undefined,
+      solfernaxAttack:chassisId==="PYRA_SOLFERNAX"?createSolfernaxAttack():undefined,
       bossEncounterStage: stage,
       milestoneContactDamageMultiplier: damageMultiplier,
       milestoneDamageMultiplier: damageMultiplier,
@@ -4009,12 +5196,27 @@ export const EnergySwarmGame: React.FC = () => {
       milestoneRewardMultiplier: rewardMultiplier,
     };
 
+    if (quarry) {
+      boss.health = health * quarryHealth(quarry.broken);
+      boss.bornBroken = boss.brokenPlates = quarry.broken;
+      if (meeting) {
+        boss.id = `${boss.id}_meeting_${meeting.stop}`;
+        boss.fleesAt = health * fleesAt(quarry.broken);
+      }
+    }
+
+    // Opening on another pattern is not a change of phase: no transition plays.
+    const phase = contractPattern(bossContractRef.current, chassisId, 1);
+    if (boss.archonAttack) boss.archonAttack = { ...boss.archonAttack, phase };
+    if (boss.omegaAttack) boss.omegaAttack = { ...boss.omegaAttack, phase };
+    if (boss.solfernaxAttack) boss.solfernaxAttack = { ...boss.solfernaxAttack, phase };
+
     enemiesRef.current.push(boss);
     bossRef.current = boss;
 
     bossIntroTimeRef.current = chassisProfile.introDurationMs;
     setBossIntroTime(chassisProfile.introDurationMs);
-    setBossHp(health);
+    setBossHp(boss.health);
     setBossMaxHp(health);
     setBossPhase(1);
     setBossAttackName(null);
@@ -4060,26 +5262,17 @@ export const EnergySwarmGame: React.FC = () => {
       setWaveName(
         stage === "RAID_ESCALATION"
           ? `${chassisProfile.displayName.toUpperCase()} // RAID SECTOR ${rematchProfile?.sector ?? currentWaveRef.current}`
-          : `${familyProfile?.displayName.toUpperCase() ?? "INFINITE BOSS"} // SECTOR ${rematchProfile?.sector ?? currentWaveRef.current}`,
+          : `${(familyProfile?.displayName ?? chassisProfile.displayName).toUpperCase()} // SECTOR ${rematchProfile?.sector ?? currentWaveRef.current}`,
       );
     }
 
     startBgm("HIGH_INTENSITY");
     playBossArrivalSound();
-    postDialogue(
-      "COMPANION",
-      stage === "RAID_ESCALATION"
-        ? `¡RAID ESCALATION! ${chassisProfile.displayName} ha entrado. Destruye ${chassisProfile.weakpoints.count} ${chassisProfile.weakpoints.hudLabel.toLowerCase()} y abre el núcleo.`
-        : isRematch
-          ? (familyProfile?.introDialogue ?? "¡RESONANCIA HOSTIL RECURRENTE!")
-          : solfernaxEncounter
-            ? "¡SOLFERNAX! Respiraderos, compuertas y colapso controlado. Aprovecha el núcleo enfriado tras cada ataque."
-          : archonEncounter
-            ? "¡ARCONTE DEL UMBRAL! Tres fases orbitales. Esquiva las líneas anunciadas y concentra ORBI en su núcleo expuesto."
-            : omegaEncounter
-              ? "¡FACTORÍA OMEGA! Pistones, producción de engranajes y barridos de cintas; ataca el reactor al abrirse."
-              : "¡ALERTA! Concentración de energía Blackout masiva en el sector central. ¡El Devorador está entrando!",
-    );
+    feelTogether(feelingsRef.current, "AWE", timeElapsedRef.current, 2_800);
+    postDialogue("COMPANION", quarry ? meeting ? COMPANION.huntNear(quarry.name, quarry.broken) : COMPANION.huntLast(quarry.name, quarry.broken)
+        : stage === "RAID_ESCALATION" ? COMPANION.raid(chassisProfile.displayName, chassisProfile.weakpoints.count)
+        : isRematch ? COMPANION.bossReturns(familyProfile?.displayName ?? chassisProfile.displayName)
+        : COMPANION.bossEnters(solfernaxEncounter ? "SOLFERNAX" : archonEncounter ? "ARCHON" : omegaEncounter ? "OMEGA" : "DEVOURER"));
 
     if (stage === "RAID_ESCALATION") {
       spawnBossShieldNodes(boss);
@@ -4097,10 +5290,7 @@ export const EnergySwarmGame: React.FC = () => {
     const activeChassis = getBossChassisProfile(
       bossRef.current?.bossChassis ?? "DEVOURER",
     );
-    postDialogue(
-      "COMPANION",
-      `¡ANOMALÍA ESTABILIZADA! Entrando en combate activo contra ${activeChassis.displayName}.`,
-    );
+    postDialogue("COMPANION", COMPANION.fight(activeChassis.displayName));
   };
 
   const spawnBossShieldNodes = (boss: Enemy) => {
@@ -4138,14 +5328,7 @@ export const EnergySwarmGame: React.FC = () => {
     }
     setBossShieldNodes(weakpoints.count);
     playEliteChargeSound();
-    postDialogue(
-      "COMPANION",
-      chassis.id === "WORM_SEGMENTS"
-        ? "¡SEIS SEGMENTOS DEL RIFT WORM ACTIVOS! Rompe la cadena de cabeza a cola."
-        : chassis.id === "TITAN_CORE"
-          ? "¡CUATRO SEGMENTOS DEL TITAN ACTIVOS! Destrúyelos para abrir el núcleo cuántico."
-          : "¡EL DEVORADOR HA ACTIVADO ESCUDOS SEGMENTADOS! Destruye los tres nodos satélite.",
-    );
+    postDialogue("COMPANION", COMPANION.guardsUp(chassis.id));
   };
 
   const spawnBossMinion = (type: EnemyType, x: number, y: number) => {
@@ -4186,7 +5369,22 @@ export const EnergySwarmGame: React.FC = () => {
     });
   };
 
+  /** Under a pact two phases can share a pattern: the HUD still counts them. */
+  const notePactPhase = (boss: Enemy, healthPhase: number) => {
+    if (boss.bossPhase === healthPhase) return;
+    boss.bossPhase = healthPhase;
+    setBossPhase(healthPhase);
+    bossMaxPhaseReachedRef.current = Math.max(bossMaxPhaseReachedRef.current, healthPhase);
+  };
+  const pactPhaseTitle = (boss: Enemy, healthPhase: number, pattern: number): string | null => {
+    const attacks = bossContractRef.current && PHASED_ATTACKS[boss.bossChassis ?? "DEVOURER"];
+    if (!attacks) return null;
+    const label = language === "es" ? "FASE" : "PHASE";
+    return `${label} ${"I".repeat(healthPhase)}: ${attacks[pattern - 1].name[language].toUpperCase()}`;
+  };
+
   const updateBossAI = (boss: Enemy, delta: number) => {
+    if (huntRef.current && huntRef.current.fleeMs >= 0) return;
     const chassisProfile = getBossChassisProfile(boss.bossChassis ?? "DEVOURER");
 
     // 1. INTRO CINEMATIC TICK
@@ -4195,8 +5393,11 @@ export const EnergySwarmGame: React.FC = () => {
       setBossIntroTime(Math.max(0, bossIntroTimeRef.current));
 
       // Slow vertical hover entry
-      boss.y = -80 + (1 - Math.max(0, bossIntroTimeRef.current) / chassisProfile.introDurationMs) * 230;
-      boss.x = WORLD_WIDTH / 2;
+      const entered = 1 - Math.max(0, bossIntroTimeRef.current) / chassisProfile.introDurationMs;
+      // ES-24B: standing up, it comes down to meet the pilot instead of waiting far above.
+      const rest = isTallWorld() ? Math.max(150, playerPosRef.current.y - 300) : 150;
+      boss.y = rest - (1 - entered) * 230 - (isTallWorld() ? (1 - entered) * 240 : 0);
+      boss.x = isTallWorld() ? Math.max(200, Math.min(WORLD_WIDTH - 200, playerPosRef.current.x)) : WORLD_WIDTH / 2;
 
       // Center camera gradually between Foton and Boss
       const cam = cameraStateRef.current;
@@ -4209,7 +5410,7 @@ export const EnergySwarmGame: React.FC = () => {
         bossIntroTimeRef.current = null;
         setBossIntroTime(null);
         playHeavyImpactSound();
-        postDialogue("COMPANION", `¡ANOMALÍA ESTABILIZADA! Firma de ${chassisProfile.displayName} confirmada.`);
+        postDialogue("COMPANION", COMPANION.fight(chassisProfile.displayName));
       }
       return;
     }
@@ -4222,16 +5423,18 @@ export const EnergySwarmGame: React.FC = () => {
         if(phaseTransitionTimerRef.current===0)setBossTransitionName(null);
         return;
       }
-      const phase=getSolfernaxPhase(boss.health,boss.maxHealth);
+      const healthPhase=getSolfernaxPhase(boss.health,boss.maxHealth);
+      const phase=contractPattern(bossContractRef.current,"PYRA_SOLFERNAX",healthPhase);
       const step=stepSolfernax(boss.solfernaxAttack,boss,
         playerPosRef.current,delta,phase);
       boss.solfernaxAttack=step.attack;
+      if(step.phaseChanged||phase!==healthPhase)notePactPhase(boss,healthPhase);
       if(step.phaseChanged){
-        boss.bossPhase=phase;setBossPhase(phase);
-        bossMaxPhaseReachedRef.current=Math.max(bossMaxPhaseReachedRef.current,phase);
+        boss.bossPhase=healthPhase;setBossPhase(healthPhase);
+        bossMaxPhaseReachedRef.current=Math.max(bossMaxPhaseReachedRef.current,healthPhase);
         phaseTransitionTimerRef.current=1650;
-        setBossTransitionName(phase===2?"FASE II: COMPUERTAS TERMICAS":
-          "FASE III: COLAPSO DEL NUCLEO");
+        setBossTransitionName(pactPhaseTitle(boss,healthPhase,phase)??(phase===2?"FASE II: COMPUERTAS TERMICAS":
+          "FASE III: COLAPSO DEL NUCLEO"));
         setBossAttackName(null);setIsCoreExposed(false);
         playBossPhaseTransitionSound();
         addFloatingText(phase===2?"THERMAL GATES":"CORE COLLAPSE",
@@ -4271,16 +5474,18 @@ export const EnergySwarmGame: React.FC = () => {
         if(phaseTransitionTimerRef.current===0)setBossTransitionName(null);
         return;
       }
-      const phase=getThresholdArchonPhase(boss.health,boss.maxHealth);
+      const healthPhase=getThresholdArchonPhase(boss.health,boss.maxHealth);
+      const phase=contractPattern(bossContractRef.current,"ASTERIA_ARCHON",healthPhase);
       const step=stepThresholdArchon(boss.archonAttack,boss,
         playerPosRef.current,delta,phase);
       boss.archonAttack=step.attack;
+      if(step.phaseChanged||phase!==healthPhase)notePactPhase(boss,healthPhase);
       if(step.phaseChanged){
-        boss.bossPhase=phase;
-        setBossPhase(phase);
-        bossMaxPhaseReachedRef.current=Math.max(bossMaxPhaseReachedRef.current,phase);
+        boss.bossPhase=healthPhase;
+        setBossPhase(healthPhase);
+        bossMaxPhaseReachedRef.current=Math.max(bossMaxPhaseReachedRef.current,healthPhase);
         phaseTransitionTimerRef.current=1700;
-        setBossTransitionName(phase===2?"FASE II: CORREDORES DE BALIZAS":"FASE III: SOBRECARGA DE ANILLOS");
+        setBossTransitionName(pactPhaseTitle(boss,healthPhase,phase)??(phase===2?"FASE II: CORREDORES DE BALIZAS":"FASE III: SOBRECARGA DE ANILLOS"));
         setBossAttackName(null);setIsCoreExposed(false);
         playBossPhaseTransitionSound();
         addFloatingText(phase===2?"TRI-BEACON":"RING OVERLOAD",boss.x,boss.y-72,"#facc15");
@@ -4314,14 +5519,16 @@ export const EnergySwarmGame: React.FC = () => {
         if(phaseTransitionTimerRef.current===0)setBossTransitionName(null);
         return;
       }
-      const phase=getOmegaFoundryPhase(boss.health,boss.maxHealth);
+      const healthPhase=getOmegaFoundryPhase(boss.health,boss.maxHealth);
+      const phase=contractPattern(bossContractRef.current,"FERRUM_OMEGA",healthPhase);
       const step=stepOmegaFoundry(boss.omegaAttack,boss,playerPosRef.current,delta,phase);
       boss.omegaAttack=step.attack;
+      if(step.phaseChanged||phase!==healthPhase)notePactPhase(boss,healthPhase);
       if(step.phaseChanged){
-        boss.bossPhase=phase;setBossPhase(phase);
-        bossMaxPhaseReachedRef.current=Math.max(bossMaxPhaseReachedRef.current,phase);
+        boss.bossPhase=healthPhase;setBossPhase(healthPhase);
+        bossMaxPhaseReachedRef.current=Math.max(bossMaxPhaseReachedRef.current,healthPhase);
         phaseTransitionTimerRef.current=1550;
-        setBossTransitionName(phase===2?"FASE II: CADENA DE ENSAMBLAJE":"FASE III: REACTOR Y CINTAS");
+        setBossTransitionName(pactPhaseTitle(boss,healthPhase,phase)??(phase===2?"FASE II: CADENA DE ENSAMBLAJE":"FASE III: REACTOR Y CORRIENTES"));
         setBossAttackName(null);setIsCoreExposed(false);
         playBossPhaseTransitionSound();
         addFloatingText(phase===2?"GEAR PRODUCTION":"REACTOR SWEEP",boss.x,boss.y-85,"#fb923c");
@@ -4339,7 +5546,7 @@ export const EnergySwarmGame: React.FC = () => {
         for(const ally of enemiesRef.current){
           if(!ally.isDead&&ally.omegaGearSourceId===boss.id)living++;
         }
-        const count=Math.min(omegaGearSlots(living),Math.max(0,MAX_ENEMIES-enemiesRef.current.length));
+        const count=Math.min(omegaGearSlots(living,contractDamage(bossContractRef.current,"omega_gear_assembly")>1?3:2),Math.max(0,MAX_ENEMIES-enemiesRef.current.length));
         for(let i=0;i<count;i++){
           const side=i%2===0?-1:1;
           enemiesRef.current.push({
@@ -4541,7 +5748,7 @@ export const EnergySwarmGame: React.FC = () => {
       let hitWall = false;
       if (boss.x < WORLD_BOUNDS.minX + 40) { boss.x = WORLD_BOUNDS.minX + 40; boss.vx *= -0.5; hitWall = true; }
       if (boss.x > WORLD_BOUNDS.maxX - 40) { boss.x = WORLD_BOUNDS.maxX - 40; boss.vx *= -0.5; hitWall = true; }
-      if (boss.y < WORLD_BOUNDS.minY + 40) { boss.y = WORLD_BOUNDS.minY + 40; boss.vy *= -0.5; hitWall = true; }
+      if (boss.y < BOSS_CEILING) { boss.y = BOSS_CEILING; boss.vy *= -0.5; hitWall = true; }
       if (boss.y > WORLD_BOUNDS.maxY - 40) { boss.y = WORLD_BOUNDS.maxY - 40; boss.vy *= -0.5; hitWall = true; }
 
       if (hitWall) {
@@ -4571,6 +5778,7 @@ export const EnergySwarmGame: React.FC = () => {
       });
       boss.x = pursuit.x;
       boss.y = pursuit.y;
+      keepBossInArena(boss);
     }
 
     if (chassisProfile.id === "DEVOURER") {
@@ -4638,7 +5846,7 @@ export const EnergySwarmGame: React.FC = () => {
         addFloatingText("HUNTER WAVE INCOMING", boss.x, boss.y - 58, "#fbbf24");
         if (!shownThreatIntelsRef.current.includes("hunter_wave")) {
           shownThreatIntelsRef.current.push("hunter_wave");
-          postDialogue("COMPANION", "¡OLEADA CAZADORA! El Devorador despliega refuerzos. Divide el fuego antes de volver al núcleo.");
+          postDialogue("COMPANION", COMPANION.hunters());
         }
       }
     }
@@ -4690,44 +5898,16 @@ export const EnergySwarmGame: React.FC = () => {
       bossAttackTimerRef.current -=
         delta * bossAttackRateMultiplier;
       if (bossAttackTimerRef.current <= 0) {
-        const possibleAttacks = BLACKOUT_DEVOURER_CANON.attacks.filter(
-          (a) => a.minimumPhase <= (boss.bossPhase || 1) && !bossLastAttacksRef.current.includes(a.id)
-        );
-        if (possibleAttacks.length > 0) {
-          const totalWeight = possibleAttacks.reduce(
-            (sum, a) =>
-              sum +
-              getBossChassisAttackWeight(
-                boss.bossChassis,
-                a.id,
-                getInfiniteBossAttackWeight(
-                  boss.infiniteBossIdentity,
-                  a.id,
-                  a.weight,
-                ),
-              ),
-            0,
-          );
-          let roll = Math.random() * totalWeight;
-          let chosen = possibleAttacks[0];
-          for (let i = 0; i < possibleAttacks.length; i++) {
-            roll -= getBossChassisAttackWeight(
-              boss.bossChassis,
-              possibleAttacks[i].id,
-              getInfiniteBossAttackWeight(
-                boss.infiniteBossIdentity,
-                possibleAttacks[i].id,
-                possibleAttacks[i].weight,
-              ),
-            );
-            if (roll <= 0) {
-              chosen = possibleAttacks[i];
-              break;
-            }
-          }
-
+        const planned = BLACKOUT_DEVOURER_CANON.attacks.find((a) =>
+          a.id === bossNextAttackRef.current && a.minimumPhase <= (boss.bossPhase || 1));
+        const chosen = planned ?? pickBossAttack(boss, bossLastAttacksRef.current);
+        if (chosen) {
           bossCurrentAttackRef.current = chosen.id;
           setBossAttackName(chosen.displayName);
+          // ES-16B: the next one is decided now, so the HUD can tell the truth.
+          const following = pickBossAttack(boss, [...bossLastAttacksRef.current, chosen.id].slice(-2));
+          bossNextAttackRef.current = following?.id ?? null;
+          setBossNextAttackName(following?.displayName ?? null);
           bossAttackTelegraphRef.current = chosen.telegraphDuration;
           bossAttackDurationRef.current = chosen.id === "blackout_sweep" ? 5000 : (chosen.id === "rotating_eclipse_lanes" ? 6000 : 3000);
           bossAttackAngleRef.current = Math.atan2(playerPosRef.current.y - boss.y, playerPosRef.current.x - boss.x);
@@ -4750,10 +5930,7 @@ export const EnergySwarmGame: React.FC = () => {
 
           if (!shownThreatIntelsRef.current.includes(chosen.id)) {
             shownThreatIntelsRef.current.push(chosen.id);
-            const activeBossName = boss.infiniteBossIdentity
-              ? getInfiniteBossFamilyProfile(boss.infiniteBossIdentity).displayName
-              : getBossChassisProfile(boss.bossChassis ?? "DEVOURER").displayName;
-            postDialogue("COMPANION", `¡CUIDADO! ${activeBossName} iniciando ${chosen.displayName.toUpperCase()}. ${chosen.description} Moverse de inmediato.`);
+            postDialogue("COMPANION", COMPANION.bossAttack(chosen.displayName));
             addFloatingText(`WARNING: ${chosen.displayName.toUpperCase()}`, boss.x, boss.y - 45, chosen.warningColor || "#f43f5e");
           } else {
             addFloatingText(`PREPARING ${chosen.displayName.toUpperCase()}`, boss.x, boss.y - 45, chosen.warningColor || "#f43f5e");
@@ -4796,6 +5973,13 @@ export const EnergySwarmGame: React.FC = () => {
         }
       }
     }
+  };
+
+  /** Weighted choice among the attacks of this phase, never repeating the last two. */
+  const pickBossAttack = (boss: Enemy, recent: readonly string[]) => {
+    return chooseBossAttack(BLACKOUT_DEVOURER_CANON.attacks, boss.bossPhase || 1, recent,
+      bossContractRef.current, (attack) => getBossChassisAttackWeight(boss.bossChassis, attack.id,
+        getInfiniteBossAttackWeight(boss.infiniteBossIdentity, attack.id, attack.weight)), Math.random());
   };
 
   const executeBossAttackTicks = (boss: Enemy, delta: number) => {
@@ -5053,8 +6237,22 @@ export const EnergySwarmGame: React.FC = () => {
 
   // --- PRIMARY ENGINE GAME LOOP LOGIC ---
   const gameLoop = (timestamp: number) => {
+    // ES-14B: requestAnimationFrame used to re-queue the closure created when
+    // the run started, freezing every React value it reads (biome, relics,
+    // quality) at that moment. A stale frame now hands over to the latest one.
+    if (liveGameLoopRef.current !== gameLoop) {
+      liveGameLoopRef.current(timestamp);
+      return;
+    }
     if (!loopActiveRef.current) return;
 
+    // ES-16D: reading the map holds the run just like the upgrade cards.
+    if (readsExpeditionMap()) {
+      lastTimeRef.current = timestamp;
+      frameHealthRef.current = resetFrameHealthState(frameHealthRef.current);
+      requestAnimationFrame(gameLoop);
+      return;
+    }
     if (isPausedRef.current || isUpgradeSelectionOpenRef.current) {
       lastTimeRef.current = timestamp;
       frameHealthRef.current = resetFrameHealthState(
@@ -5306,10 +6504,7 @@ export const EnergySwarmGame: React.FC = () => {
     ) {
       frameHealthRecommendationShownRef.current =
         frameHealth.completedWindow.recommendedPreset;
-      postDialogue(
-        "SYSTEM",
-        `PERFORMANCE PRESSURE: prueba el preset ${frameHealth.completedWindow.recommendedPreset} para una sesión más estable.`,
-      );
+      postDialogue("COMPANION", COMPANION.slower(frameHealth.completedWindow.recommendedPreset));
     }
 
     // Decay and apply Hit-Stop physical freezing
@@ -5318,6 +6513,24 @@ export const EnergySwarmGame: React.FC = () => {
       renderCanvasScene(); // Keep rendering for visual feedback, skip physics updates
       requestAnimationFrame(gameLoop);
       return;
+    }
+
+    // Perfect Shift slow motion scales simulation time, never frame health.
+    if (slowMotionMsRef.current > 0) {
+      slowMotionMsRef.current -= delta;
+      delta *= 0.35;
+    }
+
+    // ES-18B: one slow clock for enemies, ORBI, shots and laws alike.
+    delta = stepBreath(breathRef.current, delta);
+    delta *= anomalyClock(anomalyRef.current);
+
+    // GAIA awakens: time nearly stops, nothing can hurt ENERGY, then it blooms.
+    if (gaiaMomentMsRef.current > 0) {
+      gaiaMomentMsRef.current -= delta;
+      delta *= GAIA_TIME_SCALE;
+      invincibilityTimerRef.current = Math.max(invincibilityTimerRef.current, 260);
+      if (gaiaMomentMsRef.current <= 0) bloomGaia();
     }
 
     timeElapsedRef.current += delta;
@@ -5336,7 +6549,9 @@ export const EnergySwarmGame: React.FC = () => {
 
     // Decay disruption timer & hitstop cooldown
     if (disruptTimerRef.current > 0) {
-      disruptTimerRef.current -= delta;
+      disruptTimerRef.current -= delta *
+        projectCommandUpgradeEffects(activeRunUpgradesRef.current)
+          .disruptionRecoveryMultiplier;
       disruptRecoveryRef.current = 0.35; // Lock recovery back to 0.35 during active disruption
     } else if (disruptRecoveryRef.current < 1.0) {
       // Smoothly recover from sluggish state back to 1.0 over 1 second (1000ms)
@@ -5412,6 +6627,7 @@ export const EnergySwarmGame: React.FC = () => {
         bossIntroTimeRef.current === null && phaseTransitionTimerRef.current <= 0 &&
         architectQaBossRef.current === null, enemiesRef.current.length > 0,
       ));
+      syncSwarmMusic();
       setScore(scoreRef.current);
       setShield(shieldRef.current);
       setSwarmSize(swarmRef.current.length + 1);
@@ -5484,6 +6700,8 @@ export const EnergySwarmGame: React.FC = () => {
 
     requestAnimationFrame(gameLoop);
   };
+
+  liveGameLoopRef.current = gameLoop;
 
   // --- BOSS DEFEAT CINEMATIC SEQUENCE ENGINE (PART 2/2) ---
   const updateBossDefeatSequence = (delta: number) => {
@@ -5568,6 +6786,7 @@ export const EnergySwarmGame: React.FC = () => {
     clearArchitectQaDiagnostic();
       architectEngineIdentityOwnerRef.current?.revoke();
       bossDefeatedSequenceActiveRef.current = false;
+      payBossContract();
 
       if (boss?.milestoneKind === "BOSS_REMATCH") {
         const rematchProfile = activeBossRematchProfileRef.current;
@@ -5596,10 +6815,7 @@ export const EnergySwarmGame: React.FC = () => {
           const raidChassis = getBossChassisProfile(
             rematchProfile.raidEscalation.chassis,
           );
-          postDialogue(
-            "COMPANION",
-            `¡PRIMERA FIRMA DERROTADA! La masa de raid sigue activa: ${raidChassis.displayName} entrando.`,
-          );
+          postDialogue("COMPANION", COMPANION.firstDown(raidChassis.displayName));
           spawnBoss(rematchProfile, "RAID_ESCALATION");
           return;
         }
@@ -5636,23 +6852,24 @@ export const EnergySwarmGame: React.FC = () => {
           playerPosRef.current.y - 54,
           defeatedFamily?.color ?? defeatedChassis.color,
         );
-        postDialogue(
-          "COMPANION",
-          defeatedFamily?.defeatDialogue ??
-            `¡${defeatedChassis.displayName.toUpperCase()} NEUTRALIZADO! Raid milestone estabilizado.`,
-        );
+        postDialogue("COMPANION", COMPANION.bossDown(defeatedFamily?.displayName ?? defeatedChassis.displayName));
         return;
       }
 
-      enterInfiniteAfterCampaignVictory();
+      // An expedition ends at home; every other victory flies on.
+      if (summitRef.current) climbSummit();
+      else if (expeditionRef.current) completeExpedition();
+      else enterInfiniteAfterCampaignVictory();
     }
   };
 
   // --- ENGINE UPDATES (Movement, projectile, spawn, single-impact collision sweeps) ---
   const updateEnginePhysics = (delta: number) => {
+    updateBossBreakage(delta);
     // 0. BOSS DEFEAT CINEMATIC SEQUENCE HANDLING
     if (bossDefeatedSequenceActiveRef.current) {
       updateBossDefeatSequence(delta);
+      stepShockwaves(shockwavesRef.current, delta);
 
       // We still update screen shake and camera zoom for dramatic effect!
       if (screenShakeRef.current > 0) {
@@ -5726,7 +6943,7 @@ export const EnergySwarmGame: React.FC = () => {
       targetZoom = 0.78 - ((swarmCount - 48) / 12) * 0.08;
     }
 
-    const MIN_CAMERA_ZOOM = 0.70;
+    const MIN_CAMERA_ZOOM = viewportProfile.touchControlsRecommended ? HAND_MIN_ZOOM : 0.70;
     const MAX_CAMERA_ZOOM = 1.08;
     cam.targetZoom = Math.max(MIN_CAMERA_ZOOM, Math.min(MAX_CAMERA_ZOOM, targetZoom));
     cam.zoom += (cam.targetZoom - cam.zoom) * 0.02 * (delta / 16.6);
@@ -5735,12 +6952,15 @@ export const EnergySwarmGame: React.FC = () => {
     const screenPx = (playerPosRef.current.x - cam.cameraX) * cam.zoom;
     const screenPy = (playerPosRef.current.y - cam.cameraY) * cam.zoom;
 
+    // ES-24B: standing up, ENERGY flies low and the way ahead stays open.
+    const tallTop = TALL_TOP + hudTop, tallThumbs = viewportProfile.touchControlsRecommended ? TALL_THUMBS : TALL_AIR;
+    const climbs = tallView && isTallWorld();
     const dxScreen = screenPx - cam.viewportWidth / 2;
-    const dyScreen = screenPy - cam.viewportHeight / 2;
+    const dyScreen = screenPy - (climbs ? flightLine(cam.viewportHeight, tallTop, tallThumbs) : cam.viewportHeight / 2);
 
     // Dead zone: 15% of screen size
-    const deadZoneW = cam.viewportWidth * 0.15;
-    const deadZoneH = cam.viewportHeight * 0.15;
+    const deadZoneW = cam.viewportWidth * (climbs ? 0.1 : 0.15);
+    const deadZoneH = cam.viewportHeight * (climbs ? 0.045 : 0.15);
 
     let targetCamX = cam.cameraX;
     let targetCamY = cam.cameraY;
@@ -5797,18 +7017,21 @@ export const EnergySwarmGame: React.FC = () => {
     targetCamY += cam.lookAheadY;
 
     // Bounds checking: clamp camera to stay strictly within [0, WORLD_WIDTH] x [0, WORLD_HEIGHT]
-    const maxCamX = Math.max(0, WORLD_WIDTH - cam.viewportWidth / cam.zoom);
-    const maxCamY = Math.max(0, WORLD_HEIGHT - cam.viewportHeight / cam.zoom);
+    // ES-20D: upright, it may look past the border so the thumbs never cover ENERGY.
+    const reachX = cameraReach(WORLD_WIDTH, cam.viewportWidth / cam.zoom);
+    const reachY = tallView
+      ? cameraReach(WORLD_HEIGHT, cam.viewportHeight / cam.zoom, tallTop, tallThumbs)
+      : cameraReach(WORLD_HEIGHT, cam.viewportHeight / cam.zoom, hudTop / cam.zoom);
 
-    targetCamX = Math.max(0, Math.min(maxCamX, targetCamX));
-    targetCamY = Math.max(0, Math.min(maxCamY, targetCamY));
+    targetCamX = clampTo(targetCamX, reachX);
+    targetCamY = clampTo(targetCamY, reachY);
 
     // LERP Damping (smooth follow)
     cam.cameraX += (targetCamX - cam.cameraX) * 0.08 * (delta / 16.6);
     cam.cameraY += (targetCamY - cam.cameraY) * 0.08 * (delta / 16.6);
 
-    cam.cameraX = Math.max(0, Math.min(maxCamX, cam.cameraX));
-    cam.cameraY = Math.max(0, Math.min(maxCamY, cam.cameraY));
+    cam.cameraX = clampTo(cam.cameraX, reachX);
+    cam.cameraY = clampTo(cam.cameraY, reachY);
 
     // Apply Screen Shake context parameters
     if (screenShakeRef.current > 0) {
@@ -5858,9 +7081,13 @@ export const EnergySwarmGame: React.FC = () => {
     }
 
     const pSpeedBase = PLAYER_BASE_SPEED * FORMATIONS[activeFormationRef.current].speedMod * (1.0 + (upgradesLevel.quantum_core || 0) * 0.1);
-    const speedUpgradeMultiplier = 1.0 + (activeRunUpgradesRef.current.quantum_stabilization || 0) * 0.15;
-    const pSpeed = pSpeedBase * speedUpgradeMultiplier * disruptRecoveryRef.current *
-      (isConvergenceChanneling(convergenceRef.current) ? .70 : 1);
+    const commandEffects = projectCommandUpgradeEffects(activeRunUpgradesRef.current);
+    const biomeEffects = projectBiomeEffects(activeBiome);
+    if (commandEffects.shieldRegenPerSecond > 0) {
+      restoreShield(commandEffects.shieldRegenPerSecond * (delta / 1000));
+    }
+    const pSpeed = pSpeedBase * commandEffects.moveSpeedMultiplier * disruptRecoveryRef.current *
+      (isConvergenceChanneling(convergenceRef.current) ? .70 : 1) * cargoPace(cargoAboard());
 
     if (hasKeyboardMovement) {
       lastInputTypeRef.current = "KEYBOARD";
@@ -5938,6 +7165,37 @@ export const EnergySwarmGame: React.FC = () => {
       delta,
       dashStep?.activeDuringFrame === true,
     );
+    if (dashStep?.activeDuringFrame) {
+      shoveWithDash(preMotionX, preMotionY, dashState.activeUntilMs);
+    }
+    updateWorldLaw(
+      delta,
+      playerPosRef.current.x - preMotionX,
+      playerPosRef.current.y - preMotionY,
+      dashStep?.activeDuringFrame === true,
+    );
+    const walkedX = playerPosRef.current.x - preMotionX, walkedY = playerPosRef.current.y - preMotionY;
+    updateMission(delta, dashStep?.activeDuringFrame === true, walkedX, walkedY);
+    updateCargo(delta);
+    updateAnatomy(delta, walkedX, walkedY, dashStep?.activeDuringFrame === true);
+    updatePlant(delta, walkedX, walkedY, dashStep?.activeDuringFrame === true);
+    updateThirdElement(delta);
+    updateSignal(delta);
+    updateCircuit(delta);
+    updatePosts(delta);
+    updateSpace(delta);
+    updateFood(delta, walkedX, walkedY, dashStep?.activeDuringFrame === true);
+    updateHunt(delta);
+    updateAscent(delta);
+    updateLoan(delta);
+    updateAnomaly(delta, Math.hypot(walkedX, walkedY));
+    const gain = dashStep?.activeDuringFrame ? 0 : breathPilotGain(breathRef.current);
+    if (gain > 0) {
+      const pilot = playerPosRef.current;
+      pilot.x = Math.max(16, Math.min(WORLD_WIDTH - 16, pilot.x + walkedX * gain));
+      pilot.y = Math.max(16, Math.min(WORLD_HEIGHT - 16, pilot.y + walkedY * gain));
+    }
+    updateFeelings(delta, Math.hypot(playerPosRef.current.x - preMotionX, playerPosRef.current.y - preMotionY));
 
     // 4. Align and smooth swarm followers following Foton leader
     const mouseAngle = Math.atan2(
@@ -5985,6 +7243,7 @@ export const EnergySwarmGame: React.FC = () => {
         timeElapsedRef.current,
         mouseAngle
       );
+      turnOffset(offsets);
 
       // Apply disruption scatter/cohesion-loss (Section 3.2 - reduce brevemente la cohesion)
       let ox = offsets.x;
@@ -6029,6 +7288,9 @@ export const EnergySwarmGame: React.FC = () => {
       if (overscaleStacks > 0) {
         followRate *= (1.0 + overscaleStacks * 0.25);
       }
+      if (distToLeader > LEASH_DISTANCE_SOFT) {
+        followRate *= commandEffects.leashMultiplier;
+      }
 
       if (distToLeader > LEASH_DISTANCE_HARD) {
         // Hard leash recovery: rapid steering pull towards leader, minimize visual drift
@@ -6045,6 +7307,17 @@ export const EnergySwarmGame: React.FC = () => {
         member.targetY = playerPosRef.current.y + oy;
       }
 
+      // ES-19C: whoever answers a signal goes there and forgets the leash.
+      const guard = isPosted(postsRef.current, member.id);
+      const post = guard ?? signalPost(signalRef.current, member.id, timeElapsedRef.current);
+      if (post) {
+        const far = Math.hypot(post.x - member.x, post.y - member.y);
+        followRate = Math.min(SIGNAL_FOLLOW, far > 0 ? SIGNAL_MAX_STEP / far : SIGNAL_FOLLOW);
+        member.targetX = post.x;
+        member.targetY = post.y;
+        member.distToLeader = 0;
+      }
+
       // Elastic interpolation
       const dx = member.targetX - member.x;
       const dy = member.targetY - member.y;
@@ -6055,6 +7328,8 @@ export const EnergySwarmGame: React.FC = () => {
       // Clamping strictly inside unified WORLD bounds
       member.x = Math.max(WORLD_BOUNDS.minX, Math.min(WORLD_BOUNDS.maxX, member.x));
       member.y = Math.max(WORLD_BOUNDS.minY, Math.min(WORLD_BOUNDS.maxY, member.y));
+      // ES-22B: whoever stays on guard works there instead of shooting.
+      if (guard || labRef.current?.puzzle?.unarmed) return;
 
       // Shooting logic
       member.shootCooldown -=
@@ -6062,7 +7337,7 @@ export const EnergySwarmGame: React.FC = () => {
         getEclipseSolarCooldownRecoveryMultiplier(
           frameMutatorEffects,
           member.affinity,
-        );
+        ) * anomalyFireRate(anomalyRef.current);
       if (member.shootCooldown <= 0) {
         member.shootCooldown =
           65 -
@@ -6077,7 +7352,7 @@ export const EnergySwarmGame: React.FC = () => {
             getX: (enemy) => enemy.x,
             getY: (enemy) => enemy.y,
             getRadius: (enemy) => enemy.size,
-            include: (enemy) => !enemy.isDead,
+            include: (enemy) => !enemy.isDead && enemy.corrupt?.phase !== "KNEEL",
           },
         );
         shootFromSwarm(member, targetingEnemyIndex);
@@ -6264,7 +7539,7 @@ export const EnergySwarmGame: React.FC = () => {
       }
     }
 
-    if (waveActiveRef.current && !bossActiveRef.current) {
+    if (waveActiveRef.current && !bossActiveRef.current && !labRef.current) {
       if (currentWaveRef.current === 1) {
         const waveDuration =
           simulationDescriptor.completionPolicy.type === "TIMEBOX"
@@ -6280,7 +7555,7 @@ export const EnergySwarmGame: React.FC = () => {
         }
         // - 4.0s–8.0s (waveElapsed 1500ms to 5500ms): Spawns 3 additional enemies staggered
         else if (waveElapsed >= 2000 && waveBudgetSpawnedRef.current === 1) {
-          spawnEnemy(EnemyType.CRAWLER);
+          spawnEnemy(worldRouteRunActiveRef.current ? undefined : EnemyType.CRAWLER);
         }
         else if (waveElapsed >= 3500 && waveBudgetSpawnedRef.current === 2) {
           spawnEnemy(EnemyType.CRAWLER);
@@ -6307,6 +7582,18 @@ export const EnergySwarmGame: React.FC = () => {
             spawnEnemy();
           }
         }
+      }
+    }
+
+    updateRaiderVisits(delta);
+    lookForCreatures(creaturesRef.current, delta, enemiesRef.current, playerPosRef.current);
+    if (routeRef.current?.kind === "SWIFT" && waveActiveRef.current) {
+      const dash = propulsionDashRef.current;
+      if (dash.cooldownUntilMs > timeElapsedRef.current) {
+        propulsionDashRef.current = {
+          ...dash, cooldownUntilMs: Math.max(dash.activeUntilMs,
+            dash.cooldownUntilMs - delta * SWIFT_DASH_RECOVERY),
+        };
       }
     }
 
@@ -6385,6 +7672,9 @@ export const EnergySwarmGame: React.FC = () => {
         enemy.speed = originalSpeed * 0.45; // Reduce movement speed to 45%
       }
 
+      // ES-22A: inside a plan it neither chases nor shoots on its own.
+      if (enemy.duoRole || enemy.feeding) { enemy.speed = originalSpeed; return; }
+
       // Direct tracking movement vectors
       let tx = playerPosRef.current.x;
       let ty = playerPosRef.current.y;
@@ -6457,11 +7747,28 @@ export const EnergySwarmGame: React.FC = () => {
         }
       } else {
         // Normal enemy following vectors
+        const mission = missionRef.current;
+        if (mission?.kind === "REACTOR" && huntsReactor(mission, enemy.id,
+          Math.hypot(tx - enemy.x, ty - enemy.y))) {
+          const rx = mission.anchor.x, ry = mission.anchor.y;
+          const away = Math.hypot(enemy.x - rx, enemy.y - ry) || 1;
+          const edge = REACTOR_RADIUS + enemy.size * 0.5;
+          tx = rx + (enemy.x - rx) / away * edge;
+          ty = ry + (enemy.y - ry) / away * edge;
+          // Natives keep their own brain; this only leans them towards the prize.
+          if (enemy.type !== EnemyType.CRAWLER && away > edge) {
+            const lean = Math.min(1.05, enemy.speed) * (delta / 16.6);
+            enemy.x += (rx - enemy.x) / away * lean;
+            enemy.y += (ry - enemy.y) / away * lean;
+          }
+        }
         const dx = tx - enemy.x;
         const dy = ty - enemy.y;
         const dist = Math.sqrt(dx * dx + dy * dy) || 1;
 
-        if(enemy.type===EnemyType.CALDERA_SERAPH&&enemy.calderaSeraphAttack){
+        if (enemy.thief || enemy.corrupt || enemy.cartographer || enemy.echo) {
+          updateRaider(enemy, delta, isSlowed, hostileProjectileBudgetState);
+        } else if(enemy.type===EnemyType.CALDERA_SERAPH&&enemy.calderaSeraphAttack){
           const previous=enemy.calderaSeraphAttack;
           const step=stepCalderaSeraph(previous,enemy,playerPosRef.current,
             enemy.speed,delta);
@@ -6486,7 +7793,7 @@ export const EnergySwarmGame: React.FC = () => {
               projectilesRef.current.push({
                 id:Math.random().toString(),x:meteor.x,y:meteor.y,
                 vx:meteor.vx,vy:meteor.vy,damage:SERAPH_METEOR_DAMAGE,
-                color:"#fbbf24",size:8,fromPlayer:false,
+                color:"#fbbf24",size:8,fromPlayer:false,sourceEnemyId:enemy.id,
                 life:SERAPH_METEOR_LIFE_MS,maxLife:SERAPH_METEOR_LIFE_MS,
                 seraphMeteorCurveDirection:meteor.curveDirection,
                 seraphMeteorCurveRemainingMs:SERAPH_CURVE_MS,
@@ -6527,7 +7834,7 @@ export const EnergySwarmGame: React.FC = () => {
               projectilesRef.current.push({
                 id:Math.random().toString(),x:p.x,y:p.y,vx:p.vx,vy:p.vy,
                 damage:CINDERLING_CINDER_DAMAGE,color:"#facc15",size:4.2,
-                fromPlayer:false,life:CINDERLING_CINDER_LIFE_MS,
+                fromPlayer:false,sourceEnemyId:enemy.id,life:CINDERLING_CINDER_LIFE_MS,
                 maxLife:CINDERLING_CINDER_LIFE_MS,
               });
               hostileProjectileBudgetState.count++;
@@ -6560,7 +7867,7 @@ export const EnergySwarmGame: React.FC = () => {
             projectilesRef.current.push({
               id:Math.random().toString(),x:enemy.x,y:enemy.y,vx:0,vy:0,
               damage:DREDGER_TRAIL_DAMAGE,color:"#ea580c",size:16,
-              fromPlayer:false,life:DREDGER_TRAIL_LIFE_MS,
+              fromPlayer:false,sourceEnemyId:enemy.id,life:DREDGER_TRAIL_LIFE_MS,
               maxLife:DREDGER_TRAIL_LIFE_MS,
             });
             hostileProjectileBudgetState.count++;
@@ -6589,7 +7896,7 @@ export const EnergySwarmGame: React.FC = () => {
               vx:Math.cos(prior.lockedAngle)*SLAG_LANCE_SPEED,
               vy:Math.sin(prior.lockedAngle)*SLAG_LANCE_SPEED,
               damage:SLAG_LANCE_DAMAGE,color:"#fbbf24",size:7,
-              fromPlayer:false,life:SLAG_LANCE_LIFE_MS,
+              fromPlayer:false,sourceEnemyId:enemy.id,life:SLAG_LANCE_LIFE_MS,
               maxLife:SLAG_LANCE_LIFE_MS,
               slagSpearDistanceRemaining:SLAG_LANCE_DISTANCE,
             });
@@ -6618,7 +7925,7 @@ export const EnergySwarmGame: React.FC = () => {
               id:Math.random().toString(),
               x:previous.lockedX,y:previous.lockedY,vx:0,vy:0,
               damage:EMBER_PATCH_DAMAGE,color:"#fb923c",size:EMBER_PATCH_RADIUS,
-              fromPlayer:false,life:EMBER_PATCH_LIFE_MS,
+              fromPlayer:false,sourceEnemyId:enemy.id,life:EMBER_PATCH_LIFE_MS,
               maxLife:EMBER_PATCH_LIFE_MS,
             });
             hostileProjectileBudgetState.count++;
@@ -6688,7 +7995,7 @@ export const EnergySwarmGame: React.FC = () => {
             projectilesRef.current.push({
               id:Math.random().toString(),x:enemy.x,y:enemy.y,vx:0,vy:0,
               damage:ION_SAIL_TRAIL_DAMAGE,color:"#2dd4bf",size:6,
-              fromPlayer:false,life:ION_SAIL_TRAIL_LIFE_MS,
+              fromPlayer:false,sourceEnemyId:enemy.id,life:ION_SAIL_TRAIL_LIFE_MS,
               maxLife:ION_SAIL_TRAIL_LIFE_MS,
             });
             hostileProjectileBudgetState.count++;
@@ -6822,12 +8129,20 @@ export const EnergySwarmGame: React.FC = () => {
             enemy.chargeTimer = Math.max(0, (enemy.chargeTimer ?? 0) - delta);
             enemy.x += enemy.vx * (delta / 16.6);
             enemy.y += enemy.vy * (delta / 16.6);
+          } else if ((enemy.lockMs ?? 0) > 0) {
+            // ES-16B: it stops and shows its lane before leaping along it.
+            enemy.lockMs = Math.max(0, (enemy.lockMs ?? 0) - delta);
+            if (enemy.lockMs === 0) {
+              const dashScale = enemy.speed * 4.8;
+              enemy.vx = Math.cos(enemy.lockAngle ?? 0) * dashScale;
+              enemy.vy = Math.sin(enemy.lockAngle ?? 0) * dashScale;
+              enemy.chargeTimer = 420;
+              enemy.pulseCooldown = 150 + Math.random() * 70;
+            }
           } else if (enemy.pulseCooldown <= 0) {
-            const dashScale = enemy.speed * 4.8;
-            enemy.vx = (dx / dist) * dashScale;
-            enemy.vy = (dy / dist) * dashScale;
-            enemy.chargeTimer = 420;
-            enemy.pulseCooldown = 150 + Math.random() * 70;
+            enemy.lockMs = RIFT_LOCK_MS;
+            enemy.lockAngle = Math.atan2(dy, dx);
+            enemy.pulseCooldown = 1;
             addFloatingText("RIFT LOCK", enemy.x, enemy.y - 20, "#fb923c");
           } else {
             enemy.x += (dx / dist) * enemy.speed * 1.15 * (delta / 16.6);
@@ -7064,6 +8379,8 @@ export const EnergySwarmGame: React.FC = () => {
       }
     });
 
+    updateDuo(delta, dashStep?.activeDuringFrame === true, hostileProjectileBudgetState);
+
     // Filter out off-screen or dead enemies
     compactArrayInPlace(
       enemiesRef.current,
@@ -7126,7 +8443,9 @@ export const EnergySwarmGame: React.FC = () => {
         proj.x += proj.vx * (delta / 16.6);
         proj.y += proj.vy * (delta / 16.6);
       }
-      proj.life -= delta;
+      // A hit that is already there waits for the collision of its own frame before it ages.
+      if (proj.instant) proj.instant = false;
+      else proj.life -= delta;
       if(!proj.fromPlayer&&proj.life>0 &&
          proj.slagSpearDistanceRemaining!==undefined){
         proj.slagSpearDistanceRemaining-=Math.hypot(proj.vx,proj.vy)*(delta/16.6);
@@ -7176,6 +8495,11 @@ export const EnergySwarmGame: React.FC = () => {
     );
 
     // 9. Resources Magnet and Collection checks
+    // ES-14B harvest: between sectors everything still on the ground flies
+    // home, so earned cores are never abandoned at the far side of the map.
+    const harvesting = !holdsFirstSector(firstNightRef.current) &&
+      (!waveActiveRef.current && !bossActiveRef.current &&
+      !bossDefeatedSequenceActiveRef.current);
     resourcesRef.current.forEach((res) => {
       if (res.consumed || res.size <= 0) return;
 
@@ -7215,14 +8539,15 @@ export const EnergySwarmGame: React.FC = () => {
 
       // Apply Nano Catalyst plus bounded unstable-field attraction.
       const basePullRadius =
-        45 + (upgradesLevel.nano_catalyst || 0) * 18;
+        45 + (upgradesLevel.nano_catalyst || 0) * 18 +
+        commandEffects.magnetRadiusBonus + biomeEffects.magnetRadiusBonus;
       const pullRadius =
-        basePullRadius *
+        (harvesting ? HARVEST_PULL_RADIUS : basePullRadius) *
         (environmentalFieldActive
           ? fieldProfile.attractionRadiusMultiplier
           : 1);
       const pullSpeed =
-        2.8 *
+        (harvesting ? HARVEST_PULL_SPEED : 2.8) *
         (environmentalFieldActive
           ? fieldProfile.attractionSpeedMultiplier
           : 1);
@@ -7285,11 +8610,17 @@ export const EnergySwarmGame: React.FC = () => {
             charge, timeElapsedRef.current, playerPosRef.current, aim,
           );
           playOrbiConvergenceSound("FIRE");
+          if (labRef.current) labRef.current.beamMs = 1_300;
         } else {
           convergenceRef.current = cancelConvergence(charge);
         }
       }
     }
+    resolveCrossfire();
+    resolveGroundStrikes();
+    updateFormationRepel();
+    updateStragglers(delta, frameRuntimeProjection.enemyBudget);
+    stepShockwaves(shockwavesRef.current, delta);
     // 10. SINGLE-IMPACT COLLISION SWEEPS
     detectAndResolveCollisions();
   };
@@ -7328,21 +8659,56 @@ export const EnergySwarmGame: React.FC = () => {
       scoreRef.current += 10;
     } else if (res.type === "ENERGY") {
       // Purify and boost fusion meter
-      const boost = 10 * (1 + (upgradesLevel.fusion_resonator || 0) * 0.4);
+      const boost = 10 * (1 + (upgradesLevel.fusion_resonator || 0) * 0.4) *
+        projectCommandUpgradeEffects(activeRunUpgradesRef.current)
+          .overloadGainMultiplier;
       fusionEnergyRef.current = Math.min(100, fusionEnergyRef.current + boost);
       scoreRef.current += 25;
 
-      // H12: a full meter is only consumed when a canonical 3→1 recipe resolves.
-      tryTriggerAffinityFusion();
+      // H12: a canonical 3→1 recipe keeps priority over the full meter.
+      if (!tryTriggerAffinityFusion() && fusionEnergyRef.current >= 100) {
+        activateEnergyOverload();
+      }
     } else if (res.type === "ORBI") {
       // Recruit Supplementary swarm shooter!
       addSwarmMember(
         res.orbiAffinity,
         res.orbiCombatRole,
         res.orbiEnergyId,
+        getWildCoreDensity(currentWaveRef.current),
       );
       scoreRef.current += 50;
     }
+  };
+
+  const restoreShield = (amount: number) => {
+    const shieldMax =
+      SHIELD_MAX +
+      (upgradesLevel.hydrogen_deflector || 0) * 15 +
+      (activeRunUpgradesRef.current.foton_integrity || 0) * 30;
+    if (shieldRef.current <= 0 || !(anomalyHeals(anomalyRef.current) || harvestingRef.current)) return;
+    plantOnSpareShield(plantRef.current, shieldRef.current + amount - shieldMax);
+    if (shieldRef.current >= shieldMax) return;
+    shieldRef.current = Math.min(shieldMax, shieldRef.current + amount);
+  };
+
+  // --- ENERGY OVERLOAD: what purified crystals finally charge ---
+  const isOverloaded = () => timeElapsedRef.current < overloadUntilMsRef.current;
+
+  const activateEnergyOverload = () => {
+    fusionEnergyRef.current = 0;
+    overloadUntilMsRef.current = timeElapsedRef.current + OVERLOAD_DURATION_MS;
+    reactionFieldReadyAtMsRef.current = 0;
+    const { x, y } = playerPosRef.current;
+    pushShockwave(shockwavesRef.current, x, y, "#67e8f9", 260, 700, 9);
+    screenShakeRef.current = Math.max(screenShakeRef.current, 12);
+    playEnergyOverloadSound();
+    addFloatingText(
+      language === "es" ? "SOBRECARGA ELEMENTAL" : "ELEMENTAL OVERLOAD",
+      x, y - 46, "#67e8f9");
+    postDialogue("SYSTEM", language === "es"
+      ? "Sobrecarga elemental: durante 8 segundos las reacciones se encadenan sin espera."
+      : "Elemental overload: for 8 seconds reactions chain without waiting.");
   };
 
   // --- SHOOT TRIGGER FROM SWARM FOLLOWER ---
@@ -7352,9 +8718,8 @@ export const EnergySwarmGame: React.FC = () => {
   ) => {
     if (projectilesRef.current.length >= MAX_PROJECTILES) return;
 
-    const maxRange =
-      300 +
-      (activeFormationRef.current === FormationType.SHIELD ? 100 : 0);
+    const formationEffects = projectFormationShotEffects(activeFormationRef.current);
+    const maxRange = 300 + formationEffects.rangeBonus;
     const nearest = findNearestSpatialItem(
       enemyIndex,
       member.x,
@@ -7377,25 +8742,37 @@ export const EnergySwarmGame: React.FC = () => {
       member.energyId === "GAIA"
         ? getGaiaCombatScale(member.level)
         : null;
+    // GAIA keeps its own certified curve; the nine energies use EVO8's.
+    const evo8Scale = getEvo8CombatScale(gaiaScale ? 1 : member.level);
+    const upgradeEffects = projectShotUpgradeEffects(
+      activeRunUpgradesRef.current,
+      member.energyId,
+    );
+    const biomeEffects = projectBiomeEffects(activeBiome);
+    const signatureScale = evo8Scale.signatureMultiplier;
     const supportShieldRestore =
       profile.supportShieldRestore *
-      (gaiaScale?.shieldSupportMultiplier ?? 1);
+      (gaiaScale?.shieldSupportMultiplier ?? 1) *
+      signatureScale * biomeEffects.shieldRecoveryMultiplier;
     const formationSpeed =
       1 + FORMATIONS[activeFormationRef.current].projSpeedMod;
     const baseSpeed =
-      4.5 * formationSpeed * profile.speedMultiplier;
+      4.5 * formationSpeed * profile.speedMultiplier *
+      upgradeEffects.projectileSpeedMultiplier;
     const baseAngle = Math.atan2(dy, dx);
-    const critical =
-      profile.criticalChance > 0 &&
-      Math.random() < profile.criticalChance;
-    const baseDamage =
-      4 +
-      (activeFormationRef.current === FormationType.CIRCLE ? 1.5 : 0);
+    const criticalChance = Math.min(0.65,
+      profile.criticalChance + formationEffects.critChanceBonus +
+      upgradeEffects.critChanceBonus + biomeEffects.critChanceBonus);
+    const critical = criticalChance > 0 && Math.random() < criticalChance;
+    const criticalDamage = Math.max(1.6, profile.criticalDamageMultiplier);
+    const baseDamage = 4 * formationEffects.damageMultiplier *
+      upgradeEffects.damageMultiplier * evo8Scale.damageMultiplier *
+      biomeEffects.damageMultiplier * projectHeatDamage(worldLawRef.current) * cargoPower(cargoAboard());
     const primaryDamage =
       baseDamage *
       profile.damageMultiplier *
       (gaiaScale?.damageMultiplier ?? 1) *
-      (critical ? profile.criticalDamageMultiplier : 1);
+      (critical ? criticalDamage : 1);
     const overdriveEffects = projectCombatOverdriveEffects({
       active: combatOverdriveRef.current.active,
     });
@@ -7430,12 +8807,16 @@ export const EnergySwarmGame: React.FC = () => {
       attackSignature: signature,
       attackShape: profile.shape,
       rotation: angle,
-      pushMultiplier: profile.pushMultiplier,
-      slowDurationMs: profile.slowDurationMs,
-      splashRadius: profile.splashRadius,
-      splashDamageMultiplier: profile.splashDamageMultiplier,
-      magneticPullRadius: profile.magneticPullRadius,
-      magneticPullStrength: profile.magneticPullStrength,
+      pushMultiplier: profile.pushMultiplier * signatureScale,
+      slowDurationMs: profile.slowDurationMs * signatureScale *
+        upgradeEffects.slowMultiplier,
+      splashRadius: profile.splashRadius * signatureScale *
+        upgradeEffects.splashRadiusMultiplier,
+      splashDamageMultiplier: profile.splashDamageMultiplier *
+        upgradeEffects.splashDamageMultiplier,
+      magneticPullRadius: profile.magneticPullRadius * signatureScale,
+      magneticPullStrength: profile.magneticPullStrength * signatureScale,
+      pierceRemaining: upgradeEffects.pierce,
       supportShieldRestore,
       isCriticalShot: echo ? false : critical,
       };
@@ -7450,10 +8831,22 @@ export const EnergySwarmGame: React.FC = () => {
         projectile.collisionTracePhysicsFrame = collisionTracePhysicsFrameRef.current;
         projectile.collisionTraceProjectileOrdinal = shotOrdinal;
       }
+      if (echo) shapeCoreShot({ ...anatomyRef.current, shots: 0 }, projectile, pilotMovingRef.current);
       return projectile;
     };
 
     projectilesRef.current.push(makeProjectile(baseAngle));
+    // ES-16C: the Heart shapes every shot of the swarm, and QUANTUM adds a twin
+    // that comes back from the far side of the target.
+    const leadShot = projectilesRef.current[projectilesRef.current.length - 1];
+    leadShot.circuitEnergy = takeCharge(circuitRef.current, member.id, member.energyId) ?? undefined;
+    if (shapeCoreShot(anatomyRef.current, leadShot, pilotMovingRef.current) &&
+        projectilesRef.current.length < MAX_PROJECTILES) {
+      const twin = makeProjectile(baseAngle + Math.PI, 1, 1, 1, true);
+      twin.x = member.x + dx + (dx / dist) * 62;
+      twin.y = member.y + dy + (dy / dist) * 62;
+      projectilesRef.current.push(twin);
+    }
 
     // QUANTUM phase echoes are bounded by the existing global projectile cap.
     if (profile.echoAngleRadians > 0) {
@@ -7471,23 +8864,25 @@ export const EnergySwarmGame: React.FC = () => {
       }
     }
 
+    // EVO8 bodies E5 and E8 open the volley with one or two side shots.
+    for (let side = 0; side < evo8Scale.sideShots; side += 1) {
+      if (projectilesRef.current.length >= MAX_PROJECTILES) break;
+      projectilesRef.current.push(makeProjectile(
+        baseAngle + (side === 0 ? 0.16 : -0.16),
+        evo8Scale.sideShotDamage, 0.98, 0.8, true));
+    }
+
     // H2NOVA turns a small portion of each firing cycle into shield support.
     if (supportShieldRestore > 0) {
-      const shieldMax =
-        SHIELD_MAX +
-        (upgradesLevel.hydrogen_deflector || 0) * 15 +
-        (activeRunUpgradesRef.current.foton_integrity || 0) * 30;
-      shieldRef.current = Math.min(
-        shieldMax,
-        shieldRef.current + supportShieldRestore,
-      );
+      restoreShield(supportShieldRestore);
     }
 
     member.shootCooldown =
       profile.cooldownFrames *
       (gaiaScale?.cooldownMultiplier ?? 1) *
-      (activeFormationRef.current === FormationType.CIRCLE ? 0.78 : 1);
-    playShootSound();
+      evo8Scale.cooldownMultiplier * upgradeEffects.cooldownMultiplier *
+      biomeEffects.cooldownMultiplier;
+    playShootSound(member.energyId, earOf(member.x));
 
     const recoilForce =
       Math.min(2.3, 1 + profile.speedMultiplier * 0.35);
@@ -7620,6 +9015,7 @@ export const EnergySwarmGame: React.FC = () => {
             color: "#f43f5e",
             size: enemy.isBoss ? 5 : 3.5,
             fromPlayer: false,
+            sourceEnemyId: enemy.id,
             life: 2500,
             maxLife: 2500
           };
@@ -7635,7 +9031,7 @@ export const EnergySwarmGame: React.FC = () => {
         }
 
         hostileBudgetState.count += projectileCount;
-        playEnemyShootSound();
+        playEnemyShootSound(earOf(enemy.x));
         return projectileCount > 0;
       }
     }
@@ -7646,7 +9042,8 @@ export const EnergySwarmGame: React.FC = () => {
   const getEnemyScoreReward = (enemy: Enemy) => {
     const baseReward = enemy.isBoss
       ? 1500
-      : enemy.type === EnemyType.SPAN_WARDEN || enemy.type === EnemyType.FERRITE_FOREMAN
+      : enemy.type === EnemyType.SPAN_WARDEN || enemy.type === EnemyType.FERRITE_FOREMAN ||
+          enemy.type === EnemyType.FORMATION_CARTOGRAPHER
         ? 360
       : enemy.type === EnemyType.BLACKOUT_ELITE
         ? 250
@@ -7657,7 +9054,8 @@ export const EnergySwarmGame: React.FC = () => {
     return Math.round(
       baseReward *
         (enemy.milestoneRewardMultiplier ?? 1) *
-        (enemy.evolvedRewardMultiplier ?? 1),
+        (enemy.evolvedRewardMultiplier ?? 1) *
+        projectBiomeEffects(activeBiome).scoreMultiplier,
     );
   };
 
@@ -7665,10 +9063,13 @@ export const EnergySwarmGame: React.FC = () => {
     enemy.type === EnemyType.BLACKOUT_ELITE ||
     enemy.type === EnemyType.SPAN_WARDEN ||
     enemy.type === EnemyType.FERRITE_FOREMAN ||
+    enemy.type === EnemyType.FORMATION_CARTOGRAPHER ||
+    enemy.type === EnemyType.RUN_ECHO ||
     Boolean(enemy.evolvedVariantId) ||
     enemy.milestoneKind === "MINIBOSS";
 
   const registerCombatDefeat = (enemy: Enemy, affinity?: OrbiAffinity) => {
+    beatCreature(creaturesRef.current, enemy.type);
     // Destruction instantly severs FERRUM Oxide protection even if the
     // Modulator dies to an ORBI splash. No interval or delayed cleanup.
     if(enemy.type===EnemyType.OXIDE_MODULATOR){
@@ -7679,9 +9080,14 @@ export const EnergySwarmGame: React.FC = () => {
         }
       }
     }
+    if (enemy.thief?.captive) rescueCaptive(enemy);
+    if (enemy.echo) resolveEcho(enemy);
+    releaseLastBreath(enemy);
     const commandLinkBreakIntent = enemy.enemyFormation
       ? resolveLiveCommandLinkBreakIntent(enemy.enemyFormation)
       : null;
+    if (postsRef.current.posts.length > 0) fallenRef.current.push({ x: enemy.x, y: enemy.y });
+    labNote("DEFEAT");
     if (commandLinkBreakIntent) {
       pendingCommandLinkBreakRef.current = commandLinkBreakIntent;
     }
@@ -7697,7 +9103,7 @@ export const EnergySwarmGame: React.FC = () => {
       },
     );
     combatResonanceRef.current = resolution.state;
-    scoreRef.current += resolution.awardedScore;
+    scoreRef.current += resolution.awardedScore * (routeRef.current?.kind === "HUNT" ? 2 : 1);
   };
 
   // Read J9L-A refs outside the frozen collision resolver; never alter combat.
@@ -7725,7 +9131,8 @@ export const EnergySwarmGame: React.FC = () => {
         getX: (enemy) => enemy.x,
         getY: (enemy) => enemy.y,
         getRadius: (enemy) => enemy.size,
-        include: (enemy) => !enemy.isDead,
+        // A kneeling ORBI is asking for help: nothing may hit it.
+        include: (enemy) => !enemy.isDead && enemy.corrupt?.phase !== "KNEEL",
       },
     );
     collisionEnemyIndexRef.current =
@@ -7826,14 +9233,7 @@ export const EnergySwarmGame: React.FC = () => {
               shieldNodesRef.current.splice(s, 1);
               bossShieldNodesDestroyedRef.current += 1;
               setBossShieldNodes(shieldNodesRef.current.length);
-              postDialogue(
-                "COMPANION",
-                activeChassis.id === "WORM_SEGMENTS"
-                  ? "¡Segmento del Rift Worm destruido! La cadena pierde protección."
-                  : activeChassis.id === "TITAN_CORE"
-                    ? "¡Segmento del Titan destruido! Continúa abriendo el núcleo."
-                    : "¡Nodo de escudo destruido! El núcleo del Devorador está más expuesto.",
-              );
+              postDialogue("COMPANION", COMPANION.guardDown(activeChassis.id));
               
               // If all nodes are destroyed, trigger core exposed vulnerability window!
               if (shieldNodesRef.current.length === 0) {
@@ -7841,14 +9241,7 @@ export const EnergySwarmGame: React.FC = () => {
                 coreExposedTimerRef.current = activeChassis.weakpoints.exposureDurationMs;
                 setIsCoreExposed(true);
                 playEliteChargeSound();
-                postDialogue(
-                  "COMPANION",
-                  activeChassis.id === "WORM_SEGMENTS"
-                    ? "¡CADENA DESTRUIDA! ¡EL CORAZÓN DEL RIFT WORM ESTÁ EXPUESTO!"
-                    : activeChassis.id === "TITAN_CORE"
-                      ? "¡TODOS LOS SEGMENTOS CAÍDOS! ¡NÚCLEO CUÁNTICO EXPUESTO!"
-                      : "¡TODOS LOS NODOS CAÍDOS! ¡EL NÚCLEO ESTÁ EXPUESTO! ¡FUEGO TOTAL!",
-                );
+                postDialogue("COMPANION", COMPANION.coreOpen(activeChassis.id));
               }
             }
             break;
@@ -7863,14 +9256,21 @@ export const EnergySwarmGame: React.FC = () => {
           proj.y,
           proj.size + 2,
           (enemy) => !enemy.isDead &&
+            !proj.pierceHitIds?.includes(enemy.id) &&
             (!proj.convergenceTargetId || enemy.id === proj.convergenceTargetId),
         );
         const enemy = collision.item;
 
         if (enemy && collision.entry) {
           const collisionOrder = collision.entry.order;
-            // SINGLE IMPACT DETECTED! Kill projectile instantly
-            proj.life = 0;
+            // SINGLE IMPACT DETECTED! Kill projectile instantly, unless a
+            // piercing lance still has enemies left to go through.
+            if ((proj.pierceRemaining ?? 0) > 0 && !enemy.isBoss) {
+              proj.pierceRemaining = (proj.pierceRemaining ?? 0) - 1;
+              (proj.pierceHitIds ??= []).push(enemy.id);
+            } else {
+              proj.life = 0;
+            }
             if (!proj.convergenceTargetId) observeLegacyPlayerHit(proj, "LEGACY_ENEMY");
 
             // Compute damage modifiers and status flags
@@ -7953,6 +9353,17 @@ export const EnergySwarmGame: React.FC = () => {
               }
             }
 
+            if (enemy.echo?.phase === "REEL") {
+              damageToApply *= ECHO_REEL_DAMAGE;
+              if (!proj.convergenceTargetId) isCrit = true;
+            }
+            if (enemy.cartographer) {
+              const guard = cartographerDamageMultiplier(enemy.cartographer);
+              damageToApply *= guard;
+              if (guard < 1) isShieldBlock = true;
+              if (guard > 1 && !proj.convergenceTargetId) isCrit = true;
+            }
+
             // Native ORBI impact resolver respects the ally's temporal
             // Oxide plating without changing formation, loot or projectiles.
             if(!enemy.isBoss && enemy.oxideArmoredUntilMs!==undefined &&
@@ -7972,17 +9383,61 @@ export const EnergySwarmGame: React.FC = () => {
               }
             }
 
-            // Normal chance of critical visual overlay
-            if (proj.affinity === "quantum" && !isShieldBlock) {
-              // Quantum base projectiles have 22% crit, already factored in shootFromSwarm.
-              // We'll mark as critical for feedback if damageFactor is higher.
-              if (proj.damage > 5.0) isCrit = true;
+
+            // ES-14B energy reaction: amplifies THIS shot before it resolves,
+            // so damage, deaths, loot and boss rules keep a single pipeline.
+            const nowMs = timeElapsedRef.current;
+            const overloaded = isOverloaded();
+            const energyReaction = proj.convergenceTargetId || isShieldBlock
+              ? null
+              : resolveEnergyReaction({
+                  // A wired shot brings the energy of its neighbour with it.
+                  mark: proj.circuitEnergy ? { energyId: proj.circuitEnergy, atMs: nowMs } : enemy.reactionMark,
+                  energyId: proj.energyId,
+                  nowMs,
+                  enemyReadyAtMs: enemy.reactionReadyAtMs ?? 0,
+                  fieldReadyAtMs: proj.circuitEnergy ? 0 : reactionFieldReadyAtMsRef.current,
+                  overload: overloaded,
+                });
+            if (energyReaction) {
+              const power = overloaded ? OVERLOAD_POWER : 1;
+              damageToApply *= energyReaction.damageMultiplier * power;
+              if (energyReaction.radius > (proj.splashRadius ?? 0)) {
+                proj.splashRadius = energyReaction.radius;
+              }
+              proj.splashDamageMultiplier = Math.max(
+                proj.splashDamageMultiplier ?? 0, energyReaction.areaDamage);
+              if (energyReaction.pull > 0) {
+                proj.magneticPullRadius = Math.max(
+                  proj.magneticPullRadius ?? 0, energyReaction.radius);
+                proj.magneticPullStrength = Math.max(
+                  proj.magneticPullStrength ?? 0, energyReaction.pull);
+              }
+              proj.slowDurationMs = Math.max(
+                proj.slowDurationMs ?? 0, energyReaction.slowMs);
+              if (energyReaction.shieldRestore > 0) {
+                restoreShield(energyReaction.shieldRestore *
+                  projectBiomeEffects(activeBiome).shieldRecoveryMultiplier);
+              }
+              enemy.reactionMark = undefined;
+              enemy.reactionReadyAtMs = nowMs +
+                REACTION_ENEMY_COOLDOWN_MS * (overloaded ? 0.5 : 1);
+              reactionFieldReadyAtMsRef.current = nowMs + REACTION_FIELD_COOLDOWN_MS;
+              presentEnergyReaction(energyReaction, enemy.x, enemy.y);
+              if (proj.circuitEnergy) labNote(`WIRE/${energyReaction.id}`);
+            } else if (proj.energyId && proj.energyId !== "GAIA" &&
+                !proj.convergenceTargetId) {
+              enemy.reactionMark = { energyId: proj.energyId, atMs: nowMs };
             }
+            // ES-23A: what was thrown stays behind, and what was already there answers.
+            if (gasAt(spaceRef.current, enemy.x, enemy.y) === "CHARGE") damageToApply *= CHARGED_HIT;
+            if (!proj.secondary && !isShieldBlock) touchSpace(spaceRef.current, proj.energyId, enemy.x, enemy.y);
 
             // Apply direct damage
             const commandLinkPulseSourceHealthBeforeDirectHit = enemy.health;
             enemy.health -= damageToApply;
             enemy.flashTicks = 4; // Trigger flash
+            spareCorrupted(enemy);
 
             if (enemy.isBoss) {
               setBossHp(Math.max(0, enemy.health));
@@ -7992,13 +9447,18 @@ export const EnergySwarmGame: React.FC = () => {
             }
 
             // Hit-Stop time-lag freezing (Section 6)
+            // ES-14B: the freeze is reserved for hits that decide something.
+            // It used to fire on every TERMO/ATON shot, up to a fifth of the
+            // time, which read as dropped frames instead of weight.
             const isHeavyAffinity = proj.affinity === "nuclear" || proj.affinity === "thermal";
-            if ((isHeavyAffinity || isCrit) && hitStopCooldownTimerRef.current <= 0) {
+            const isDecisiveHit = Boolean(energyReaction) ||
+              (enemy.isBoss ? isCrit : enemy.health <= 0 && (isCrit || isHeavyAffinity));
+            if (isDecisiveHit && hitStopCooldownTimerRef.current <= 0) {
               const isBoss = enemy.isBoss;
               hitStopTimerRef.current = isBoss ? 60 : 40; // 60ms for boss, 40ms for standard
-              hitStopCooldownTimerRef.current = 150; // 150ms cooldown
+              hitStopCooldownTimerRef.current = 650;
               playHeavyImpactSound();
-              screenShakeRef.current = Math.max(screenShakeRef.current, isBoss ? 15 : 7.5);
+              screenShakeRef.current = Math.max(screenShakeRef.current, isBoss ? 12 : 6);
             }
 
             // Trigger visual and auditory combat feedback (Section 4)
@@ -8049,19 +9509,20 @@ export const EnergySwarmGame: React.FC = () => {
                   : 1.8;
             const signatureBehavior =
               enemySignatureBehaviorCacheRef.current.get(enemy);
-            // PYRA-07A-2: Solfernax is a fixed reactor, not a mobile
-            // knockback target. Authentic ORBI shots used to displace its
-            // centre above the playable arena (y<0), silently losing targeting.
+            // Stationary world bosses (Archon, Omega, Solfernax) are never
+            // knockback targets: authentic ORBI shots used to displace them
+            // above the playable arena (y<0), silently losing targeting.
             // Keep all damage/status/projectile rules and pushback for every
-            // other boss and regular enemy entirely unchanged.
+            // mobile boss and regular enemy entirely unchanged.
             const pushFactor =
-              enemy.type === EnemyType.BOSS_SOLFERNAX ? 0 :
+              isAnchoredWorldBoss(enemy.type) ? 0 :
               proj.convergenceTargetId ? 0 :
               basePushFactor *
               signatureBehavior.projectilePushbackMultiplier *
               (proj.pushMultiplier ?? 1);
             enemy.x += Math.cos(projAngle) * pushFactor;
             enemy.y += Math.sin(projAngle) * pushFactor;
+            if (enemy.isBoss && pushFactor > 0) keepBossInArena(enemy);
             relocateSpatialIndexEntry(
               enemyCollisionIndex,
               collisionOrder,
@@ -8069,6 +9530,19 @@ export const EnergySwarmGame: React.FC = () => {
               enemy.y,
               enemy.size,
             );
+
+            if ((proj.pushMultiplier ?? 1) >= DISPLACING_PUSH && !proj.crossfire) {
+              displace(enemy, timeElapsedRef.current);
+            }
+
+            // ES-16C: what the Heart adds to every ordinary hit.
+            if (!proj.secondary && !proj.crossfire && !proj.convergenceTargetId) {
+              const beat = landCoreHit(anatomyRef.current, enemy);
+              if (beat.heal > 0) restoreShield(beat.heal);
+              const twin = plantOnHit(plantRef.current, enemy, proj.damage);
+              if (twin) pushSwarmImpact("twin", twin.enemy, twin.damage, "#e879f9");
+              if (beat.leaps && projectilesRef.current.length < MAX_PROJECTILES) leapToNeighbour(proj, enemy);
+            }
 
             // Signature-driven control effects. These reuse the collision
             // spatial index already built for this frame; no full enemy scan.
@@ -8099,6 +9573,7 @@ export const EnergySwarmGame: React.FC = () => {
                 const pullStrength = proj.magneticPullStrength ?? 0;
                 otherEnemy.x += (pullX / pullDistance) * pullStrength;
                 otherEnemy.y += (pullY / pullDistance) * pullStrength;
+                displace(otherEnemy, timeElapsedRef.current);
                 relocateSpatialIndexEntry(
                   enemyCollisionIndex,
                   order,
@@ -8131,6 +9606,21 @@ export const EnergySwarmGame: React.FC = () => {
                   const commandLinkPulseSourceHealthBeforeSplashHit = otherEnemy.health;
                   otherEnemy.health -= splashDamage;
                   otherEnemy.flashTicks = 4;
+                  spareCorrupted(otherEnemy);
+                  if (energyReaction && !otherEnemy.isBoss) {
+                    if (energyReaction.slowMs > 0) {
+                      otherEnemy.slowTimer = Math.max(
+                        otherEnemy.slowTimer ?? 0, energyReaction.slowMs);
+                    }
+                    if (energyReaction.push > 0) {
+                      const pushX = otherEnemy.x - enemy.x;
+                      const pushY = otherEnemy.y - enemy.y;
+                      const pushD = Math.hypot(pushX, pushY) || 1;
+                      otherEnemy.x += (pushX / pushD) * energyReaction.push;
+                      otherEnemy.y += (pushY / pushD) * energyReaction.push;
+                      displace(otherEnemy, timeElapsedRef.current);
+                    }
+                  }
 
                   if (otherEnemy.isBoss) {
                     setBossHp(Math.max(0, otherEnemy.health));
@@ -8176,7 +9666,7 @@ export const EnergySwarmGame: React.FC = () => {
                       pendingCommandLinkPulseRef.current = commandLinkPulseIntent;
                     }
                     
-                    playEnemyExplodeSound(otherEnemy.isBoss || otherEnemy.size > 14);
+                    playEnemyExplodeSound(otherEnemy.isBoss || otherEnemy.size > 14, earOf(otherEnemy.x));
 
                     triggerExplosion(
                       particlesRef.current,
@@ -8210,20 +9700,7 @@ export const EnergySwarmGame: React.FC = () => {
                       architectEngineIdentityOwnerRef.current?.revoke();
                       bossDefeatedSequenceActiveRef.current = true;
                       bossDefeatedSequenceTimerRef.current = 5000;
-                      postDialogue(
-                        "COMPANION",
-                        rematch
-                          ? "¡REMATCH DEL DEVORADOR COLAPSANDO! Mantén sincronía mientras sellamos esta recurrencia."
-                          : otherEnemy.type===EnemyType.BOSS_ARCHON
-                      ? "¡EL ARCONTE HA CAÍDO! Los anillos de ASTERIA colapsan y el corredor queda liberado."
-                      : enemy.type===EnemyType.BOSS_ARCHON
-                      ? "¡EL ARCONTE HA CAÍDO! Los anillos de ASTERIA colapsan y el corredor queda liberado."
-                      : otherEnemy.type===EnemyType.BOSS_SOLFERNAX || enemy.type===EnemyType.BOSS_SOLFERNAX
-                      ? "¡SOLFERNAX DERROTADO! La caldera se estabiliza y el núcleo magmático recupera su equilibrio."
-                      : otherEnemy.type===EnemyType.BOSS_OMEGA || enemy.type===EnemyType.BOSS_OMEGA
-                      ? "¡FACTORÍA OMEGA DERROTADA! Las cadenas mecánicas se detienen y el reactor se apaga."
-                      : "¡SISTEMAS DEL DEVORADOR CRÍTICAS! Reacción en cadena termodinámica detectada. ¡Sincronizando pulso de purga final!",
-                      );
+                      postDialogue("COMPANION", COMPANION.bossFalls(otherEnemy.isBoss ? otherEnemy.type : enemy.type, Boolean(rematch)));
                     } else {
                       // Only spawn drops & splits if not a minion (Section 2.4 - sin recompensa duplicada)
                       if (!otherEnemy.isMinion) {
@@ -8245,6 +9722,10 @@ export const EnergySwarmGame: React.FC = () => {
             // Check destruction of the directly-hit enemy
             if (enemy.health <= 0) {
               enemy.isDead = true;
+              if (proj.crossfire) crossfireTallyRef.current.kills += 1;
+              plantOnKill(plantRef.current);
+              const burst = proj.secondary ? null : burstCoreKill(anatomyRef.current, enemy);
+              if (burst) groundStrikesRef.current.push(burst);
               runEnemiesDestroyedRef.current += 1;
               if (
                 enemy.milestoneKind === "MINIBOSS"
@@ -8273,7 +9754,7 @@ export const EnergySwarmGame: React.FC = () => {
                 pendingCommandLinkPulseRef.current = commandLinkPulseIntent;
               }
 
-              playEnemyExplodeSound(enemy.isBoss || enemy.size > 14);
+              playEnemyExplodeSound(enemy.isBoss || enemy.size > 14, earOf(enemy.x));
 
               triggerExplosion(
                 particlesRef.current,
@@ -8307,16 +9788,7 @@ export const EnergySwarmGame: React.FC = () => {
                 architectEngineIdentityOwnerRef.current?.revoke();
                 bossDefeatedSequenceActiveRef.current = true;
                 bossDefeatedSequenceTimerRef.current = 5000;
-                postDialogue(
-                  "COMPANION",
-                  rematch
-                    ? "¡REMATCH DEL DEVORADOR COLAPSANDO! Mantén sincronía mientras sellamos esta recurrencia."
-                    : enemy.type===EnemyType.BOSS_SOLFERNAX
-                      ? "¡SOLFERNAX DERROTADO! El anillo se enfría y el núcleo magmático queda liberado."
-                    : enemy.type===EnemyType.BOSS_OMEGA
-                      ? "¡FACTORÍA OMEGA DERROTADA! Las cadenas mecánicas se detienen y el reactor se apaga."
-                      : "¡SISTEMAS DEL DEVORADOR CRÍTICAS! Reacción en cadena termodinámica detectada. ¡Sincronizando pulso de purga final!",
-                );
+                postDialogue("COMPANION", COMPANION.bossFalls(enemy.type, Boolean(rematch)));
               } else {
                 // Only spawn resource or splits if NOT a minion (Section 2.4)
                 if (!enemy.isMinion) {
@@ -8335,6 +9807,9 @@ export const EnergySwarmGame: React.FC = () => {
             }
         }
       } else {
+        // Guard formations answer hostile fire with their own bodies.
+        if (tryFormationGuard(proj)) return;
+
         // Enemy projectiles vs Player core
         const dx = proj.x - playerPosRef.current.x;
         const dy = proj.y - playerPosRef.current.y;
@@ -8405,6 +9880,1774 @@ export const EnergySwarmGame: React.FC = () => {
     });
 
     collisionEnemyIndexRef.current = null;
+  };
+
+  /** Mobile bosses may stagger under fire, but never out of the arena. */
+  const keepBossInArena = (boss: Enemy) => {
+    if (bossIntroTimeRef.current !== null) return;
+    boss.x = Math.max(16, Math.min(WORLD_WIDTH - 16, boss.x));
+    boss.y = Math.max(BOSS_CEILING, Math.min(WORLD_HEIGHT - 16, boss.y));
+  };
+
+  // --- FORMATION VERBS (ES-14B) ---
+  /** LINE absorbs a shot, V_SHAPE sends it back. One charge per ORBI. */
+  const tryFormationGuard = (shot: Projectile): boolean => {
+    const verb = FORMATION_VERBS[activeFormationRef.current];
+    const cooldown = GUARD_COOLDOWN_MS[verb];
+    if (cooldown === undefined) return false;
+    // Lava patches, trails and mines are ground hazards, not shots.
+    if (Math.hypot(shot.vx, shot.vy) < 0.6) return false;
+    const now = timeElapsedRef.current;
+    for (const member of swarmRef.current) {
+      if ((member.guardReadyAtMs ?? 0) > now) continue;
+      const dx = shot.x - member.x;
+      const dy = shot.y - member.y;
+      const reach = member.size + shot.size + 5;
+      if (dx * dx + dy * dy > reach * reach) continue;
+      member.guardReadyAtMs = now + cooldown;
+      member.flashTicks = 4;
+      pushShockwave(shockwavesRef.current, member.x, member.y, member.color, 30, 260, 3);
+      playShieldDeflectSound();
+      if (verb === "REFLECT") {
+        labNote("RETURNED");
+        shot.fromPlayer = true;
+        shot.vx *= -1.35;
+        shot.vy *= -1.35;
+        shot.damage *= 1.5;
+        shot.color = member.color;
+        shot.energyId = member.energyId;
+        shot.affinity = member.affinity;
+        shot.life = Math.max(shot.life, 1200);
+      } else {
+        shot.life = 0;
+      }
+      return true;
+    }
+    return false;
+  };
+
+  // --- MUSIC, TOUCH AND THE GAIA MOMENT (ES-14E) ---
+  const touch = (cue: HapticCue) => {
+    // What the hand feels, the swarm feels too.
+    const now = timeElapsedRef.current;
+    if (cue === "HIT") feelTogether(feelingsRef.current, "SCARED", now, 750);
+    if (cue === "LOSS") feelTogether(feelingsRef.current, "SAD", now, 2_600);
+    if (cue === "TRIUMPH") feelTogether(feelingsRef.current, "JOY", now, 2_200);
+    if (cue === "GAIN") feelTogether(feelingsRef.current, "JOY", now, 850);
+    pulseHaptic(cue, (statsRef.current?.screenShakeMode ?? stats.screenShakeMode) !== "OFF");
+  };
+
+  const currentScene = () => worldRouteRunActiveRef.current
+    ? (isFerrum(true, worldRouteThemeRef.current) ? "FERRUM"
+      : isPyra(true, worldRouteThemeRef.current) ? "PYRA" : "ASTERIA")
+    : runtimeProgressionRef.current.mode === "INFINITE" ? "RIFT" : "CAMPAIGN";
+
+  /** Everything the picture of this run needs, taken before anything resets. */
+  const composeRunStory = (won: boolean): ShareRun => {
+    const scene = currentScene();
+    const formation = activeFormationRef.current;
+    return {
+      victory: won,
+      cameHome: expeditionRef.current?.outcome === "RETURNED",
+      newRecord: scoreRef.current > (statsRef.current?.highScore ?? 0),
+      score: scoreRef.current,
+      sector: lastSectorFought(),
+      ...(dailyRef.current ? { daily: { key: dailyRef.current.key, name: dailyRef.current.name } } : {}),
+      ...(summitRef.current ? { summit: summitRef.current.beaten } : {}),
+      worldName: summitRef.current ? (language === "es" ? "Cumbre de jefes" : "Boss Summit")
+        : expeditionRef.current ? (language === "es" ? "Expedición" : "Expedition")
+        : scene === "RIFT" ? (language === "es" ? "Enjambre infinito" : "Infinite Swarm")
+        : scene === "CAMPAIGN" ? (language === "es" ? "Campaña" : "Campaign") : scene,
+      formation,
+      formationName: getFormationBrief(formation, language).name,
+      missions: missionTallyRef.current,
+      backdrop: scene === "FERRUM" ? ["ferrumFar", "ferrumMid"]
+        : scene === "PYRA" ? ["pyraFar", "pyraMid"] : [forgedSkyId(activeBiome)],
+      swarm: [...swarmRef.current]
+        .sort((a, b) => b.level - a.level)
+        .flatMap(({ energyId, level, evolutionStage, color }) =>
+          energyId ? [{ energyId, level, stage: evolutionStage ?? 1, color }] : []),
+    };
+  };
+
+  /** The band is exactly who flies with ENERGY right now. */
+  const syncSwarmMusic = (force = false) => {
+    const world = currentScene();
+    const ensemble: Partial<Record<OrbiEnergyId, number>> = { FOTON: 1 };
+    for (const member of swarmRef.current) {
+      if (member.energyId) {
+        ensemble[member.energyId] = Math.max(ensemble[member.energyId] ?? 0, member.level);
+      }
+    }
+    const signature = `${world}:${Object.entries(ensemble).sort().join()}`;
+    if (!force && signature === musicSignatureRef.current) return;
+    musicSignatureRef.current = signature;
+    setMusicEnsemble(ensemble);
+    setMusicWorld(world, bossActiveRef.current ? "BOSS"
+      : waveActiveRef.current ? "HIGH_INTENSITY" : "EXPLORATION");
+  };
+
+  const bloomGaia = () => {
+    const { x, y } = playerPosRef.current;
+    groundStrikesRef.current.push({
+      kind: "GAIA_BLOOM", x, y, halfWidth: 520, halfHeight: 520,
+      damage: 45, healthShare: 0.6, playerDamage: 0,
+    });
+    for (const shot of projectilesRef.current) if (!shot.fromPlayer) shot.life = 0;
+    restoreShield(60);
+    activateEnergyOverload();
+  };
+
+  // --- SWARM RAIDERS (ES-14D) ---
+  const say = (es: string, en: string) => (language === "es" ? es : en);
+
+  const updateRaiderVisits = (delta: number) => {
+    if (labRef.current) return;
+    if (!waveActiveRef.current || bossActiveRef.current ||
+        scoreAttackActivationRef.current) return;
+    let plan = raiderPlanRef.current;
+    if (plan.sector !== currentWaveRef.current) {
+      plan = raiderPlanRef.current = {
+        sector: currentWaveRef.current, clockMs: 0,
+        visits: planRaiderVisits(currentWaveRef.current, stolenOrbiRef.current.length > 0),
+      };
+      if (routeRef.current?.kind === "HUNT") {
+        plan.visits.push({ kind: "THIEF", atMs: 3_500 }, { kind: "CARTOGRAPHER", atMs: 9_000 });
+      }
+    }
+    plan.clockMs += delta;
+    const echo = echoRecordRef.current;
+    if (echo && plan.clockMs > 8_000 && currentWaveRef.current ===
+        echoSectorFor(echo, runtimeProgressionRef.current.mode === "INFINITE")) spawnEcho(echo);
+    updateHorde(delta);
+    while (plan.visits.length > 0) {
+      const due = plan.visits.findIndex((visit) => visit.atMs <= plan.clockMs);
+      if (due < 0) return;
+      const [visit] = plan.visits.splice(due, 1);
+      spawnRaider(visit.kind);
+    }
+  };
+
+  const spawnRaider = (kind: RaiderKind) => {
+    if (enemiesRef.current.length >= MAX_ENEMIES) return;
+    if (kind === "THIEF" && swarmRef.current.length < THIEF_MIN_SWARM) return;
+    const pressure = getCurrentCombatPressure();
+    const player = playerPosRef.current;
+    // Always from the open side, so it is seen arriving.
+    const side = player.x > WORLD_WIDTH / 2 ? Math.PI : 0;
+    const angle = side + (Math.random() - 0.5) * 1.3;
+    const x = Math.max(40, Math.min(WORLD_WIDTH - 40, player.x + Math.cos(angle) * 470));
+    const y = Math.max(40, Math.min(WORLD_HEIGHT - 40, player.y + Math.sin(angle) * 300));
+    const base = {
+      THIEF: { type: EnemyType.ENERGY_THIEF, health: 104, speed: 1.75, size: 17, color: "#c6ff3d" },
+      CORRUPT: { type: EnemyType.CORRUPTED_ORBI, health: 74, speed: 1.15, size: 14, color: "#ff2f7d" },
+      CARTOGRAPHER: { type: EnemyType.FORMATION_CARTOGRAPHER, health: 100, speed: 0.95, size: 22, color: "#59efff" },
+    }[kind];
+    const health = base.health * pressure.enemyHealthMultiplier;
+    const enemy: Enemy = {
+      id: Math.random().toString(), type: base.type, x, y, vx: 0, vy: 0,
+      health, maxHealth: health, speed: base.speed, size: base.size, color: base.color,
+      shootCooldown: 999999, pulseCooldown: 999999, contactDamageCooldown: 0,
+      isDead: false, isBoss: false, flashTicks: 0,
+    };
+    if (kind === "THIEF") enemy.thief = createThief();
+    if (kind === "CARTOGRAPHER") enemy.cartographer = createCartographer();
+    if (kind === "CORRUPT") {
+      const origin = stolenOrbiRef.current.shift() ?? null;
+      const topLevel = Math.max(1, ...swarmRef.current.map((member) => member.level));
+      const energyId = origin?.energyId ??
+        ORBI_COLLECTIBLE_ENERGY_IDS[Math.floor(Math.random() * ORBI_COLLECTIBLE_ENERGY_IDS.length)];
+      enemy.corrupt = createCorrupt(energyId, origin?.level ?? Math.max(1, topLevel - 1),
+        origin, Math.random() < 0.5 ? 1 : -1);
+    }
+    enemiesRef.current.push(enemy);
+    pushShockwave(shockwavesRef.current, x, y, base.color, 120, 700, 7);
+    playEliteChargeSound();
+    postDialogue("COMPANION", kind === "THIEF"
+      ? say("¡Un Ladrón de energía! Viene por uno de los nuestros.", "An Energy Thief! It is coming for one of ours.")
+      : kind === "CARTOGRAPHER"
+        ? say("Un Cartógrafo está copiando tu formación. Cámbiala para romper su escudo.",
+          "A Cartographer is copying your formation. Change it to break its shield.")
+        : enemy.corrupt?.origin
+          ? say(`¡Es ${enemy.corrupt.origin.name}! Lo corrompieron. Derríbalo y acércate para purificarlo.`,
+            `It is ${enemy.corrupt.origin.name}! They corrupted it. Bring it down and move close to purify it.`)
+          : say("Un ORBI corrupto. Derríbalo y acércate: todavía se puede salvar.",
+            "A corrupted ORBI. Bring it down and move close: it can still be saved."));
+  };
+
+  // --- THE ECHO OF YOUR LAST DEFEAT (ES-14F) ---
+  const spawnEcho = (record: EchoRecord) => {
+    if (enemiesRef.current.length >= MAX_ENEMIES) return;
+    // Its record stays saved until it is beaten, not until it appears.
+    echoRecordRef.current = null;
+    const player = playerPosRef.current;
+    const side = player.x > WORLD_WIDTH / 2 ? -1 : 1;
+    const x = Math.max(60, Math.min(WORLD_WIDTH - 60, player.x + side * 360));
+    const y = Math.max(70, Math.min(WORLD_HEIGHT - 70, player.y - 60));
+    const health = 300 * getCurrentCombatPressure().enemyHealthMultiplier;
+    enemiesRef.current.push({
+      id: Math.random().toString(), type: EnemyType.RUN_ECHO, x, y, vx: 0, vy: 0,
+      health, maxHealth: health, speed: 1.55, size: 25, color: "#ff2f7d",
+      shootCooldown: 999999, pulseCooldown: 999999, contactDamageCooldown: 0,
+      isDead: false, isBoss: false, flashTicks: 0, echo: createEcho(record),
+    });
+    playBossArrivalSound();
+    screenShakeRef.current = Math.max(screenShakeRef.current, 14);
+    touch("LOSS");
+    pushShockwave(shockwavesRef.current, x, y, "#ff2f7d", 260, 1_100, 14);
+    addFloatingText(say("TU ECO HA VUELTO", "YOUR ECHO RETURNS"), player.x, player.y - 60, "#ff8ab3");
+    postDialogue("COMPANION", say(
+      `Conozco ese enjambre: es el nuestro, el que cayó en el sector ${record.sector}. Vamos a traerlo de vuelta.`,
+      `I know that swarm: it is ours, the one that fell in sector ${record.sector}. Let us bring it home.`));
+  };
+
+  const updateEcho = (enemy: Enemy, delta: number, slowed: boolean, budget: { count: number }) => {
+    const state = enemy.echo;
+    if (!state) return;
+    const player = playerPosRef.current;
+    const step = stepEcho(state, enemy, player, delta, enemy.speed * (slowed ? 0.6 : 1));
+    enemy.x = step.x;
+    enemy.y = step.y;
+    if (step.windup) playBossChargeSound();
+    if (step.dashed) playPropulsionDashSound();
+    if (step.fire !== null && projectilesRef.current.length < MAX_PROJECTILES &&
+        budget.count < (getCurrentCombatPressure().projectileBudget ?? MAX_PROJECTILES)) {
+      const orb = state.record.orbs[step.fire];
+      const from = echoOrbPosition(state, step.fire, enemy, player, timeElapsedRef.current);
+      const angle = Math.atan2(player.y - from.y, player.x - from.x);
+      projectilesRef.current.push({
+        id: Math.random().toString(), x: from.x, y: from.y,
+        vx: Math.cos(angle) * 2.7, vy: Math.sin(angle) * 2.7,
+        damage: 5 + orb.level * 0.8, color: "#ff2f7d", size: 5, fromPlayer: false,
+        life: 2_600, maxLife: 2_600,
+      });
+      budget.count += 1;
+    }
+    for (const orb of shedEchoOrbs(state, enemy.health / enemy.maxHealth)) {
+      const energy = getCollectibleEnergyDefinition(orb.energyId);
+      pushShockwave(shockwavesRef.current, enemy.x, enemy.y, energy.color, 80, 460, 6);
+      addFloatingText(say("LIBERADO", "FREED"), enemy.x, enemy.y - 44, energy.color);
+      spawnResource(enemy.x + (Math.random() - 0.5) * 70, enemy.y + (Math.random() - 0.5) * 70, "ENERGY");
+    }
+  };
+
+  /** Beating your echo closes that story: its best ORBI comes home with you. */
+  const resolveEcho = (enemy: Enemy) => {
+    const record = enemy.echo?.record;
+    if (!record) return;
+    saveEchoRecord(null);
+    raiderTallyRef.current.echoes += 1;
+    const best = record.orbs[0];
+    const energy = getCollectibleEnergyDefinition(best.energyId);
+    joinSwarm(forgeMember(best.energyId, best.level, enemy.x, enemy.y), enemy.x, enemy.y);
+    scoreRef.current += 1_500;
+    restoreShield(40);
+    playVictorySound();
+    touch("TRIUMPH");
+    pushShockwave(shockwavesRef.current, enemy.x, enemy.y, "#fde68a", 330, 1_100, 16);
+    addFloatingText(say("TE SUPERASTE", "YOU SURPASSED YOURSELF"), enemy.x, enemy.y - 56, "#fde68a");
+    postDialogue("COMPANION", say(
+      `Tu eco se deshizo. ${energy.displayName} E${best.level} recuerda quién era y vuelve contigo.`,
+      `Your echo is gone. ${energy.displayName} E${best.level} remembers who it was and returns with you.`));
+  };
+
+  /** A recruit that arrives with experience, already counted by the doctrine. */
+  const forgeMember = (energyId: OrbiEnergyId, level: number, x: number, y: number): OrbiMember => {
+    const energy = getCollectibleEnergyDefinition(energyId);
+    const stage = getEvo8VisualStage(level);
+    const member: OrbiMember = {
+      id: Math.random().toString(), type: OrbiType.BEAM,
+      name: `${energy.displayName}-${swarmRef.current.length + 1}`,
+      x, y, targetX: x, targetY: y, color: energy.color, shootCooldown: 40,
+      size: Math.min(10.5, 5 + (stage - 1) * 1.5 + (level - 1) * 0.15),
+      affinity: energy.affinity, combatRole: energy.combatRole, energyId: energy.id,
+      attackSignature: energy.attackSignature, personality: "Bold",
+      evolutionStage: stage, level, xp: acquisitionsForLevel(level) - 1, matchingCoresAtLevel: 0,
+    };
+    swarmDoctrineRef.current = registerSwarmDoctrineMember(
+      swarmDoctrineRef.current, member.id, level);
+    return member;
+  };
+
+  // --- PORTALS BETWEEN SECTORS (ES-14F) ---
+  // --- WHAT THE SWARM FEELS (ES-15B) ---
+  const updateFeelings = (delta: number, moved: number) => {
+    const feelings = feelingsRef.current;
+    const { x, y } = playerPosRef.current;
+    feelings.fierce = projectCombatOverdrive(combatOverdriveRef.current, timeElapsedRef.current, true).active;
+    feelings.weak = shieldRef.current > 0 && shieldRef.current < 25;
+    feelings.resting = !waveActiveRef.current && !bossActiveRef.current;
+    feelings.idleMs = feelings.resting && moved < 0.3 ? feelings.idleMs + delta : 0;
+    // They look at what matters: the boss, the gates, the goal or the closest threat.
+    const gate = portalsRef.current.portals[0];
+    let look: { x: number; y: number } | null = bossActiveRef.current ? bossRef.current
+      : gate && feelings.resting ? portalsRef.current.portals.reduce((near, item) =>
+        Math.hypot(item.x - x, item.y - y) < Math.hypot(near.x - x, near.y - y) ? item : near, gate) : null;
+    if (!look && missionRef.current && waveActiveRef.current) look = projectMissionGoal(missionRef.current, x, y);
+    if (!look) {
+      let best = 300;
+      for (const enemy of enemiesRef.current) {
+        const distance = Math.hypot(enemy.x - x, enemy.y - y);
+        if (!enemy.isDead && distance < best) { best = distance; look = enemy; }
+      }
+    }
+    feelings.look = look ? { x: look.x, y: look.y } : null;
+  };
+
+  // --- ONE MISSION PER SECTOR (ES-15A) ---
+  /** A mission well under way is never cut by the clock: up to 15 seconds more. */
+  const runsMissionOvertime = (mode: string, delta: number) => {
+    const mission = missionRef.current;
+    if (mode !== "CAMPAIGN" || !mission || !holdsSectorOpen(mission) ||
+        projectMissionProgress(mission) < 0.35 || missionOvertimeMsRef.current >= 15_000) return false;
+    missionOvertimeMsRef.current += delta;
+    return true;
+  };
+
+  const rewardMission = (mission: MissionState, x: number, y: number) => {
+    missionTallyRef.current += 1;
+    scoreRef.current += 300 + currentWaveRef.current * 60;
+    restoreShield(20);
+    spawnResource(x, y, "ORBI");
+    playEnergyOverloadSound();
+    touch("TRIUMPH");
+    pushShockwave(shockwavesRef.current, x, y, "#fde047", 420, 900, 14);
+    addFloatingText(language === "es" ? "MISIÓN CUMPLIDA" : "MISSION COMPLETE",
+      playerPosRef.current.x, playerPosRef.current.y - 58, "#fde047");
+    if (mission.kind === "ZONES") {
+      // The pulse everybody was holding out for.
+      groundStrikesRef.current.push({ kind: "MISSION_PULSE", x, y, halfWidth: 1_100, halfHeight: 1_100,
+        damage: 60, healthShare: 0.85, playerDamage: 0 });
+    }
+    if (missionTallyRef.current % MISSIONS_PER_UPGRADE === 0) {
+      addFloatingText(language === "es" ? "+1 MEJORA" : "+1 UPGRADE",
+        playerPosRef.current.x, playerPosRef.current.y - 82, "#86efac");
+      if (isUpgradeSelectionOpenRef.current) pendingUpgradePicksRef.current += 1;
+      else triggerUpgradeSelection();
+    }
+  };
+
+  /** The sector is over: a standing reactor is a mission done. */
+  const settleMission = () => {
+    const mission = missionRef.current;
+    missionOvertimeMsRef.current = 0;
+    if (!mission || mission.outcome !== "ACTIVE") return;
+    if (closeMission(mission) === "DONE") rewardMission(mission, playerPosRef.current.x, playerPosRef.current.y - 60);
+    else addFloatingText(language === "es" ? "MISIÓN INCOMPLETA" : "MISSION UNFINISHED",
+      playerPosRef.current.x, playerPosRef.current.y - 58, "#94a3b8");
+  };
+
+  // --- PLANS OF TWO (ES-22A) ---
+  const updateDuo = (delta: number, dashing: boolean, budget: { count: number }) => {
+    const duo = duoRef.current, infinite = runtimeProgressionRef.current.mode === "INFINITE";
+    const { x, y } = playerPosRef.current;
+    const step = stepDuo(duo, {
+      deltaMs: delta, sector: currentWaveRef.current, pilot: { x, y, dashing }, enemies: enemiesRef.current,
+      open: waveActiveRef.current && !bossActiveRef.current && !firstNightRef.current && !scoreAttackActivationRef.current &&
+        !isFeasting(foodRef.current) && (labRef.current ? Boolean(labRef.current.puzzle?.plan) || (!labRef.current.puzzle && labRef.current.visitors === "PLAN")
+          : infinite || currentWaveRef.current >= DUO_FIRST_SECTOR),
+      isBusy: (enemy) => enemy.feeding === true || projectEnemyOmens(enemy, playerPosRef.current).length > 0,
+    });
+    duoNoticeMsRef.current = Math.max(0, duoNoticeMsRef.current - delta);
+    if (step.started) {
+      playEliteChargeSound();
+      if (!labRef.current && !knowsDuo()) { learnDuo(); duoNoticeMsRef.current = DUO_NOTICE_MS; }
+    }
+    if (step.brokenAt) {
+      const { x: bx, y: by, id } = step.brokenAt;
+      labNote("PLAN");
+      pushShockwave(shockwavesRef.current, bx, by, "#ffd166", 190, 520, 9);
+      triggerExplosion(particlesRef.current, getQualityConfig(stats.qualityPreset).maxParticles,
+        ParticleType.FORMATION_CHANGE, bx, by, DUO_PLANS[id].color, 16);
+      addFloatingText(language === "es" ? "Plan roto" : "Plan broken", bx, by - 34, "#ffd166");
+      spawnResource(bx, by, "NANO");
+      playShieldDeflectSound();
+      touch("GAIN");
+    }
+    for (const { foe, angles } of step.volleys) {
+      for (const angle of angles) {
+        if (projectilesRef.current.length >= MAX_PROJECTILES) break;
+        projectilesRef.current.push({
+          id: Math.random().toString(), x: foe.x, y: foe.y, vx: Math.cos(angle) * 2.9, vy: Math.sin(angle) * 2.9,
+          damage: 9, color: "#fb7185", size: 4, fromPlayer: false, sourceEnemyId: foe.id, life: 2_300, maxLife: 2_300,
+        });
+        budget.count += 1;
+      }
+      playEnemyShootSound(earOf(foe.x));
+    }
+    if (step.burst) {
+      pushShockwave(shockwavesRef.current, step.burst.x, step.burst.y, DUO_PLANS.OVERLOAD.color, 210, 560, 10);
+      playHeavyImpactSound();
+    }
+    if (step.bite) damagePlayer(10);
+  };
+
+  // --- LIVE CARGO (ES-21D) ---
+  const cargoAboard = () => {
+    const mission = missionRef.current;
+    return mission?.kind === "HAUL" && mission.outcome === "ACTIVE"
+      ? mission.nodes.filter((item) => item.carried && item.cargo) as { x: number; y: number; cargo: CargoKind }[] : [];
+  };
+
+  const updateCargo = (delta: number) => {
+    const hold = cargoHoldRef.current;
+    const step = stepCargo(hold, {
+      deltaMs: waveActiveRef.current ? delta : 0, carried: cargoAboard(), pilot: playerPosRef.current,
+      foes: enemiesRef.current, items: resourcesRef.current,
+    });
+    if (step.bolted) playShieldDeflectSound();
+    for (const { foe, damage } of step.impacts) pushSwarmImpact("cargo", foe, damage, CARGO.STORM.color);
+    if (step.harm > 0 && shieldRef.current > CARGO_MERCY) {
+      // A price, never a blow: it breaks no chain, drops nothing and cannot end the run.
+      shieldRef.current = Math.max(CARGO_MERCY, shieldRef.current - step.harm);
+      setShield(shieldRef.current);
+      addFloatingText(`-${step.harm.toLocaleString(language)}`, playerPosRef.current.x, playerPosRef.current.y - 38, "#fca5a5");
+    }
+  };
+
+  const updateMission = (delta: number, dashing: boolean, movedX: number, movedY: number) => {
+    const wasHit = missionHitRef.current;
+    missionHitRef.current = false;
+    if (scoreAttackActivationRef.current || bossActiveRef.current || !waveActiveRef.current) return;
+    const sector = currentWaveRef.current;
+    const infinite = runtimeProgressionRef.current.mode === "INFINITE";
+    const key = `${infinite ? "I" : "C"}${sector}`;
+    const player = playerPosRef.current;
+    if (missionRef.current?.key !== key && !labRef.current) {
+      if (infinite) settleMission();
+      const kind = expeditionRef.current ? missionOfSector(expeditionRef.current, sector)
+        : planMission(currentScene(), sector, infinite);
+      missionRef.current = kind ? createMission(kind, sector, key, player) : null;
+      missionOvertimeMsRef.current = 0;
+      if (kind) playRecruitSound();
+    }
+    const mission = missionRef.current;
+    if (!mission || mission.outcome !== "ACTIVE") return;
+    const events = stepMission(mission, {
+      deltaMs: delta, x: player.x, y: player.y, dashing, movedX, movedY, wasHit, enemies: enemiesRef.current,
+      helpers: signalHelpersRef.current, helperShare: HELPER_SHARE,
+    });
+    const particleLimit = getQualityConfig(stats.qualityPreset).maxParticles;
+    for (const event of events) {
+      switch (event.type) {
+        case "NODE_DONE":
+          playCrystalSound();
+          touch("GAIN");
+          pushShockwave(shockwavesRef.current, event.x, event.y,
+            mission.kind === "CAGES" ? "#f472b6" : "#7dd3fc", 200, 620, 9);
+          triggerExplosion(particlesRef.current, particleLimit, ParticleType.FORMATION_CHANGE,
+            event.x, event.y, mission.kind === "CAGES" ? "#f472b6" : "#fde047", 18);
+          if (mission.kind === "CAGES") spawnResource(event.x, event.y, "ORBI");
+          if (mission.kind === "CAGES" || mission.kind === "SPARKS") {
+            // Each catch gives the Dash back, so one leads to the next.
+            propulsionDashRef.current = { ...propulsionDashRef.current,
+              cooldownUntilMs: Math.max(propulsionDashRef.current.activeUntilMs, timeElapsedRef.current) };
+          }
+          if (mission.kind === "SPARKS") {
+            for (const side of [-1, 1]) spawnResource(event.x + side * 26, event.y, "NANO");
+          }
+          break;
+        case "PICKED":
+          playCrystalSound();
+          touch("GAIN");
+          if (event.cargo) tellCargo(cargoHoldRef.current, event.cargo);
+          break;
+        case "THROWN": {
+          if (!event.cargo) break;
+          const { color } = CARGO[event.cargo];
+          const burst = burstCargo(cargoHoldRef.current, event.cargo, event, enemiesRef.current);
+          for (const { foe, damage } of burst.impacts) pushSwarmImpact("cargo", foe, damage, color);
+          pushShockwave(shockwavesRef.current, event.x, event.y, color, 240, 560, 10);
+          screenShakeRef.current = Math.max(screenShakeRef.current, 9);
+          playHeavyImpactSound();
+          touch("IMPACT");
+          if (event.delivered) labNote("THROW_IN");
+          if (event.delivered) addFloatingText(language === "es" ? "Directo al portal" : "Straight into the portal", event.x, event.y - 60, "#86efac");
+          break;
+        }
+        case "DROPPED":
+          playDamageSound();
+          addFloatingText(language === "es" ? "CRISTAL PERDIDO" : "CRYSTAL DROPPED",
+            event.x, event.y - 30, "#7dd3fc");
+          break;
+        case "UNDER_ATTACK":
+          playDroneChargeSound();
+          addFloatingText(language === "es" ? "ATACAN EL SOL" : "SUN UNDER ATTACK",
+            event.x, event.y - 104, "#fca5a5");
+          break;
+        case "PULSE":
+          groundStrikesRef.current.push({ kind: "MISSION_PULSE", x: event.x, y: event.y,
+            halfWidth: event.radius, halfHeight: event.radius,
+            damage: 10 + sector, healthShare: 0.08, playerDamage: 0 });
+          break;
+        case "COLD":
+          addFloatingText(language === "es" ? "FRÍO: VUELVE A LA LUZ" : "COLD: BACK TO THE LIGHT",
+            event.x, event.y - 46, "#7dd3fc");
+          if (shieldRef.current > 25) damagePlayer(4);
+          break;
+        case "FAILED":
+          playEnemyExplodeSound(true);
+          touch("LOSS");
+          screenShakeRef.current = Math.max(screenShakeRef.current, 14);
+          pushShockwave(shockwavesRef.current, event.x, event.y, "#f87171", 360, 800, 14);
+          addFloatingText(language === "es" ? "EL SOL SE APAGÓ" : "THE SUN WENT OUT",
+            event.x, event.y - 104, "#f87171");
+          break;
+        case "COMPLETE": rewardMission(mission, event.x, event.y); break;
+        default: break;
+      }
+    }
+  };
+
+  // --- THE FIRST NIGHT (ES-14H) ---
+  const updateFirstNight = (delta: number) => {
+    const night = firstNightRef.current;
+    if (!night) return;
+    const freedBefore = swarmRef.current.length;
+    const beat = stepFirstNight(night, freedBefore, delta);
+    if (!beat) return;
+    const { x, y } = playerPosRef.current;
+    if (beat === "SEEK") {
+      for (const light of placeFirstLights(x, y)) spawnResource(light.x, light.y, "ORBI");
+    } else if (beat === "DAWN") {
+      // Anything still out there comes along: the night never leaves debts.
+      for (let left = night.startSwarm + FIRST_NIGHT_LIGHTS - swarmRef.current.length; left > 0; left -= 1) {
+        addSwarmMember();
+      }
+      resourcesRef.current = [];
+      floatingTextsRef.current = [];
+      rememberFirstNight();
+      playEnergyOverloadSound();
+      touch("TRIUMPH");
+      for (const [color, reach, life, width] of [
+        ["#fef9c3", 420, 900, 18], ["#7dd3fc", 900, 1_700, 10],
+      ] as const) pushShockwave(shockwavesRef.current, x, y, color, reach, life, width);
+    } else if (beat === "ONE" || beat === "TWO") {
+      pushShockwave(shockwavesRef.current, x, y, "#7dd3fc", 260, 700, 8);
+    } else if (beat === "OVER") {
+      firstNightRef.current = null;
+    }
+  };
+
+  // --- BOSSES COME APART (ES-14G) ---
+  const updateBossBreakage = (delta: number) => {
+    const boss = bossActiveRef.current && !architectQaBossRef.current ? bossRef.current : null;
+    const dyingMs = bossDefeatedSequenceActiveRef.current
+      ? bossDefeatedSequenceTimerRef.current : null;
+    const torn = stepBossBreakage(bossBreakRef.current, boss,
+      boss ? getBossHeading(boss, timeElapsedRef.current) : 0, dyingMs, delta);
+    const particleLimit = getQualityConfig(stats.qualityPreset).maxParticles;
+    for (const chunk of torn) {
+      playEnemyExplodeSound(true);
+      touch("IMPACT");
+      pushShockwave(shockwavesRef.current, chunk.x, chunk.y, "#ffb27a", chunk.size * 2.4, 520, 9);
+      triggerExplosion(particlesRef.current, particleLimit, ParticleType.ENEMY_DESTROYED,
+        chunk.x, chunk.y, "#ff9a4a", 26, 2.6);
+      screenShakeRef.current = Math.max(screenShakeRef.current, dyingMs === null ? 13 : 9);
+      if (dyingMs === null) {
+        woundQuarry(boss?.brokenPlates ?? 0);
+        // What it had swallowed comes back out: one ORBI core per piece.
+        spawnResource(chunk.x, chunk.y, "ORBI");
+        addFloatingText(language === "es" ? "PIEZA ARRANCADA" : "PIECE TORN OFF",
+          chunk.x, chunk.y - 34, "#ffd9a0");
+      }
+    }
+    if (boss && dyingMs !== null && dyingMs <= CORE_BURST_MS && !boss.coreBurst) {
+      boss.coreBurst = true;
+      playEnergyOverloadSound();
+      playEnemyExplodeSound(true);
+      touch("TRIUMPH");
+      for (const [color, reach, life, width] of [
+        ["#ffffff", 340, 620, 26], ["#fde047", 620, 1_000, 16], ["#7dd3fc", 900, 1_300, 10],
+      ] as const) pushShockwave(shockwavesRef.current, boss.x, boss.y, color, reach, life, width);
+      for (const color of ["#ffffff", "#fde047", "#ff7a2e"]) {
+        triggerExplosion(particlesRef.current, particleLimit, ParticleType.ENEMY_DESTROYED,
+          boss.x, boss.y, color, 44, 4.6);
+      }
+      screenShakeRef.current = Math.max(screenShakeRef.current, 26);
+    }
+  };
+
+  /** Where something is heard: a little to the side it happens on. */
+  const earOf = (x: number): number => {
+    const camera = cameraStateRef.current;
+    const half = camera.viewportWidth / camera.zoom / 2;
+    return Math.max(-0.7, Math.min(0.7, (x - camera.cameraX - half) / half * 0.7));
+  };
+
+  const cameraView = () => {
+    const camera = cameraStateRef.current;
+    const width = camera.viewportWidth / camera.zoom;
+    // On touch screens the action buttons cover the right-hand strip.
+    const thumbs = viewportProfile.touchControlsRecommended && !tallView ? width * 0.14 : 0;
+    // Upright, they stand below, and only the arena can hold a gate.
+    const below = tallView && viewportProfile.touchControlsRecommended ? TALL_THUMBS / camera.zoom : 0;
+    const bottom = camera.cameraY + camera.viewportHeight / camera.zoom - below;
+    return {
+      left: camera.cameraX, top: Math.max(0, camera.cameraY + hudTop / camera.zoom),
+      right: camera.cameraX + width - thumbs,
+      bottom: tallView ? Math.min(WORLD_HEIGHT, bottom) : bottom,
+    };
+  };
+
+  /** Pays the route that just ended and opens the next three gates. */
+  const settleSectorRoute = () => {
+    if (scoreAttackActivationRef.current) return;
+    const sector = currentWaveRef.current;
+    const route = routeRef.current;
+    const trip = expeditionRef.current;
+    if (trip && !closesStop(sector - 1)) {
+      // A stop has two sectors: its threat stays and pays at the end.
+      if (route) route.sector = sector;
+      return;
+    }
+    if (route && route.sector < sector) {
+      routeRef.current = null;
+      const { x, y } = playerPosRef.current;
+      if (route.kind === "ARMOR") {
+        for (let index = 0; index < 3; index += 1) {
+          spawnResource(Math.max(40, Math.min(WORLD_WIDTH - 40, x + (index - 1) * 70)),
+            Math.max(40, y - 60), "ORBI");
+        }
+      }
+      if (route.kind === "ANOMALY") payAnomaly();
+      if (route.kind === "HORDE") {
+        pendingUpgradePicksRef.current += 1;
+        if (!isUpgradeSelectionOpenRef.current) {
+          pendingUpgradePicksRef.current -= 1;
+          triggerUpgradeSelection();
+        }
+      }
+    }
+    if (trip) {
+      closeExpeditionStop(trip, sector - 1);
+      return;
+    }
+    const nextIsBoss = runtimeProgressionRef.current.mode !== "INFINITE" &&
+      sector === BOSS_WAVE_NUMBER;
+    if (!routeRef.current && opensPortals(sector, nextIsBoss)) {
+      const infinite = runtimeProgressionRef.current.mode === "INFINITE";
+      portalsRef.current = openPortals(
+        sector, playerPosRef.current.x, playerPosRef.current.y, cameraView(),
+        offerAnomaly(sector, anomalySeedRef.current, {
+          mutators: infinite ? getCurrentRuntimeDescriptor().modifiers as InfiniteMutator[] : [],
+          law: projectWorldLaw(worldRouteRunActiveRef.current, worldRouteThemeRef.current),
+          mission: planMission(currentScene(), sector, infinite),
+        }));
+    }
+  };
+
+  const updatePortals = (delta: number) => {
+    const { x, y } = playerPosRef.current;
+    keepPortalsInView(portalsRef.current, cameraView(), delta);
+    const kind = stepPortals(portalsRef.current, x, y, delta);
+    if (!kind) return;
+    const signed = portalsRef.current.anomaly ?? null;
+    const offer = gateOffer({ kind, anomaly: signed ?? undefined });
+    routeRef.current = { kind, sector: currentWaveRef.current, hordeMs: 0 };
+    if (signed) anomalyRef.current = createAnomaly(signed.id, currentWaveRef.current);
+    if (kind === "CALM") restoreShield(40);
+    playEnergyOverloadSound();
+    touch("GAIN");
+    pushShockwave(shockwavesRef.current, x, y, offer.color, 260, 800, 12);
+    addFloatingText(offer.name[language], x, y - 54, offer.color);
+    // The choice is made: no need to wait out the whole break.
+    waveBreakTimerRef.current = Math.min(waveBreakTimerRef.current, 2_200);
+  };
+
+  // --- ANOMALIES (ES-19D) ---
+  /** The runaway orbit turns every place of the formation around ENERGY. */
+  const turnOffset = (offset: { x: number; y: number }) => {
+    const { angle } = anomalyRef.current;
+    if (angle === 0) return;
+    const { x, y } = offset;
+    offset.x = x * Math.cos(angle) - y * Math.sin(angle);
+    offset.y = x * Math.sin(angle) + y * Math.cos(angle);
+  };
+
+  const updateAnomaly = (delta: number, moved: number) => {
+    if (labRef.current) return;
+    const today = dailyRuleAt(dailyRef.current, currentWaveRef.current);
+    if (today && waveActiveRef.current && !bossActiveRef.current && anomalyRef.current.sector !== currentWaveRef.current) {
+      surviveAnomaly();
+      anomalyRef.current = createAnomaly(today, currentWaveRef.current);
+    }
+    const anomaly = anomalyRef.current;
+    if (!anomaly.id) return;
+    const fighting = waveActiveRef.current && !bossActiveRef.current;
+    if (bossActiveRef.current || (fighting && anomaly.sector !== currentWaveRef.current)) {
+      surviveAnomaly();
+      anomalyRef.current = createAnomaly();
+      return;
+    }
+    // Between the gate and the sector the rule waits, but its sky is already here.
+    if (!fighting) { anomaly.ageMs = Math.min(1_000, anomaly.ageMs + delta); return; }
+    const step = stepAnomaly(anomaly, {
+      deltaMs: delta, nowMs: timeElapsedRef.current, pilot: playerPosRef.current, moved,
+      members: swarmRef.current, enemies: enemiesRef.current, shots: projectilesRef.current, items: resourcesRef.current,
+    });
+    for (const { enemy, damage } of step.impacts) pushSwarmImpact("beam", enemy, damage, "#c084fc");
+    if (step.shift) {
+      const forms = [FormationType.LINE, FormationType.CIRCLE, FormationType.DELTA, FormationType.SHIELD, FormationType.V_SHAPE];
+      const next = forms[(forms.indexOf(activeFormationRef.current) + 1) % forms.length];
+      // Not the pilot's change: it earns no Perfect Shift and spends no cooldown.
+      activeFormationRef.current = next;
+      setActiveFormation(next);
+      addFloatingText(getFormationBrief(next, language).name, playerPosRef.current.x, playerPosRef.current.y - 48, "#67e8f9");
+      playClickSound();
+    }
+  };
+
+  /** What a fallen enemy leaves in this universe: a slow shot, or a little shield. */
+  const releaseLastBreath = (fallen: Enemy) => {
+    const anomaly = anomalyRef.current;
+    if (!anomalyHeals(anomaly)) {
+      harvestingRef.current = true;
+      restoreShield(HARVEST_HEAL);
+      harvestingRef.current = false;
+    }
+    const shot = lastBreath(anomaly, fallen, playerPosRef.current);
+    if (!shot || projectilesRef.current.length >= MAX_PROJECTILES) return;
+    projectilesRef.current.push({
+      ...shot, id: `breath-${timeElapsedRef.current}`, color: "#f0abfc", size: 5.5,
+      fromPlayer: false, life: 4_200, maxLife: 4_200,
+    });
+  };
+
+  /** A whole sector under another rule is worth a star. */
+  const surviveAnomaly = () => {
+    if (anomalyRef.current.id) note(`ANOMALIES/${anomalyRef.current.id}`);
+  };
+
+  const payAnomaly = () => {
+    surviveAnomaly();
+    const signed = anomalyRef.current.id ? ANOMALY_BY_ID.get(anomalyRef.current.id)! : null;
+    anomalyRef.current = createAnomaly();
+    if (!signed) return;
+    const { x, y } = playerPosRef.current;
+    if (signed.reward === "UPGRADES") {
+      pendingUpgradePicksRef.current += ANOMALY_UPGRADES;
+      if (!isUpgradeSelectionOpenRef.current) {
+        pendingUpgradePicksRef.current -= 1;
+        triggerUpgradeSelection();
+      }
+    } else if (signed.reward === "CORES") {
+      for (let index = 0; index < ANOMALY_CORES; index += 1) {
+        spawnResource(Math.max(40, Math.min(WORLD_WIDTH - 40, x + (index - (ANOMALY_CORES - 1) / 2) * 58)),
+          Math.max(40, y - 60), "ORBI");
+      }
+    } else {
+      nanoCreditsRef.current += ANOMALY_CREDITS;
+      runNanoCreditsEarnedRef.current += ANOMALY_CREDITS;
+      setNanoCredits(nanoCreditsRef.current);
+      addFloatingText(`+${ANOMALY_CREDITS} Nano`, x, y - 64, "#fde68a");
+    }
+  };
+
+  /** The horde route adds bodies without touching the sector's own budget. */
+  const updateHorde = (delta: number) => {
+    const route = routeRef.current;
+    if (route?.kind !== "HORDE" || route.sector !== currentWaveRef.current) return;
+    route.hordeMs += delta;
+    if (route.hordeMs < HORDE_INTERVAL_MS || waveTimeRemainingRef.current < 4_000 &&
+        runtimeProgressionRef.current.mode !== "INFINITE") return;
+    route.hordeMs = 0;
+    const budget = getCurrentRuntimeProjection().enemyBudget;
+    if (waveBudgetSpawnedRef.current >= budget) return;
+    const before = waveBudgetSpawnedRef.current;
+    spawnEnemy(EnemyType.CRAWLER);
+    waveBudgetSpawnedRef.current = before;
+  };
+
+  const updateRaider = (
+    enemy: Enemy, delta: number, slowed: boolean, budget: { count: number },
+  ) => {
+    if (enemy.echo) {
+      updateEcho(enemy, delta, slowed, budget);
+      return;
+    }
+    const player = playerPosRef.current;
+    if (enemy.thief) {
+      const members = swarmRef.current;
+      const step = stepThief(enemy.thief, enemy, player,
+        members.filter((member) => member.energyId !== "GAIA"), delta, slowed);
+      enemy.x = step.x;
+      enemy.y = step.y;
+      if (step.latched) playDroneChargeSound();
+      if (step.grabbed) {
+        const at = members.findIndex((member) => member.id === step.grabbed);
+        if (at >= 0) {
+          const [captive] = members.splice(at, 1);
+          enemy.thief.captive = captive;
+          raiderTallyRef.current.stolen += 1;
+          playDamageSound();
+          touch("LOSS");
+          screenShakeRef.current = Math.max(screenShakeRef.current, 10);
+          pushShockwave(shockwavesRef.current, enemy.x, enemy.y, captive.color, 90, 520, 7);
+          addFloatingText(say(`SE LLEVAN A ${captive.name}`, `${captive.name} WAS TAKEN`),
+            player.x, player.y - 52, "#c6ff3d");
+        }
+      }
+      if (step.escaped) {
+        enemy.isDead = true;
+        pushShockwave(shockwavesRef.current, enemy.x, enemy.y, "#c6ff3d", 150, 700, 10);
+        if (enemy.thief.captive) {
+          stolenOrbiRef.current.push(enemy.thief.captive);
+          raiderTallyRef.current.escaped += 1;
+          postDialogue("COMPANION", say(
+            `Se escapó con ${enemy.thief.captive.name}. Volverá corrupto: habrá que purificarlo.`,
+            `It escaped with ${enemy.thief.captive.name}. It will return corrupted, and we will purify it.`));
+          enemy.thief.captive = null;
+        }
+      }
+      return;
+    }
+    if (enemy.cartographer) {
+      const state = enemy.cartographer;
+      const step = stepCartographer(state, enemy, player,
+        activeFormationRef.current, delta, enemy.speed);
+      enemy.x = step.x;
+      enemy.y = step.y;
+      if (step.copied) playDisruptorChargeSound();
+      if (step.broken) {
+        raiderTallyRef.current.mapsBroken += 1;
+        playCriticalHitSound();
+        screenShakeRef.current = Math.max(screenShakeRef.current, 9);
+        pushShockwave(shockwavesRef.current, enemy.x, enemy.y, "#fde047", 130, 560, 10);
+        triggerExplosion(particlesRef.current,
+          getQualityConfig(stats.qualityPreset).maxParticles,
+          ParticleType.FUSION, enemy.x, enemy.y, "#59efff", 18, 3);
+      }
+      if (step.volley) {
+        const limit = getCurrentCombatPressure().projectileBudget ?? MAX_PROJECTILES;
+        for (const from of projectHolograms(state, enemy, player, timeElapsedRef.current)) {
+          if (projectilesRef.current.length >= MAX_PROJECTILES || budget.count >= limit) break;
+          const angle = Math.atan2(player.y - from.y, player.x - from.x);
+          projectilesRef.current.push({
+            id: Math.random().toString(), x: from.x, y: from.y,
+            vx: Math.cos(angle) * 2.6, vy: Math.sin(angle) * 2.6,
+            damage: 7, color: "#59efff", size: 4.5, fromPlayer: false,
+            life: 2_600, maxLife: 2_600,
+          });
+          budget.count += 1;
+        }
+        playEnemyShootSound();
+      }
+      return;
+    }
+    const corrupt = enemy.corrupt;
+    if (!corrupt) return;
+    const step = stepCorrupt(corrupt, enemy, player, delta, enemy.speed * (slowed ? 0.5 : 1));
+    enemy.x = step.x;
+    enemy.y = step.y;
+    if (step.fire && projectilesRef.current.length < MAX_PROJECTILES) {
+      const angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+      projectilesRef.current.push({
+        id: Math.random().toString(), x: enemy.x, y: enemy.y,
+        vx: Math.cos(angle) * 2.5, vy: Math.sin(angle) * 2.5,
+        damage: 6 + corrupt.level, color: "#ff2f7d", size: 5.5, fromPlayer: false,
+        life: 2_400, maxLife: 2_400,
+      });
+      budget.count += 1;
+      playEnemyShootSound();
+    }
+    if (step.relapsed) {
+      enemy.health = enemy.maxHealth * 0.6;
+      addFloatingText(say("SE LEVANTA", "IT RISES AGAIN"), enemy.x, enemy.y - 30, "#ff5c9a");
+    }
+    if (step.faded) {
+      enemy.isDead = true;
+      spawnResource(enemy.x, enemy.y, "ENERGY");
+    }
+    if (step.purified) purifyCorrupted(enemy);
+  };
+
+  /** Defeat never kills a corrupted ORBI: it kneels and waits for help. */
+  const spareCorrupted = (enemy: Enemy) => {
+    // ES-23C: whoever came only to measure you runs away before falling.
+    if (enemy.fleesAt !== undefined) enemy.health = Math.max(enemy.health, enemy.fleesAt);
+    if (!enemy.corrupt || enemy.health > 0) return;
+    enemy.health = 1;
+    if (enemy.corrupt.phase === "KNEEL") return;
+    kneelCorrupt(enemy.corrupt);
+    playShieldDeflectSound();
+    pushShockwave(shockwavesRef.current, enemy.x, enemy.y, "#f0abfc",
+      CORRUPT_PURIFY_RANGE, 620, 8);
+  };
+
+  const joinSwarm = (member: OrbiMember, x: number, y: number) => {
+    member.x = x;
+    member.y = y;
+    member.shootCooldown = 20;
+    member.flashTicks = 8;
+    swarmRef.current.push(member);
+    feelAlone(feelingsRef.current, member.id, "JOY", timeElapsedRef.current, 1_900);
+    updateRunMaxSwarmSize();
+  };
+
+  const purifyCorrupted = (enemy: Enemy) => {
+    const corrupt = enemy.corrupt;
+    if (!corrupt) return;
+    enemy.isDead = true;
+    raiderTallyRef.current.purified += 1;
+    beatCreature(creaturesRef.current, enemy.type);
+    touch("GAIN");
+    const energy = getCollectibleEnergyDefinition(corrupt.energyId);
+    const level = purifiedLevel(corrupt);
+    const room = swarmRef.current.length <
+      getSwarmDoctrineCapacity(swarmDoctrineRef.current) - (gaiaMemberRef.current ? 0 : 1);
+    if (corrupt.origin || room) {
+      const stage = getEvo8VisualStage(level);
+      const member = corrupt.origin ?? forgeMember(corrupt.energyId, level, enemy.x, enemy.y);
+      member.level = level;
+      member.evolutionStage = stage;
+      member.matchingCoresAtLevel = 0;
+      member.xp = acquisitionsForLevel(level) - 1;
+      member.size = Math.min(10.5, 5 + (stage - 1) * 1.5 + (level - 1) * 0.15);
+      joinSwarm(member, enemy.x, enemy.y);
+      if (corrupt.origin) {
+        swarmDoctrineRef.current = registerSwarmDoctrineLevel(
+          swarmDoctrineRef.current, member.id, level);
+      }
+      // Someone coming home is not a new acquisition.
+      if (!corrupt.origin) {
+        trackGaiaEnergyAcquisition(energy.id);
+        runOrbiAcquiredRef.current += 1;
+      }
+    } else {
+      addSwarmMember(undefined, undefined, energy.id, 3);
+    }
+    scoreRef.current += 400;
+    restoreShield(15);
+    combatResonanceRef.current = {
+      ...combatResonanceRef.current,
+      resonance: Math.min(100, combatResonanceRef.current.resonance + 20),
+    };
+    playVictorySound();
+    pushShockwave(shockwavesRef.current, enemy.x, enemy.y, energy.color, 210, 900, 14);
+    triggerExplosion(particlesRef.current,
+      getQualityConfig(stats.qualityPreset).maxParticles,
+      ParticleType.SWARM_RECRUIT, enemy.x, enemy.y, energy.color, 30, 3.8);
+    addFloatingText(`${energy.displayName} E${level} ${say("PURIFICADO", "PURIFIED")}`,
+      enemy.x, enemy.y - 40, "#bbf7d0");
+    postDialogue("COMPANION", say(
+      `${energy.displayName} vuelve a ser libre y pelea a tu lado en nivel E${level}.`,
+      `${energy.displayName} is free again and fights beside you at level E${level}.`));
+  };
+
+  const rescueCaptive = (enemy: Enemy) => {
+    const captive = enemy.thief?.captive;
+    if (!enemy.thief || !captive) return;
+    enemy.thief.captive = null;
+    raiderTallyRef.current.rescued += 1;
+    touch("GAIN");
+    joinSwarm(captive, enemy.x, enemy.y);
+    scoreRef.current += 250;
+    restoreShield(8);
+    playRecruitSound();
+    pushShockwave(shockwavesRef.current, enemy.x, enemy.y, captive.color, 150, 640, 10);
+    addFloatingText(`${captive.name} ${say("RESCATADO", "RESCUED")}`,
+      enemy.x, enemy.y - 34, "#bbf7d0");
+  };
+
+  /** Scene changes never cost an ORBI. */
+  const returnEveryCaptive = () => {
+    for (const enemy of enemiesRef.current) {
+      if (enemy.thief?.captive) {
+        joinSwarm(enemy.thief.captive, playerPosRef.current.x, playerPosRef.current.y);
+        enemy.thief.captive = null;
+      }
+      if (enemy.corrupt?.origin) stolenOrbiRef.current.push(enemy.corrupt.origin);
+    }
+  };
+
+  // --- WORLD LAWS (ES-14D) ---
+  /** Moves every body under the law of the current world, once per step. */
+  const updateWorldLaw = (
+    delta: number, inputX: number, inputY: number, dashing: boolean,
+  ) => {
+    const lawId = projectWorldLaw(worldRouteRunActiveRef.current, worldRouteThemeRef.current);
+    let law = worldLawRef.current;
+    if (law.law !== lawId || law.sector !== currentWaveRef.current) {
+      const heat = law.law === lawId ? law.heat : 0;
+      law = worldLawRef.current = createWorldLaw(lawId, currentWaveRef.current);
+      law.heat = heat;
+    }
+    if (law.law === "NONE" || bossIntroTimeRef.current !== null ||
+        (!waveActiveRef.current && !bossActiveRef.current)) return;
+    const player = playerPosRef.current;
+    const step = stepWorldLaw(law, {
+      deltaMs: delta, playerX: player.x, playerY: player.y, inputX, inputY, dashing,
+      bossActive: bossActiveRef.current,
+      attuned: swarmRef.current.some((member) =>
+        member.energyId !== undefined && LAW_AFFINITY[lawId].includes(member.energyId)),
+      prey: law.law === "HEAT" && law.taming.active
+        ? enemiesRef.current.filter((enemy) => !enemy.isDead) : undefined,
+    });
+    player.x = Math.max(16, Math.min(WORLD_WIDTH - 16, player.x + step.shift.x));
+    player.y = Math.max(16, Math.min(WORLD_HEIGHT - 16, player.y + step.shift.y));
+    groundStrikesRef.current.push(...step.strikes);
+    // The world leaves its mark too: lava stays burning and a meteorite charges what it breaks.
+    for (const { kind, x, y } of step.strikes) {
+      if (kind === "VENT") floodSpace(spaceRef.current, "FIRE", x, y, 62);
+      else if (kind === "PRESS") floodSpace(spaceRef.current, "CHARGE", x, y, 62);
+    }
+
+    const frames = delta / 16.6;
+    if (law.law !== "HEAT") {
+      for (const enemy of enemiesRef.current) {
+        if (enemy.isDead || enemy.isBoss) continue;
+        const drift = projectLawDrift(law, enemy.x, enemy.y, false);
+        if (law.law === "GRAVITY" && !law.taming.active && !stepWellGrip(
+          enemy.wellGrip ??= { heldMs: 0, freeMs: 0 }, drift.x !== 0 || drift.y !== 0, delta)) continue;
+        const grip = enemy.size > 20 ? 0.55 : 1;
+        enemy.x += drift.x * grip * frames;
+        enemy.y += drift.y * grip * frames;
+        if (law.taming.active && Math.abs(drift.x) + Math.abs(drift.y) > 2.2) {
+          displace(enemy, timeElapsedRef.current);
+        }
+      }
+      for (const resource of resourcesRef.current) {
+        const drift = projectLawDrift(law, resource.x, resource.y, false);
+        resource.x = Math.max(24, Math.min(WORLD_WIDTH - 24, resource.x + drift.x * 0.6 * frames));
+        resource.y = Math.max(24, Math.min(WORLD_HEIGHT - 24, resource.y + drift.y * 0.6 * frames));
+      }
+    }
+    if (law.law === "GRAVITY") {
+      for (const shot of projectilesRef.current) {
+        const well = shot.slingshot || shot.convergenceTargetId
+          ? null : findSlingshotWell(law, shot.x, shot.y);
+        if (!well) continue;
+        shot.slingshot = true;
+        if (!shot.fromPlayer) continue;
+        shot.damage *= SLINGSHOT_DAMAGE;
+        shot.vx *= SLINGSHOT_SPEED;
+        shot.vy *= SLINGSHOT_SPEED;
+      }
+    }
+    if (law.law === "HEAT") {
+      const dash = propulsionDashRef.current;
+      const recovered = projectHeatDashRecovery(law) * delta;
+      if (recovered > 0 && dash.cooldownUntilMs > timeElapsedRef.current) {
+        propulsionDashRef.current = {
+          ...dash,
+          cooldownUntilMs: Math.max(dash.activeUntilMs, dash.cooldownUntilMs - recovered),
+        };
+      }
+    }
+    for (const signal of step.signals) {
+      switch (signal) {
+        case "BELT_WARNING": playDisruptorChargeSound(); break;
+        case "BELT_REVERSED": playBossPulseSound(); break;
+        case "PRESS_WARNING": playDroneChargeSound(); break;
+        case "VENT_WARNING": playDroneChargeSound(); break;
+        case "HOT":
+          playEliteChargeSound();
+          addFloatingText(language === "es" ? "AL ROJO VIVO" : "RED HOT",
+            player.x, player.y - 46, "#fb923c");
+          break;
+        case "OVERHEAT_BURN":
+          addFloatingText(language === "es" ? "SOBRECALOR" : "OVERHEAT",
+            player.x, player.y - 46, "#f87171");
+          // Heat hurts and hurries, but never lands the final blow.
+          if (shieldRef.current > HEAT_BURN_DAMAGE * 4) damagePlayer(HEAT_BURN_DAMAGE);
+          break;
+        case "HEAT_RELEASED":
+          playEnergyOverloadSound();
+          break;
+        case "TAMED":
+          lawsTamedRef.current += 1;
+          note(`LAWS/${lawId}`);
+          playEnergyOverloadSound();
+          touch("GAIN");
+          pushShockwave(shockwavesRef.current, player.x, player.y, TAMED_GOLD, 210, 620, 9);
+          addFloatingText(WORLD_LAW_TEXT[lawId as Exclude<typeof lawId, "NONE">].tamed[language],
+            player.x, player.y - 58, TAMED_GOLD);
+          break;
+        case "TAME_ENDED": playShieldDeflectSound(); break;
+        default: break;
+      }
+    }
+  };
+
+  // --- SWARM ANATOMY (ES-16C) ---
+  const recoverDash = (recoveredMs: number) => {
+    const dash = propulsionDashRef.current;
+    if (dash.cooldownUntilMs <= timeElapsedRef.current) return;
+    propulsionDashRef.current = {
+      ...dash, cooldownUntilMs: Math.max(dash.activeUntilMs, dash.cooldownUntilMs - recoveredMs),
+    };
+  };
+
+  /** HYDRO in the Heart: the hit carries on to whoever is next to the victim. */
+  const leapToNeighbour = (shot: Projectile, victim: Enemy) => {
+    let next: Enemy | null = null;
+    let gap = 190;
+    for (const enemy of enemiesRef.current) {
+      if (enemy === victim || enemy.isDead) continue;
+      const distance = Math.hypot(enemy.x - victim.x, enemy.y - victim.y);
+      if (distance < gap) { gap = distance; next = enemy; }
+    }
+    if (!next) return;
+    projectilesRef.current.push({
+      ...shot, id: `leap-${shot.id}`, x: victim.x, y: victim.y,
+      vx: (next.x - victim.x) / (gap || 1) * 11, vy: (next.y - victim.y) / (gap || 1) * 11,
+      damage: shot.damage * 0.65, life: 420, maxLife: 420, color: "#38bdf8", secondary: true,
+      pierceRemaining: 0, pierceHitIds: [victim.id], isCriticalShot: false, supportShieldRestore: 0,
+    });
+  };
+
+  /** An impact with no shot to see: burns, twins and beams. */
+  const pushSwarmImpact = (kind: string, enemy: { id: string; x: number; y: number }, damage: number, color: string) => {
+    if (projectilesRef.current.length >= MAX_PROJECTILES) return;
+    projectilesRef.current.push({
+      id: `${kind}-${enemy.id}`, x: enemy.x, y: enemy.y, vx: 0.01, vy: 0.01, damage,
+      color, size: 1, fromPlayer: true, life: 1, maxLife: 1, instant: true, pushMultiplier: 0, secondary: true,
+    });
+  };
+
+  /** ES-18A: the rule of the power plant the swarm forms right now. */
+  const updatePlant = (delta: number, movedX: number, movedY: number, dashing: boolean) => {
+    const plant = plantRef.current;
+    const notice = plantNoticesRef.current[0];
+    if (notice) {
+      notice.ageMs += delta;
+      if (notice.ageMs >= PLANT_NOTICE_MS) plantNoticesRef.current.shift();
+    }
+    const player = playerPosRef.current;
+    const step = stepPlant(plant, anatomyRef.current, {
+      deltaMs: waveActiveRef.current || bossActiveRef.current ? delta : 0,
+      nowMs: timeElapsedRef.current, x: player.x, y: player.y, movedX, movedY, dashing,
+      shield: shieldRef.current,
+      shieldMax: SHIELD_MAX + (upgradesLevel.hydrogen_deflector || 0) * 15 +
+        (activeRunUpgradesRef.current.foton_integrity || 0) * 30,
+      enemies: enemiesRef.current, shots: projectilesRef.current, items: resourcesRef.current,
+    });
+    if (step.lit) {
+      plantsToldRef.current.add(step.lit.id);
+      note(`PLANTS/${step.lit.id}`);
+      plantNoticesRef.current = [{ plant: step.lit, kind: "LIT", ageMs: 0 }];
+      anatomyNoticesRef.current = [];
+      pushShockwave(shockwavesRef.current, player.x, player.y, step.lit.color, 210, 700, 9);
+      playEnergyOverloadSound();
+    } else if (!plant.id && !labRef.current?.puzzle && plantNoticesRef.current.length === 0 && anatomyNoticesRef.current.length === 0) {
+      // The first time a whole trio is on board, say so once.
+      const ready = buildablePlants(new Set(swarmRef.current.map((member) => member.energyId ?? "")))
+        .find(({ id }) => !plantsToldRef.current.has(id));
+      if (ready && plantsToldRef.current.size < 3) {
+        plantsToldRef.current.add(ready.id);
+        plantNoticesRef.current = [{ plant: ready, kind: "READY", ageMs: 0 }];
+      }
+    }
+    groundStrikesRef.current.push(...step.strikes);
+    for (const { enemy, damage } of step.impacts) pushSwarmImpact("beam", enemy, damage, "#ffb347");
+    for (const [index, shot] of step.shots.entries()) {
+      if (projectilesRef.current.length >= MAX_PROJECTILES) break;
+      projectilesRef.current.push({
+        ...shot, id: `ring-${timeElapsedRef.current}-${index}`, color: "#ff9df5", size: 6,
+        fromPlayer: true, life: 1_100, maxLife: 1_100, energyId: "MAGNE", affinity: "magnetic", secondary: true,
+      });
+    }
+    for (const flash of step.flashes) {
+      pushShockwave(shockwavesRef.current, flash.x, flash.y, "#fff7d6", flash.radius, 320, 5);
+    }
+    if (step.heal > 0) {
+      restoreShield(step.heal);
+      addFloatingText(`+${Math.round(step.heal)}`, player.x, player.y - 46, "#67e8f9");
+      playEnergyOverloadSound();
+    }
+    if (step.boosted && !dashing) {
+      player.x = Math.max(16, Math.min(WORLD_WIDTH - 16, player.x + movedX * 0.24));
+      player.y = Math.max(16, Math.min(WORLD_HEIGHT - 16, player.y + movedY * 0.24));
+    }
+    if (step.leak > 0) damagePlayer(step.leak);
+  };
+
+  // --- LOGBOOK (ES-19F) ---
+  /** Writes a finding the first time in the pilot's life. It changes nothing in combat. */
+  const note = (id: FindingId): boolean => {
+    if (labRef.current) { labNote(id); return false; }
+    const finding = noteFinding(logbookRef.current, id, dayKey(new Date()));
+    if (!finding) return false;
+    runFindingsRef.current.push(finding);
+    const { x, y } = playerPosRef.current;
+    addFloatingText(language === "es" ? "★ A la bitácora" : "★ To the logbook", x, y - 72, "#fef3c7");
+    return true;
+  };
+
+  // --- SIGNAL AND VOCATION (ES-19C) ---
+  const sendSignal = (x: number, y: number) => {
+    if (!loopActiveRef.current || isPausedRef.current || swarmRef.current.length === 0 ||
+        isConvergenceChanneling(convergenceRef.current) ||
+        !(waveActiveRef.current || bossActiveRef.current)) return;
+    const player = playerPosRef.current;
+    const answer = giveSignal(signalRef.current, x, y, player,
+      swarmRef.current.filter(({ id }) => !isPosted(postsRef.current, id)), {
+      mission: waveActiveRef.current ? missionRef.current : null,
+      enemies: enemiesRef.current, items: resourcesRef.current,
+    });
+    if (answer.kind === "RECALL") {
+      addFloatingText(language === "es" ? "Volved" : "Come back", player.x, player.y - 52, "#fde68a");
+      recallGuards();
+    } else if (answer.kind === "NOBODY") {
+      const { energies, color } = CALLINGS[answer.calling];
+      const list = energies.slice(0, 2).join(language === "es" ? " o " : " or ");
+      addFloatingText(language === "es" ? `Aquí hace falta ${list}` : `This needs ${list}`, x, y - 24, color);
+      return;
+    } else {
+      pushShockwave(shockwavesRef.current, signalRef.current.mark!.x, signalRef.current.mark!.y,
+        CALLINGS[answer.calling].color, 70, 380, 4);
+      signalHintMsRef.current = SIGNAL_NOTICE_MS;
+      rememberSignal();
+    }
+    playCrystalSound();
+  };
+
+  /** The keyboard has no pointer: the signal goes to what matters most. */
+  const sendSignalFromKeyboard = () => {
+    const player = playerPosRef.current;
+    const goal = missionRef.current && waveActiveRef.current
+      ? projectMissionGoal(missionRef.current, player.x, player.y) : null;
+    const foe = enemiesRef.current.filter((enemy) => !enemy.isDead)
+      .sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y))[0];
+    const aim = lastInputTypeRef.current === "MOUSE_DRAG" || lastInputTypeRef.current === "CLICK_TO_MOVE"
+      ? pointerRef.current : goal ?? foe;
+    if (aim) sendSignal(aim.x, aim.y);
+  };
+
+  const updateSignal = (delta: number) => {
+    const signal = signalRef.current;
+    if (isConvergenceChanneling(convergenceRef.current) && signal.mark) signal.mark.ageMs = 1e9;
+    const step = stepSignal(signal, {
+      deltaMs: delta, pilot: playerPosRef.current, members: swarmRef.current,
+      enemies: enemiesRef.current, shots: projectilesRef.current, items: resourcesRef.current,
+    });
+    signalHelpersRef.current = step.helpers;
+    groundStrikesRef.current.push(...step.strikes);
+    for (const { x, y } of step.stopped) pushShockwave(shockwavesRef.current, x, y, "#bae6fd", 28, 260, 4);
+    if (signalHintMsRef.current >= 0) signalHintMsRef.current += delta;
+    else if (swarmRef.current.length >= 4 && currentWaveRef.current >= 2 && waveActiveRef.current &&
+      !firstNightRef.current && plantNoticesRef.current.length === 0 && anatomyNoticesRef.current.length === 0 &&
+      !thirdNoticeRef.current && (missionRef.current?.ageMs ?? 9e9) > 6_000 && !labRef.current && !knowsSignal()) {
+      signalHintMsRef.current = 0;
+    }
+  };
+
+  // --- ORBI ON GUARD (ES-22B) ---
+  const welcomeBack = (post: OrbiPost) => {
+    pushShockwave(shockwavesRef.current, post.x, post.y, "#fef3c7", 70, 360, 4);
+    playRecruitSound();
+  };
+  const recallGuards = () => { for (const post of recallPosts(postsRef.current)) welcomeBack(post); };
+
+  /** Leaves an ORBI at a point, or calls back the one that is there. */
+  const holdAt = (x: number, y: number) => {
+    if (!loopActiveRef.current || isPausedRef.current || firstNightRef.current || isConvergenceChanneling(convergenceRef.current) ||
+        !(waveActiveRef.current || bossActiveRef.current)) return;
+    const answer = holdPoint(postsRef.current, x, y, swarmRef.current);
+    if (answer.kind === "RETURNED") { welcomeBack(answer.post); return; }
+    if (answer.kind !== "PLANTED") {
+      addFloatingText(answer.kind === "FULL"
+        ? language === "es" ? "Ya hay cuatro de guardia" : "Four are already on guard"
+        : language === "es" ? "Necesitas más ORBI contigo" : "You need more ORBI with you", x, y - 26, "#fca5a5");
+      return;
+    }
+    // The press that started it had already marked the point: the guard replaces that order.
+    signalRef.current.mark = null;
+    signalRef.current.crew = [];
+    const { post } = answer, { color } = getCollectibleEnergyDefinition(post.energy);
+    learnPosts();
+    postNoticeMsRef.current = 0;
+    pushShockwave(shockwavesRef.current, post.x, post.y, color, 120, 520, 7);
+    addFloatingText(POSTS[post.energy].name[language], post.x, post.y - 62, color);
+    playCrystalSound();
+    touch("GAIN");
+  };
+
+  const updatePosts = (delta: number) => {
+    const hold = holdRef.current;
+    if (hold && (hold.heldMs += delta) >= HOLD_MS) {
+      const at = worldAt(hold.clientX, hold.clientY);
+      holdRef.current = null;
+      if (at) holdAt(at.x, at.y);
+    }
+    const guards = postsRef.current, fighting = waveActiveRef.current || bossActiveRef.current;
+    if (guards.posts.length > 0 && (!fighting || bossDefeatedSequenceActiveRef.current ||
+        isConvergenceChanneling(convergenceRef.current))) recallGuards();
+    postNoticeMsRef.current = Math.max(0, postNoticeMsRef.current - delta);
+    if (fighting && swarmRef.current.length >= 6 && currentWaveRef.current >= 2 && postNoticeMsRef.current === 0 &&
+        !firstNightRef.current && !circuitNoticeRef.current && !anatomyNoticesRef.current[0] && !plantNoticesRef.current[0] &&
+        !thirdNoticeRef.current && duoNoticeMsRef.current === 0 && !cargoHoldRef.current.notice &&
+        (missionRef.current?.ageMs ?? 9e9) > 9_000 && knowsSignal() && !labRef.current && !knowsPosts()) {
+      learnPosts();
+      postNoticeMsRef.current = POST_NOTICE_MS;
+    }
+    if (guards.posts.length === 0) { fallenRef.current = []; return; }
+    const step = stepPosts(guards, {
+      deltaMs: delta, pilot: playerPosRef.current, members: swarmRef.current, foes: enemiesRef.current,
+      shots: projectilesRef.current, items: resourcesRef.current, fallen: fallenRef.current,
+    });
+    fallenRef.current = [];
+    for (const { foe, damage, post } of step.impacts) {
+      if (!post) labNote("LINE");
+      pushSwarmImpact("guard", foe, damage, post ? getCollectibleEnergyDefinition(post.energy).color : "#e0f2fe");
+    }
+    groundStrikesRef.current.push(...step.strikes);
+    if (step.strikes.length > 0) playHeavyImpactSound();
+    if (step.shield > 0) restoreShield(step.shield);
+    if (step.dash) { recoverDash(9_000); playShieldDeflectSound(); }
+    step.back.forEach(welcomeBack);
+  };
+
+  // --- LIVING SPACE (ES-23A) ---
+  const CARGO_GAS: Readonly<Record<string, Gas>> = { STORM: "CHARGE", FROST: "FROST", EMBER: "FIRE" };
+  const updateSpace = (delta: number) => {
+    const space = spaceRef.current, pilot = playerPosRef.current, fighting = waveActiveRef.current || bossActiveRef.current;
+    for (const burst of cargoHoldRef.current.bursts) {
+      const gas = CARGO_GAS[burst.kind];
+      if (burst.ageMs === 0 && gas) floodSpace(space, gas, burst.x, burst.y, 100);
+    }
+    // A guard keeps filling its corner with its own energy.
+    if (Math.floor(timeElapsedRef.current / 1_500) !== Math.floor((timeElapsedRef.current - delta) / 1_500)) {
+      for (const post of postsRef.current.posts) touchSpace(space, post.energy, post.x, post.y, 1.4);
+    }
+    const step = stepLivingSpace(space, { deltaMs: delta, pilot, foes: enemiesRef.current });
+    dragShots(space, projectilesRef.current, delta);
+    for (const { foe, damage, gas } of step.impacts) pushSwarmImpact("space", foe, damage, gas === "FIRE" ? "#ff8a3c" : "#e0f2fe");
+    for (const foe of step.chilled) foe.slowTimer = Math.max(foe.slowTimer ?? 0, 180);
+    if (step.pilot === "CHARGE") recoverDash(delta * 0.8);
+    else if (step.pilot === "MIST" || step.pilot === "FROST") {
+      const law = worldLawRef.current;
+      if (law.law === "HEAT" && law.heat > 0) law.heat = Math.max(0, law.heat - COOLING * delta / 1_000);
+    }
+    for (const { mix, x, y, cells } of step.events) {
+      const named = spaceNamedRef.current[mix.id] ?? 0;
+      spaceNamedRef.current[mix.id] = named + 1;
+      if (note(`SPACE/${mix.id}`) || named < 2) addFloatingText(mix.name[language].toUpperCase(), x, y - 40, mix.color);
+      playThirdElementSound({ DISCHARGE: "TEMPEST", FREEZE: "SUPERCONDUCTOR", WILDFIRE: "FIRESTORM", BLAST: "FUEL_CELL", SHATTER: "SONIC" }[mix.id]);
+      if (mix.id === "FREEZE" || mix.id === "WILDFIRE") continue;
+      pushShockwave(shockwavesRef.current, x, y, mix.color, 60 + Math.min(30, cells.length) * 5, 420, 5);
+      screenShakeRef.current = Math.max(screenShakeRef.current, 4);
+    }
+    spaceNoticeMsRef.current = Math.max(0, spaceNoticeMsRef.current - delta);
+    if (fighting && spaceNoticeMsRef.current === 0 && visibleCells(space) >= 8 && !firstNightRef.current && !circuitNoticeRef.current &&
+        !anatomyNoticesRef.current[0] && !plantNoticesRef.current[0] && !thirdNoticeRef.current && duoNoticeMsRef.current === 0 &&
+        postNoticeMsRef.current === 0 && !cargoHoldRef.current.notice && (missionRef.current?.ageMs ?? 9e9) > 9_000 &&
+        !labRef.current && !knowsSpace()) {
+      learnSpace();
+      spaceNoticeMsRef.current = SPACE_NOTICE_MS;
+    }
+  };
+
+  // --- FOOD CHAIN (ES-23B) ---
+  const tellFood = (kind: FoodNotice["kind"], share = 0) => {
+    const { law } = foodRef.current;
+    if (law) foodNoticeRef.current = { kind, law, share, ageMs: 0 };
+  };
+  const answerFood = (event: FoodEvent) => {
+    const food = foodRef.current, tally = foodTallyRef.current;
+    if (!food.law) return;
+    const { color, guest } = FOODS[food.law];
+    if (event.type === "OPEN") {
+      tally.open += 1;
+      for (let index = 0; index < GUESTS; index += 1) {
+        const before = enemiesRef.current.length;
+        spawnEnemy(guest);
+        const enemy = enemiesRef.current[before];
+        if (enemy) seatGuest(food, enemy, index);
+      }
+      playDroneChargeSound();
+      pushShockwave(shockwavesRef.current, food.x, food.y, color, 170, 900, 7);
+      if (!knowsFood()) { learnFood(); tellFood("EATING"); }
+    } else if (event.type === "CUT") {
+      tally.cut += 1;
+      playShieldDeflectSound();
+      touch("GAIN");
+      pushShockwave(shockwavesRef.current, event.x, event.y, color, 90, 420, 6);
+      addFloatingText(language === "es" ? "SIN ALIMENTO" : "FOOD CUT", event.x, event.y - 34, color);
+      if (event.enemy) {
+        // Torn from the table, it comes to its senses empty and slow.
+        event.enemy.health *= 0.65;
+        event.enemy.slowTimer = Math.max(event.enemy.slowTimer ?? 0, 1_600);
+        displace(event.enemy, timeElapsedRef.current);
+      }
+    } else if (event.type === "FED") {
+      tally.fed += 1;
+      enemiesRef.current = enemiesRef.current.filter((enemy) => enemy !== event.enemy);
+    } else if (event.cut > 0) playEnergyOverloadSound();
+  };
+  const updateFood = (delta: number, movedX: number, movedY: number, dashing: boolean) => {
+    const food = foodRef.current, law = worldLawRef.current, sector = currentWaveRef.current, notice = foodNoticeRef.current;
+    if (notice && (notice.ageMs += delta) >= FOOD_NOTICE_MS) foodNoticeRef.current = null;
+    if (labRef.current || scoreAttackActivationRef.current) return;
+    if (!waveActiveRef.current || bossActiveRef.current) {
+      if (isFeasting(food)) {
+        // The sector ended: whoever was still at the table goes away with it.
+        enemiesRef.current = enemiesRef.current.filter((enemy) => !enemy.feeding);
+        const closed = endFeast(food);
+        if (closed) answerFood(closed);
+      }
+      return;
+    }
+    if (food.sector !== sector || food.law === null && servesFood(law.law, sector)) {
+      const share = hungerOf(food, sector);
+      if (share > 0) { tellFood("HUNGRY", share); playVictorySound(); }
+      openFoodChain(food, law.law, sector);
+    }
+    foodTallyRef.current.thin += weighEnemies(food, sector, enemiesRef.current);
+    const events = stepFoodChain(food, {
+      deltaMs: delta, enemies: enemiesRef.current,
+      pilot: { x: playerPosRef.current.x, y: playerPosRef.current.y, movedX, movedY, dashing },
+      avoid: [...law.wells, ...law.presses, ...(law.taming.caldera ? [law.taming.caldera] : []),
+        ...(missionRef.current?.nodes.filter((node) => !node.done) ?? [])],
+    });
+    events.forEach(answerFood);
+  };
+
+  // --- THE SWARM IS A CIRCUIT (ES-21B) ---
+  const updateCircuit = (delta: number) => {
+    const circuit = circuitRef.current;
+    syncCircuit(circuit, swarmRef.current, activeFormationRef.current);
+    stepCircuit(circuit, swarmRef.current, waveActiveRef.current || bossActiveRef.current ? delta : 0);
+    const notice = circuitNoticeRef.current;
+    if (notice) {
+      if ((notice.ageMs += delta) >= CIRCUIT_NOTICE_MS) circuitNoticeRef.current = null;
+      return;
+    }
+    const ready = circuit.wires.find((wire) => wire.charge >= 1);
+    if (ready && !firstNightRef.current && !plantNoticesRef.current[0] && !anatomyNoticesRef.current[0] &&
+        !thirdNoticeRef.current && (missionRef.current?.ageMs ?? 9e9) > 6_000 && !labRef.current && !knowsCircuit()) {
+      learnCircuit();
+      circuitNoticeRef.current = { wire: { ...ready }, ageMs: 0 };
+    }
+  };
+
+  // --- THIRD ELEMENT (ES-19B) ---
+  const leaveNebula = (from: EnergyReactionId, x: number, y: number) => {
+    const third = thirdRef.current;
+    const owned = new Set(swarmRef.current.map((member) => member.energyId ?? ""));
+    if (!leaveCloud(third, from, x, y, owned) || labRef.current?.puzzle || thirdHintsRef.current >= 2 || thirdFoundRef.current.size > 0 ||
+        Object.keys(logbookRef.current.found).filter((id) => id.startsWith("CHAINS/")).length > 2) return;
+    const waits = third.clouds[third.clouds.length - 1].waits[0];
+    thirdHintsRef.current += 1;
+    thirdNoticeRef.current = {
+      chain: THIRD_ELEMENTS.find((item) => item.from === from && item.with === waits)!, found: false, ageMs: 0,
+    };
+  };
+
+  const updateThirdElement = (delta: number) => {
+    const notice = thirdNoticeRef.current;
+    if (notice && (notice.ageMs += delta) >= THIRD_NOTICE_MS) thirdNoticeRef.current = null;
+    const step = stepThirdElement(thirdRef.current, {
+      deltaMs: waveActiveRef.current || bossActiveRef.current ? delta : 0, nowMs: timeElapsedRef.current,
+      x: playerPosRef.current.x, y: playerPosRef.current.y,
+      members: swarmRef.current, enemies: enemiesRef.current, shots: projectilesRef.current,
+    });
+    for (const { chain, x, y } of step.started) {
+      const name = chain.name[language === "es" ? "es" : "en"].toUpperCase();
+      thirdFoundRef.current.add(chain.id);
+      if (note(`CHAINS/${chain.id}`)) {
+        thirdNoticeRef.current = { chain, found: true, ageMs: 0 };
+        plantNoticesRef.current = [];
+        anatomyNoticesRef.current = [];
+      } else addFloatingText(name, x, y - 46, chain.color);
+      pushShockwave(shockwavesRef.current, x, y, chain.color, 130, 520, 7);
+      screenShakeRef.current = Math.max(screenShakeRef.current, 7);
+      playThirdElementSound(chain.from);
+    }
+    groundStrikesRef.current.push(...step.strikes);
+    for (const { enemy, damage } of step.impacts) pushSwarmImpact("beam", enemy, damage, "#fde68a");
+    for (const [index, shot] of step.shots.entries()) {
+      if (projectilesRef.current.length >= MAX_PROJECTILES) break;
+      projectilesRef.current.push({
+        ...shot, id: `fan-${timeElapsedRef.current}-${index}`, color: "#fef08a", size: 5,
+        fromPlayer: true, life: 900, maxLife: 900, energyId: "FOTON", affinity: "solar", secondary: true,
+      });
+    }
+    if (step.heal > 0) restoreShield(step.heal);
+  };
+
+  const lightPlant = (id: PlantId) => {
+    const anatomy = anatomyRef.current;
+    if (!wirePlant(anatomy, id)) return;
+    syncAnatomy(anatomy, swarmRef.current);
+    anatomyNoticesRef.current = [];
+    setAnatomyPlaces({ ...anatomy.places });
+  };
+
+  const updateAnatomy = (delta: number, movedX: number, movedY: number, dashing: boolean) => {
+    const anatomy = anatomyRef.current;
+    const seated = syncAnatomy(anatomy, swarmRef.current);
+    if (seated.length > 0) {
+      // A puzzle is about one thing: who sits where is not told over it.
+      if (!labRef.current?.puzzle) anatomyNoticesRef.current.push(...seated.map((item) => ({ ...item, ageMs: 0 })));
+      setAnatomyPlaces({ ...anatomy.places });
+    }
+    const notice = anatomyNoticesRef.current[0];
+    if (notice) {
+      notice.ageMs += delta;
+      if (notice.ageMs >= NOTICE_MS) anatomyNoticesRef.current.shift();
+    }
+    const moved = Math.hypot(movedX, movedY);
+    pilotMovingRef.current = moved / (delta / 16.6) > 1.7;
+    if (!waveActiveRef.current && !bossActiveRef.current) return;
+    const player = playerPosRef.current;
+    const step = stepAnatomy(anatomy, {
+      deltaMs: delta, nowMs: timeElapsedRef.current, x: player.x, y: player.y, moved, dashing,
+      enemies: enemiesRef.current, shots: projectilesRef.current, items: resourcesRef.current,
+    });
+    groundStrikesRef.current.push(...step.strikes);
+    if (step.heal > 0) restoreShield(step.heal);
+    if (step.dashRecoveryMs > 0) recoverDash(step.dashRecoveryMs);
+    if (step.boosted && !dashing) {
+      player.x = Math.max(16, Math.min(WORLD_WIDTH - 16, player.x + movedX * 0.24));
+      player.y = Math.max(16, Math.min(WORLD_HEIGHT - 16, player.y + movedY * 0.24));
+    }
+    for (const { enemy, damage } of step.impacts) pushSwarmImpact("burn", enemy, damage, "#ff7a1f");
+    for (const shot of step.ghosts) {
+      if (projectilesRef.current.length >= MAX_PROJECTILES) break;
+      projectilesRef.current.push({
+        ...shot, id: `ghost-${timeElapsedRef.current}`, color: "#c084fc", size: 4.4,
+        fromPlayer: true, life: 900, maxLife: 900, energyId: "QUANTUM", affinity: "quantum", secondary: true,
+      });
+    }
+    for (const guard of step.guards) {
+      pushShockwave(shockwavesRef.current, guard.x, guard.y, "#e0f2fe", 34, 260, 4);
+      playShieldDeflectSound();
+    }
+  };
+
+  const cycleAnatomy = (place: AnatomyPlace) => {
+    const anatomy = anatomyRef.current;
+    const energy = nextSeatEnergy(anatomy, place, swarmRef.current);
+    if (!energy || !seatEnergy(anatomy, place, energy)) return;
+    syncAnatomy(anatomy, swarmRef.current);
+    anatomyNoticesRef.current = [{ place, energy, ageMs: 0 }];
+    setAnatomyPlaces({ ...anatomy.places });
+  };
+
+  // --- PRESAGIO AND CROSSFIRE (ES-16B) ---
+  /** Everything about to happen, boss included, in the shared language. */
+  const collectOmens = (): Omen[] => {
+    const omens: Omen[] = [];
+    for (const enemy of enemiesRef.current) {
+      omens.push(...projectEnemyOmens(enemy, playerPosRef.current));
+    }
+    omens.push(...projectDuoOmens(duoRef.current));
+    const boss = bossRef.current;
+    if (boss && !boss.isDead && bossActiveRef.current) {
+      omens.push(...projectBossOmens({
+        attackId: bossCurrentAttackRef.current,
+        telegraphMs: bossAttackTelegraphRef.current,
+        telegraphTotalMs: BLACKOUT_DEVOURER_CANON.attacks.find(
+          (attack) => attack.id === bossCurrentAttackRef.current)?.telegraphDuration ?? 1200,
+        angle: bossAttackAngleRef.current, target: bossAttackTargetPosRef.current, boss,
+      }));
+    }
+    return omens;
+  };
+
+  /** The Dash throws aside whoever it crosses: the pilot's own way to displace. */
+  const shoveWithDash = (fromX: number, fromY: number, dashId: number) => {
+    const { x, y } = playerPosRef.current;
+    const travel = Math.hypot(x - fromX, y - fromY);
+    if (travel < 1) return;
+    const ux = (x - fromX) / travel, uy = (y - fromY) / travel;
+    for (const enemy of enemiesRef.current) {
+      if (enemy.isDead || enemy.isBoss || enemy.shovedByDash === dashId) continue;
+      const push = projectDashShove(enemy, x, y, ux, uy);
+      if (!push) continue;
+      enemy.shovedByDash = dashId;
+      ramHolder(duoRef.current, enemy);
+      enemy.x = Math.max(16, Math.min(WORLD_WIDTH - 16, enemy.x + push.x));
+      enemy.y = Math.max(16, Math.min(WORLD_HEIGHT - 16, enemy.y + push.y));
+      displace(enemy, timeElapsedRef.current);
+    }
+  };
+
+  /** Hands the victim an ordinary impact: death, loot and score stay in the pipeline. */
+  const strikeWithCrossfire = (victim: Enemy, hostileDamage: number) => {
+    const now = timeElapsedRef.current;
+    victim.crossfireReadyAtMs = now + CROSSFIRE_COOLDOWN_MS;
+    victim.crossfireHitAtMs = now;
+    crossfireTallyRef.current.hits += 1;
+    labNote("CROSSFIRE");
+    scoreRef.current += CROSSFIRE_SCORE;
+    combatResonanceRef.current = {
+      ...combatResonanceRef.current,
+      resonance: Math.min(100, combatResonanceRef.current.resonance + CROSSFIRE_RESONANCE),
+    };
+    addFloatingText(language === "es" ? "FUEGO CRUZADO" : "CROSSFIRE", victim.x, victim.y - victim.size - 16, TAMED_GOLD);
+    pushShockwave(shockwavesRef.current, victim.x, victim.y, TAMED_GOLD, 62, 300, 6);
+    return {
+      id: `crossfire-${victim.id}`, x: victim.x, y: victim.y, vx: 0.01, vy: 0.01,
+      damage: projectCrossfireDamage(victim, hostileDamage), color: TAMED_GOLD, size: 1,
+      fromPlayer: true, life: 1, maxLife: 1, pushMultiplier: 0, crossfire: true,
+    };
+  };
+
+  /** Enemy shots, charges and boss attacks also hurt whoever the pilot displaced. */
+  const resolveCrossfire = () => {
+    const now = timeElapsedRef.current;
+    const victims = enemiesRef.current.filter((enemy) => isDisplaced(enemy, now));
+    if (victims.length === 0) return;
+    for (const shot of projectilesRef.current) {
+      if (shot.fromPlayer || shot.life <= 0) continue;
+      const victim = victims.find((enemy) => enemy.id !== shot.sourceEnemyId &&
+        canCatchCrossfire(enemy, now) &&
+        Math.hypot(enemy.x - shot.x, enemy.y - shot.y) < enemy.size + shot.size + 3);
+      if (!victim) continue;
+      // The hostile shot itself becomes the impact, so budgets never grow.
+      Object.assign(shot, strikeWithCrossfire(victim, shot.damage), {
+        id: shot.id, slagSpearDistanceRemaining: undefined, seraphMeteorCurveDirection: undefined,
+      });
+    }
+    const room = () => projectilesRef.current.length < MAX_PROJECTILES;
+    for (const attacker of enemiesRef.current) {
+      if (attacker.isDead || attacker.isBoss || !isRushing(attacker)) continue;
+      for (const victim of victims) {
+        if (victim === attacker || !room() || !canCatchCrossfire(victim, now) ||
+            Math.hypot(victim.x - attacker.x, victim.y - attacker.y) > victim.size + attacker.size + 6) continue;
+        projectilesRef.current.push(strikeWithCrossfire(victim, 15));
+      }
+    }
+    if (!bossActiveRef.current) return;
+    for (const omen of collectOmens()) {
+      if (!omen.active || omen.soft || omen.shape === "SHELTER") continue;
+      for (const victim of victims) {
+        if (!room() || !canCatchCrossfire(victim, now) ||
+            !isInsideOmen(omen, victim.x, victim.y, victim.size)) continue;
+        projectilesRef.current.push(strikeWithCrossfire(victim, 18));
+      }
+    }
+  };
+
+  /** Presses, vents and heat rings land through the normal impact pipeline. */
+  const resolveGroundStrikes = () => {
+    const strikes = groundStrikesRef.current;
+    if (strikes.length === 0) return;
+    const player = playerPosRef.current;
+    for (const strike of strikes) {
+      const own = strike.kind === "ANATOMY";
+      const heat = strike.kind === "HEAT_RING" || strike.kind === "GAIA_BLOOM" ||
+        strike.kind === "MISSION_PULSE" || strike.kind === "WELL_BURST";
+      const color = own ? "#f0abfc" : strike.kind === "PRESS" ? "#fbbf24" : strike.kind === "MISSION_PULSE" ? "#fde68a"
+        : strike.kind === "WELL_BURST" ? TAMED_GOLD
+        : strike.kind === "GAIA_BLOOM" ? "#a3e635" : "#ff7a1f";
+      pushShockwave(shockwavesRef.current, strike.x, strike.y, color,
+        strike.halfWidth * (heat ? 1 : 1.5), heat ? 480 : 380, heat ? 14 : 8);
+      // The swarm's own bursts are frequent: they glow, but never shake the camera.
+      const near = !own && Math.hypot(strike.x - player.x, strike.y - player.y) < 420;
+      if (near) {
+        touch("IMPACT");
+        screenShakeRef.current = Math.max(screenShakeRef.current, heat ? 7 : 9);
+        if (strike.kind === "PRESS") playHeavyImpactSound();
+        if (strike.kind === "VENT") playBossShardsSound();
+      }
+      triggerExplosion(particlesRef.current,
+        getQualityConfig(stats.qualityPreset).maxParticles,
+        ParticleType.ENEMY_DESTROYED, strike.x, strike.y, color,
+        near ? (heat ? 26 : 16) : 6, heat ? 4.2 : 3);
+      let hits = 0;
+      for (const enemy of enemiesRef.current) {
+        if (enemy.isDead || hits >= 16 ||
+            projectilesRef.current.length >= MAX_PROJECTILES) continue;
+        if (!isInsideStrike(strike, enemy.x, enemy.y, enemy.size)) continue;
+        hits += 1;
+        const dx = enemy.x - strike.x;
+        const dy = enemy.y - strike.y;
+        const distance = Math.hypot(dx, dy) || 1;
+        projectilesRef.current.push({
+          id: `ground-${strike.kind}-${enemy.id}`,
+          x: enemy.x, y: enemy.y, vx: dx / distance, vy: dy / distance,
+          damage: enemy.isBoss ? strike.damage
+            : strike.damage + enemy.maxHealth * strike.healthShare,
+          color, size: 1, fromPlayer: true, life: 1, maxLife: 1,
+          pushMultiplier: heat ? 4 : 1, secondary: own,
+        });
+      }
+      if (strike.playerDamage > 0 && isInsideStrike(strike, player.x, player.y, 14)) {
+        damagePlayer(strike.playerDamage);
+      }
+    }
+    strikes.length = 0;
+  };
+
+  /** DELTA pushes the nearby crowd away with a periodic orbital pulse. */
+  const updateFormationRepel = () => {
+    if (FORMATION_VERBS[activeFormationRef.current] !== "REPEL") return;
+    const now = timeElapsedRef.current;
+    if (now < repelReadyAtMsRef.current) return;
+    const { x, y } = playerPosRef.current;
+    let touched = false;
+    for (const enemy of enemiesRef.current) {
+      if (enemy.isDead || enemy.isBoss) continue;
+      const dx = enemy.x - x;
+      const dy = enemy.y - y;
+      const distance = Math.hypot(dx, dy) || 1;
+      if (distance > REPEL_RADIUS + enemy.size) continue;
+      touched = true;
+      const force = REPEL_FORCE * (1.25 - distance / (REPEL_RADIUS * 2));
+      enemy.x = Math.max(16, Math.min(WORLD_WIDTH - 16, enemy.x + (dx / distance) * force));
+      enemy.y = Math.max(16, Math.min(WORLD_HEIGHT - 16, enemy.y + (dy / distance) * force));
+      displace(enemy, now);
+      // Never lethal here: kills always go through the impact pipeline.
+      enemy.health = Math.max(1, enemy.health - REPEL_DAMAGE);
+      enemy.flashTicks = 4;
+    }
+    if (!touched) return;
+    repelReadyAtMsRef.current = now + REPEL_INTERVAL_MS;
+    pushShockwave(shockwavesRef.current, x, y, "#a78bfa", REPEL_RADIUS, 420, 6);
+    playDisruptorPulseSound();
+  };
+
+  /**
+   * The last one or two hostiles close in instead of circling out of range.
+   * Infinite sectors end when the field is clear, and hunting a lone native
+   * across the map was the least fun way to finish one.
+   */
+  const updateStragglers = (delta: number, enemyBudget: number) => {
+    const pending = !waveActiveRef.current || bossActiveRef.current ||
+      waveBudgetSpawnedRef.current < enemyBudget ||
+      countLivingEnemies(enemiesRef.current) > 2;
+    stragglerMsRef.current = pending ? 0 : stragglerMsRef.current + delta;
+    if (stragglerMsRef.current < STRAGGLER_GRACE_MS) return;
+    for (const enemy of enemiesRef.current) {
+      if (enemy.isDead || enemy.isBoss) continue;
+      const dx = playerPosRef.current.x - enemy.x;
+      const dy = playerPosRef.current.y - enemy.y;
+      const distance = Math.hypot(dx, dy) || 1;
+      if (distance < 210) continue;
+      const step = 1.5 * (delta / 16.6);
+      enemy.x += (dx / distance) * step;
+      enemy.y += (dy / distance) * step;
+    }
+  };
+
+  const presentEnergyReaction = (
+    energyReaction: NonNullable<ReturnType<typeof resolveEnergyReaction>>,
+    x: number,
+    y: number,
+  ) => {
+    leaveNebula(energyReaction.id, x, y);
+    note(`REACTIONS/${energyReaction.id}`);
+    const first = !discoveredReactionsRef.current.has(energyReaction.id);
+    discoveredReactionsRef.current.add(energyReaction.id);
+    const label = energyReaction.name[language === "es" ? "es" : "en"];
+    pushShockwave(shockwavesRef.current, x, y, energyReaction.color,
+      Math.max(46, energyReaction.radius), 460, first ? 8 : 5);
+    triggerExplosion(
+      particlesRef.current,
+      getQualityConfig(stats.qualityPreset).maxParticles,
+      ParticleType.FUSION, x, y, energyReaction.color, first ? 22 : 12, 2.6);
+    addFloatingText(first ? `${label}!` : label, x, y - 30, energyReaction.color);
+    playEnergyReactionSound(energyReaction.id);
+    screenShakeRef.current = Math.max(screenShakeRef.current, first ? 10 : 5);
+    if (first) {
+      postDialogue("SYSTEM", language === "es"
+        ? `Reacción descubierta: ${label} (${energyReaction.pair.join(" + ")}).`
+        : `Reaction discovered: ${label} (${energyReaction.pair.join(" + ")}).`);
+    }
   };
 
   // --- SPAWN SPLITTED ENEMY PARTS ---
@@ -8508,13 +11751,57 @@ export const EnergySwarmGame: React.FC = () => {
     const damageMultiplier =
       rematch
         ? (bossRef.current?.milestoneDamageMultiplier ?? 1)
-        : 1;
+        : BOSS_FEROCITY;
+    dmg *= contractDamage(bossContractRef.current, attackType);
     damagePlayer(dmg * damageMultiplier);
+  };
+
+  /** Only for pilots who never got past sector 3; Score Attack stays equal for all. */
+  const newcomerMercy = () => scoreAttackActivationRef.current ||
+      runtimeProgressionRef.current.mode === "INFINITE" ? 1
+      : projectNewcomerDamage(statsRef.current?.bestWave ?? 4, currentWaveRef.current);
+
+  /** ES-18A: a star of the Star Cell takes a whole blow and goes out. */
+  const starTakesBlow = () => {
+    const nova = plantOnBlow(plantRef.current, playerPosRef.current.x, playerPosRef.current.y);
+    if (!nova) return false;
+    groundStrikesRef.current.push(nova);
+    invincibilityTimerRef.current = 620;
+    playShieldDeflectSound();
+    return true;
+  };
+
+  /** ES-18B: what a Perfect Shift leaves behind. */
+  const gainBreath = () => {
+    earnBreath(breathRef.current);
+    chargeAll(circuitRef.current);
+    setBreathCharges(breathRef.current.charges);
+    addFloatingText(language === "es" ? "+1 RESPIRO" : "+1 BREATH",
+      playerPosRef.current.x, playerPosRef.current.y - 62, "#c7d2fe");
   };
 
   // --- DAMAGE PLAYER CORE ENGINE ---
   const damagePlayer = (dmg: number) => {
     if (invincibilityTimerRef.current > 0) return;
+
+    if (isPerfectShift(timeElapsedRef.current, lastFormationChangeMsRef.current)) {
+      const { x, y } = playerPosRef.current;
+      lastFormationChangeMsRef.current = null;
+      invincibilityTimerRef.current = PERFECT_SHIFT_GRACE_MS;
+      labNote("PERFECT");
+      slowMotionMsRef.current = 420;
+      gainBreath();
+      combatResonanceRef.current = {
+        ...combatResonanceRef.current,
+        resonance: Math.min(100,
+          combatResonanceRef.current.resonance + PERFECT_SHIFT_RESONANCE),
+      };
+      pushShockwave(shockwavesRef.current, x, y, "#fef08a", 190, 620, 9);
+      playCriticalHitSound();
+      addFloatingText(language === "es" ? "CAMBIO PERFECTO" : "PERFECT SHIFT",
+        x, y - 44, "#fef08a");
+      return;
+    }
 
     // Apply shield reduction adjusted for active formation defense multipliers
     const defenseMod = FORMATIONS[activeFormationRef.current].shieldMod; // e.g. +0.25 (which means -25% damage taken)
@@ -8524,13 +11811,28 @@ export const EnergySwarmGame: React.FC = () => {
           gaiaMemberRef.current.level,
         ).incomingDamageMultiplier
       : 1;
-    const finalDamage =
-      dmg * multiplier * gaiaDefenseMultiplier;
+    if (starTakesBlow()) return;
+    const halo = absorbHaloBlow(anatomyRef.current,
+      dmg * multiplier * gaiaDefenseMultiplier * newcomerMercy(),
+      playerPosRef.current.x, playerPosRef.current.y);
+    if (halo.nova) groundStrikesRef.current.push(halo.nova);
+    if (halo.dashRecoveryMs > 0) recoverDash(halo.dashRecoveryMs);
+    if (halo.damage <= 0) {
+      // The Halo took the whole blow: nothing breaks, nothing shakes.
+      const { x, y } = playerPosRef.current;
+      invincibilityTimerRef.current = halo.phased ? 620 : 260;
+      pushShockwave(shockwavesRef.current, x, y, halo.phased ? "#c4b5fd" : "#67e8f9", 74, 360, 5);
+      playShieldDeflectSound();
+      if (halo.phased) addFloatingText(language === "es" ? "FASE" : "PHASED", x, y - 40, "#c4b5fd");
+      return;
+    }
+    const finalDamage = halo.damage;
 
     combatResonanceRef.current = applyCombatResonanceDamageBreak(
       combatResonanceRef.current,
     );
-    shieldRef.current = Math.max(0, shieldRef.current - finalDamage);
+    shieldRef.current = Math.max(labRef.current ? LAB_SHIELD_FLOOR : 0, shieldRef.current - finalDamage);
+    missionHitRef.current = true;
     setShield(shieldRef.current);
 
     if (
@@ -8544,6 +11846,7 @@ export const EnergySwarmGame: React.FC = () => {
     screenShakeRef.current = 12;
 
     playDamageSound();
+    touch("HIT");
 
     // Spawn warning rings
     triggerExplosion(
@@ -8560,7 +11863,7 @@ export const EnergySwarmGame: React.FC = () => {
     invincibilityTimerRef.current = PLAYER_HIT_COOLDOWN;
     playerFlashRef.current = 60; // flash frames
 
-    postDialogue("COMPANION", "¡CUIDADO! Impacto directo en el núcleo Foton. Integridad crítica.");
+    postDialogue("COMPANION", COMPANION.hit());
 
     // Check Core Collapse GameOver
     if (shieldRef.current <= 0) {
@@ -8574,9 +11877,9 @@ export const EnergySwarmGame: React.FC = () => {
     
     // Position minimap in the top right corner of the actual viewport
     const pad = 12;
-    const size = mode === "FULL" ? 130 : 90;
+    const size = radarSize(mode, viewportProfile.touchControlsRecommended);
     const rx = cam.viewportWidth - size - pad;
-    const ry = pad;
+    const ry = pad + hudTop;
 
     ctx.save();
     
@@ -8627,6 +11930,27 @@ export const EnergySwarmGame: React.FC = () => {
       ctx.beginPath();
       ctx.arc(cx, cy, 3, 0, Math.PI * 2);
       ctx.fill();
+
+      const goal = missionRef.current && waveActiveRef.current
+        ? projectMissionGoal(missionRef.current, px, py) : null;
+      if (goal) {
+        const reach = Math.min(size / 2 - 6, Math.hypot(goal.x - px, goal.y - py) * scale);
+        const bearing = Math.atan2(goal.y - py, goal.x - px);
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(bearing) * reach, cy + Math.sin(bearing) * reach,
+          3.4 + Math.sin(timeElapsedRef.current * 0.008), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const food = foodRef.current;
+      if (isFeasting(food) && food.law) {
+        const reach = Math.min(size / 2 - 6, Math.hypot(food.x - px, food.y - py) * scale), bearing = Math.atan2(food.y - py, food.x - px);
+        ctx.fillStyle = FOODS[food.law].color;
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(bearing) * reach, cy + Math.sin(bearing) * reach, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       // Draw allies Orbi followers
       ctx.fillStyle = "#10b981"; // green
@@ -8772,20 +12096,37 @@ export const EnergySwarmGame: React.FC = () => {
 
     // Add high-tech text indicator
     ctx.fillStyle = "rgba(6, 182, 212, 0.65)";
-    ctx.font = "bold 7px monospace";
+    ctx.font = `700 7px ${COMBAT_FONT}`;
     ctx.textAlign = "left";
-    ctx.fillText(`RADAR:${mode}`, rx + 5, ry + size - 5);
+    if (mode === "FULL") ctx.fillText("RADAR", rx + 5, ry + size - 5);
 
     ctx.restore();
   };
 
   // --- RENDER CURRENT GAME SCENE DIRECTLY INTO CANVAS ---
+  /** ES-17C: a picture that fails costs one frame, never the whole run. */
   const renderCanvasScene = () => {
+    try {
+      paintCanvasScene();
+    } catch (error) {
+      if (import.meta.env.MODE === "sim") throw error;
+      const ctx = canvasRef.current?.getContext("2d");
+      for (let level = 0; ctx && level < 32; level += 1) ctx.restore();
+      if (paintFailureRef.current === String(error)) return;
+      paintFailureRef.current = String(error);
+      console.error("ORBI frame skipped", error);
+    }
+  };
+
+  const paintCanvasScene = () => {
+    if (import.meta.env.MODE === "sim" &&
+        (window as unknown as { __ORBI_SIM_SKIP_RENDER__?: boolean }).__ORBI_SIM_SKIP_RENDER__) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
 
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+    setSoftGlow(ctx, stats.qualityPreset !== "ULTRA");
 
     // C13: genuine DEV-only READ-ONLY browser targeting evidence. Reading the
     // current authenticated owner, actual world geometry and camera never
@@ -8817,6 +12158,7 @@ export const EnergySwarmGame: React.FC = () => {
     const backingScaleX = canvas.width / panoramicViewport.width;
     const backingScaleY = canvas.height / panoramicViewport.height;
     ctx.setTransform(backingScaleX, 0, 0, backingScaleY, 0, 0);
+    setFigures(projectFigures(Math.min(panoramicViewport.width, panoramicViewport.height), viewportProfile.touchControlsRecommended));
 
     // UX15-C1: first opt-in playable ASTERIA environment. The authentic
     // live ENERGY GLB, 30-ORBI formation, enemies, loot, attacks and legacy
@@ -8824,35 +12166,61 @@ export const EnergySwarmGame: React.FC = () => {
     // We deliberately keep physics in the 1600x960 arena until the real
     // origin-rebase/camera integration is certified in UX15-C2/D.
     const asteriaCombatVisualActive = worldRouteRunActiveRef.current;
+    const backdropCamera = cameraStateRef.current;
+    const backdropView: BackdropView = {
+      panX: backdropCamera.cameraX /
+        Math.max(1, WORLD_WIDTH - backdropCamera.viewportWidth / backdropCamera.zoom),
+      panY: backdropCamera.cameraY /
+        Math.max(1, WORLD_HEIGHT - backdropCamera.viewportHeight / backdropCamera.zoom),
+      time: timeElapsedRef.current,
+    };
+    // ES-24B: held upright there is one sky that never ends, whatever the world.
+    const climbedSky = tallView && isTallWorld() && drawAscentSky(ctx, ascentPlace(), {
+      width: panoramicViewport.width, height: panoramicViewport.height, panX: Math.max(0, Math.min(1, backdropView.panX)),
+      climbed: ascentRef.current.climbed, pace: ascentRef.current.pace, time: timeElapsedRef.current,
+      danger: bossActiveRef.current, lite: stats.qualityPreset === "LOW", planets: true,
+      thumbs: viewportProfile.touchControlsRecommended ? TALL_THUMBS : 0,
+    });
     if (asteriaCombatVisualActive) {
+      const backdropFrame = projectBackdropFrame(panoramicViewport.width, panoramicViewport.height);
+      ctx.save();
+      ctx.translate(backdropFrame.x, backdropFrame.y);
+      ctx.scale(backdropFrame.scale, backdropFrame.scale);
       const ferrumActive=isFerrum(worldRouteRunActiveRef.current,worldRouteThemeRef.current);
       const pyraActive=isPyra(worldRouteRunActiveRef.current,worldRouteThemeRef.current);
       if(pyraActive){
-        drawPyraWorld(ctx,projectRouteDistance(asteriaLiveCursorRef.current),
-          panoramicViewport.width,asteriaLiveCursorRef.current.segmentOrdinal);
+        if(!climbedSky)drawPyraWorld(ctx,projectRouteDistance(asteriaLiveCursorRef.current),
+          backdropFrame.width,asteriaLiveCursorRef.current.segmentOrdinal,backdropView);
         canvas.dataset.ux15Visual="pyra-magma-canvas";
         const pyraScene=pyraSceneAt(asteriaLiveCursorRef.current.segmentOrdinal);
         canvas.dataset.ux15Scene=pyraScene;
         canvas.dataset.pyraLandmark=PYRA_LANDMARK_IDENTITIES[pyraScene];
         canvas.dataset.ux15World=PYRA_WORLD_ID;
       }else if(ferrumActive){
-        drawFerrumWorld(ctx,projectRouteDistance(asteriaLiveCursorRef.current),
-          panoramicViewport.width,asteriaLiveCursorRef.current.segmentOrdinal);
+        if(!climbedSky)drawFerrumWorld(ctx,projectRouteDistance(asteriaLiveCursorRef.current),
+          backdropFrame.width,asteriaLiveCursorRef.current.segmentOrdinal,backdropView);
         canvas.dataset.ux15Visual="ferrum-industrial-canvas";
         canvas.dataset.ux15Scene=ferrumSceneAt(asteriaLiveCursorRef.current.segmentOrdinal);
         canvas.dataset.ux15World=FERRUM_WORLD_ID;
       }else{
-        const asteriaPremiumReady = drawAsteriaPremiumWorld(
-          ctx, asteriaLiveCursorRef.current, panoramicViewport.width);
+        const asteriaPremiumReady = climbedSky || drawAsteriaPremiumWorld(
+          ctx, asteriaLiveCursorRef.current, backdropFrame.width, false);
+        if (asteriaPremiumReady && !climbedSky) {
+          drawAsteriaAtmosphere(ctx, backdropFrame.width, backdropView);
+        }
         if (!asteriaPremiumReady) {
-          drawWorldRouteQaScene(ctx, asteriaLiveCursorRef.current,
-            { manualX: 0, y: 240 }, panoramicViewport.width, false);
+          // The drawn stand-in is only for a panorama that never came.
+          if (isAsteriaPremiumArriving(asteriaLiveCursorRef.current)) {
+            drawQuietStars(ctx, backdropFrame.width, backdropView, "#0b1c33");
+          } else drawWorldRouteQaScene(ctx, asteriaLiveCursorRef.current,
+            { manualX: 0, y: 240 }, backdropFrame.width, false);
         }
         canvas.dataset.ux15Visual = asteriaPremiumReady ? "premium-webp" : "fallback-canvas";
         canvas.dataset.ux15Scene=getAsteriaPremiumScene(
           asteriaLiveCursorRef.current.segmentOrdinal).kind;
         canvas.dataset.ux15World="ASTERIA_ORBITAL";
       }
+      ctx.restore();
       canvas.dataset.ux15RouteDistance = String(
         Math.floor(projectRouteDistance(asteriaLiveCursorRef.current)));
       canvas.dataset.ux15Segment = String(asteriaLiveCursorRef.current.segmentOrdinal);
@@ -8902,58 +12270,6 @@ export const EnergySwarmGame: React.FC = () => {
         canvas.dataset.pyraLavaDredgerCount=String(dredgers);
         canvas.dataset.pyraCinderlingCount=String(cinderlings);
         canvas.dataset.pyraCalderaSeraphCount=String(seraphs);
-        // Read-only, CI-exclusive view of the genuine Campaign bossRef.
-        if (import.meta.env.MODE === "pyra-e2e") {
-          const liveBoss = bossRef.current?.type === EnemyType.BOSS_SOLFERNAX
-            ? bossRef.current : null;
-          canvas.dataset.pyraE2eBossId = liveBoss?.id ?? "NONE";
-          canvas.dataset.pyraE2eBossStage =
-            liveBoss?.solfernaxAttack?.stage ?? "NONE";
-          canvas.dataset.pyraE2eBossPhase =
-            String(liveBoss?.solfernaxAttack?.phase ?? 0);
-          canvas.dataset.pyraE2eBossHealth =
-            String(liveBoss?.health ?? 0);
-          canvas.dataset.pyraE2eBossMaxHealth =
-            String(liveBoss?.maxHealth ?? 0);
-          canvas.dataset.pyraE2eBossIntro =
-            String(liveBoss !== null && bossIntroTimeRef.current !== null);
-          canvas.dataset.pyraE2eCinematic =
-            String(bossDefeatedSequenceActiveRef.current);
-          canvas.dataset.pyraE2eRuntimeMode =
-            runtimeProgressionRef.current.mode;
-          canvas.dataset.pyraE2eWave = String(currentWaveRef.current);
-          canvas.dataset.pyraE2eSwarmSize = String(swarmRef.current.length);
-          canvas.dataset.pyraE2eShield = String(shieldRef.current);
-          canvas.dataset.pyraE2eShots =
-            String(collisionTracePlayerShotRef.current);
-          canvas.dataset.pyraE2eDamageDealt = String(bossDamageDealtRef.current);
-          canvas.dataset.pyraE2eDefeats =
-            String(runEnemiesDestroyedRef.current);
-          canvas.dataset.pyraE2eVictoryCommitted =
-            String(runCommitLedgerRef.current.campaignVictoryCommitted);
-          canvas.dataset.pyraE2eVictoryCount =
-            String(statsRef.current?.totalVictories ?? 0);
-          // Diagnostic readouts: why the original swarm stops acquiring targets.
-          canvas.dataset.pyraE2eBossX = String(liveBoss?.x ?? 0);
-          canvas.dataset.pyraE2eBossY = String(liveBoss?.y ?? 0);
-          canvas.dataset.pyraE2ePlayerX = String(playerPosRef.current.x);
-          canvas.dataset.pyraE2ePlayerY = String(playerPosRef.current.y);
-          canvas.dataset.pyraE2eWaveActive = String(waveActiveRef.current);
-          canvas.dataset.pyraE2eBossInEnemies = String(
-            Boolean(liveBoss && enemiesRef.current.includes(liveBoss))
-          );
-          canvas.dataset.pyraE2eNearestFollower = String(
-            liveBoss && swarmRef.current.length
-              ? Math.min(...swarmRef.current.map(m =>
-                  Math.hypot(m.x-liveBoss.x,m.y-liveBoss.y)))
-              : -1
-          );
-          canvas.dataset.pyraE2eMinCooldown = String(
-            swarmRef.current.length
-              ? Math.min(...swarmRef.current.map(m => m.shootCooldown))
-              : -1
-          );
-        }
       }else{
         delete canvas.dataset.pyraLandmark;
         delete canvas.dataset.pyraEmberSkaterCount;
@@ -8961,6 +12277,59 @@ export const EnergySwarmGame: React.FC = () => {
         delete canvas.dataset.pyraLavaDredgerCount;
         delete canvas.dataset.pyraCinderlingCount;
         delete canvas.dataset.pyraCalderaSeraphCount;
+      }
+      // ES-14C: outside the PYRA branch, because victory now crosses worlds.
+      // Read-only, CI-exclusive view of the genuine Campaign bossRef.
+      if (import.meta.env.MODE === "pyra-e2e") {
+        const liveBoss = bossRef.current?.type === EnemyType.BOSS_SOLFERNAX
+          ? bossRef.current : null;
+        canvas.dataset.pyraE2eBossId = liveBoss?.id ?? "NONE";
+        canvas.dataset.pyraE2eBossStage =
+          liveBoss?.solfernaxAttack?.stage ?? "NONE";
+        canvas.dataset.pyraE2eBossPhase =
+          String(liveBoss?.solfernaxAttack?.phase ?? 0);
+        canvas.dataset.pyraE2eBossHealth =
+          String(liveBoss?.health ?? 0);
+        canvas.dataset.pyraE2eBossMaxHealth =
+          String(liveBoss?.maxHealth ?? 0);
+        canvas.dataset.pyraE2eBossIntro =
+          String(liveBoss !== null && bossIntroTimeRef.current !== null);
+        canvas.dataset.pyraE2eCinematic =
+          String(bossDefeatedSequenceActiveRef.current);
+        canvas.dataset.pyraE2eRuntimeMode =
+          runtimeProgressionRef.current.mode;
+        canvas.dataset.pyraE2eWave = String(currentWaveRef.current);
+        canvas.dataset.pyraE2eSwarmSize = String(swarmRef.current.length);
+        canvas.dataset.pyraE2eShield = String(shieldRef.current);
+        canvas.dataset.pyraE2eShots =
+          String(collisionTracePlayerShotRef.current);
+        canvas.dataset.pyraE2eDamageDealt = String(bossDamageDealtRef.current);
+        canvas.dataset.pyraE2eDefeats =
+          String(runEnemiesDestroyedRef.current);
+        canvas.dataset.pyraE2eVictoryCommitted =
+          String(runCommitLedgerRef.current.campaignVictoryCommitted);
+        canvas.dataset.pyraE2eVictoryCount =
+          String(statsRef.current?.totalVictories ?? 0);
+        // Diagnostic readouts: why the original swarm stops acquiring targets.
+        canvas.dataset.pyraE2eBossX = String(liveBoss?.x ?? 0);
+        canvas.dataset.pyraE2eBossY = String(liveBoss?.y ?? 0);
+        canvas.dataset.pyraE2ePlayerX = String(playerPosRef.current.x);
+        canvas.dataset.pyraE2ePlayerY = String(playerPosRef.current.y);
+        canvas.dataset.pyraE2eWaveActive = String(waveActiveRef.current);
+        canvas.dataset.pyraE2eBossInEnemies = String(
+          Boolean(liveBoss && enemiesRef.current.includes(liveBoss))
+        );
+        canvas.dataset.pyraE2eNearestFollower = String(
+          liveBoss && swarmRef.current.length
+            ? Math.min(...swarmRef.current.map(m =>
+                Math.hypot(m.x-liveBoss.x,m.y-liveBoss.y)))
+            : -1
+        );
+        canvas.dataset.pyraE2eMinCooldown = String(
+          swarmRef.current.length
+            ? Math.min(...swarmRef.current.map(m => m.shootCooldown))
+            : -1
+        );
       }
       if(ferrumActive){
         canvas.dataset.ferrumShadeGearCount=String(gear);
@@ -8998,7 +12367,9 @@ export const EnergySwarmGame: React.FC = () => {
       delete canvas.dataset.ferrumOxideModulatorCount;
       // Stable existing background for all default and other-mode sessions.
       const quality = getQualityConfig(stats.qualityPreset);
-      backgroundRenderer.render(
+      if (!climbedSky && (!quality.drawNebula || !drawForgedSpace(ctx, activeBiome,
+        cameraStateRef.current.viewportWidth, cameraStateRef.current.viewportHeight,
+        backdropView, quality.drawPlanets, bossActiveRef.current))) backgroundRenderer.render(
         ctx,
         timeElapsedRef.current,
         activeBiome,
@@ -9042,17 +12413,93 @@ export const EnergySwarmGame: React.FC = () => {
     ctx.scale(cameraStateRef.current.zoom, cameraStateRef.current.zoom);
     ctx.translate(-cameraStateRef.current.cameraX, -cameraStateRef.current.cameraY);
 
+    // ES-14C: ENERGY lights the space around it, stronger in Overload.
+    drawGlow(ctx, playerPosRef.current.x, playerPosRef.current.y,
+      isOverloaded() ? 190 : 120, isOverloaded() ? "#67e8f9" : "#ffcf7a",
+      isOverloaded() ? 0.42 : 0.24);
+
+    const lawCamera = cameraStateRef.current;
+    drawWorldLawFloor(ctx, worldLawRef.current, timeElapsedRef.current, {
+      left: lawCamera.cameraX - 20, top: lawCamera.cameraY - 20,
+      right: lawCamera.cameraX + lawCamera.viewportWidth / lawCamera.zoom + 20,
+      bottom: lawCamera.cameraY + lawCamera.viewportHeight / lawCamera.zoom + 20,
+    }, stats.qualityPreset === "LOW");
+    if (waveActiveRef.current || bossActiveRef.current) {
+      drawLawTaming(ctx, worldLawRef.current, playerPosRef.current, timeElapsedRef.current, {
+        left: lawCamera.cameraX - 20, top: lawCamera.cameraY - 20,
+        right: lawCamera.cameraX + lawCamera.viewportWidth / lawCamera.zoom + 20,
+        bottom: lawCamera.cameraY + lawCamera.viewportHeight / lawCamera.zoom + 20,
+      }, stats.qualityPreset === "LOW");
+    }
+
+    drawLivingSpace(ctx, spaceRef.current, {
+      left: lawCamera.cameraX, top: lawCamera.cameraY,
+      right: lawCamera.cameraX + lawCamera.viewportWidth / lawCamera.zoom,
+      bottom: lawCamera.cameraY + lawCamera.viewportHeight / lawCamera.zoom,
+    }, timeElapsedRef.current, stats.qualityPreset === "LOW", stats.flashIntensity === "REDUCED");
+    drawSectorPortals(ctx, portalsRef.current, timeElapsedRef.current, language);
+    const mission = missionRef.current;
+    const showsMission = mission !== null && !bossActiveRef.current &&
+      (waveActiveRef.current || mission.outcome === "DONE");
+    const nightView = {
+      left: lawCamera.cameraX, top: lawCamera.cameraY,
+      right: lawCamera.cameraX + lawCamera.viewportWidth / lawCamera.zoom,
+      bottom: lawCamera.cameraY + lawCamera.viewportHeight / lawCamera.zoom,
+    };
+    if (mission && showsMission) {
+      drawMissionNight(ctx, mission, nightView);
+      drawMission(ctx, mission, playerPosRef.current, timeElapsedRef.current);
+      drawCargo(ctx, cargoHoldRef.current, cargoAboard(), playerPosRef.current, timeElapsedRef.current, stats.qualityPreset === "LOW");
+    }
+    if (firstNightRef.current) {
+      drawFirstNightShade(ctx, firstNightRef.current, playerPosRef.current.x, playerPosRef.current.y,
+        nightView, resourcesRef.current, timeElapsedRef.current);
+    }
+
+    // Under the fighters and the warnings: both have to stay readable.
+    drawBreath(ctx, breathRef.current, playerPosRef.current, nightView, stats.qualityPreset === "LOW");
+    drawAnatomy(ctx, anatomyRef.current, playerPosRef.current, timeElapsedRef.current,
+      stats.qualityPreset === "LOW");
+    drawTrail(ctx, logbookRef.current.trail, trailPointsRef.current, playerPosRef.current,
+      timeElapsedRef.current, stats.qualityPreset === "LOW");
+    drawAnomaly(ctx, anomalyRef.current, nightView, playerPosRef.current, timeElapsedRef.current, language,
+      smallScreen, stats.qualityPreset === "LOW");
+    if (bossActiveRef.current && !isPhotoMode) drawLoanCharge(ctx, summitRef.current?.loan ?? null, playerPosRef.current, timeElapsedRef.current);
+    drawLoan(ctx, summitRef.current?.loan ?? null, bossRef.current, timeElapsedRef.current, stats.qualityPreset === "LOW");
+    drawPosts(ctx, postsRef.current, playerPosRef.current, timeElapsedRef.current, stats.qualityPreset === "LOW");
+    drawFoodChain(ctx, foodRef.current, playerPosRef.current, nightView, timeElapsedRef.current, stats.qualityPreset === "LOW", language);
+    drawCircuit(ctx, circuitRef.current, swarmRef.current, playerPosRef.current, timeElapsedRef.current,
+      stats.qualityPreset === "LOW");
+    drawSignal(ctx, signalRef.current, playerPosRef.current, swarmRef.current, language,
+      viewportProfile.touchControlsRecommended, timeElapsedRef.current, stats.qualityPreset === "LOW");
+    drawThirdElement(ctx, thirdRef.current, nightView, timeElapsedRef.current,
+      stats.qualityPreset === "LOW", stats.flashIntensity === "REDUCED");
+    drawPlant(ctx, plantRef.current, anatomyRef.current, playerPosRef.current, timeElapsedRef.current,
+      stats.qualityPreset === "LOW");
+    // ES-16B: danger is written on the ground, before anything stands on it.
+    drawOmens(ctx, rankOmens(collectOmens(), playerPosRef.current), timeElapsedRef.current,
+      stats.qualityPreset === "LOW");
+
+    const hold = holdRef.current;
+    if (hold && hold.heldMs > 120) {
+      const at = worldAt(hold.clientX, hold.clientY);
+      if (at) drawHold(ctx, at, hold.heldMs / HOLD_MS, postsRef.current);
+    }
+
     // 2. Draw resources
     drawResources(ctx, resourcesRef.current, timeElapsedRef.current, playerPosRef.current, stats.coreLabelsMode);
 
     // 3. Draw active shooter projectiles
     drawProjectilesList(ctx, projectilesRef.current);
+    drawShockwaves(ctx, shockwavesRef.current);
 
     const flashProfile =
       projectFlashAccessibility(
         statsRef.current?.flashIntensity ??
           stats.flashIntensity,
       );
+
+    drawBossChunks(ctx, bossBreakRef.current, timeElapsedRef.current, paintForgedBossBody);
 
     // 4. Draw enemies
     drawEnemiesList(
@@ -9062,6 +12509,7 @@ export const EnergySwarmGame: React.FC = () => {
       playerPosRef.current,
       flashProfile,
     );
+    drawDuo(ctx, duoRef.current, timeElapsedRef.current, language, smallScreen, stats.qualityPreset === "LOW", nightView);
     // C1: DEV-only camera-space presentation of four engine-owned QA circles.
     // NO collision, HP mutation, global actor scan, attack or projectile consume.
     const qaCardinals = architectQaCardinalsRef.current;
@@ -9191,12 +12639,21 @@ export const EnergySwarmGame: React.FC = () => {
       playerPosRef.current,
     );
 
+    // The GAIA scene plays behind ENERGY and its swarm, in front of the world.
+    if (gaiaMomentMsRef.current > 0) {
+      drawGaiaMoment(ctx, gaiaMomentMsRef.current, playerPosRef.current.x, playerPosRef.current.y,
+        timeElapsedRef.current, language === "es" ? "GAIA despierta" : "GAIA awakens",
+        flashProfile.mode === "REDUCED", lawCamera.cameraY);
+    }
     // 6. Draw swarm shooters
     drawSwarmRoster(
       ctx,
       swarmRef.current,
       timeElapsedRef.current,
       flashProfile,
+      !waveActiveRef.current && !bossActiveRef.current,
+      feelingsRef.current,
+      stats.screenShakeMode === "OFF",
     );
 
     // UX12: two independent RCS jets are rendered behind the ENERGY leader,
@@ -9230,6 +12687,80 @@ export const EnergySwarmGame: React.FC = () => {
       runOrbiAcquiredRef.current,
       energyThrusterPoseRef.current.bankRadians,
     );
+    drawDisplacedMarks(ctx, enemiesRef.current, timeElapsedRef.current);
+    // ES-20D: a photograph has no arrows, no radar and no instructions.
+    if (!isPhotoMode) drawRaiderGuides(ctx, enemiesRef.current, timeElapsedRef.current, {
+      left: lawCamera.cameraX, top: lawCamera.cameraY,
+      right: lawCamera.cameraX + lawCamera.viewportWidth / lawCamera.zoom,
+      bottom: lawCamera.cameraY + lawCamera.viewportHeight / lawCamera.zoom,
+    });
+    if (mission && showsMission && waveActiveRef.current && !isPhotoMode) {
+      drawMissionCue(ctx, mission, playerPosRef.current, timeElapsedRef.current, language,
+        smallScreen);
+      drawMissionGuide(ctx, mission, playerPosRef.current, nightView, timeElapsedRef.current,
+        viewportProfile.touchControlsRecommended && !tallView ? (nightView.right - nightView.left) * 0.14 : 0,
+        tallView && viewportProfile.touchControlsRecommended ? TALL_THUMBS / lawCamera.zoom : 0);
+    }
+    const radar = radarReach(statsRef.current?.minimapMode || stats.minimapMode || "COMPACT", viewportProfile.touchControlsRecommended) / lawCamera.zoom;
+    // Upright, words stay above the thumbs.
+    const wordView = {
+      ...nightView, top: nightView.top + hudTop / lawCamera.zoom,
+      bottom: tallView && viewportProfile.touchControlsRecommended
+        ? nightView.top + noticeFloor(lawCamera.viewportHeight, hudTop, smallScreen) / lawCamera.zoom : nightView.bottom,
+    };
+    // Lying down in the hand, a notice fits between the stick and the buttons.
+    const noticeInset = viewportProfile.touchControlsRecommended && !tallView ? (nightView.right - nightView.left) * 0.2 : 0;
+    const noticeView = { ...wordView, left: wordView.left + noticeInset, right: wordView.right - noticeInset };
+    if (firstNightRef.current && !isPhotoMode) {
+      drawFirstNightWords(ctx, firstNightRef.current, wordView, language,
+        viewportProfile.touchControlsRecommended, radar);
+    }
+    if (isPhotoMode) {
+      // Nothing is announced.
+    } else if (anomalyRef.current.id && anomalyRef.current.ageMs < ANOMALY_NOTICE_MS) {
+      drawAnomalyNotice(ctx, anomalyRef.current, noticeView, language, smallScreen);
+    } else if (postNoticeMsRef.current > 0) {
+      drawPostNotice(ctx, noticeView, language, smallScreen, viewportProfile.touchControlsRecommended,
+        POST_NOTICE_MS - postNoticeMsRef.current);
+    } else if (foodNoticeRef.current) {
+      drawFoodNotice(ctx, foodNoticeRef.current, noticeView, language, smallScreen);
+    } else if (spaceNoticeMsRef.current > 0) {
+      drawSpaceNotice(ctx, noticeView, language, smallScreen, SPACE_NOTICE_MS - spaceNoticeMsRef.current);
+    } else if (duoNoticeMsRef.current > 0) {
+      drawDuoNotice(ctx, noticeView, language, smallScreen, DUO_NOTICE_MS - duoNoticeMsRef.current);
+    } else if (cargoHoldRef.current.notice) {
+      drawCargoNotice(ctx, cargoHoldRef.current, noticeView, language, smallScreen);
+    } else if (plantNoticesRef.current[0]) {
+      drawPlantNotice(ctx, plantNoticesRef.current[0], noticeView, language,
+        smallScreen);
+    } else if (signalHintMsRef.current >= 0 && signalHintMsRef.current < SIGNAL_NOTICE_MS) {
+      drawSignalNotice(ctx, noticeView, language, smallScreen,
+        viewportProfile.touchControlsRecommended, signalHintMsRef.current);
+    } else if (thirdNoticeRef.current) {
+      drawThirdNotice(ctx, thirdNoticeRef.current, noticeView, language,
+        smallScreen);
+    } else if (circuitNoticeRef.current) {
+      drawCircuitNotice(ctx, circuitNoticeRef.current.wire, noticeView, language, smallScreen,
+        circuitNoticeRef.current.ageMs);
+    } else if (anatomyNoticesRef.current[0]) {
+      drawAnatomyNotice(ctx, anatomyNoticesRef.current[0], noticeView, language,
+        smallScreen);
+    }
+    drawWorldLawOverlay(ctx, worldLawRef.current, timeElapsedRef.current);
+    if (relicFallRef.current && !drawRelicFall(ctx, relicFallRef.current,
+      playerPosRef.current, timeElapsedRef.current)) relicFallRef.current = null;
+    if (lawsTamedRef.current === 0 && waveActiveRef.current && !bossActiveRef.current && !isPhotoMode) {
+      drawLawTamingHint(ctx, worldLawRef.current, playerPosRef.current, wordView, language,
+        smallScreen, radar);
+    }
+    if (!isPhotoMode) drawHeatGauge(ctx, worldLawRef.current,
+      playerPosRef.current.x, playerPosRef.current.y, timeElapsedRef.current);
+    drawOverloadMeter(
+      ctx, playerPosRef.current.x, playerPosRef.current.y,
+      fusionEnergyRef.current / 100,
+      (overloadUntilMsRef.current - timeElapsedRef.current) / OVERLOAD_DURATION_MS,
+      timeElapsedRef.current,
+    );
     // World-space charge filaments and short electric stroke over ENERGY.
     drawOrbiConvergence(
       ctx, convergenceRef.current, timeElapsedRef.current,
@@ -9245,18 +12776,9 @@ export const EnergySwarmGame: React.FC = () => {
     );
 
     // 8. Draw active floating text feedback (such as CRITICAL or BLOCK)
-    ctx.save();
-    floatingTextsRef.current.forEach((t) => {
-      const alpha = Math.max(0, Math.min(1, t.life / t.maxLife));
-      ctx.fillStyle = t.color;
-      ctx.globalAlpha = alpha;
-      ctx.font = "bold 9px monospace";
-      ctx.shadowBlur = 4;
-      ctx.shadowColor = t.color;
-      ctx.textAlign = "center";
-      ctx.fillText(t.text, t.x, t.y);
-    });
-    ctx.restore();
+    if (!isPhotoMode) drawCombatTexts(ctx, floatingTextsRef.current, cameraStateRef.current.cameraY +
+      (hudTop + (bossActiveRef.current ? 58 : tallView && missionRef.current ? TALL_TOP : 14)) / cameraStateRef.current.zoom,
+      { left: nightView.left + 6, right: nightView.right - 6 });
 
     ctx.restore(); // Restore camera transformation matrix context
 
@@ -9410,24 +12932,20 @@ export const EnergySwarmGame: React.FC = () => {
           0.3;
       ctx.save();
       ctx.textAlign = "center";
-      ctx.font = "bold 11px monospace";
-      ctx.fillStyle =
-        `rgba(251, 191, 36, ${pulse})`;
-      ctx.shadowColor = "#fbbf24";
-      ctx.shadowBlur = 12;
-      ctx.fillText(
-        "⚠ BLACKOUT WARDEN INBOUND",
-        cameraStateRef.current.viewportWidth / 2,
-        54,
-      );
-      ctx.font = "bold 8px monospace";
-      ctx.fillStyle =
-        "rgba(253, 230, 138, 0.9)";
-      ctx.fillText(
-        "MILESTONE THREAT // PREPARE FLANK ATTACK",
-        cameraStateRef.current.viewportWidth / 2,
-        69,
-      );
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(3, 6, 18, 0.7)";
+      const middle = cameraStateRef.current.viewportWidth / 2;
+      const warden = localizeCombatText("⚠ BLACKOUT WARDEN INBOUND", language);
+      const advice = language === "es" ? "Su frente está blindado: ve por los lados" : "Its front is armored: go for the sides";
+      ctx.font = `900 17px ${COMBAT_FONT}`;
+      ctx.strokeText(warden, middle, 56 + hudTop);
+      ctx.fillStyle = `rgba(251, 191, 36, ${pulse})`;
+      ctx.fillText(warden, middle, 56 + hudTop);
+      ctx.font = `600 10px ${COMBAT_FONT}`;
+      ctx.strokeText(advice, middle, 71 + hudTop);
+      ctx.fillStyle = "rgba(255, 240, 200, 0.95)";
+      ctx.fillText(advice, middle, 71 + hudTop);
       ctx.restore();
     }
 
@@ -9575,9 +13093,39 @@ export const EnergySwarmGame: React.FC = () => {
       ctx.restore();
     }
 
+    if (missionRef.current && waveActiveRef.current && !bossActiveRef.current && !isPhotoMode) {
+      drawMissionWords(ctx, missionRef.current, {
+        left: 0, top: hudTop, right: cameraStateRef.current.viewportWidth,
+        bottom: cameraStateRef.current.viewportHeight,
+      }, language, smallScreen, missionOvertimeMsRef.current > 0,
+      // On large screens the sector card already carries the order.
+      viewportProfile.touchControlsRecommended || runtimeProgressionRef.current.mode === "INFINITE",
+      radarReach(statsRef.current?.minimapMode || stats.minimapMode || "COMPACT", viewportProfile.touchControlsRecommended), playerPosRef.current);
+    }
+
+    const loan = summitRef.current?.loan;
+    if (loan && !isPhotoMode && !bossDefeatedSequenceActiveRef.current) {
+      drawLoanTag(ctx, loan, nameOfAttack(loan.id, language), 14, hudTop + 12 + (smallScreen ? 20 : 17), smallScreen);
+    }
+    if (anomalyRef.current.id && waveActiveRef.current && !bossActiveRef.current && !isPhotoMode) {
+      const touchy = smallScreen;
+      const under = missionRef.current?.outcome === "ACTIVE" ? (62 + (missionOvertimeMsRef.current > 0 ? 18 : 0)) * (touchy ? 1.22 : 1) : 0;
+      drawAnomalyTag(ctx, anomalyRef.current, 14, hudTop + 12 + under + (touchy ? 20 : 17), language, touchy);
+    }
+
+    if (tallView && isTallWorld() && waveActiveRef.current && !bossActiveRef.current && !isPhotoMode && !summitRef.current && !labRef.current) {
+      const under = hudTop + TALL_TOP + 34, floor = cameraStateRef.current.viewportHeight -
+        (viewportProfile.touchControlsRecommended ? TALL_THUMBS : TALL_AIR) - 26;
+      drawClimbGauge(ctx, {
+        top: under, bottom: Math.min(floor, under + 300), share: sectorClimb(waveTimeRemainingRef.current, waveDurationRef.current),
+        sector: currentWaveRef.current, bossNext: currentWaveRef.current + 1 === BOSS_WAVE_NUMBER && runtimeProgressionRef.current.mode !== "INFINITE",
+        time: timeElapsedRef.current,
+      });
+    }
+
     // 12. Draw a tactical minimap (radar overlay) in the top-right corner if mode is not OFF
     const minimapMode = statsRef.current?.minimapMode || stats.minimapMode || "COMPACT";
-    if (minimapMode !== "OFF") {
+    if (minimapMode !== "OFF" && !isPhotoMode) {
       drawTacticalMinimap(ctx, minimapMode);
     }
   };
@@ -9651,6 +13199,12 @@ export const EnergySwarmGame: React.FC = () => {
       return;
     }
 
+    // ES-22B: if the second button stays down, the mark turns into a guard.
+    if (e.pointerType === "mouse" && e.button === 2) holdRef.current = { clientX: e.clientX, clientY: e.clientY, heldMs: 0 };
+    // ES-19C: the second button marks a point for the swarm instead of walking there.
+    if (e.pointerType === "mouse" && e.button === 2) { sendSignal(worldX, worldY); return; }
+    if (e.pointerType !== "mouse" && viewportProfile.touchControlsRecommended) holdRef.current = { clientX: e.clientX, clientY: e.clientY, heldMs: 0 };
+
     isMouseDownRef.current = true;
     mouseDownPosRef.current = { x: e.clientX, y: e.clientY, time: Date.now() };
 
@@ -9675,6 +13229,8 @@ export const EnergySwarmGame: React.FC = () => {
     const worldY = cam.cameraY + logicalY / cam.zoom;
 
     pointerRef.current = { x: worldX, y: worldY };
+    const hold = holdRef.current;
+    if (hold && Math.hypot(e.clientX - hold.clientX, e.clientY - hold.clientY) > 16) holdRef.current = null;
 
     if (isMouseDownRef.current) {
       const dx = e.clientX - mouseDownPosRef.current.x;
@@ -9692,7 +13248,18 @@ export const EnergySwarmGame: React.FC = () => {
     }
   };
 
+  /** The point of space under a point of the screen. */
+  const worldAt = (clientX: number, clientY: number) => {
+    const rect = canvasRef.current?.getBoundingClientRect(), cam = cameraStateRef.current;
+    if (!rect || rect.width === 0 || rect.height === 0) return null;
+    return {
+      x: cam.cameraX + (clientX - rect.left) * cam.viewportWidth / rect.width / cam.zoom,
+      y: cam.cameraY + (clientY - rect.top) * cam.viewportHeight / rect.height / cam.zoom,
+    };
+  };
+
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    holdRef.current = null;
     if (!isPlaying || isPaused) return;
     // C13: a genuine QA projectile pointer release must NEVER become a normal
     // click-to-move command. Normal mode input remains unchanged.
@@ -9701,6 +13268,7 @@ export const EnergySwarmGame: React.FC = () => {
       return;
     }
     isMouseDownRef.current = false;
+    if (e.pointerType === "mouse" && e.button === 2) return;
     
     const duration = Date.now() - mouseDownPosRef.current.time;
     const dx = e.clientX - mouseDownPosRef.current.x;
@@ -9711,8 +13279,10 @@ export const EnergySwarmGame: React.FC = () => {
       duration < 200 &&
       distanceSquared < 10 * 10
     ) {
+      // ES-19C: with a joystick on screen, a tap in space is an order to the swarm.
+      const orders = e.pointerType !== "mouse" && viewportProfile.touchControlsRecommended;
       // It's a click-to-move tap!
-      lastInputTypeRef.current = "CLICK_TO_MOVE";
+      if (!orders) lastInputTypeRef.current = "CLICK_TO_MOVE";
       
       // Calculate destination coordinates
       const canvas = canvasRef.current;
@@ -9726,6 +13296,7 @@ export const EnergySwarmGame: React.FC = () => {
         const worldX = cam.cameraX + logicalX / cam.zoom;
         const worldY = cam.cameraY + logicalY / cam.zoom;
 
+        if (orders) { sendSignal(worldX, worldY); return; }
         clickToMoveTargetRef.current = { x: worldX, y: worldY };
         pointerRef.current = { x: worldX, y: worldY };
       }
@@ -9739,6 +13310,35 @@ export const EnergySwarmGame: React.FC = () => {
   };
 
   // --- MOBILE / ANDROID HELD-DIRECTION INPUT ---
+  // ES-14A — `npm run sim` only. MODE is a compile-time constant, so normal
+  // web/Android builds drop this block entirely (see check-sim-isolation).
+  // It exposes live refs to a bot; it never changes rules, HP or rewards.
+  if (import.meta.env.MODE === "sim") {
+    (window as unknown as { __ORBI_SIM__?: Record<string, unknown> }).__ORBI_SIM__ = {
+      playerPosRef, swarmRef, enemiesRef, projectilesRef, resourcesRef,
+      shieldRef, scoreRef, currentWaveRef, waveActiveRef, keysPressedRef,
+      isPausedRef, isUpgradeSelectionOpenRef, activeRunUpgradesRef,
+      activeFormationRef, bossRef, bossActiveRef, runEnemiesDestroyedRef,
+      runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
+      loopActiveRef, combatResonanceRef, fusionEnergyRef,
+      triggerUpgradeSelection, relicFallRef, logbookRef, runFindingsRef, trailPointsRef, expeditionRef, startExpeditionGame, startDailyGame, dailyRef, dailyDrawRef, upgradeChoices, travelTo, defendFromMap, returnFromExpedition, readsExpeditionMap,
+      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, cargoHoldRef, duoRef, duoNoticeMsRef, postsRef, holdAt, postNoticeMsRef, spaceRef, spaceNamedRef, touchSpace, floodSpace, foodRef, foodTallyRef, huntRef, prowlsAt, ascentRef, arena: () => ({ width: WORLD_WIDTH, height: WORLD_HEIGHT }), summitRef, startSummitGame, takeLoan, labRef, startLab, labPuzzles: LAB_PUZZLES, propulsionDashRef, handleConvergenceActivation, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
+      portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
+      isGameOver, victory, activeThreatIntel, activeBiome,
+      addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,
+      setActiveThreatIntel, triggerFormationChange, handleOverdriveActivation,
+      startCampaignGame, startWorldRouteGame, startFerrumWorldRouteGame,
+      startPyraWorldRouteGame, startInfiniteGame,
+      createEnemyIndex: (items: Enemy[]) => buildSpatialIndex(items, {
+        cellSize: ENEMY_SPATIAL_CELL_SIZE,
+        getX: (enemy) => enemy.x,
+        getY: (enemy) => enemy.y,
+        getRadius: (enemy) => enemy.size,
+        include: (enemy) => !enemy.isDead,
+      }),
+    };
+  }
+
   const setMobileAnalogVector = (vector: AnalogVector) => {
     if (!isPlaying || isPausedRef.current || isGameOver || isUpgradeSelectionOpenRef.current) {
       analogJoystickRef.current = { x: 0, y: 0 };
@@ -9746,6 +13346,14 @@ export const EnergySwarmGame: React.FC = () => {
     }
     analogJoystickRef.current = projectAnalogMotion(vector);
   };
+
+  // ES-20E: a controller speaks the words of the keyboard, so every rule of a key is a rule of its button.
+  useGamepad({
+    fighting: () => isPlaying && !isPausedRef.current && !isGameOver && !isPhotoMode && !isUpgradeSelectionOpenRef.current &&
+      !contractOfferRef.current && !activeThreatIntel && mobilePanel === "closed" && bossIntroTimeRef.current === null && !readsExpeditionMap(),
+    onVector: setMobileAnalogVector,
+    onFormation: (step) => triggerFormationChange(cycleFormation(activeFormationRef.current, step)),
+  });
 
   const getFormationMostUsed = (): RunArchiveEntry["mostUsedFormation"] => {
     let best: RunArchiveEntry["mostUsedFormation"] = "none";
@@ -9782,6 +13390,24 @@ export const EnergySwarmGame: React.FC = () => {
 
   const currentThreatDescriptor =
     getCurrentRuntimeDescriptor();
+
+  const sectorKey = `waves.${currentThreatDescriptor.sector}`;
+  /** What to call this place when it is not a sector: a duel of the Summit, or the laboratory. */
+  const placeName = summitRef.current ? duelName(summitRef.current) : labRef.current ? (language === "es" ? "Laboratorio" : "Laboratory") : undefined;
+  const placeTitle = summitRef.current ? duelRival(summitRef.current) : labRef.current
+    ? labRef.current.puzzle?.title[language] ?? (language === "es" ? "Espacio libre" : "Free space") : undefined;
+  const placeGoal = labRef.current ? labRef.current.puzzle?.goal[language] ?? (language === "es"
+    ? "Prueba lo que quieras: aquí nadie cae" : "Try whatever you like: nobody falls here") : undefined;
+  const sectorBrief = labRef.current ? { title: `${placeName} · ${placeTitle}`, advice: placeGoal! }
+    : summitRef.current
+    ? { title: `${duelName(summitRef.current)} · ${duelRival(summitRef.current)}`, advice: language === "es"
+        ? "Mira dónde avisa cada ataque y castiga el núcleo cuando quede expuesto. El ataque prestado se lanza solo."
+        : "Watch where each attack warns and punish the core when it is exposed. The attack on loan fires by itself." }
+    : currentThreatDescriptor.sourceMode === "INFINITE"
+    ? { title: `Sector ${currentThreatDescriptor.sector}`, advice: language === "es"
+        ? "Más allá del Devorador cada mundo vuelve con otras reglas. Mira la ley y la anomalía bajo la misión."
+        : "Beyond the Devourer every world returns with other rules. Watch the law and the anomaly below the mission." }
+    : { title: `Sector ${currentWave} · ${translate(`${sectorKey}.name`)}`, advice: translate(`${sectorKey}.tacticalAdvice`) };
 
   // C10 only PROJECTS touch eligibility; the same old guarded callbacks do all actions.
   const qaTouchBoss = architectQaBossRef.current;
@@ -9842,11 +13468,26 @@ export const EnergySwarmGame: React.FC = () => {
           onStartWorldRoute={startWorldRouteGame}
           onStartFerrumRoute={startFerrumWorldRouteGame}
           onStartPyraRoute={startPyraWorldRouteGame}
+          onStartInfinite={startInfiniteGame}
+          onStartExpedition={startExpeditionGame}
+          onStartDaily={startDailyGame}
+          onStartSummit={startSummitGame}
+          onOpenLab={() => setLabMapOpen(true)}
           onStartScoreAttack={() => {
             void startGameWithMode("SCORE_ATTACK");
           }}
           onResetStats={() => {
-            const defaults = resetGameStats();
+            // Starting from scratch forgets the records, not how this pilot likes to play.
+            const defaults = {
+              ...resetGameStats(),
+              audioMuted: stats.audioMuted, musicEnabled: stats.musicEnabled, soundEffectsEnabled: stats.soundEffectsEnabled,
+              qualityPreset: stats.qualityPreset, screenShakeMode: stats.screenShakeMode, flashIntensity: stats.flashIntensity,
+              coreLabelsMode: stats.coreLabelsMode, bossLabelsMode: stats.bossLabelsMode,
+            };
+            saveGameStats(defaults);
+            clearLogbook();
+            clearBestiary();
+            creaturesRef.current = createCreatureWatch();
             setStats(defaults);
             setHighScore(0);
             setUpgradesLevel({
@@ -9856,66 +13497,43 @@ export const EnergySwarmGame: React.FC = () => {
               nano_catalyst: 0,
               mitosis_relic: 0
             });
-            postDialogue("SYSTEM", "Archivos permanentes purgados y reiniciados.");
-          }}
-          onChangePreset={(preset) => {
-            const next = { ...stats, qualityPreset: preset };
-            saveGameStats(next);
-            setStats(next);
+            postDialogue("COMPANION", COMPANION.fresh());
           }}
           onToggleMute={toggleMute}
           onToggleMusic={toggleMusic}
           onToggleEffects={toggleEffects}
-          onToggleBossLabelsMode={(mode) => {
-            const next = { ...stats, bossLabelsMode: mode };
-            saveGameStats(next);
-            setStats(next);
-          }}
+          onChangeSettings={changeSettings}
         />
       )}
 
+      {!isPlaying && labMapOpen && (
+        <LabMap language={language} last={labLastRef.current.at} free={labLastRef.current.free} onEnter={startLab}
+          onEnterFree={(crew, visitors) => startLab("FREE", { crew, visitors })} onLeave={() => setLabMapOpen(false)} />
+      )}
+
       {/* PAUSE MENU DRAWERS */}
-      {isPlaying && isPaused && !isPhotoMode && mobilePanel === "closed" && (
+      {isPlaying && isPaused && !isPhotoMode && mobilePanel === "closed" && !activeThreatIntel && (
         <PauseMenu
+          asksRestart={pauseAsksRestart}
+          anatomy={anatomyPlaces}
+          onCycleAnatomy={cycleAnatomy}
+          ownedEnergies={swarmRef.current.map((member) => member.energyId ?? "")}
+          onLightPlant={lightPlant}
           onResume={togglePause}
-          onRestart={() => {
-            void startGameWithMode(presentationMode);
-          }}
+          onRestart={restartRun}
           onEnterPhotoMode={enterPhotoMode}
-          onExitToMenu={() => {
-            stopBgm();
-            setIsPhotoMode(false);
-            setPhotoHintVisible(false);
-            setIsPlaying(false);
-            setPresentationMode("CAMPAIGN");
-            worldRouteRunActiveRef.current = false;
-            setWorldRouteSelected(false);
-            setPausedState(false);
-          }}
+          onExitToMenu={exitToMenu}
           audioMuted={audioMuted}
           musicEnabled={stats.musicEnabled !== false}
           soundEffectsEnabled={stats.soundEffectsEnabled !== false}
           onToggleMute={toggleMute}
           onToggleMusic={toggleMusic}
           onToggleEffects={toggleEffects}
-          screenShakeMode={stats.screenShakeMode || "FULL"}
-          onSetScreenShakeMode={(mode) => {
-            const next = { ...stats, screenShakeMode: mode };
-            setStats(next);
-            saveGameStats(next);
-          }}
-          flashIntensity={stats.flashIntensity || "FULL"}
-          onSetFlashIntensity={(intensity) => {
-            const next = { ...stats, flashIntensity: intensity };
-            setStats(next);
-            saveGameStats(next);
-          }}
-          coreLabelsMode={stats.coreLabelsMode || "PROXIMITY"}
-          onSetCoreLabelsMode={(mode) => {
-            const next = { ...stats, coreLabelsMode: mode };
-            setStats(next);
-            saveGameStats(next);
-          }}
+          stats={stats}
+          onChangeSettings={changeSettings}
+          sector={currentWave}
+          place={placeName}
+          score={score}
         />
       )}
 
@@ -9923,9 +13541,10 @@ export const EnergySwarmGame: React.FC = () => {
         <PhotoModeOverlay
           activeFilterId={photoFilterId}
           visible={true}
-          onPrevious={() => cyclePhotoModeFilter(-1)}
-          onNext={() => cyclePhotoModeFilter(1)}
-          onReset={resetPhotoModeFilter}
+          onPick={pickPhotoFilter}
+          onSave={savePhoto}
+          saved={photoSaved}
+          shares={viewportProfile.touchControlsRecommended}
           onExit={exitPhotoMode}
         />
       )}
@@ -9943,7 +13562,7 @@ export const EnergySwarmGame: React.FC = () => {
           score={score}
           highScore={highScore}
           scoreAttackBestScore={stats.scoreAttackBestScore}
-          waveReached={currentWave}
+          waveReached={lastSectorFought()}
           maxSwarmSize={runMaxSwarmSizeRef.current}
           enemiesDestroyed={runEnemiesDestroyedRef.current}
           nanoCreditsGained={runNanoCreditsEarnedRef.current}
@@ -9952,15 +13571,15 @@ export const EnergySwarmGame: React.FC = () => {
           infiniteMinibossesDefeated={stats.infiniteMinibossesDefeated}
           infiniteBossRematchesDefeated={stats.infiniteBossRematchesDefeated}
           recentRunArchive={stats.recentRunArchive}
-          onRestart={() => {
-            void startGameWithMode(presentationMode);
-          }}
+          onRestart={restartRun}
           onExitToMenu={() => {
             setIsPlaying(false);
             setIsGameOver(false);
             setPresentationMode("CAMPAIGN");
             worldRouteRunActiveRef.current = false;
             setWorldRouteSelected(false);
+            expeditionRef.current = null;
+            summitRef.current = null;
           }}
           activeRunUpgrades={activeRunUpgrades}
           strongestAffinity={getStrongestAffinity()}
@@ -9974,12 +13593,36 @@ export const EnergySwarmGame: React.FC = () => {
           shieldNodesDestroyed={bossShieldNodesDestroyedRef.current}
           damageTaken={bossDamageTakenRef.current}
           phaseReached={bossMaxPhaseReachedRef.current}
+          shareRun={runStory}
+          dailyResult={dailyResult}
+          findings={runFindingsRef.current}
+          creatures={creaturesRef.current.news}
+          echoSector={echoSector}
+          expedition={expeditionRef.current}
+          trophies={trophies}
+          summit={summitRef.current} summitRecord={summitRecord} summitMs={timeElapsedRef.current}
           firstVictoryUnlocked={victory && !(stats.bossVictories && stats.bossVictories > 0)}
         />
       )}
 
+      {isPlaying && !isGameOver && !isUpgradeSelectionOpen && readsExpeditionMap() && expeditionRef.current && (
+        <ExpeditionMap expedition={expeditionRef.current} language={language} day={dailyRef.current}
+          onTravel={travelTo} onDefend={defendFromMap} onReturn={returnFromExpedition} onLeave={exitToMenu} />
+      )}
+
+      {isPlaying && jumps > 0 && <HyperJump key={jumps} quiet={stats.flashIntensity === "REDUCED"} />}
+
       {/* MID-RUN UPGRADE CARD SELECTION SELECTOR POPUP OVERLAY */}
-      {isUpgradeSelectionOpen && (
+      {contractOffer && !isGameOver && (
+        <BossContractScreen bossName={contractOffer.bossName} foe={getBossChassisProfile(contractOffer.chassis).enemyType} color={contractOffer.color}
+          clauses={contractOffer.clauses} language={language} onSign={signBossContract} />
+      )}
+
+      {isPlaying && !isGameOver && summitRef.current && choosesLoan(summitRef.current) && (
+        <SummitClimb key={summitRef.current.duel} summit={summitRef.current} language={language} onTake={takeLoan} />
+      )}
+
+      {isUpgradeSelectionOpen && !contractOffer && !choosesLoan(summitRef.current) && (
         <UpgradeSelector
           choices={upgradeChoices}
           onSelect={selectUpgrade}
@@ -9990,63 +13633,30 @@ export const EnergySwarmGame: React.FC = () => {
       )}
 
       {/* CINEMATIC WAVE INTRODUCTION BANNER OVERLAY */}
-      {waveIntroConfig && !isPhotoMode && (
-        <div className="orbi-wave-intro fixed inset-0 flex items-center justify-center z-40 pointer-events-none select-none" aria-live="polite">
-          <div className="orbi-wave-intro-card bg-slate-950/85 border border-slate-900 rounded-xl p-6 shadow-[0_0_50px_rgba(0,0,0,0.85)] max-w-lg w-full text-center space-y-4 animate-scaleUp backdrop-blur-md">
-            <span 
-              className="text-[10px] font-black tracking-[0.25em] block font-mono uppercase"
-              style={{ color: waveIntroConfig.introColor }}
-            >
-              --- SECTOR {currentWave.toString().padStart(2, '0')} INCOMING ---
+      {waveIntroConfig && waveIntroText && !isGameOver && !isPhotoMode && !isPaused && !readsExpeditionMap() && !isUpgradeSelectionOpen && (
+        <div className="orbi-wave-intro fixed inset-0 z-40 pointer-events-none select-none" aria-live="polite">
+          {/* ES-20B: the name of the place written over space, never a card over the fight. */}
+          <div className="orbi-wave-intro-card" style={{ "--tone": waveIntroConfig.introColor } as React.CSSProperties}>
+            <span>
+              {summitRef.current ? duelName(summitRef.current)
+                : expeditionRef.current
+                ? `${language === "es" ? "Parada" : "Stop"} ${stopOfSector(currentWave)} ${language === "es" ? "de" : "of"} ${EXPEDITION_STOPS}`
+                : `Sector ${currentWave}`}
+              {waveIntroText.modifier && <em>{waveIntroText.modifier}</em>}
             </span>
-            <div className="space-y-1">
-              <h2 className="text-2xl md:text-3xl font-black tracking-tight text-white uppercase font-sans">
-                {waveIntroConfig.displayName}
-              </h2>
-              <p className="text-xs text-slate-400 italic">
-                "{waveIntroConfig.subtitle}"
+            {/* ES-23C: at the end of a trip waits someone with a name. */}
+            <h2>{expeditionRef.current && currentWave === BOSS_WAVE_NUMBER ? expeditionRef.current.quarry.name : waveIntroText.title}</h2>
+            {waveIntroMission ? (
+              <p className="orbi-wave-intro-mission" data-testid="orbi-sector-mission">
+                <strong>{waveIntroMission.title[language]}</strong> {waveIntroMission.how[language]}
               </p>
-            </div>
-            
-            <div className="flex items-center justify-center gap-4 py-1">
-              <div className="flex flex-col items-center">
-                <span className="text-[8px] text-slate-500 font-bold uppercase tracking-wider font-mono">THREAT LEVEL</span>
-                <span 
-                  className="text-[10px] font-bold px-2 py-0.5 rounded uppercase font-mono mt-0.5"
-                  style={{ 
-                    color: waveIntroConfig.introColor, 
-                    backgroundColor: `${waveIntroConfig.introColor}15`,
-                    border: `1px solid ${waveIntroConfig.introColor}30`
-                  }}
-                >
-                  {waveIntroConfig.warningLevel}
-                </span>
-              </div>
-
-              {waveIntroConfig.environmentalModifier && (
-                <div className="w-[1px] h-6 bg-slate-900" />
-              )}
-
-              {waveIntroConfig.environmentalModifier && (
-                <div className="flex flex-col items-center">
-                  <span className="text-[8px] text-rose-500 font-bold uppercase tracking-wider font-mono">⚠️ ACTIVE MODIFIER</span>
-                  <span className="text-[10px] text-rose-300 font-bold uppercase font-mono mt-0.5">
-                    {waveIntroConfig.environmentalModifier.replace(/_/g, " ")}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            <div className="orbi-wave-intro-advice bg-slate-900/50 border border-slate-850 p-3 rounded-lg text-left space-y-1 font-mono text-[10px]">
-              <span className="text-amber-400 font-black tracking-wider uppercase block">💡 TACTICAL RECOMMENDATION</span>
-              <p className="text-slate-300 leading-relaxed">
-                {waveIntroConfig.tacticalAdvice}
+            ) : waveIntroLaw ? (
+              <p className="orbi-wave-intro-mission" data-testid="orbi-world-law">
+                <strong>{waveIntroLaw.name[language]}</strong> {waveIntroLaw.rule[language]}
               </p>
-              <div className="flex items-center gap-1.5 pt-1 text-slate-500 text-[9px]">
-                <span>RECOMMENDED FORMATION:</span>
-                <span className="text-amber-500 font-bold uppercase">{waveIntroConfig.recommendedFormation}</span>
-              </div>
-            </div>
+            ) : (
+              <p className="orbi-wave-intro-advice">{waveIntroText.advice}</p>
+            )}
           </div>
         </div>
       )}
@@ -10063,195 +13673,24 @@ export const EnergySwarmGame: React.FC = () => {
               
               <div className="flex justify-between items-center border-b border-slate-900 pb-2">
                 {!isLeftPanelCollapsed ? (
-                  <span className="text-xs font-bold font-mono tracking-wider text-cyan-400">⚡ {language === "es" ? "RAÍL TÁCTICO" : "TACTICAL RAIL"}</span>
+                  <span className="text-sm font-bold">{language === "es" ? "Táctica" : "Tactics"}</span>
                 ) : (
-                  <span className="text-[10px] font-bold font-mono text-cyan-500">TAC</span>
+                  <span className="text-xs font-bold">{language === "es" ? "Tác" : "Tac"}</span>
                 )}
                 <button
                   onClick={() => { setIsLeftPanelCollapsed(!isLeftPanelCollapsed); playClickSound(); }}
                   className="p-1 hover:bg-slate-900 rounded text-slate-400 hover:text-white transition font-mono"
-                  title={isLeftPanelCollapsed ? "Expand tactical rail" : "Collapse tactical rail"}
+                  title={isLeftPanelCollapsed ? (language === "es" ? "Abrir Táctica" : "Open Tactics") : (language === "es" ? "Cerrar Táctica" : "Close Tactics")}
                 >
                   {isLeftPanelCollapsed ? "»" : "«"}
                 </button>
               </div>
 
               {(!isLeftPanelCollapsed || mobilePanel === "tactica") && (
-                <div className="orbi-side-deck-content orbi-tactical-premium-content space-y-4 animate-fadeIn">
-                  <div className="orbi-tactical-premium-audio space-y-1.5">
-                    <span className="text-[10px] font-mono text-slate-500 uppercase tracking-wider block">{language === "es" ? "SISTEMA DE AUDIO" : "AUDIO SYSTEM"}</span>
-                    <button
-                      onClick={toggleMute}
-                      className={`w-full flex items-center justify-between p-2 rounded border text-xs font-mono font-bold transition ${
-                        audioMuted 
-                          ? "bg-rose-950/20 border-rose-500/20 text-rose-400 hover:bg-rose-950/30" 
-                          : "bg-cyan-950/15 border-cyan-500/10 text-cyan-400 hover:bg-cyan-950/25"
-                      }`}
-                    >
-                      <span>{language === "es" ? "AUDIO TÁCTICO" : "TACTICAL AUDIO"}</span>
-                      <span className="uppercase">{audioMuted ? (language === "es" ? "SILENCIADO" : "MUTED") : (language === "es" ? "ACTIVADO" : "ENABLED")}</span>
-                    </button>
-                  </div>
-
-                  <div className="orbi-tactical-premium-radar space-y-1.5">
-                    <span className="text-[10px] font-mono text-slate-500 uppercase tracking-wider block">{language === "es" ? "RADAR TÁCTICO" : "TACTICAL RADAR"}</span>
-                    <div className="grid grid-cols-3 gap-1 bg-slate-900/60 p-1 rounded-lg border border-slate-850 text-[10px] font-mono">
-                      {(["FULL", "COMPACT", "OFF"] as const).map((m) => {
-                        const isSel = stats.minimapMode === m;
-                        return (
-                          <button
-                            key={m}
-                            onClick={() => changeMinimapMode(m)}
-                            className={`py-1 rounded text-center transition ${
-                              isSel 
-                                ? "bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 font-bold" 
-                                : "text-slate-400 hover:text-white"
-                            }`}
-                          >
-                            {m}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="orbi-tactical-premium-visual space-y-1.5">
-                    <span className="text-[10px] font-mono text-slate-500 uppercase tracking-wider block">{language === "es" ? "MOTOR VISUAL" : "VISUAL ENGINE"}</span>
-                    <div className="grid grid-cols-2 gap-1 bg-slate-900/60 p-1 rounded-lg border border-slate-850 text-[10px] font-mono">
-                      {([QualityPreset.LOW, QualityPreset.MEDIUM, QualityPreset.HIGH, QualityPreset.ULTRA]).map((q) => {
-                        const isSel = stats.qualityPreset === q;
-                        return (
-                          <button
-                            key={q}
-                            onClick={() => changeQualityPreset(q)}
-                            className={`py-1 rounded text-center transition ${
-                              isSel 
-                                ? "bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 font-bold" 
-                                : "text-slate-400 hover:text-white"
-                            }`}
-                          >
-                            {q}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="orbi-tactical-premium-formations space-y-2">
-                    <span className="text-[10px] font-mono text-slate-500 uppercase tracking-wider block">{language === "es" ? "FORMACIONES · CLIC / TECLAS 1–6" : "FORMATIONS · CLICK / KEYS 1–6"}</span>
-                    <div className="orbi-tactical-premium-formation-grid flex flex-col gap-1.5">
-                      {[
-                        { type: FormationType.LINE, label: language === "es" ? "Línea de Asalto" : "Assault Line" },
-                        { type: FormationType.CIRCLE, label: language === "es" ? "Círculo Colector" : "Collector Circle" },
-                        { type: FormationType.DELTA, label: language === "es" ? "Delta Convergente" : "Convergent Delta" },
-                        { type: FormationType.SHIELD, label: language === "es" ? "Escudo Protector" : "Protective Shield" },
-                        { type: FormationType.V_SHAPE, label: language === "es" ? "Guardia Cruzada" : "Cross Guard" },
-                        { type: FormationType.SCATTERED, label: language === "es" ? "Delta Concéntrica" : "Concentric Delta" }
-                      ].map((f) => {
-                        const isSel = activeFormation === f.type;
-                        return (
-                          <button
-                            type="button"
-                            aria-pressed={isSel}
-                            key={f.type}
-                            onClick={() => triggerFormationChange(f.type)}
-                            className={`w-full flex items-center justify-between p-2 rounded border text-[11px] font-mono transition text-left ${
-                              isSel
-                                ? "bg-amber-500/20 border-amber-500/40 text-amber-400 font-bold"
-                                : "bg-slate-900/40 border-slate-850/60 text-slate-400 hover:text-white hover:bg-slate-900/60"
-                            }`}
-                          >
-                            <span className="orbi-ux11b-combat-formation-art"><FormationDiagram type={f.type} language={language} /></span>
-                            <span className="orbi-ux11b-combat-formation-copy">
-                              <strong>{f.label}</strong>
-                              <small>{getFormationBrief(f.type, language).shape}</small>
-                              <em>{getFormationBrief(f.type, language).effect}</em>
-                            </span>
-                            <span className="orbi-ux11b-combat-formation-state text-[8.5px] uppercase tracking-wider shrink-0">
-                              {isSel ? (language === "es" ? "ACTIVA" : "ACTIVE") : f.type}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* LIVE RUN BUILD STATUS LIST */}
-                  <div className="orbi-tactical-premium-build space-y-1.5 border-t border-slate-900 pt-3">
-                    <span className="text-[10px] font-mono text-slate-500 uppercase tracking-wider block">{language === "es" ? "MEJORAS ACTIVAS" : "ACTIVE RUN BUILD"}</span>
-                    {Object.keys(activeRunUpgrades).length === 0 ? (
-                      <span className="text-[9px] text-slate-600 block italic">No mid-run upgrades active yet.</span>
-                    ) : (
-                      <div className="grid grid-cols-2 gap-1 font-mono text-[9px]">
-                        {Object.entries(activeRunUpgrades).map(([id, stacks]) => {
-                          const upg = MID_RUN_UPGRADES.find(u => u.id === id);
-                          if (!upg) return null;
-                          return (
-                            <div key={id} className="bg-slate-900/60 border border-slate-850/50 p-1 rounded flex justify-between items-center">
-                              <span className="text-slate-300 truncate max-w-[80px]" title={upg.name}>{upg.name}</span>
-                              <span className="text-amber-400 font-bold bg-amber-500/10 px-1 rounded">x{stacks}</span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* LIVE WAVE INTEL PANEL */}
-                  <div className="orbi-tactical-premium-threats space-y-1.5 border-t border-slate-900 pt-3">
-                    <span className="text-[10px] font-mono text-slate-500 uppercase tracking-wider block">
-                      {language === "es" ? "AMENAZAS" : "THREAT INTEL"} (
-                      {currentThreatDescriptor.sourceMode === "INFINITE"
-                        ? `SECTOR ${currentThreatDescriptor.sector} · WAVE ${currentThreatDescriptor.waveNumber}/${currentThreatDescriptor.waveCount}`
-                        : `WAVE ${currentWave}`}
-                      )
-                    </span>
-                    <div className="bg-slate-900/40 border border-slate-850/60 p-2 rounded-lg space-y-1.5 text-[10px] font-mono">
-                      <div className="flex justify-between items-center">
-                        <span
-                          className="text-slate-300 font-bold uppercase truncate max-w-[120px]"
-                          title={currentThreatDescriptor.display.displayName}
-                        >
-                          {currentThreatDescriptor.display.displayName}
-                        </span>
-                        <span 
-                          className="text-[8px] font-bold px-1.5 py-0.1 rounded uppercase shrink-0"
-                          style={{ 
-                            color: currentThreatDescriptor.display.accentColor, 
-                            backgroundColor: `${currentThreatDescriptor.display.accentColor}15`,
-                            border: `1px solid ${currentThreatDescriptor.display.accentColor}30`
-                          }}
-                        >
-                          {currentThreatDescriptor.display.warningLevel}
-                        </span>
-                      </div>
-                      <p className="text-[9px] text-slate-500 leading-relaxed italic">
-                        "{currentThreatDescriptor.display.subtitle}"
-                      </p>
-                      
-                      {currentThreatDescriptor.modifiers.length > 0 && (
-                        <div className="flex flex-col gap-0.5 border-t border-slate-900 pt-1.5">
-                          <span className="text-[8px] text-rose-400 font-black tracking-widest uppercase flex items-center gap-1">
-                            ⚠️ WAVE MODIFIER:
-                          </span>
-                          <span className="text-[9.5px] text-rose-300 font-bold uppercase">
-                            {currentThreatDescriptor.modifiers
-                              .map((modifier) => modifier.replace(/_/g, " "))
-                              .join(" · ")}
-                          </span>
-                        </div>
-                      )}
-
-                      <div className="flex flex-col gap-0.5 border-t border-slate-900 pt-1.5">
-                        <span className="text-[8px] text-amber-400 font-black tracking-widest uppercase block">
-                          💡 RECOMMENDATION:
-                        </span>
-                        <p className="text-[9px] text-slate-400 leading-relaxed">
-                          {currentThreatDescriptor.display.tacticalAdvice}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
+                <div className="orbi-side-deck-content orbi-tactical-premium-content">
+                  <BattleTactics language={language} active={activeFormation} onFormation={triggerFormationChange}
+                    upgrades={activeRunUpgrades} place={sectorBrief}
+                    crew={swarmRef.current.map(({ energyId }) => energyId)} />
                 </div>
               )}
             </div>
@@ -10265,6 +13704,9 @@ export const EnergySwarmGame: React.FC = () => {
                 shieldMax={SHIELD_MAX + (upgradesLevel.hydrogen_deflector || 0) * 15 + (activeRunUpgrades.foton_integrity || 0) * 30}
                 swarmSize={swarmSize}
                 currentWave={currentWave}
+                placeName={placeName}
+                placeTitle={placeTitle}
+                placeGoal={placeGoal}
                 waveName={waveName}
                 isWaveBreak={isWaveBreak}
                 waveBreakTimeLeft={waveBreakTimeLeft}
@@ -10421,6 +13863,7 @@ export const EnergySwarmGame: React.FC = () => {
                   onPointerMove={handlePointerMove}
                   onPointerDown={handlePointerDown}
                   onPointerUp={handlePointerUp}
+                  onPointerCancel={() => { holdRef.current = null; }}
                   time={timeElapsedRef.current}
                 />
 
@@ -10444,15 +13887,26 @@ export const EnergySwarmGame: React.FC = () => {
                     bossIntroTime={bossIntroTime}
                     bossTransitionName={bossTransitionName}
                     bossAttackName={bossAttackName}
+                    bossNextAttackName={bossNextAttackName}
                     bossShieldNodes={bossShieldNodes}
                     isCoreExposed={isCoreExposed}
                     bossLabelsMode={stats.bossLabelsMode || "FULL"}
                     bossChassis={bossRef.current?.bossChassis ?? "DEVOURER"}
+                    quarry={expeditionRef.current && { name: expeditionRef.current.quarry.name, broken: bossRef.current?.brokenPlates ?? 0 }}
+                    fleesInS={huntSeconds}
                     infiniteBossIdentity={bossRef.current?.infiniteBossIdentity}
                     onSkipIntro={skipBossIntro}
                   />
                 )}
 
+                {labRef.current && !isPaused && !isPhotoMode && mobilePanel === "closed" && (
+                  <LabHud key={labRef.current.puzzle?.id ?? "FREE"} lab={labRef.current} language={language}
+                    onAgain={() => enterLab(labRef.current!)} onNext={startLab} onMap={leaveLab} />
+                )}
+                {!isPaused && !isGameOver && !isPhotoMode && !isUpgradeSelectionOpen && (
+                  <BreathButton charges={breathCharges} language={language}
+                    touch={viewportProfile.touchControlsRecommended} onRelease={handleBreath} />
+                )}
                 {/* MOBILE / ANDROID THUMB-ZONE CONTROLS */}
                 <MobileTouchOverlay onVectorChange={setMobileAnalogVector}
                   onDash={handleDashActivation} dashActive={dashView.active}
@@ -10463,7 +13917,8 @@ export const EnergySwarmGame: React.FC = () => {
                   convergenceChanneling={convergenceView.channeling}
                   convergenceUsedThisWave={convergenceView.usedThisWave}
                   convergenceCooldownRemainingMs={convergenceView.cooldownRemainingMs}
-                  overdriveReady={combatOverdriveView.canActivate}
+                  overdriveCharge={combatResonanceView.resonance}
+            overdriveReady={combatOverdriveView.canActivate}
                   overdriveActive={combatOverdriveView.active}
                   overdriveRemainingMs={combatOverdriveView.active ? combatOverdriveView.remainingMs : combatOverdriveView.reentryRemainingMs}
                   disabled={isPaused || isGameOver || isUpgradeSelectionOpen || isPhotoMode} />
@@ -10474,7 +13929,7 @@ export const EnergySwarmGame: React.FC = () => {
                 />
                 <OrientationHint
                   enabled={
-                    viewportProfile.landscapeAdvisoryRecommended
+                    viewportProfile.landscapeAdvisoryRecommended && !immersiveLandscapeMode
                   }
                 />
               </div>
@@ -10485,14 +13940,14 @@ export const EnergySwarmGame: React.FC = () => {
               
               <div className="flex justify-between items-center bg-slate-950/70 border border-slate-900 rounded-lg p-2 text-white">
                 {!isRightPanelCollapsed ? (
-                  <span className="text-xs font-bold font-mono tracking-wider text-cyan-400">📦 LOGISTICS DECK</span>
+                  <span className="text-sm font-bold">{language === "es" ? "Equipo" : "Team"}</span>
                 ) : (
-                  <span className="text-[10px] font-bold font-mono text-cyan-500">LOG</span>
+                  <span className="text-xs font-bold">{language === "es" ? "Eq" : "Team"}</span>
                 )}
                 <button
                   onClick={() => { setIsRightPanelCollapsed(!isRightPanelCollapsed); playClickSound(); }}
                   className="p-1 hover:bg-slate-900 rounded text-slate-400 hover:text-white transition font-mono"
-                  title={isRightPanelCollapsed ? "Expand logistics deck" : "Collapse logistics deck"}
+                  title={isRightPanelCollapsed ? (language === "es" ? "Abrir Equipo" : "Open Team") : (language === "es" ? "Cerrar Equipo" : "Close Team")}
                 >
                   {isRightPanelCollapsed ? "«" : "»"}
                 </button>
@@ -10520,69 +13975,44 @@ export const EnergySwarmGame: React.FC = () => {
       {/* THREAT INTEL SYSTEM DIAGNOSTIC OVERLAY */}
       {activeThreatIntel && (
         <div
-          className="orbi-threat-intel-overlay fixed inset-0 bg-slate-950/90 flex items-center justify-center p-4 z-50 animate-fadeIn backdrop-blur-sm"
+          className="orbi-threat-intel-overlay"
           role="dialog"
           aria-modal="true"
           aria-labelledby="threat-intel-title"
           aria-describedby="threat-intel-description"
+          style={{ "--foe": foePortraitTone(activeThreatIntel) } as React.CSSProperties}
         >
-          <div className="orbi-threat-intel-dialog bg-slate-900 border border-cyan-500/40 rounded-xl p-5 max-w-md w-full shadow-2xl relative space-y-4 font-mono text-white text-xs">
-            <div className="orbi-threat-intel-heading flex items-center gap-2 border-b border-cyan-950/60 pb-3">
-              <span className="w-3 h-3 bg-cyan-500 rounded-full animate-ping" />
-              <div className="flex-1">
-                <span className="text-[10px] text-cyan-400 font-bold uppercase tracking-wider">THREAT DETECTED</span>
-                <h3 id="threat-intel-title" className="text-base font-extrabold tracking-tight text-white uppercase mt-0.5">
-                  {activeThreatIntel === EnemyType.DRONE ? "Drone de Asalto (V-Wing)" :
-                   activeThreatIntel === EnemyType.DISRUPTOR ? "Emisor Disruptor EMP" :
-                   activeThreatIntel === EnemyType.BLACKOUT_ELITE ? "Acorazado Blackout Elite" :
-                   "Boss Devorador Coloidal"}
-                </h3>
+          {/* ES-20B: whoever arrives is met in person, not on a form. */}
+          <div className="orbi-threat-intel-dialog">
+            <FoePortrait type={activeThreatIntel} />
+            <div className="orbi-threat-intel-words">
+              <div className="orbi-threat-intel-heading">
+                <span>{language === "es" ? "Alguien nuevo se acerca" : "Someone new approaches"}</span>
+                <h3 id="threat-intel-title">{threatIntelText?.name}</h3>
+                <p id="threat-intel-description">{threatIntelText?.description}</p>
               </div>
+              <div className="orbi-threat-intel-details">
+                <p data-kind="warning">
+                  <strong>{language === "es" ? "Así avisa" : "How it warns you"}</strong>
+                  {threatIntelText?.telegraph}
+                </p>
+                <p data-kind="answer">
+                  <strong>{language === "es" ? "Así se vence" : "How to beat it"}</strong>
+                  {threatIntelText?.counter}
+                </p>
+              </div>
+              <button type="button"
+                autoFocus
+                onClick={() => {
+                  setActiveThreatIntel(null);
+                  setPausedState(false);
+                  playClickSound();
+                }}
+                className="orbi-threat-intel-continue"
+              >
+                {language === "es" ? "A pelear" : "Let's fight"}
+              </button>
             </div>
-
-            <div className="orbi-threat-intel-details space-y-3.5 leading-relaxed text-[11px]">
-              <div className="bg-slate-950/50 p-2.5 rounded border border-slate-800">
-                <span className="text-slate-500 text-[10px] uppercase font-bold">DESCRIPCIÓN OPERATIVA</span>
-                <p id="threat-intel-description" className="text-slate-300 mt-1">
-                  {activeThreatIntel === EnemyType.DRONE ? "Enemigo ágil que dispara ráfagas de proyectiles de plasma dirigidas." :
-                   activeThreatIntel === EnemyType.DISRUPTOR ? "Emisor de gran tamaño que emite pulsos radiales EMP anulando seguidos." :
-                   activeThreatIntel === EnemyType.BLACKOUT_ELITE ? "Unidad pesada que realiza embestidas frontales de velocidad extrema." :
-                   "La entidad suprema corrupta. Posee torbellinos de plasma y capacidad de devorar fotones."}
-                </p>
-              </div>
-
-              <div className="bg-slate-950/50 p-2.5 rounded border border-rose-950/30">
-                <span className="text-rose-400 text-[10px] uppercase font-bold">TELEGRIFO DE ATAQUE (TELEGRAPH)</span>
-                <p className="text-rose-300 mt-1">
-                  {activeThreatIntel === EnemyType.DRONE ? "Una línea de mira intermitente violeta que apunta hacia Foton antes de disparar." :
-                   activeThreatIntel === EnemyType.DISRUPTOR ? "Un anillo cian concéntrico que se expande antes de la detonación EMP." :
-                   activeThreatIntel === EnemyType.BLACKOUT_ELITE ? "Línea roja intensa y cono de viento antes de ejecutar la embestida." :
-                   "Segmentos de alas oscilantes expandiéndose con destellos rosas intermitentes."}
-                </p>
-              </div>
-
-              <div className="bg-slate-950/50 p-2.5 rounded border border-cyan-950/30">
-                <span className="text-cyan-400 text-[10px] uppercase font-bold">RECOMENDACIÓN TÁCTICA</span>
-                <p className="text-cyan-300 mt-1 font-semibold">
-                  {activeThreatIntel === EnemyType.DRONE ? "Ataca rápido usando formación Delta o Círculo para sobrepasarlos." :
-                   activeThreatIntel === EnemyType.DISRUPTOR ? "Mantén distancia y ataca desde lejos en formación de Línea." :
-                   activeThreatIntel === EnemyType.BLACKOUT_ELITE ? "Esquiva en círculos. Ataca su motor trasero expuesto (punto ciego)." :
-                   "Utiliza formación Shield para absorber impactos de plasma y golpear su ocular central."}
-                </p>
-              </div>
-            </div>
-
-            <button
-              autoFocus
-              onClick={() => {
-                setActiveThreatIntel(null);
-                setPausedState(false);
-                playClickSound();
-              }}
-              className="orbi-threat-intel-continue w-full bg-cyan-500 hover:bg-cyan-400 text-black py-2.5 rounded font-bold transition duration-200 active:scale-[0.98] shadow-lg shadow-cyan-500/20 text-center text-xs tracking-wider uppercase border border-cyan-300/30 cursor-pointer"
-            >
-              ENTENDIDO - REANUDAR CONEXIÓN
-            </button>
           </div>
         </div>
       )}

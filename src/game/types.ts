@@ -14,6 +14,8 @@ import type { CalderaSeraphAttack } from "./pyraCalderaSeraph";
 import type { SolfernaxAttack } from "./pyraSolfernax";
 import type { SkySpecterAttack,BeaconPrismAttack,IonSailAttack } from "./asteriaOriginalFoes";
 import type { SiegeVolleyTelegraphState } from "./siegeVolleyTelegraph";
+import type { EchoState } from "./runEcho";
+import type { CartographerState, CorruptState, ThiefState } from "./swarmRaiders";
 import type { BlackoutArchitectEngineIdentityTag } from "./blackoutArchitectEngineIdentityLifecycle";
 
 export enum BiomeType {
@@ -127,6 +129,8 @@ export type OrbiAttackShape =
   | "SYNTHESIS";
 
 export interface OrbiMember {
+  /** Simulation time when this ORBI can intercept or reflect again. */
+  guardReadyAtMs?: number;
   id: string;
   type: OrbiType;
   name: string;
@@ -183,6 +187,10 @@ export enum EnemyType {
   VOID_ANCHOR = "VOID_ANCHOR",
   MINE_WEAVER = "MINE_WEAVER",
   MIRROR_WARDEN = "MIRROR_WARDEN",
+  ENERGY_THIEF = "ENERGY_THIEF",
+  CORRUPTED_ORBI = "CORRUPTED_ORBI",
+  FORMATION_CARTOGRAPHER = "FORMATION_CARTOGRAPHER",
+  RUN_ECHO = "RUN_ECHO",
   BOSS_DEVOURER = "BOSS_DEVOURER",
   BOSS_TITAN = "BOSS_TITAN",
   BOSS_WORM = "BOSS_WORM",
@@ -218,6 +226,29 @@ export type BossChassisId = "DEVOURER" | "TITAN_CORE" | "WORM_SEGMENTS" | "ASTER
 export type BossEncounterStage = "PRIMARY" | "RAID_ESCALATION";
 
 export interface Enemy {
+  /** ES-16D: how long a wild gravity well has been holding this body. */
+  wellGrip?: { heldMs: number; freeMs: number };
+  /** ES-14D visitors: see swarmRaiders.ts. */
+  thief?: ThiefState;
+  corrupt?: CorruptState;
+  cartographer?: CartographerState;
+  /** ES-14F: the swarm you lost with, see runEcho.ts. */
+  echo?: EchoState;
+  /** Last energy that struck this enemy, for energy reactions. */
+  reactionMark?: { energyId: OrbiEnergyId; atMs: number };
+  reactionReadyAtMs?: number;
+  /** ES-16B: pushed or pulled a moment ago, so enemy attacks also hurt it. */
+  displacedUntilMs?: number;
+  crossfireReadyAtMs?: number;
+  crossfireHitAtMs?: number;
+  /** ES-16C: burning from the swarm's fire. */
+  burnMs?: number;
+  burnTickMs?: number;
+  /** The Dash that already threw it aside. */
+  shovedByDash?: number;
+  /** ES-16B: the Rift Hunter announces its dash. */
+  lockMs?: number;
+  lockAngle?: number;
   id: string;
   type: EnemyType;
   x: number;
@@ -233,6 +264,9 @@ export interface Enemy {
   pulseCooldown: number;
   contactDamageCooldown: number;
   isDead: boolean;
+  /** ES-14G: pieces this boss has lost, and whether its core already burst. */
+  brokenPlates?: number;
+  coreBurst?: boolean;
   isBoss: boolean;
   bossPhase?: number;
   flashTicks: number;
@@ -260,6 +294,16 @@ export interface Enemy {
   evolvedRewardMultiplier?: number;
   evolvedSpecialIntensity?: number;
   enemyFormation?: LiveEnemyFormationAssignment;
+  /** ES-22A: while it lasts, the plan moves this enemy instead of its own instinct. */
+  duoRole?: "HOLDER" | "PARTNER";
+  /** ES-23C: pieces it had already lost when it arrived, and the health at which it runs away instead of falling. */
+  bornBroken?: number;
+  fleesAt?: number;
+  /** ES-23B: tied to its food, it does nothing but eat. */
+  feeding?: boolean;
+  /** Already looked at when it arrived, and whether it came without having eaten. */
+  weighed?: boolean;
+  hungry?: boolean;
   siegeVolleyTelegraph?: SiegeVolleyTelegraphState;
   /** ASTERIA-only original enemy attack state (never a boss or legacy modifier). */
   railcutterAttack?: RailcutterAttack;
@@ -300,6 +344,11 @@ export interface Enemy {
 }
 
 export interface Projectile {
+  /** Already crossed a gravity well: the boost applies once. */
+  slingshot?: boolean;
+  /** Enemies this shot can still go through, and the ones it already hit. */
+  pierceRemaining?: number;
+  pierceHitIds?: string[];
   id: string;
   x: number;
   y: number;
@@ -309,6 +358,16 @@ export interface Projectile {
   color: string;
   size: number;
   fromPlayer: boolean;
+  /** Who fired it: its own shot never becomes crossfire against it. */
+  sourceEnemyId?: string;
+  /** ES-21B: the energy of the neighbour this shot was wired to. */
+  circuitEnergy?: OrbiEnergyId;
+  /** ES-16C: an impact of fire or a leap, which never starts another one. */
+  secondary?: boolean;
+  /** It is already on its target: it does not age before the collision of the frame it was born in. */
+  instant?: boolean;
+  /** ES-16B: an enemy attack that the pilot turned against another enemy. */
+  crossfire?: boolean;
   life: number;
   maxLife: number;
   /** Interceptible PYRA-02 lance remaining travel; only parent can split. */
@@ -432,7 +491,8 @@ export enum QualityPreset {
 
 export type RunArchiveOutcome =
   | "DEFEAT"
-  | "CAMPAIGN_CLEARED";
+  | "CAMPAIGN_CLEARED"
+  | "RETURNED";
 
 export type RunArchiveAffinity =
   | OrbiAffinity

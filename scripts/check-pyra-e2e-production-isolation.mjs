@@ -21,5 +21,7 @@ for(const path of assets){
   "CI-only real-victory preparation leaked into production asset "+path);
  assert.equal(src.includes("pyraE2eSwarmSize"),false,
   "CI-only victory telemetry leaked into production asset "+path);
+ assert.equal(src.includes("__ORBI_SIM__"),false,
+  "Simulation probe leaked into production asset "+path);
 }
 console.log("PYRA CI FIXTURE ISOLATION: PASS",assets.length,"JS bundles");

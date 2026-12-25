@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { PHOTO_FILTER_PROFILES } from "../src/game/photoMode";
 
 const read = (path: string) =>
   readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -59,7 +60,7 @@ test("Photo Mode hint self-hides and leaves the frame clean", () => {
   );
   assert.match(
     game,
-    /window\.setTimeout\([\s\S]*setPhotoHintVisible\(false\)[\s\S]*2400/,
+    /window\.setTimeout\([\s\S]*setPhotoHintVisible\(false\)[\s\S]*5200/,
   );
   assert.match(
     game,
@@ -186,10 +187,25 @@ test("H11 filter CSS targets only the existing game stage", () => {
 
 test("H11 photo controls are touch and keyboard accessible and can self-hide", () => {
   assert.match(photoModeOverlay, /role="toolbar"/);
-  assert.match(photoModeOverlay, /photo-filter-prev/);
-  assert.match(photoModeOverlay, /photo-filter-next/);
-  assert.match(photoModeOverlay, /photo-filter-reset/);
+  // ES-20D: every lens is one touch away; the first one is no lens at all.
+  assert.match(photoModeOverlay, /role="radiogroup"/);
+  assert.match(photoModeOverlay, /PHOTO_FILTER_PROFILES\.map/);
+  assert.match(photoModeOverlay, /aria-checked=\{profile\.id === activeFilterId\}/);
+  assert.match(photoModeOverlay, /photo-save/);
   assert.match(photoModeOverlay, /photo-mode-exit/);
   assert.match(game, /window\.addEventListener\("pointerdown", revealPhotoControls/);
-  assert.match(game, /window\.setTimeout\([\s\S]*setPhotoHintVisible\(false\)[\s\S]*2400/);
+  assert.match(game, /window\.setTimeout\([\s\S]*setPhotoHintVisible\(false\)[\s\S]*5200/);
+});
+
+test("ES-20D a photograph carries no words, arrows or radar, and leaves with the light of its lens", () => {
+  for (const drawing of ["drawRaiderGuides(ctx", "drawCombatTexts(ctx", "drawHeatGauge(ctx"])
+    assert.ok(game.includes(`if (!isPhotoMode) ${drawing}`), drawing);
+  assert.match(game, /!bossActiveRef\.current && !isPhotoMode\) \{\s*drawMissionWords\(/);
+  assert.match(game, /minimapMode !== "OFF" && !isPhotoMode/);
+  assert.match(game, /composePhoto\(canvas, photoFilterId\)/);
+  for (const { id, filter, name } of PHOTO_FILTER_PROFILES) {
+    assert.ok(name.es && name.en);
+    const rule = css.slice(css.indexOf(`data-photo-filter="${id}"] .orbi-game-stage`));
+    assert.ok(rule.slice(0, 200).includes(`filter: ${filter};`), id);
+  }
 });

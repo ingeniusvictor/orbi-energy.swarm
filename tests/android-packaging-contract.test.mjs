@@ -33,7 +33,7 @@ test('I2 Android project targets the current certified API levels', () => {
 });
 
 test('I2 keeps phones landscape-first without disabling Android adaptive layouts', () => {
-  assert.match(manifest, /android:screenOrientation=['"]sensorLandscape['"]/);
+  assert.match(manifest, /android:screenOrientation=['"]fullUser['"]/);
   assert.doesNotMatch(manifest, /PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY/);
 });
 

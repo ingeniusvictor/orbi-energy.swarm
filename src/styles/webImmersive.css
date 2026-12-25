@@ -57,26 +57,26 @@
   min-height: 44px;
   align-items: center;
   gap: 9px;
-  padding: 8px 13px;
-  border: 1px solid rgba(103, 232, 249, .38);
-  border-radius: 10px;
-  background: rgba(2, 8, 19, .84);
-  color: #e0f2fe;
-  font: 700 11px/1.1 monospace;
-  letter-spacing: .035em;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(8, 10, 38, .5);
+  color: #f8fafc;
+  font: 700 14px/1.1 Inter,system-ui,sans-serif;
   cursor: pointer;
   touch-action: manipulation;
-  backdrop-filter: blur(10px);
-  box-shadow: 0 10px 25px rgba(0, 0, 0, .4);
+  opacity: .72;
 }
 .orbi-web-photo-return kbd {
-  padding: 3px 5px;
-  border: 1px solid rgba(103, 232, 249, .25);
-  border-radius: 4px;
-  color: #a5f3fc;
+  padding: 3px 7px;
+  border-radius: 6px;
+  color: #0b1026;
+  background: #cbd6f5;
+  font: 800 12px/1 Inter,system-ui,sans-serif;
 }
 .orbi-web-photo-return:is(:hover, :focus-visible) {
-  background: rgba(8, 47, 73, .95);
-  outline: 2px solid #67e8f9;
+  opacity: 1;
+  background: rgba(60, 74, 140, .8);
+  outline: 2px solid #ffd166;
   outline-offset: 2px;
 }

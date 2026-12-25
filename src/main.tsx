@@ -14,6 +14,16 @@ import './styles/ux11EnergyStatus.css';
 import './styles/ux11Dash.css';
 import './styles/ux11PremiumFinish.css';
 import './styles/ux12CombatCockpit.css';
+import './styles/es14KeyArt.css';
+import './styles/es16Expedition.css';
+import './styles/es17Relics.css';
+import './styles/es18Swarm.css';
+import './styles/es19Daily.css';
+import './styles/es19SkyLog.css';
+import './styles/es20Command.css';
+import './styles/es20Upright.css';
+import './styles/es22Lab.css';
+import './styles/es24Close.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

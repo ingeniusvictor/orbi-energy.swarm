@@ -5,6 +5,7 @@ import test from "node:test";
 const read=(p)=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const game=read("src/game/EnergySwarmGame.tsx");
 const styles=read("src/styles/androidImmersive.css");
+const encounter=read("src/styles/es20Command.css");
 const scope='.orbi-game-root[data-immersive-landscape="true"][data-web-immersive="false"]';
 
 test("UX07 mobile banner uses actual runtime immersive input gate, not 600px viewport guess",()=>{
@@ -16,18 +17,20 @@ test("UX07 mobile banner uses actual runtime immersive input gate, not 600px vie
  assert.match(ux07,/width:\s*min\(420px,\s*46vw/);
  assert.match(ux07,/pointer-events:\s*none !important/);
  assert.match(ux07,/background:\s*transparent !important/);
- assert.match(game,/waveIntroConfig\.displayName/);
- assert.match(game,/waveIntroConfig\.warningLevel/);
- assert.match(game,/waveIntroConfig\.recommendedFormation/);
+ assert.match(game,/waveIntroText\.title/);
+ // ES-20B: a title and one line of advice, not a form.
+ assert.match(game,/waveIntroText\.advice/);
+ assert.doesNotMatch(game,/waveIntroText\.(level|formation)/);
 });
 test("UX07 enemy-intel remains pausing and acknowledgement-owned while card is bounded",()=>{
  for(const marker of ["orbi-threat-intel-overlay","orbi-threat-intel-dialog","orbi-threat-intel-details","orbi-threat-intel-continue"]) {
    assert.ok(game.includes(marker),marker+" in source");
-   assert.ok(styles.includes(scope+" ."+marker),marker+" scoped CSS");
+   assert.ok(encounter.includes("."+marker),marker+" CSS");
  }
- assert.match(styles,/max-height:\s*min\(58dvh,\s*310px\)/);
- assert.match(styles,/overflow-y:\s*auto/);
- assert.match(styles,/min-height:\s*44px !important/);
+ // ES-20B: the encounter fills the screen; long text scrolls and the way out stays in sight.
+ assert.match(encounter,/\.orbi-threat-intel-details \{[^}]*min-height: 0; overflow-y: auto/);
+ assert.match(encounter,/\.orbi-threat-intel-words \{[^}]*max-height: 100%/);
+ assert.match(encounter,/\.orbi-threat-intel-continue \{ flex: 0 0 auto; min-height: 50px/);
  assert.match(game,/setActiveThreatIntel\(null\);\s*setPausedState\(false\)/);
  assert.match(game,/aria-modal="true"/);
 });

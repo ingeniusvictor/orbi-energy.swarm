@@ -134,7 +134,7 @@ test("WBE-01F: real boss instance uses the existing core, collision, HUD, reward
     "resolveAsteriaArchonEncounter(isAsteria(worldRouteRunActiveRef.current,worldRouteThemeRef.current)"]){
     assert.ok(game.includes(keyword),keyword);
   }
-  assert.match(game,/archonAttack:archonEncounter\?createThresholdArchonAttack/);
+  assert.match(game,/archonAttack:chassisId==="ASTERIA_ARCHON"\?createThresholdArchonAttack/);
   assert.match(game,/stepThresholdArchon\(/);
   assert.match(game,/thresholdArchonDamageMultiplier\(/);
   assert.match(chassis,/ASTERIA_ARCHON:[\s\S]*enemyType: EnemyType.BOSS_ARCHON/);
@@ -147,7 +147,7 @@ test("WBE-01F: real boss instance uses the existing core, collision, HUD, reward
   assert.match(game,/setWaveIntroConfig\(archonWaveIntro && cfg/);
   assert.match(game,/displayName: "Threshold Archon"/);
   assert.match(canvas,/ARCHON_BEACON_OFFSETS/);
-  assert.match(hud,/bossChassis === "ASTERIA_ARCHON"/);
+  assert.match(hud,/bossChassis==="ASTERIA_ARCHON"/);
   assert.match(descriptorSrc,/id: BLACKOUT_DEVOURER_CANON.id/);
   assert.match(director,/BOSS_WAVE_NUMBER = 10/);
   assert.doesNotMatch(descriptorSrc,/ARCHON_ENCOUNTER_ID|BOSS_ARCHON/);

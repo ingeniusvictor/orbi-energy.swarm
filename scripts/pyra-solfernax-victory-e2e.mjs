@@ -36,11 +36,15 @@ async function run(name,width,height,mobile){
  page.on("console",m=>{if(m.type()==="error")evidence.errors.push(name+": "+m.text())});
  const phases=new Set(),stageByPhase={1:new Set(),2:new Set(),3:new Set()};
  let sawIntro=false,sawFullHealth=false,sawDeath=false,sawCinematic=false;
- let first=null,final=null,maximumDamage=0,maximumShots=0,minimumHp=2200;
+ let first=null,final=null,maximumDamage=0,maximumShots=0,minimumHp=5280;
  let initialVictoryCount=null,maxVictoryCount=0;
- let stalledSamples=0,lastShots=0;
+ let stalledSamples=0,lastShots=0,stepped=false;
  const snapshots=[];
  try{
+   // This proves combat, not graphics: Low quality keeps the software-rendered
+   // CI browser inside its time limit now that bosses last longer.
+   await page.addInitScript(()=>localStorage.setItem("orbi_energy_swarm_stats_v2",
+     JSON.stringify({qualityPreset:"LOW"})));
    await page.clock.install({time:new Date("2026-10-27T10:00:00Z")});
    await page.goto(host+"/?pyra-e2e-boss=1&pyra-e2e-victory=1",
      {waitUntil:"domcontentloaded",timeout:30000});
@@ -58,7 +62,27 @@ async function run(name,width,height,mobile){
    assert.equal(await page.getByTestId("ux15-route-qa").count(),0,
      "a LAB route is not the real Campaign");
    for(let tick=0;tick<520;tick++){
-     await page.clock.runFor(500);
+     // Phase I aims three vents at the pilot: a short step leaves it between two
+     // of them, as the HUD asks. Phases II and III are safe in the centre.
+     const aimed=final?.stage==="WARNING"&&final.phase===1&&!stepped;
+     stepped=final?.stage==="WARNING";
+     if(aimed){
+       const side=final.playerX>800?"a":"d";
+       await page.keyboard.down(side);
+       await page.clock.runFor(250);
+       await page.keyboard.up(side);
+     }
+     await page.clock.runFor(aimed?250:500);
+     // ES-18C: the boss waits behind its pact; this proof is of the plain duel.
+     const plain=page.getByTestId("orbi-contract-none");
+     if(await plain.isVisible())await plain.click();
+     // PYRA's own law: whoever stands still overheats until a Dash releases it.
+     if(tick%9===8){
+       const way=(final?.playerY??0)>400?"w":"s"; // never into the boss
+       await page.keyboard.down(way);
+       await page.keyboard.press("e");
+       await page.keyboard.up(way);
+     }
      const v=await canvas.evaluate(el=>{
        const d=el.dataset;
        return {world:d.ux15World,live:d.ux15LiveCombat,
@@ -80,7 +104,9 @@ async function run(name,width,height,mobile){
      });
      if(!first)first=v;
      final=v;
-     assert.equal(v.world,"PYRA_MAGMA_CORE",name+": wrong world");
+     // Victory hands over to Infinite, which travels to other worlds.
+     if(v.mode==="CAMPAIGN")
+       assert.equal(v.world,"PYRA_MAGMA_CORE",name+": wrong world");
      assert.equal(v.live,"true",name+": fake combat");
      assert.ok(v.swarm>=1 && v.swarm<=30,name+": roster outside normal cap");
      assert.ok(v.shield>=0,name+": invalid shield");
@@ -89,12 +115,12 @@ async function run(name,width,height,mobile){
      maximumDamage=Math.max(maximumDamage,v.damage);
      maximumShots=Math.max(maximumShots,v.shots);
      if(tick>18 && v.shots===lastShots && v.mode==="CAMPAIGN" &&
-       v.hp>1540) stalledSamples++;
+       v.hp>3696) stalledSamples++;
      else stalledSamples=0;
      lastShots=v.shots;
      if(v.id==="world:pyra:solfernax:v1"){
        sawIntro ||= v.intro==="true";
-       sawFullHealth ||= v.maxHp===2200 && v.hp===2200;
+       sawFullHealth ||= v.maxHp===5280 && v.hp===5280;
        minimumHp=Math.min(minimumHp,v.hp);
        if(v.hp<=0)sawDeath=true;
        if(!sawDeath&&v.phase>=1&&v.phase<=3){
@@ -132,10 +158,10 @@ async function run(name,width,height,mobile){
      cinematic:sawCinematic,minimumHp,maximumDamage,maximumShots,
      initialVictoryCount,maxVictoryCount,snapshots,screenshot};
    evidence.cases.push(trace);
-   assert.ok(sawFullHealth&&sawIntro,name+": did not observe native boss at full 2200 HP with intro");
+   assert.ok(sawFullHealth&&sawIntro,name+": did not observe native boss at full 5280 HP with intro");
    assert.ok(first.swarm>=8,name+": standard recruitment did not prepare roster");
    assert.ok(maximumShots>0,name+": native ORBI shots missing");
-   assert.ok(maximumDamage>0&&minimumHp<1540,
+   assert.ok(maximumDamage>0&&minimumHp<3696,
      name+": no meaningful real projectile damage / phase-II threshold");
    for(const phase of [1,2,3]){
      assert.ok(phases.has(phase),name+": boss health did not reach phase "+phase);
@@ -155,10 +181,16 @@ await mkdir(out,{recursive:true});
 try{
  await serve();
  browser=await chromium.launch({headless:true,args:[
-   "--disable-dev-shm-usage","--use-gl=angle",
+   // Without a GPU, plain CPU raster is the cheap way to draw the 2D battle.
+   "--disable-dev-shm-usage","--disable-accelerated-2d-canvas","--use-gl=angle",
    "--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
- await run("desktop-1440x900",1440,900,false);
- await run("mobile-844x390",844,390,true);
+ // Independent contexts, one per core: both must pass, and both report.
+ const outcomes=await Promise.allSettled([
+   run("desktop-1440x900",1440,900,false),
+   run("mobile-844x390",844,390,true),
+ ]);
+ for(const outcome of outcomes)
+   if(outcome.status==="rejected")throw outcome.reason;
 }catch(error){
  evidence.failures.push({message:String(error),stack:error?.stack??""});
  process.exitCode=1;

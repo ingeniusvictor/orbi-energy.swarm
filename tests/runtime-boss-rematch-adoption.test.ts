@@ -129,7 +129,7 @@ test("rematch boss owns isolated scaled metadata while campaign attempts stay be
   );
   assert.match(
     spawn,
-    /if \(!isRematch\)[\s\S]*bossAttempts/,
+    /if \(!isRematch && !meeting\)[\s\S]*bossAttempts/,
   );
   assert.match(
     spawn,

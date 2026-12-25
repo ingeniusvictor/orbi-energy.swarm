@@ -42,53 +42,23 @@ test("audio engine owns an extend-only tactical priority window", () => {
   );
 });
 
-test("shared createGain applies lane-aware mix without changing decay timing", () => {
-  const helper = section(
-    audio,
-    "function createGain(",
-    "// 1. Player/Swarm Shoot Sound",
-  );
-
-  assert.ok(
-    helper.includes(
-      'lane: AudioMixLane = "STANDARD"',
-    ),
-  );
-  assert.ok(
-    helper.includes(
-      "laneGain(ctx, startVal, lane)",
-    ),
-  );
-  assert.ok(
-    helper.includes(
-      "ctx.currentTime + duration",
-    ),
-  );
+test("every effect leaves through one door that applies its lane", () => {
+  // ES-20E: the layers of a sound live in soundRecipes.ts; its lane is still decided here.
+  const door = section(audio, "const emit = (", "// 1. Player/Swarm Shoot Sound");
+  assert.ok(door.includes('lane: AudioMixLane = "STANDARD"'));
+  assert.ok(door.includes("laneGain(ctx, options.gain ?? 1, lane)"));
+  assert.doesNotMatch(audio, /ctx\.destination|createOscillator|createBuffer/);
 });
 
-test("BGM computes historical base volume then applies BGM lane mix", () => {
+test("the orchestra keeps one mix level and applies the BGM lane on top", () => {
+  // ES-14E: per-note volumes moved to swarmOrchestra; ducking stays here.
   const bgm = section(
     audio,
     "export const startBgm",
     "// --- BOSS SPECIAL PROCEDURAL AUDIO LAYERS",
   );
-
-  assert.ok(
-    bgm.includes(
-      'intensity === "BOSS"\n        ? 0.04',
-    ),
-  );
-  assert.ok(
-    bgm.includes(
-      'intensity === "HIGH_INTENSITY"\n          ? 0.03',
-    ),
-  );
-  assert.ok(bgm.includes(": 0.05;"));
-  assert.ok(
-    bgm.includes(
-      'laneGain(\n      ctx,\n      baseVolume,\n      "BGM"',
-    ),
-  );
+  assert.ok(bgm.includes('band.setLevel(laneGain(ctx, 1, "BGM"))'));
+  assert.ok(audio.includes("if (musicDuckTimer) clearInterval(musicDuckTimer);"));
 });
 
 test("all dedicated boss cues open tactical priority before emitting audio", () => {

@@ -5,6 +5,7 @@
  * privately engine-owned. The read-only DEV telemetry contains actual refs.
  */
 import { chromium } from "playwright";
+import { withStorySeen } from "./story-already-seen.mjs";
 import { spawn } from "node:child_process";
 import { mkdir, writeFile, stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -233,8 +234,8 @@ await mkdir(output,{recursive:true});
 let browser;
 try{
   await server();
-  browser=await chromium.launch({headless:true,args:["--disable-dev-shm-usage",
-    "--use-gl=angle","--use-angle=swiftshader"]});
+  browser=withStorySeen(await chromium.launch({headless:true,args:["--disable-dev-shm-usage",
+    "--use-gl=angle","--use-angle=swiftshader"]}));
   if(touchMode) {
     await run(browser,"mobile-touch-full", [390,844,true,true],true);
     await run(browser,"mobile-compact-touch", [320,700,true,true],false);

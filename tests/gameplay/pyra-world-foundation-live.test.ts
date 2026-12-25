@@ -23,7 +23,7 @@ test("PYRA-01: real route launcher in desktop, portrait and landscape + canonica
   const mobile=readFileSync(new URL("../../src/components/MobileLaunchNavigation.tsx",import.meta.url),"utf8");
   const native=readFileSync(new URL("../../src/components/PremiumNativeNavigation.tsx",import.meta.url),"utf8");
   assert.match(start,/data-pyra-world-start-cta/);
-  assert.match(mobile,/orbi-mobile-pyra-world/);
+  assert.match(mobile,/<PremiumNativeNavigation \{\.\.\.props\}/);
   assert.match(native,/orbi-mobile-pyra-world/);
   assert.match(game,/const startPyraWorldRouteGame = \(\) =>/);
   assert.match(game,/drawPyraWorld\(ctx,projectRouteDistance/);

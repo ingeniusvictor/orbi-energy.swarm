@@ -100,7 +100,8 @@ export const classifyViewportComposition = (
 
   const touchControlsRecommended =
     input.coarsePointer &&
-    width < 1280;
+    // ES-20D: the largest tablets are wider than many laptops.
+    width < 1600;
 
   const landscapeAdvisoryRecommended =
     className === "PHONE_PORTRAIT" &&
