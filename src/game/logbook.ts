@@ -10,13 +10,14 @@ import { ANOMALIES, REWARD_TEXT } from "./anomalies";
 import { ENERGY_REACTIONS } from "./energyReactions";
 import { getCollectibleEnergyDefinition } from "./orbiEnergyCanon";
 import { POWER_PLANTS } from "./powerPlants";
+import { GAS_TEXT, SPACE_MIXES } from "./livingSpace";
 import { THIRD_ELEMENTS } from "./thirdElement";
 import type { OrbiEnergyId } from "./types";
 import { WORLD_LAW_TEXT } from "./worldLaws";
 
 type Language = "es" | "en";
 type Bilingual = Readonly<Record<Language, string>>;
-export type SkyId = "REACTIONS" | "CHAINS" | "PLANTS" | "LAWS" | "ANOMALIES";
+export type SkyId = "REACTIONS" | "CHAINS" | "PLANTS" | "LAWS" | "ANOMALIES" | "SPACE";
 /** Kind and name: "REACTIONS/STEAM". */
 export type FindingId = `${SkyId}/${string}`;
 
@@ -91,6 +92,14 @@ export const LOGBOOK: readonly Sky[] = [
       id: `ANOMALIES/${id}` as const, color, name, effect: rule, energies: [],
       hint: both(`Un portal con forma de infinito que paga ${REWARD_TEXT[reward].es}`,
         `An infinity-shaped gate that pays ${REWARD_TEXT[reward].en}`),
+    })),
+  },
+  {
+    id: "SPACE", name: both("Espacio vivo", "Living space"), trail: both("Estela de escarcha", "Trail of frost"), color: "#a9dcff",
+    findings: SPACE_MIXES.map(({ id, gas, with: energies, name, effect, color }) => ({
+      id: `SPACE/${id}` as const, color, name, effect, energies: [energies[0]],
+      hint: both(`${GAS_TEXT[gas].name.es}: golpea dentro con ${energies.join(" o ")}`,
+        `${GAS_TEXT[gas].name.en}: hit inside it with ${energies.join(" or ")}`),
     })),
   },
 ];

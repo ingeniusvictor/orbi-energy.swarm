@@ -323,6 +323,11 @@ import {
 import { LabHud } from "../components/LabHud";
 import { LabMap } from "../components/LabMap";
 import {
+  CHARGED_HIT, COOLING, createLivingSpace, dragShots, floodSpace, gasAt, knowsSpace, learnSpace, stepLivingSpace, touchSpace, visibleCells,
+  type Gas, type SpaceMixId,
+} from "./livingSpace";
+import { drawLivingSpace, drawSpaceNotice, SPACE_NOTICE_MS } from "./livingSpaceArt";
+import {
   createPosts, HOLD_MS, holdPoint, isPosted, knowsPosts, learnPosts, POSTS, recallPosts, stepPosts, type OrbiPost,
 } from "./orbiPosts";
 import { drawHold, drawPostNotice, drawPosts, POST_NOTICE_MS } from "./orbiPostsArt";
@@ -2289,6 +2294,9 @@ export const EnergySwarmGame: React.FC = () => {
     fallenRef.current = [];
     holdRef.current = null;
     postNoticeMsRef.current = 0;
+    spaceRef.current = createLivingSpace();
+    spaceNamedRef.current = {};
+    spaceNoticeMsRef.current = 0;
     duoNoticeMsRef.current = 0;
     signalRef.current = createSignal();
     logbookRef.current = loadLogbook();
@@ -2756,6 +2764,10 @@ export const EnergySwarmGame: React.FC = () => {
   const fallenRef = useRef<{ x: number; y: number }[]>([]);
   const holdRef = useRef<{ clientX: number; clientY: number; heldMs: number } | null>(null);
   const postNoticeMsRef = useRef(0);
+  /** ES-23A: what space remembers of the fight, how often each meeting was named, and its one explanation. */
+  const spaceRef = useRef(createLivingSpace());
+  const spaceNamedRef = useRef<Partial<Record<SpaceMixId, number>>>({});
+  const spaceNoticeMsRef = useRef(0);
   /** ES-22A: what two enemies agreed on. */
   const duoRef = useRef(createDuo());
   const duoNoticeMsRef = useRef(0);
@@ -3742,6 +3754,7 @@ export const EnergySwarmGame: React.FC = () => {
     floatingTextsRef.current = [];
     groundStrikesRef.current = [];
     postsRef.current = createPosts();
+    spaceRef.current = createLivingSpace();
     circuitRef.current = createCircuit();
     circuitNoticeRef.current = null;
     cargoHoldRef.current = createCargoHold();
@@ -6989,6 +7002,7 @@ export const EnergySwarmGame: React.FC = () => {
     updateSignal(delta);
     updateCircuit(delta);
     updatePosts(delta);
+    updateSpace(delta);
     updateLoan(delta);
     updateAnomaly(delta, Math.hypot(walkedX, walkedY));
     const gain = dashStep?.activeDuringFrame ? 0 : breathPilotGain(breathRef.current);
@@ -9231,6 +9245,9 @@ export const EnergySwarmGame: React.FC = () => {
                 !proj.convergenceTargetId) {
               enemy.reactionMark = { energyId: proj.energyId, atMs: nowMs };
             }
+            // ES-23A: what was thrown stays behind, and what was already there answers.
+            if (gasAt(spaceRef.current, enemy.x, enemy.y) === "CHARGE") damageToApply *= CHARGED_HIT;
+            if (!proj.secondary && !isShieldBlock) touchSpace(spaceRef.current, proj.energyId, enemy.x, enemy.y);
 
             // Apply direct damage
             const commandLinkPulseSourceHealthBeforeDirectHit = enemy.health;
@@ -10683,6 +10700,11 @@ export const EnergySwarmGame: React.FC = () => {
     player.x = Math.max(16, Math.min(WORLD_WIDTH - 16, player.x + step.shift.x));
     player.y = Math.max(16, Math.min(WORLD_HEIGHT - 16, player.y + step.shift.y));
     groundStrikesRef.current.push(...step.strikes);
+    // The world leaves its mark too: lava stays burning and a meteorite charges what it breaks.
+    for (const { kind, x, y } of step.strikes) {
+      if (kind === "VENT") floodSpace(spaceRef.current, "FIRE", x, y, 62);
+      else if (kind === "PRESS") floodSpace(spaceRef.current, "CHARGE", x, y, 62);
+    }
 
     const frames = delta / 16.6;
     if (law.law !== "HEAT") {
@@ -10988,6 +11010,46 @@ export const EnergySwarmGame: React.FC = () => {
     if (step.shield > 0) restoreShield(step.shield);
     if (step.dash) { recoverDash(9_000); playShieldDeflectSound(); }
     step.back.forEach(welcomeBack);
+  };
+
+  // --- LIVING SPACE (ES-23A) ---
+  const CARGO_GAS: Readonly<Record<string, Gas>> = { STORM: "CHARGE", FROST: "FROST", EMBER: "FIRE" };
+  const updateSpace = (delta: number) => {
+    const space = spaceRef.current, pilot = playerPosRef.current, fighting = waveActiveRef.current || bossActiveRef.current;
+    for (const burst of cargoHoldRef.current.bursts) {
+      const gas = CARGO_GAS[burst.kind];
+      if (burst.ageMs === 0 && gas) floodSpace(space, gas, burst.x, burst.y, 100);
+    }
+    // A guard keeps filling its corner with its own energy.
+    if (Math.floor(timeElapsedRef.current / 1_500) !== Math.floor((timeElapsedRef.current - delta) / 1_500)) {
+      for (const post of postsRef.current.posts) touchSpace(space, post.energy, post.x, post.y, 1.4);
+    }
+    const step = stepLivingSpace(space, { deltaMs: delta, pilot, foes: enemiesRef.current });
+    dragShots(space, projectilesRef.current, delta);
+    for (const { foe, damage, gas } of step.impacts) pushSwarmImpact("space", foe, damage, gas === "FIRE" ? "#ff8a3c" : "#e0f2fe");
+    for (const foe of step.chilled) foe.slowTimer = Math.max(foe.slowTimer ?? 0, 180);
+    if (step.pilot === "CHARGE") recoverDash(delta * 0.8);
+    else if (step.pilot === "MIST" || step.pilot === "FROST") {
+      const law = worldLawRef.current;
+      if (law.law === "HEAT" && law.heat > 0) law.heat = Math.max(0, law.heat - COOLING * delta / 1_000);
+    }
+    for (const { mix, x, y, cells } of step.events) {
+      const named = spaceNamedRef.current[mix.id] ?? 0;
+      spaceNamedRef.current[mix.id] = named + 1;
+      if (note(`SPACE/${mix.id}`) || named < 2) addFloatingText(mix.name[language].toUpperCase(), x, y - 40, mix.color);
+      playThirdElementSound({ DISCHARGE: "TEMPEST", FREEZE: "SUPERCONDUCTOR", WILDFIRE: "FIRESTORM", BLAST: "FUEL_CELL", SHATTER: "SONIC" }[mix.id]);
+      if (mix.id === "FREEZE" || mix.id === "WILDFIRE") continue;
+      pushShockwave(shockwavesRef.current, x, y, mix.color, 60 + Math.min(30, cells.length) * 5, 420, 5);
+      screenShakeRef.current = Math.max(screenShakeRef.current, 4);
+    }
+    spaceNoticeMsRef.current = Math.max(0, spaceNoticeMsRef.current - delta);
+    if (fighting && spaceNoticeMsRef.current === 0 && visibleCells(space) >= 8 && !firstNightRef.current && !circuitNoticeRef.current &&
+        !anatomyNoticesRef.current[0] && !plantNoticesRef.current[0] && !thirdNoticeRef.current && duoNoticeMsRef.current === 0 &&
+        postNoticeMsRef.current === 0 && !cargoHoldRef.current.notice && (missionRef.current?.ageMs ?? 9e9) > 9_000 &&
+        !labRef.current && !knowsSpace()) {
+      learnSpace();
+      spaceNoticeMsRef.current = SPACE_NOTICE_MS;
+    }
   };
 
   // --- THE SWARM IS A CIRCUIT (ES-21B) ---
@@ -12101,6 +12163,11 @@ export const EnergySwarmGame: React.FC = () => {
       }, stats.qualityPreset === "LOW");
     }
 
+    drawLivingSpace(ctx, spaceRef.current, {
+      left: lawCamera.cameraX, top: lawCamera.cameraY,
+      right: lawCamera.cameraX + lawCamera.viewportWidth / lawCamera.zoom,
+      bottom: lawCamera.cameraY + lawCamera.viewportHeight / lawCamera.zoom,
+    }, timeElapsedRef.current, stats.qualityPreset === "LOW", stats.flashIntensity === "REDUCED");
     drawSectorPortals(ctx, portalsRef.current, timeElapsedRef.current, language);
     const mission = missionRef.current;
     const showsMission = mission !== null && !bossActiveRef.current &&
@@ -12379,6 +12446,8 @@ export const EnergySwarmGame: React.FC = () => {
     } else if (postNoticeMsRef.current > 0) {
       drawPostNotice(ctx, wordView, language, smallScreen, viewportProfile.touchControlsRecommended,
         POST_NOTICE_MS - postNoticeMsRef.current);
+    } else if (spaceNoticeMsRef.current > 0) {
+      drawSpaceNotice(ctx, wordView, language, smallScreen, SPACE_NOTICE_MS - spaceNoticeMsRef.current);
     } else if (duoNoticeMsRef.current > 0) {
       drawDuoNotice(ctx, wordView, language, smallScreen, DUO_NOTICE_MS - duoNoticeMsRef.current);
     } else if (cargoHoldRef.current.notice) {
@@ -12964,7 +13033,7 @@ export const EnergySwarmGame: React.FC = () => {
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
       triggerUpgradeSelection, relicFallRef, logbookRef, runFindingsRef, trailPointsRef, expeditionRef, startExpeditionGame, startDailyGame, dailyRef, dailyDrawRef, upgradeChoices, travelTo, defendFromMap, returnFromExpedition, readsExpeditionMap,
-      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, cargoHoldRef, duoRef, duoNoticeMsRef, postsRef, holdAt, postNoticeMsRef, summitRef, startSummitGame, takeLoan, labRef, startLab, labPuzzles: LAB_PUZZLES, propulsionDashRef, handleConvergenceActivation, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
+      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, cargoHoldRef, duoRef, duoNoticeMsRef, postsRef, holdAt, postNoticeMsRef, spaceRef, spaceNamedRef, touchSpace, floodSpace, summitRef, startSummitGame, takeLoan, labRef, startLab, labPuzzles: LAB_PUZZLES, propulsionDashRef, handleConvergenceActivation, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,

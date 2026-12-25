@@ -207,6 +207,10 @@ const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant =
       for (const shot of game.projectilesRef.current) {
         if (!shot.fromPlayer && shot.life > 0) push(shot.x, shot.y, 90, 3);
       }
+      const gas = 960 - (game.spaceRef?.current.count[0] ?? 960);
+      if (game.waveActiveRef.current || game.bossActiveRef.current) {
+        log.gasSum = (log.gasSum ?? 0) + gas; log.gasLooks = (log.gasLooks ?? 0) + 1; log.gasPeak = Math.max(log.gasPeak ?? 0, gas);
+      }
       const plan = game.duoRef.current.plan, shield = game.shieldRef.current;
       if (plan) {
         log.planHurt = (log.planHurt ?? 0) + Math.max(0, (log.planShield ?? shield) - shield);
@@ -444,6 +448,7 @@ try {
         anomalies: window.__simLog.anomalies ?? 0,
         signals: game.signalRef?.current.given ?? 0,
         guards: game.postsRef?.current.planted ?? 0,
+        space: game.spaceRef ? { mixes: { ...game.spaceNamedRef.current }, cells: Math.round((log.gasSum ?? 0) / Math.max(1, log.gasLooks ?? 1)), peak: log.gasPeak ?? 0 } : null,
         duo: game.duoRef?.current.given ? { given: game.duoRef.current.given, broken: game.duoRef.current.broken,
           finished: game.duoRef.current.finished, hurt: Math.round(log.planHurt ?? 0) } : null,
         climb: game.summitRef?.current && { beaten: game.summitRef.current.beaten, duels: log.duels, loans: log.loans,
@@ -467,6 +472,7 @@ try {
       `${summary.anomalies ? ` anomalies=${summary.anomalies}` : ""}` +
       `${summary.signals ? ` signals=${summary.signals}` : ""}` +
       `${summary.guards ? ` guards=${summary.guards}` : ""}` +
+      `${summary.space ? ` space=${summary.space.cells}/${summary.space.peak} ${Object.entries(summary.space.mixes).map(([id, times]) => `${id.toLowerCase().slice(0, 5)}:${times}`).join(",")}` : ""}` +
       `${summary.duo ? ` plans=${summary.duo.given}/${summary.duo.broken}/${summary.duo.finished} hurt=${summary.duo.hurt}` : ""}` +
       `${summary.climb ? ` climb=${summary.climb.beaten}/4 ${summary.climb.duels ?? ""} loans=${summary.climb.loans ?? "none"} shield=${summary.climb.shield}` : ""}` +
       `${summary.circuit ? ` circuit=${summary.circuit}` : ""}` +

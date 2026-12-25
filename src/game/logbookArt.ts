@@ -34,6 +34,20 @@ export const drawTrail = (
       ctx.arc(point.x, point.y, 6 + 13 * (1 - left), 0, Math.PI * 2);
       ctx.stroke();
       ctx.globalAlpha = 1;
+    } else if (kind === "SPACE") {
+      // Little crystals that turn slowly as they go out.
+      if (index % 2) return;
+      ctx.strokeStyle = "#e6faff";
+      ctx.lineWidth = 1.5;
+      ctx.globalAlpha = 0.9 * left;
+      ctx.beginPath();
+      for (let arm = 0; arm < 3; arm += 1) {
+        const turn = arm * Math.PI / 3 + point.atMs * 0.01 + left, far = 4 + 6 * left;
+        ctx.moveTo(point.x + side - Math.cos(turn) * far, point.y - Math.sin(turn) * far);
+        ctx.lineTo(point.x + side + Math.cos(turn) * far, point.y + Math.sin(turn) * far);
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
     } else {
       const wave = Math.sin(point.atMs * 0.02) * 11;
       drawGlow(ctx, point.x + wave, point.y - wave, 15 * left + 4, "#f0abfc", 0.9 * left);

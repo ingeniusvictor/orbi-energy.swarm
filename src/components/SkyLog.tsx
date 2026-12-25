@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from "react";
 import { playClickSound } from "../game/audio";
 import { dayLabel } from "../game/dailyUniverse";
+import { GAS_TEXT, type Gas } from "../game/livingSpace";
 import {
   countStars, energyTone, FINDINGS, loadLogbook, LOGBOOK, nextStar, opensTrail, trailNeeds, wearTrail,
   type Finding, type Logbook, type Sky, type SkyId,
 } from "../game/logbook";
+import { forgedImage } from "./command/forgedUrl";
 
 type Language = "es" | "en";
 const TURN = Math.PI * 2;
@@ -22,6 +24,8 @@ const FIGURE: Readonly<Record<SkyId, { at: (index: number) => [number, number]; 
     const t = (i + 0.5) / 12 * TURN;
     return [50 + 41 * Math.sin(t), 48 + 31 * Math.sin(2 * t)];
   } },
+  // A five-pointed snowflake drawn without lifting the hand.
+  SPACE: { closed: true, at: (i) => [50 + 21 * Math.cos(i * 2 / 5 * TURN - Math.PI / 2), 52 + 27 * Math.sin(i * 2 / 5 * TURN - Math.PI / 2)] },
 };
 
 const EnergyDots: React.FC<{ finding: Finding; known: boolean }> = ({ finding, known }) => {
@@ -76,6 +80,12 @@ export const SkyLog: React.FC<{ language: Language }> = ({ language }) => {
               data-lit={isLit(from) && isLit(to)} vectorEffect="non-scaling-stroke" />
           ))}
         </svg>
+        {/* ES-23A: what each gas does, in the four corners of its sky. */}
+        {sky.id === "SPACE" && (Object.keys(GAS_TEXT) as Gas[]).map((gas) => (
+          <p key={gas} className="orbi-sky-gas" data-gas={gas} style={{ "--cloth": forgedImage("living") } as React.CSSProperties}>
+            <i aria-hidden="true" /><b style={{ color: GAS_TEXT[gas].color }}>{GAS_TEXT[gas].name[language]}</b><span>{GAS_TEXT[gas].rule[language]}</span>
+          </p>
+        ))}
         {sky.findings.map((item, index) => {
           const found = item.id in book.found;
           const state = found ? "lit" : item === next ? "next" : "dark";

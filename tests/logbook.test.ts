@@ -13,9 +13,9 @@ const store = new Map<string, string>();
   removeItem: (key: string) => { store.delete(key); },
 };
 
-test("52 findings in five constellations, all told in both languages", () => {
-  assert.deepEqual(LOGBOOK.map(({ findings }) => findings.length), [12, 13, 12, 3, 12]);
-  assert.equal(new Set(FINDINGS.map(({ id }) => id)).size, 52);
+test("57 findings in six constellations, all told in both languages", () => {
+  assert.deepEqual(LOGBOOK.map(({ findings }) => findings.length), [12, 13, 12, 3, 12, 5]);
+  assert.equal(new Set(FINDINGS.map(({ id }) => id)).size, 57);
   for (const { name, effect, hint, id } of FINDINGS) {
     for (const language of ["es", "en"] as const) {
       assert.ok(name[language].length > 2 && effect[language].length > 10 && hint[language].length > 10, id);
