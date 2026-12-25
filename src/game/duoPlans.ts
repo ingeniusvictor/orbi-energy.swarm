@@ -59,6 +59,8 @@ export interface DuoPlan {
   spin: number;
   shots: number;
   bittenMs: number;
+  /** The Dash went through the holder, even if it was thrown aside before anybody looked. */
+  rammed?: boolean;
   /** For the net: where it starts, which way it sweeps. */
   sweep: { x: number; y: number; angle: number } | null;
 }
@@ -109,6 +111,8 @@ const from = (point: Point, angle: number, reach: number): Point =>
 /** What a plan lends each of the two: enough to be a decision, never a wall. */
 export const lentStrength = (enemy: Enemy, sector: number): number =>
   Math.round(Math.max(enemy.maxHealth * 0.9, 40 + Math.min(20, sector) * 22));
+
+export const ramHolder = (state: DuoState, enemy: Enemy): void => { if (state.plan?.holder === enemy) state.plan.rammed = true; };
 
 export const netEnds = (plan: DuoPlan): [Point, Point] => [plan.holder, plan.partner];
 export const netIsLive = (plan: DuoPlan): boolean => plan.id === "NET" && plan.ageMs - DUO_ANNOUNCE_MS >= NET_LIVE;
@@ -171,7 +175,7 @@ export const stepDuo = (state: DuoState, input: DuoInput): DuoStep => {
   const { plan } = state, { holder, partner } = plan;
   const alive = (foe: Enemy) => !foe.isDead && input.enemies.includes(foe);
   if (!input.open || !alive(partner)) { release(state, 0); return step; }
-  const rammed = pilot.dashing && gapOf(holder, pilot) < holder.size + 34;
+  const rammed = plan.rammed || pilot.dashing && gapOf(holder, pilot) < holder.size + 34;
   if (!alive(holder) || rammed || holder.health <= plan.strength * (1 - DUO_BREAK_SHARE)) {
     step.brokenAt = { x: holder.x, y: holder.y, id: plan.id };
     state.broken += 1;

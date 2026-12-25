@@ -317,7 +317,7 @@ import {
 } from "./bossSummit";
 import { SummitClimb } from "../components/SummitClimb";
 import {
-  createDuo, DUO_FIRST_SECTOR, DUO_PLANS, knowsDuo, learnDuo, projectDuoOmens, stepDuo,
+  createDuo, DUO_FIRST_SECTOR, DUO_PLANS, knowsDuo, learnDuo, projectDuoOmens, ramHolder, stepDuo,
 } from "./duoPlans";
 import { drawDuo, drawDuoNotice, DUO_NOTICE_MS } from "./duoPlanArt";
 import {
@@ -10883,6 +10883,7 @@ export const EnergySwarmGame: React.FC = () => {
       const push = projectDashShove(enemy, x, y, ux, uy);
       if (!push) continue;
       enemy.shovedByDash = dashId;
+      ramHolder(duoRef.current, enemy);
       enemy.x = Math.max(16, Math.min(WORLD_WIDTH - 16, enemy.x + push.x));
       enemy.y = Math.max(16, Math.min(WORLD_HEIGHT - 16, enemy.y + push.y));
       displace(enemy, timeElapsedRef.current);

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
-  canPlan, createDuo, DUO_ANNOUNCE_MS, DUO_ORDER, DUO_PLANS, DUO_REST_MS, projectDuoOmens, stepDuo, type DuoInput,
+  canPlan, createDuo, DUO_ANNOUNCE_MS, DUO_ORDER, DUO_PLANS, DUO_REST_MS, projectDuoOmens, ramHolder, stepDuo, type DuoInput,
   type DuoPlanId, type DuoState,
 } from "../src/game/duoPlans";
 import { EnemyType, type Enemy } from "../src/game/types";
@@ -62,6 +63,15 @@ test("ES-22A the Dash through the holder breaks it too, through the partner it d
   assert.ok(ram("holder"));
   const far = opened("BULWARK", [foe("a", 560, 300, { maxHealth: 90, health: 90 }), foe("b", 620, 580)]);
   assert.equal(stepDuo(far.state, input(far.enemies, { pilot: { x: 620, y: 580, dashing: true } })).brokenAt, null);
+  // The Dash throws aside whoever it crosses, so the engine says who it was before they are far apart.
+  const thrown = opened("BULWARK");
+  ramHolder(thrown.state, thrown.partner);
+  assert.equal(stepDuo(thrown.state, input(thrown.enemies)).brokenAt, null);
+  ramHolder(thrown.state, thrown.holder);
+  thrown.holder.x += 300;
+  assert.ok(stepDuo(thrown.state, input(thrown.enemies)).brokenAt);
+  const engine = readFileSync(new URL("../src/game/EnergySwarmGame.tsx", import.meta.url), "utf8");
+  assert.match(engine.slice(engine.indexOf("const shoveWithDash"), engine.indexOf("const strikeWithCrossfire")), /ramHolder\(duoRef\.current, enemy\)/);
 });
 
 test("ES-22A every charge is announced on a fixed line at least 600 ms before it leaves", () => {
