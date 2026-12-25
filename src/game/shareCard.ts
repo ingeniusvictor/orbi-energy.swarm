@@ -1,5 +1,6 @@
 import { calculateSwarmOffset } from "./formations";
 import { drawGlow, FORGED_ART_FILES, type ForgedArtId } from "./forgedArt";
+import { SUMMIT_DUELS } from "./bossSummit";
 import { dayLabel } from "./dailyUniverse";
 import { FORGED_ORBI_ROWS } from "./forgedOrbis";
 import { FormationType, type OrbiEnergyId } from "./types";
@@ -62,8 +63,8 @@ export const composeShareText = (run: ShareRun, language: "es" | "en"): string =
   }
   if (run.summit !== undefined) {
     return language === "es"
-      ? `Vencí a ${run.summit} de los 4 jefes de la Cumbre de ORBI Energy Swarm con ${score} puntos. ¿Cuántos caen contigo?`
-      : `I beat ${run.summit} of the 4 bosses of the ORBI Energy Swarm Summit with ${score} points. How many can you beat?`;
+      ? `Vencí a ${run.summit} de los ${SUMMIT_DUELS} jefes de la Cumbre de ORBI Energy Swarm con ${score} puntos. ¿Cuántos caen contigo?`
+      : `I beat ${run.summit} of the ${SUMMIT_DUELS} bosses of the ORBI Energy Swarm Summit with ${score} points. How many can you beat?`;
   }
   return language === "es"
     ? `Mi enjambre llegó al sector ${run.sector} de ORBI Energy Swarm con ${score} puntos. ¿Hasta dónde llega el tuyo?`
@@ -176,7 +177,7 @@ export const renderShareCard = async (
     : run.cameHome ? (es ? "Volví a casa con la carga" : "I came home with the cargo")
     : (es ? "Mi enjambre resistió hasta aquí" : "My swarm held until here"), 60, 206, 700, 27, 430);
   ctx.fillStyle = "#ffffff";
-  fit(ctx, run.summit === undefined ? `Sector ${run.sector}` : es ? `${run.summit} de 4 jefes` : `${run.summit} of 4 bosses`, 58, 296, 900, 92, 430);
+  fit(ctx, run.summit === undefined ? `Sector ${run.sector}` : es ? `${run.summit} de ${SUMMIT_DUELS} jefes` : `${run.summit} of ${SUMMIT_DUELS} bosses`, 58, 296, 900, 92, 430);
   ctx.fillStyle = "#93c5fd";
   fit(ctx, run.daily ? `${dayLabel(run.daily.key, language)} · ${run.daily.name[language]}` : run.worldName, 60, 338, 700, 28, 430);
   ctx.fillStyle = "#fde047";

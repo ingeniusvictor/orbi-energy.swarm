@@ -117,7 +117,7 @@
   .orbi-seal, .orbi-contract-eclipse, .orbi-seal-veto::before { animation: none; }
 }
 
-/* ES-21C — the summit: four bosses on their way up, and what the last one left. */
+/* ES-21C, ES-27 — the summit: six bosses on their way up, and what the last one left. */
 .orbi-summit .orbi-contract-eclipse { display: none; }
 #orbi-contract.orbi-summit { background: radial-gradient(70% 60% at 78% 12%, color-mix(in srgb, var(--boss) 34%, transparent), transparent), rgba(3, 3, 18, 0.9); }
 .orbi-summit-climb { display: flex; align-items: flex-end; justify-content: center; gap: clamp(18px, 5vw, 76px); margin: 0; padding: 0 0 2px; list-style: none; }
@@ -139,13 +139,18 @@
 .orbi-loan .orbi-seal-words { gap: 4px; }
 .orbi-loan .orbi-seal-words em { font-size: clamp(12.5px, 2vh, 15.5px); font-weight: 500; line-height: 1.32; color: #dbe4f6; text-wrap: balance; }
 @media (orientation: portrait) and (max-width: 620px) {
-  .orbi-summit-climb { gap: 26px; padding-top: 30px; }
-  .orbi-summit-climb li { width: 62px; }
-  .orbi-summit-climb .orbi-foe-portrait { width: 60px; }
+  .orbi-summit-climb { gap: 13px; padding-top: 74px; }
+  .orbi-summit-climb li { width: 47px; }
+  .orbi-summit-climb .orbi-foe-portrait { width: 47px; }
+  .orbi-summit-climb li + li::before { width: 11px; right: calc(100% + 1px); }
+  /* Six names do not fit side by side: only whoever waits says its own, and the rest are read aloud. */
+  .orbi-summit-climb li:not([data-state="next"]) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .orbi-summit-climb li[data-state="next"] span { position: absolute; top: 100%; width: max-content; max-width: 110px; }
   .orbi-loan .orbi-seal-veto { width: 104px; }
   .orbi-loan .orbi-seal-words { align-self: center; grid-row: 1 / span 2; }
 }
-.orbi-summit-result .orbi-summit-climb { justify-content: flex-start; gap: clamp(20px, 2.4vw, 40px); margin: 18px 0 10px; }
+.orbi-summit-result .orbi-summit-climb { justify-content: flex-start; gap: clamp(20px, 2.4vw, 40px); margin: calc(8px + 8vh) 0 10px; }
+@media (orientation: portrait) and (max-width: 620px) { .orbi-summit-result .orbi-summit-climb { gap: 11px; padding-top: 58px; margin: 0 0 34px; } }
 .orbi-summit-result[data-top="true"] li[data-state="beaten"] .orbi-foe-portrait { filter: none; }
 .orbi-summit-result[data-top="true"] li[data-state="beaten"] span { color: #ffd166; }
 .orbi-summit-result .orbi-foe-portrait { width: clamp(44px, 8vh, 74px); }

@@ -27,7 +27,7 @@ interface Topic {
 }
 export interface Conversation { id: string; topic: string; lines: { voice: Voice; energy: OrbiEnergyId | null; es: string; en: string }[] }
 
-const FEMININE: ReadonlySet<string> = new Set(["ION_SAIL", "FOUNDRY_CLAW", "LAVA_DREDGER", "CINDERLING", "BOSS_OMEGA"]);
+const FEMININE: ReadonlySet<string> = new Set(["ION_SAIL", "FOUNDRY_CLAW", "LAVA_DREDGER", "CINDERLING", "BOSS_OMEGA", "BOSS_CACOPHONY"]);
 /** An enemy inside a sentence. */
 export const foeName = (type: EnemyType): Bilingual => {
   const found = CREATURES.find((one) => one.type === type);

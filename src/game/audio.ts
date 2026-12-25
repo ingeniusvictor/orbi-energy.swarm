@@ -294,6 +294,12 @@ export const setMusicEnsemble = (ensemble: Ensemble): void => {
   orchestra?.setEnsemble(ensemble);
 };
 
+/** ES-27B: milliseconds to the next beat being heard; null when nothing sounds. */
+export const musicBeatInMs = (): number | null => {
+  const seconds = orchestra?.nextBeat() ?? null;
+  return seconds === null ? null : seconds * 1_000;
+};
+
 /** Low quality trades the hall reverb for two echoes. Applies on next start. */
 export const setLiteMusic = (lite: boolean): void => {
   // The hall belongs to the stage: the next sound builds the right one.

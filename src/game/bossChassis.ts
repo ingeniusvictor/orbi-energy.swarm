@@ -43,6 +43,24 @@ export interface BossChassisProfile {
 }
 
 const PROFILES: Readonly<Record<BossChassisId, BossChassisProfile>> = {
+  REVERSE: {
+    id: "REVERSE", enemyType: EnemyType.BOSS_REVERSE,
+    displayName: "The Reverse", subtitle: "Made of what you left behind",
+    color: "#b79cff", size: 54, baseHealth: 2050, introDurationMs: 4000,
+    weakpoints: {
+      count: 0, health: 0, collisionRadius: 0, motion: "ANCHORED", radiusX: 0, radiusY: 0, angularVelocityPerFrame: 0,
+      protectedDamageMultiplier: 0.85, exposedDamageMultiplier: 2.2, exposureDurationMs: 2100, hudLabel: "MIRROR",
+    }, attackWeights: {},
+  },
+  CACOPHONY: {
+    id: "CACOPHONY", enemyType: EnemyType.BOSS_CACOPHONY,
+    displayName: "The Cacophony", subtitle: "It plays your orchestra out of tune",
+    color: "#ff7ccf", size: 56, baseHealth: 1950, introDurationMs: 4000,
+    weakpoints: {
+      count: 0, health: 0, collisionRadius: 0, motion: "ANCHORED", radiusX: 0, radiusY: 0, angularVelocityPerFrame: 0,
+      protectedDamageMultiplier: 0.9, exposedDamageMultiplier: 2.2, exposureDurationMs: 2700, hudLabel: "INSTRUMENTS",
+    }, attackWeights: {},
+  },
   PYRA_SOLFERNAX: {
     id:"PYRA_SOLFERNAX",enemyType:EnemyType.BOSS_SOLFERNAX,
     displayName:"Solfernax",
@@ -199,6 +217,8 @@ const ANCHORED_WORLD_BOSSES: ReadonlySet<EnemyType> = new Set([
   EnemyType.BOSS_ARCHON,
   EnemyType.BOSS_OMEGA,
   EnemyType.BOSS_SOLFERNAX,
+  EnemyType.BOSS_REVERSE,
+  EnemyType.BOSS_CACOPHONY,
 ]);
 
 /**

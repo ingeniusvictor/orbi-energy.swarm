@@ -1,4 +1,4 @@
-"""The strip behind "Cumbre de jefes": the four bosses on their way up, from the game's own portraits.
+"""The strip behind "Cumbre de jefes": the six bosses on their way up, from the game's own portraits.
 
 usage: summit_cover.py FORGED_DIR OUT.webp
 """
@@ -26,8 +26,9 @@ def light(cx, cy, r, color, a):
     base = Image.fromarray((arr * 255).astype(np.uint8)).convert("RGBA")
 
 
-STEPS = [("BOSS_ARCHON", 236, 206, 118, (250, 204, 21)), ("BOSS_OMEGA", 330, 168, 132, (251, 146, 60)),
-         ("BOSS_SOLFERNAX", 428, 124, 146, (249, 115, 22)), ("BOSS_DEVOURER", 536, 82, 190, (232, 121, 249))]
+STEPS = [("BOSS_ARCHON", 196, 214, 96, (250, 204, 21)), ("BOSS_REVERSE", 262, 186, 104, (183, 156, 255)),
+         ("BOSS_OMEGA", 332, 158, 112, (251, 146, 60)), ("BOSS_CACOPHONY", 404, 128, 122, (255, 124, 207)),
+         ("BOSS_SOLFERNAX", 474, 100, 130, (249, 115, 22)), ("BOSS_DEVOURER", 556, 72, 176, (232, 121, 249))]
 for name, cx, cy, size, color in STEPS:
     light(cx, cy, size * .95, color, .55)
     im = Image.open(f"{FORGED}/portraits/{name}.webp").convert("RGBA").resize((size, size), Image.LANCZOS)

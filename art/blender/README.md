@@ -8,7 +8,8 @@ Requiere un Python con los módulos `bpy` (Blender), `opencv-python-headless` y 
 | Script | Qué produce |
 |---|---|
 | `orbis.py` + `pack_orbis.py` | Los 10 ORBI en 4 etapas, más su núcleo con emblema |
-| `enemies.py` | 25 enemigos y 6 jefes vistos desde arriba |
+| `enemies.py` | 25 enemigos y 8 jefes vistos desde arriba |
+| `pack_duels.py` | Los dos jefes de los duelos, El Reverso y La Cacofonía, en su propio archivo |
 | `orbital.py` | Lo que comparten los mundos vistos desde el espacio |
 | `ferrum_orbital.py` | Las 3 capas de FERRUM: una fundición en órbita |
 | `pyra_orbital.py` | Las 3 capas de PYRA, un planeta de fuego roto, y sus 6 monumentos flotantes |
@@ -27,6 +28,7 @@ Requiere un Python con los módulos `bpy` (Blender), `opencv-python-headless` y 
 ```
 python3 orbis.py RAW/orbis && python3 pack_orbis.py RAW/orbis public/assets/forged/orbis.webp
 python3 enemies.py RAW/foes ALL 40
+python3 enemies.py RAW/duels BOSS_REVERSE,BOSS_CACOPHONY 48 && python3 pack_duels.py RAW/duels public/assets/forged/duels.webp
 gcc -O3 -march=native -ffast-math -o blackhole blackhole.c -lm
 ./blackhole 512 13 17 COLD > RAW/cel/hole_cold.f && ./blackhole 512 16 17 HOT > RAW/cel/hole_hot.f
 python3 cosmos2d.py RAW/cel && python3 celestial.py RAW/cel ALL 44

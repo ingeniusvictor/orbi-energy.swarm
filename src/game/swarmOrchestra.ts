@@ -15,6 +15,8 @@ const MUSIC_GAIN = 0.42;
 export interface Orchestra {
   setScene(world: ScoreWorld, intensity: ScoreIntensity): void;
   setEnsemble(ensemble: Ensemble): void;
+  /** Seconds until the next beat that will be heard, for whoever fights to it. */
+  nextBeat(): number | null;
   /** Ducks under warnings; 1 is full level. */
   setLevel(level: number): void;
   stop(fadeSeconds?: number): void;
@@ -294,6 +296,12 @@ export const createOrchestra = (
         ? null : { world: nextWorld, intensity: nextIntensity };
     },
     setEnsemble(next) { voices = next; },
+    nextBeat() {
+      if (ctx.state !== "running") return null;
+      // Notes are written ahead: walk back from the next one to the first beat still to be heard.
+      const seconds = stepSeconds(scene.world, scene.intensity), beat = seconds * 4;
+      return (((nextAt + ((4 - step % 4) % 4) * seconds - ctx.currentTime) % beat) + beat) % beat;
+    },
     setLevel(level) {
       bus.master.gain.setTargetAtTime(MUSIC_GAIN * Math.max(0, Math.min(1, level)), ctx.currentTime, 0.12);
     },

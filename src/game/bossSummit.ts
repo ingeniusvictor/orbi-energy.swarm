@@ -1,10 +1,12 @@
 /**
  * ES-21C — CUMBRE DE JEFES.
  *
- * The four bosses, one after another: the three of the worlds in an order that
- * changes every time, and the Devourer at the top. Each one that falls leaves
- * its attacks behind; the pilot takes one, and ENERGY fires it by itself, but
- * only in the duel that follows. Then it goes out.
+ * Six bosses, one after another: the three of the worlds in an order that
+ * changes every time, the two that belong to no world between them, and the
+ * Devourer at the top. Each one that falls leaves its attacks behind; the pilot
+ * takes one, and ENERGY fires it by itself, but only in the duel that follows.
+ * Then it goes out. The two of ES-27 have none to give: the mirror returns what
+ * was left behind before, and the orchestra what it stole on the way.
  *
  * It owns no boss, no wave and no damage: the engine spawns the same bosses of
  * the Campaign and resolves every hit. This module says who comes next, what was
@@ -23,20 +25,26 @@ export type SummitOutcome = "CLIMBING" | "TOP" | "FALLEN";
 export interface SummitState {
   readonly seed: number;
   readonly duels: readonly SummitDuel[];
-  /** The duel being fought or about to be: 0 to 3. */
+  /** The duel being fought or about to be: 0 to 5. */
   duel: number;
   /** Bosses beaten so far. */
   beaten: number;
   loan: LoanState | null;
   /** What the last boss left, while the pilot decides. */
   offers: readonly ContractAttack[];
+  /** Attacks that were offered and never taken. */
+  left: readonly ContractAttack[];
   outcome: SummitOutcome;
   paid: number;
 }
 
 /** Each boss stronger than the one before; the pilot grows between duels too. */
-export const SUMMIT_HEALTH: readonly number[] = [0.55, 0.74, 0.96, 1.2];
-export const SUMMIT_CREDITS: readonly number[] = [40, 60, 90, 160];
+export const SUMMIT_HEALTH: readonly number[] = [0.5, 0.62, 0.74, 0.86, 1, 1.2];
+export const SUMMIT_CREDITS: readonly number[] = [40, 50, 60, 75, 90, 160];
+export const SUMMIT_DUELS = SUMMIT_HEALTH.length;
+
+/** ES-27: who waits between one world and the next. */
+const BETWEEN: readonly BossChassisId[] = ["REVERSE", "CACOPHONY"];
 
 export const createSummit = (seed: number): SummitState => {
   const worlds: PlayableWorld[] = [ASTERIA_WORLD_CHOICE, FERRUM_WORLD_ID, PYRA_WORLD_ID];
@@ -48,8 +56,9 @@ export const createSummit = (seed: number): SummitState => {
   }
   return {
     seed,
-    duels: [...worlds.map((world) => ({ boss: bossOfWorld(world), world })), { boss: "DEVOURER" as const, world: null }],
-    duel: 0, beaten: 0, loan: null, offers: [], outcome: "CLIMBING", paid: 0,
+    duels: [...worlds.flatMap((world, index): SummitDuel[] => [{ boss: bossOfWorld(world), world }, ...(BETWEEN[index] ? [{ boss: BETWEEN[index], world: null }] : [])]),
+      { boss: "DEVOURER", world: null }],
+    duel: 0, beaten: 0, loan: null, offers: [], left: [], outcome: "CLIMBING", paid: 0,
   };
 };
 
@@ -59,7 +68,9 @@ export const choosesLoan = (state: SummitState | null): boolean => (state?.offer
 export const beatSummitBoss = (state: SummitState): number => {
   if (state.outcome !== "CLIMBING" || choosesLoan(state)) return 0;
   const credits = SUMMIT_CREDITS[state.duel];
-  state.offers = PHASED_ATTACKS[state.duels[state.duel].boss] ?? [];
+  const { boss } = state.duels[state.duel], next = state.duels[state.duel + 1];
+  // Whoever has no attacks of its own gives back what was left on the way, and a taste of who comes next.
+  state.offers = PHASED_ATTACKS[boss] ?? [...state.left.slice(-3), ...(next && PHASED_ATTACKS[next.boss] || [])].slice(0, 3);
   state.beaten += 1;
   state.loan = null;
   state.paid += credits;
@@ -71,6 +82,7 @@ export const beatSummitBoss = (state: SummitState): number => {
 export const borrowAttack = (state: SummitState, index: number): ContractAttack | null => {
   const taken = state.offers[index];
   if (!taken || state.outcome !== "CLIMBING") return null;
+  state.left = [...state.left, ...state.offers].filter(({ id }, index, all) => id !== taken.id && all.findIndex((one) => one.id === id) === index);
   state.offers = [];
   state.duel += 1;
   state.loan = createLoan(taken.id);
@@ -290,7 +302,9 @@ export const loadSummitRecord = (): SummitRecord => {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<SummitRecord> | null;
     const whole = (value: unknown, most: number) =>
       typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.min(most, Math.trunc(value))) : 0;
-    return { best: whole(raw?.best, 4), wins: whole(raw?.wins, 999_999), bestMs: whole(raw?.bestMs, 86_400_000) };
+    // ES-27: a time made against four bosses is not a time against six.
+    const same = (raw as { duels?: number } | null)?.duels === SUMMIT_DUELS;
+    return { best: whole(raw?.best, SUMMIT_DUELS), wins: whole(raw?.wins, 999_999), bestMs: same ? whole(raw?.bestMs, 86_400_000) : 0 };
   } catch { return { best: 0, wins: 0, bestMs: 0 }; }
 };
 export const saveSummitRun = (state: SummitState, ms: number): SummitRecord => {
@@ -299,6 +313,6 @@ export const saveSummitRun = (state: SummitState, ms: number): SummitRecord => {
     best: Math.max(old.best, state.beaten), wins: old.wins + (top ? 1 : 0),
     bestMs: top ? old.bestMs > 0 ? Math.min(old.bestMs, Math.round(ms)) : Math.round(ms) : old.bestMs,
   };
-  try { localStorage.setItem(KEY, JSON.stringify(record)); } catch { /* the climb was worth it anyway */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ ...record, duels: SUMMIT_DUELS })); } catch { /* the climb was worth it anyway */ }
   return record;
 };

@@ -7,7 +7,7 @@ import { SummitClimb, SummitHeading } from "../src/components/SummitClimb";
 import { nameOfAttack, PHASED_ATTACKS } from "../src/game/bossContract";
 import {
   beatSummitBoss, borrowAttack, choosesLoan, createLoan, createSummit, loadSummitRecord, loanDamage, LOANS, saveSummitRun,
-  stepLoan, SUMMIT_CREDITS, SUMMIT_HEALTH, type LoanFoe, type LoanShot, type SummitState,
+  stepLoan, SUMMIT_CREDITS, SUMMIT_DUELS, SUMMIT_HEALTH, type LoanFoe, type LoanShot, type SummitState,
 } from "../src/game/bossSummit";
 
 const engine = readFileSync(new URL("../src/game/EnergySwarmGame.tsx", import.meta.url), "utf8");
@@ -27,14 +27,17 @@ const run = (id: string, ms: number, foe = boss(260, 0), shots: LoanShot[] = [])
   return { casts, share, erased, turned, loan };
 };
 
-test("ES-21C the climb always has four different bosses, with the Devourer at the top", () => {
+test("ES-21C the climb always has six different bosses, with the Devourer at the top", () => {
   const orders = new Set<string>();
   for (let seed = 0; seed < 500; seed += 1) {
     const { duels } = createSummit(seed);
-    assert.equal(duels.length, 4);
-    assert.equal(new Set(duels.map((duel) => duel.boss)).size, 4);
-    assert.equal(duels[3].boss, "DEVOURER");
-    assert.ok(duels.slice(0, 3).every(({ world }) => world !== null));
+    // ES-27: the three worlds and the Devourer are still there, and two more wait between them.
+    assert.equal(duels.length, 6);
+    assert.equal(duels.length, SUMMIT_DUELS);
+    assert.equal(new Set(duels.map((duel) => duel.boss)).size, 6);
+    assert.equal(duels[5].boss, "DEVOURER");
+    assert.deepEqual([duels[1].boss, duels[3].boss], ["REVERSE", "CACOPHONY"]);
+    assert.ok([0, 2, 4].every((index) => duels[index].world !== null && duels[index].boss in PHASED_ATTACKS));
     orders.add(duels.map((duel) => duel.boss).join());
   }
   assert.equal(orders.size, 6);
@@ -54,10 +57,15 @@ test("ES-21C what is borrowed serves only in the next duel", () => {
   assert.equal(choosesLoan(climb), false);
   beatSummitBoss(climb);
   assert.equal(climb.loan, null, "it goes out with the boss it was used on");
-  borrowAttack(climb, 0);
-  beatSummitBoss(climb);
-  borrowAttack(climb, 2);
-  beatSummitBoss(climb);
+  // ES-27: the two without attacks of their own give back what was let go, so nobody climbs empty-handed.
+  assert.equal(climb.offers.length, 3);
+  assert.ok(!climb.offers.some(({ id }) => id === taken.id), "never the one already used");
+  assert.deepEqual(climb.offers.slice(0, 2).map(({ id }) => id), PHASED_ATTACKS[climb.duels[0].boss]!.map(({ id }) => id).filter((id) => id !== taken.id));
+  for (const pick of [0, 2, 1, 0]) {
+    assert.ok(borrowAttack(climb, pick));
+    beatSummitBoss(climb);
+    if (climb.outcome === "CLIMBING") assert.equal(new Set(climb.offers.map(({ id }) => id)).size, 3);
+  }
   assert.equal(climb.outcome, "TOP");
   assert.equal(choosesLoan(climb), false);
   assert.equal(climb.paid, SUMMIT_CREDITS.reduce((sum, value) => sum + value, 0));
@@ -117,10 +125,15 @@ test("ES-21C the record keeps the best climb and the best time", () => {
   assert.deepEqual(loadSummitRecord(), { best: 0, wins: 0, bestMs: 0 });
   saveSummitRun(state(2, "FALLEN"), 90_000);
   assert.deepEqual(loadSummitRecord(), { best: 2, wins: 0, bestMs: 0 });
-  saveSummitRun(state(4, "TOP"), 200_000);
-  saveSummitRun(state(4, "TOP"), 260_000);
+  saveSummitRun(state(6, "TOP"), 200_000);
+  saveSummitRun(state(6, "TOP"), 260_000);
   saveSummitRun(state(1, "FALLEN"), 9_000);
-  assert.deepEqual(loadSummitRecord(), { best: 4, wins: 2, bestMs: 200_000 });
+  assert.deepEqual(loadSummitRecord(), { best: 6, wins: 2, bestMs: 200_000 });
+  // ES-27: whoever reached the top when it had four bosses keeps the victories, not a time nobody can match.
+  store.set("orbi_energy_swarm_summit_v1", JSON.stringify({ best: 4, wins: 3, bestMs: 95_000 }));
+  assert.deepEqual(loadSummitRecord(), { best: 4, wins: 3, bestMs: 0 });
+  saveSummitRun(state(6, "TOP"), 300_000);
+  assert.deepEqual(loadSummitRecord(), { best: 6, wins: 4, bestMs: 300_000 });
   store.set("orbi_energy_swarm_summit_v1", "{broken");
   assert.deepEqual(loadSummitRecord(), { best: 0, wins: 0, bestMs: 0 });
   delete (globalThis as { localStorage?: unknown }).localStorage;
@@ -137,7 +150,7 @@ test("ES-21C the screens speak both languages and name who waits", () => {
     assert.match(html, language === "es" ? /Llévate uno de sus ataques/ : /Take one of its attacks/);
     const end = renderToStaticMarkup(createElement(SummitHeading, {
       summit: { ...climb, outcome: "FALLEN" }, record: null, ms: 61_000, language }));
-    assert.match(end, language === "es" ? /1 de 4 jefes/ : /1 of 4 bosses/);
+    assert.match(end, language === "es" ? /1 de 6 jefes/ : /1 of 6 bosses/);
   }
 });
 

@@ -236,6 +236,8 @@ export const drawCombatTexts = (
 
 const BOSS_ES: Readonly<Record<string, string>> = {
   "Solfernax": "Solfernax",
+  "The Reverse": "El Reverso",
+  "The Cacophony": "La Cacofonía",
   "Omega Foundry": "Fundición Omega",
   "Threshold Archon": "Arconte del Umbral",
   "Quantum Titan": "Titán Cuántico",

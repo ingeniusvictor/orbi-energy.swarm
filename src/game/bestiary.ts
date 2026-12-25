@@ -9,7 +9,7 @@ import { DEVOURER, INTEL } from "./briefingText";
 import { EnemyType } from "./types";
 
 type Bilingual = Readonly<Record<"es" | "en", string>>;
-export type HomeId = "BLACKOUT" | "HUNTERS" | "ASTERIA" | "FERRUM" | "PYRA" | "RIFTS";
+export type HomeId = "BLACKOUT" | "HUNTERS" | "ASTERIA" | "FERRUM" | "PYRA" | "RIFTS" | "SUMMIT";
 
 export interface Creature {
   type: EnemyType;
@@ -210,6 +210,20 @@ export const HOMES: readonly Home[] = [
         ["Un coloso con cuatro anclajes que lo protegen.", "A colossus protected by four anchors."],
         ["Casi no recibe daño mientras quede uno en pie.", "It takes almost no damage while one still stands."],
         ["Destruye los cuatro. Durante seis segundos recibe más del doble.", "Destroy all four. For six seconds it takes more than double."], true),
+    ],
+  },
+  {
+    id: "SUMMIT", name: both("La Cumbre", "The Summit"), where: both("Cumbre de jefes, e Infinito desde el sector 60", "Boss Summit, and Infinite from sector 60"),
+    color: "#c4a5ff", sky: "space-quantum-nexus",
+    creatures: [
+      being(EnemyType.BOSS_REVERSE, ["Reverso", "Reverse"],
+        ["ENERGY en un espejo roto. Ataca con las energías que no llevas.", "ENERGY in a broken mirror. It attacks with the energies you do not carry."],
+        ["El reflejo que va a hablar se enciende, y su ataque queda dibujado un segundo.", "The reflection about to speak lights up, and its attack stays drawn for a second."],
+        ["Tras cada ataque queda deslumbrado: recibe más del doble. Al caer, una de esas energías se une a ti.", "After each attack it is dazzled and takes more than double. When it falls, one of those energies joins you."], true),
+      being(EnemyType.BOSS_CACOPHONY, ["Cacofonía", "Cacophony"],
+        ["Roba hasta tres instrumentos de tu enjambre y los toca contra ti.", "It steals up to three instruments from your swarm and plays them against you."],
+        ["Todo cae al compás. El círculo que se cierra sobre ella es el pulso: no hace falta oírlo.", "Everything lands on the beat. The circle closing on it is the pulse: no need to hear it."],
+        ["Toca un instrumento y ese ataque se apaga. Sin ninguno, queda en silencio y expuesta.", "Touch an instrument and that attack goes out. Without any, it is silent and exposed."], true),
     ],
   },
 ];

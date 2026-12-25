@@ -8,7 +8,7 @@ import { SkyLog } from "./SkyLog";
 import { NexusScene } from "./NexusScene";
 import type { NexusWay } from "../game/nexus";
 import { PremiumMissionArtwork } from "./presentation/PremiumMissionArtwork";
-import { loadSummitRecord } from "../game/bossSummit";
+import { loadSummitRecord, SUMMIT_DUELS } from "../game/bossSummit";
 import { huntLine, loadHunt } from "../game/theHunt";
 import { LAB_PUZZLES, loadLab } from "../game/orbiLab";
 import { SCORE_ATTACK_DURATION_MS } from "../game/scoreAttackTimeboxProjection";
@@ -90,7 +90,7 @@ const modes = [
     descEs: "Cinco paradas en un mapa que eliges tú. Trae la carga a casa o arriésgala por más.",
     descEn: "Five stops on a map you choose. Bring the cargo home or risk it for more.",
     testId: "orbi-mobile-expedition", lock: false },
-  { key: "score", Icon: Gauge, es: "Desafíos", en: "Challenges", descEs: "Un minuto para hacer puntos, o los cuatro jefes seguidos.", descEn: "One minute to score, or the four bosses in a row.", testId: "orbi-mobile-score-attack", lock: false },
+  { key: "score", Icon: Gauge, es: "Desafíos", en: "Challenges", descEs: "Un minuto para hacer puntos, o los seis jefes seguidos.", descEn: "One minute to score, or the six bosses in a row.", testId: "orbi-mobile-score-attack", lock: false },
   { key: "route", Icon: Compass, es: "Travesía de mundos", en: "World voyage",
     descEs: "Cada mundo tiene sus criaturas, su paisaje y su propio jefe.",
     descEn: "Each world has its own creatures, scenery and boss.",
@@ -308,8 +308,8 @@ export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
                             <Play size={15} fill="currentColor"/>
                             <span className="orbi-es14-world-name"><b>{es ? "Cumbre de jefes" : "Boss Summit"}</b>
                               <small>{summit.bestMs > 0 ? `${es ? "Tu mejor" : "Your best"}: ${Math.floor(summit.bestMs / 60_000)}:${String(Math.floor(summit.bestMs / 1000) % 60).padStart(2, "0")}`
-                                : summit.best > 0 ? `${es ? "Tu mejor subida" : "Your best climb"}: ${summit.best}/4`
-                                : es ? "Cuatro duelos" : "Four duels"}</small></span>
+                                : summit.best > 0 ? `${es ? "Tu mejor subida" : "Your best climb"}: ${summit.best}/${SUMMIT_DUELS}`
+                                : es ? "Seis duelos" : "Six duels"}</small></span>
                             <ChevronRight size={16}/>
                           </button>
                         )}

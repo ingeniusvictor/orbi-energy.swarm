@@ -172,7 +172,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
               : (es ? `Tu récord: ${formatNumber(highScore)}` : `Your record: ${formatNumber(highScore)}`)}</p>
           </div>
           <Facts items={[
-            summit ? [`${summit.beaten}/4`, es ? "jefes" : "bosses"] : [String(waveReached), "sector"],
+            summit ? [`${summit.beaten}/${summit.duels.length}`, es ? "jefes" : "bosses"] : [String(waveReached), "sector"],
             [formatNumber(maxSwarmSize), es ? "ORBI a la vez" : "ORBI at once"],
             [formatNumber(enemiesDestroyed), es ? "vencidos" : "defeated"],
             [`+${formatNumber(nanoCreditsGained)}`, es ? "créditos" : "credits"],

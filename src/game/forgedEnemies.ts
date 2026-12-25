@@ -27,6 +27,10 @@ export const FORGED_BOSS_ORDER = [
   "BOSS_SOLFERNAX", "SOLFERNAX_RING_OUTER", "SOLFERNAX_RING_INNER", "BOSS_DEVOURER",
 ] as const;
 
+/** ES-27: they live in a picture of their own. */
+export const DUEL_ORDER = ["BOSS_REVERSE", "BOSS_CACOPHONY"] as const;
+const DUEL_INDEX = new Map<string, number>(DUEL_ORDER.map((type, index) => [type, index]));
+
 const FOE_INDEX = new Map<EnemyType, number>(FORGED_FOE_ORDER.map((type, index) => [type, index]));
 const BOSS_INDEX = new Map<string, number>(FORGED_BOSS_ORDER.map((type, index) => [type, index]));
 
@@ -209,7 +213,44 @@ const drawWardenGuard = (ctx: CanvasRenderingContext2D, enemy: Enemy): void => {
 
 export const isForgedEnemyReady = (type: EnemyType): boolean =>
   FOE_INDEX.has(type) ? getForgedArt("foes") !== null
+    : DUEL_INDEX.has(type) ? getForgedArt("duels") !== null
     : BOSS_INDEX.has(type) && getForgedArt("bosses") !== null;
+
+/** The mirror sways as if it were looking for you; the orchestra jumps with its own beat. */
+const drawDuelBoss = (ctx: CanvasRenderingContext2D, enemy: Enemy, time: number): boolean => {
+  const atlas = getForgedArt("duels"), cell = DUEL_INDEX.get(enemy.type) ?? 0;
+  const size = enemy.size * figureOf("boss"), { cacophony, reverse } = enemy;
+  const share = cacophony ? cacophony.songMs % cacophony.beatMs / cacophony.beatMs : 1;
+  const swell = cacophony ? 1 + 0.075 * Math.max(0, 1 - share * 3.2) : 1 + 0.014 * Math.sin(time * 0.002);
+  const open = cacophony ? cacophony.exposedMs > 0 : reverse?.stage === "DAZZLED", half = size * HALF_FRAME * swell;
+  ctx.save();
+  ctx.shadowBlur = 0;
+  drawGlow(ctx, 0, 0, size * 2.4, open ? "#8affc1" : enemy.color, open ? 0.6 : 0.4);
+  if (!atlas) {
+    // Its picture is still on the way: a dark disc with its light around, never an empty place.
+    ctx.fillStyle = "#0b0720";
+    ctx.strokeStyle = enemy.color;
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(0, 0, size * 0.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    return true;
+  }
+  ctx.rotate(cacophony ? Math.sin(time * 0.0009) * 0.16 : Math.sin(time * 0.0007) * 0.1);
+  ctx.save();
+  clipBrokenPlates(ctx, enemy.brokenPlates ?? 0, size);
+  ctx.drawImage(atlas, cell * BOSS_CELL, 0, BOSS_CELL, BOSS_CELL, -half, -half, half * 2, half * 2);
+  ctx.restore();
+  drawBrokenEdges(ctx, enemy.brokenPlates ?? 0, size, time, enemy.color);
+  ctx.restore();
+  if (open) {
+    ctx.strokeStyle = "#8affc1";
+    ctx.lineWidth = 3;
+    ctx.globalAlpha = 0.6 + 0.35 * Math.sin(time * 0.012);
+    ctx.beginPath(); ctx.arc(0, 0, size * 1.12, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  return true;
+};
 
 /** Paints at the current origin. False keeps the historical vector body. */
 export const drawForgedEnemy = (
@@ -218,6 +259,7 @@ export const drawForgedEnemy = (
 ): boolean => {
   const bossIndex = BOSS_INDEX.get(enemy.type);
   const foeIndex = FOE_INDEX.get(enemy.type);
+  if (DUEL_INDEX.has(enemy.type)) return drawDuelBoss(ctx, enemy, time);
   if (bossIndex === undefined && foeIndex === undefined) return false;
   if (enemy.type === EnemyType.BOSS_DEVOURER) return false;
   const atlas = getForgedArt(bossIndex === undefined ? "foes" : "bosses");

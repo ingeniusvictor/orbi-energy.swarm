@@ -5,6 +5,23 @@ All notable changes to ORBI Energy Swarm are recorded here.
 The project uses Semantic Versioning for repository release metadata. Pre-release
 channels remain explicit until their certification gates are satisfied.
 
+## Sin publicar — ES-27
+
+### El Reverso
+- Un jefe nuevo: ENERGY en un espejo roto. Pelea con las energías que dejaste fuera, así que ya sabes leerlas; si las llevas todas, usa las tres que menos subiste. El panel dice de quién es cada ataque.
+- Se coloca donde estarías al otro lado del espejo. Primero habla un reflejo, después dos y al final todos, siempre uno tras otro y con un segundo de aviso. Tras cada ataque queda deslumbrado y recibe más del doble; y siempre recibe más de quien reacciona con lo que está usando.
+- Al caer, una de esas energías sale del espejo y se une a ti.
+
+### La Cacofonía
+- Un jefe que ataca al compás de la música y roba hasta tres instrumentos de tu enjambre: tambor, bajo y campana. Los ORBI robados dejan de disparar y de sonar.
+- Toca un instrumento y ese ataque no vuelve a oírse. Sin ninguno queda en silencio y expuesta, y después roba otros. Entre uno y otro los aprieta: el anillo dice cuándo suelta.
+- Se puede vencer sin sonido: el círculo que se cierra es el pulso y cuatro luces cuentan el compás. Todo se anuncia dos pulsos antes.
+
+### La Cumbre
+- La Cumbre de jefes pasa de cuatro a seis duelos: los dos nuevos esperan entre un mundo y el siguiente, y el Devorador sigue en la cima. El Reverso te devuelve los ataques que dejaste pasar y La Cacofonía suelta los que robó por el camino.
+- Quien ya había llegado a la cima conserva sus victorias; el tiempo empieza de nuevo, porque ahora son seis.
+- También aparecen en el Infinito, desde el sector 60.
+
 ## Sin publicar — ES-26
 
 ### Pacto de dos
