@@ -239,7 +239,7 @@ export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
                       {mode.key === "campaign" ? (es ? "10 sectores" : "10 sectors") :
                         mode.key === "expedition" ? (es ? "Unos 10 min" : "About 10 min") :
                         mode.key === "score" ? (es ? "De 1 a 6 min" : "1 to 6 min") :
-                        mode.key === "route" ? (es ? "3 mundos, 3 jefes" : "3 worlds, 3 bosses") :
+                        mode.key === "route" ? (es ? "4 mundos" : "4 worlds") :
                         (es ? "Sin final" : "No end")}
                     </span>
                   </div>

@@ -35,6 +35,10 @@
 @media (orientation: portrait) and (max-width: 620px) {
   .orbi-realm-hud { top: calc(var(--orbi-safe-top, 0px) + 52px); left: 42%; width: min(250px, 64vw); }
 }
+@media (orientation: landscape) and (max-height: 520px) {
+  /* Three challenges on a phone lying down: the rows speak for themselves. */
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode--score .orbi-ux10c-mode-body p { display: none; }
+}
 @media (orientation: landscape) and (max-height: 480px) {
   .orbi-realm-hud { top: calc(var(--orbi-safe-top, 0px) + 5px); width: min(300px, 36vw); }
   .orbi-realm-hud strong { font-size: 13.5px; }
@@ -46,3 +50,8 @@
 .orbi-realm-result ol { display: flex; gap: 10px; margin: 14px 0 12px; padding: 0; list-style: none; }
 .orbi-realm-result li { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; font: 800 18px/1 Inter, system-ui, sans-serif; color: #7c8bb4; background: radial-gradient(circle at 50% 40%, rgba(120, 140, 200, 0.24), rgba(10, 12, 40, 0.5) 70%); }
 .orbi-realm-result li[data-done="true"] { color: #10131f; background: radial-gradient(circle at 42% 34%, #ffffff, var(--realm) 58%, color-mix(in srgb, var(--realm) 60%, #10131f)); box-shadow: 0 0 20px color-mix(in srgb, var(--realm) 60%, transparent); }
+/* The Codex has more homes than a phone lying down has width: they slide instead of taking a second row. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .orbi-show-homes { flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 94%, transparent); }
+  .orbi-show-homes button { flex: 0 0 auto; }
+}
