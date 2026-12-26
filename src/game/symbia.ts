@@ -194,7 +194,7 @@ export const stepSymbia = <F extends WildFoe>(state: SymbiaState, input: SymbiaI
     if (heart.state === "HEALED") eachNear(state, heart, 330, (cell, share) => { state.life[cell] = Math.min(1, state.life[cell] + 0.24 * share * seconds); });
     else if (heart.state === "BROKEN" && heart.ageMs < 12_000) eachNear(state, heart, 250, (cell, share) => { state.life[cell] = Math.max(0, state.life[cell] - 0.4 * share * seconds); });
   }
-  if (lifeAt(state, pilot) >= LIVING) step.shield = 1.6 * seconds;
+  if (lifeAt(state, pilot) >= LIVING) step.shield = 1.1 * seconds;
 
   const bearers = alive.filter(({ type }) => type !== "SYMBIA_HEART" && type !== "SYMBIA_MOTHER" && type !== "SYMBIA_SPROUT");
   const tizon = state.tizon ? alive.find(({ id }) => id === state.tizon) : undefined;
@@ -223,7 +223,7 @@ export const stepSymbia = <F extends WildFoe>(state: SymbiaState, input: SymbiaI
     heart.gnawed = guarded && (heart.mother && state.tizon !== null || bearers.some((one) => gap(one, heart) < GNAW_REACH + one.size));
     if (!guarded) return;
     heart.health = Math.min(1, heart.health + 0.05 * seconds);
-    heart.progress = Math.max(0, heart.progress + (heart.gnawed ? -0.008 * seconds : healingPace(state, heart) * (heart.mother ? 0.8 : 1) * deltaMs));
+    heart.progress = Math.max(0, heart.progress + (heart.gnawed ? -(0.007 + 0.003 * state.healed) * seconds : healingPace(state, heart) * (heart.mother ? 0.8 : 1) * deltaMs));
     if (heart.progress < 1) return;
     Object.assign(heart, { state: "HEALED", progress: 1, guarded: false, gnawed: false, ageMs: 0 });
     state.healed += 1;
