@@ -2277,7 +2277,8 @@ export const EnergySwarmGame: React.FC = () => {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
     };
-  }, [isPlaying, isPaused, isPhotoMode, isGameOver, upgradesLevel, presentationMode, immersiveLandscapeMode, mobilePanel]);
+    // The keys act on what is true now: the powers on the screen, the searches left and whether it sounds.
+  }, [isPlaying, isPaused, isPhotoMode, isGameOver, upgradesLevel, presentationMode, immersiveLandscapeMode, mobilePanel, upgradeChoices, rerollsRemaining, audioMuted, stats.qualityPreset]);
 
   // --- ANDROID / WEB APP LIFECYCLE SAFETY ---
   useEffect(() => {

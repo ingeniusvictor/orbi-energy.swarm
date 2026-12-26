@@ -5,6 +5,12 @@ All notable changes to ORBI Energy Swarm are recorded here.
 The project uses Semantic Versioning for repository release metadata. Pre-release
 channels remain explicit until their certification gates are satisfied.
 
+## Sin publicar — ES-30.2
+
+- Con teclado o control, elegir una mejora siempre toma la que está en pantalla. Desde la segunda elección podía tomar una de la anterior, o no responder.
+- La tecla de Buscar otros gasta su intento, igual que el botón.
+- La tecla M vuelve a encender el sonido; antes solo lo apagaba.
+
 ## Sin publicar — ES-30.1
 
 - Quien llega por un enlace sin haber jugado nunca vuela de inmediato en ese universo. Antes comenzaba ahí la introducción de la Campaña y detenía el primer sector. La introducción lo espera en su primera Campaña.
