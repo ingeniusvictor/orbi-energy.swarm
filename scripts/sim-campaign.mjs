@@ -24,6 +24,8 @@
  *   npm run sim -- --pact=1                        signs the second clause before every boss
  *   npm run sim -- --world=SUMMIT                  the six bosses in a row, borrowing an attack each time
  *   npm run sim -- --world=SUMMIT --duels=play     steps off what El Reverso and La Cacofonía draw, and takes the instruments back (default: ignores it)
+ *   npm run sim -- --world=NULA --hush=1           crosses the world of silence without a shot (default: fires at everything)
+ *   npm run sim -- --world=NIGHT                   gathers by day, leaves ORBI on guard and stays by the station at night
  *   npm run sim -- --world=LAB                     plays the stored solution of the twenty puzzles (--only=rail,two)
  *   npm run sim -- --world=EXPEDITION --home=3   five-stop trip; --home goes back at that stop
  *   npm run sim -- --tactical                    bot puts enemies in each other's line
@@ -44,7 +46,7 @@ const args = Object.fromEntries(process.argv.slice(2).map((raw) => {
   return [key, value];
 }));
 const CAMPAIGNS = ["CAMPAIGN", "ASTERIA", "FERRUM", "PYRA"];
-const WORLDS = [...CAMPAIGNS, "INFINITE", "EXPEDITION", "DAILY", "SUMMIT", "LAB"];
+const WORLDS = [...CAMPAIGNS, "INFINITE", "EXPEDITION", "DAILY", "SUMMIT", "NULA", "NIGHT", "LAB"];
 const worlds = !args.world || args.world === "ALL"
   ? CAMPAIGNS : args.world.toUpperCase().split(",");
 const unknown = worlds.filter((world) => !WORLDS.includes(world));
@@ -61,6 +63,7 @@ const plans = args.plans === "break" ? "break" : "ignore";
 const hunt = ["follow", "avoid"].includes(args.hunt) ? args.hunt : "any";
 const food = args.food === "cut" ? "cut" : "ignore";
 const plays = args.plays === "1" || args.plays === "true";
+const hush = args.hush === "1" || args.hush === "true";
 const duels = args.duels === "play" ? "play" : "ignore";
 const truce = ["forgive", "finish"].includes(args.truce) ? args.truce : "ignore";
 const kin = args.kin === "save" ? "save" : "leave";
@@ -100,7 +103,7 @@ const CLOCK = () => {
 };
 
 /** Plain steering: dodge, chase energy, stay in range of bosses. */
-const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant = "", signals = false, anomaly = "", plans = "ignore", guards = false, food = "ignore", plays = false, truce = "ignore", kin = "leave", duels = "ignore" }) => {
+const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant = "", signals = false, anomaly = "", plans = "ignore", guards = false, food = "ignore", plays = false, truce = "ignore", kin = "leave", duels = "ignore", hush = false }) => {
   const sim = () => window.__ORBI_SIM__;
   window.__ORBI_SIM_SKIP_RENDER__ = true;
   window.__simManual();
@@ -113,6 +116,8 @@ const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant =
     EXPEDITION: sim().startExpeditionGame,
     DAILY: sim().startDailyGame,
     SUMMIT: sim().startSummitGame,
+    NULA: () => sim().startRealmGame("NULA"),
+    NIGHT: () => sim().startRealmGame("NIGHT"),
   })[world]();
   const log = { sectors: [], enemies: {}, seen: new Set(), sector: 0, bossOut: false,
     minShield: {} };
@@ -170,7 +175,7 @@ const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant =
         log.anomalies = (log.anomalies ?? 0) + 1;
       }
       // Four stay on guard in a square around the centre, and are renewed as they return.
-      if (guards && game.postsRef.current.posts.length < 4 && game.timeElapsedRef.current - (log.guardMs ?? 0) > 2_500) {
+      if (guards && !game.realmRef?.current && game.postsRef.current.posts.length < 4 && game.timeElapsedRef.current - (log.guardMs ?? 0) > 2_500) {
         log.guardMs = game.timeElapsedRef.current;
         const [x, y] = [[660, 380], [900, 380], [900, 600], [660, 600]].find(([px, py]) =>
           !game.postsRef.current.posts.some((post) => Math.hypot(post.x - px, post.y - py) < 60)) ?? [780, 480];
@@ -300,6 +305,57 @@ const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant =
           }
         }
       } else log.duelShield = undefined;
+      const realm = game.realmRef?.current;
+      if (realm?.id === "NULA") {
+        const nula = realm.nula, foes = game.enemiesRef.current, { width, height } = game.arena();
+        const told = (log.told ??= { heard: 0, touches: 0, songs: 0, quiet: 0, stages: [] });
+        if (hush && !nula.hushed && nula.stage > 0) game.handlePact();
+        if (nula.stage !== log.nulaStage) { log.nulaStage = nula.stage; told.stages.push(Math.round(game.timeElapsedRef.current / 1000)); }
+        told.heard = nula.heard; told.quiet = nula.silent;
+        if (shield < (log.nulaShield ?? shield)) told.touches += 1;
+        log.nulaShield = shield;
+        ax = 0; ay = 0;
+        const voice = nula.voices.filter(({ free }) => !free).sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y))[0];
+        const great = foes.find(({ hollow, isDead }) => hollow && !isDead);
+        let goal = voice ?? (nula.gate.open ? nula.gate : null);
+        if (great) {
+          const bell = nula.gongs.filter(({ broken }) => !broken).sort((a, b) => Math.hypot(b.x - great.x, b.y - great.y) - Math.hypot(a.x - great.x, a.y - great.y))[0];
+          if (bell && great.hollow.mind === "WANDER" && !nula.singer && nula.singMs <= 0) { game.holdAt(bell.x, bell.y); told.songs += 1; }
+          const dx = player.x - great.x, dy = player.y - great.y, d = Math.hypot(dx, dy) || 1;
+          goal = { x: Math.max(120, Math.min(width - 120, great.x + dx / d * 330)), y: Math.max(120, Math.min(height - 120, great.y + dy / d * 330)) };
+          if (["AIM", "RUSH"].includes(great.hollow.mind)) {
+            const side = Math.sign(dx * Math.sin(great.hollow.angle) - dy * Math.cos(great.hollow.angle)) || 1;
+            ax += Math.sin(great.hollow.angle) * side * 6; ay -= Math.cos(great.hollow.angle) * side * 6;
+          }
+        } else if (goal && voice) {
+          const guard = foes.find(({ ear, x, y }) => ear && ear.mind !== "HUNT" && Math.hypot(x - goal.x, y - goal.y) < 130);
+          if (guard && Math.hypot(goal.x - player.x, goal.y - player.y) < 330 && !nula.singer && nula.singMs <= 0) { game.holdAt(goal.x + (goal.x > width / 2 ? -330 : 330), goal.y); told.songs += 1; }
+        }
+        if (goal) { const dx = goal.x - player.x, dy = goal.y - player.y, d = Math.hypot(dx, dy) || 1; if (d > 12) { ax += dx / d * 3; ay += dy / d * 3; } }
+        for (const foe of foes) if (!foe.isDead) push(foe.x, foe.y, foe.size + 74, 8);
+        // Nobody insists forever against a wall of sleepers.
+        if (Math.floor(nula.ageMs / 2_500) !== log.nulaTurn) {
+          log.nulaTurn = Math.floor(nula.ageMs / 2_500);
+          log.nulaDetour = !great && Math.hypot(player.x - (log.nulaX ?? 0), player.y - (log.nulaY ?? 0)) < 36 ? nula.ageMs + 900 : 0;
+          log.nulaX = player.x; log.nulaY = player.y; log.nulaAngle = Math.random() * 6.28;
+        }
+        if (nula.ageMs < log.nulaDetour) { ax = Math.cos(log.nulaAngle) * 5; ay = Math.sin(log.nulaAngle) * 5; }
+      } else if (realm?.id === "NIGHT") {
+        const night = realm.night, { core } = night, told = (log.told ??= { low: 100, charge: [], swarm: [], posts: 0 });
+        told.low = Math.min(told.low, Math.round(core.integrity));
+        if (night.phase === "NIGHT" && told.charge.length < night.night) { told.charge.push(Math.round(night.charge)); told.swarm.push(game.swarmRef.current.length); }
+        const posts = game.postsRef.current.posts;
+        if (guards && night.phase !== "DAWN" && night.ageMs - (log.guardMs ?? -9e9) > 2_500 && posts.length < 6 && game.swarmRef.current.length - posts.length > 5 && night.leftMs < 26_000) {
+          log.guardMs = night.ageMs;
+          const angle = posts.length * Math.PI / 3 + 0.5;
+          game.holdAt(core.x + Math.cos(angle) * 190, core.y + Math.sin(angle) * 190);
+          told.posts = Math.max(told.posts, posts.length);
+        }
+        if (night.phase === "NIGHT" || night.phase === "DUSK") {
+          const angle = night.ageMs * 0.0006, dx = core.x + Math.cos(angle) * 170 - player.x, dy = core.y + Math.sin(angle) * 170 - player.y, d = Math.hypot(dx, dy) || 1;
+          ax = ax * 0.55 + dx / d * 2.4; ay = ay * 0.55 + dy / d * 2.4;
+        }
+      }
       if (tactical) {
         // Whoever is about to strike should have a comrade in the way.
         const aim = game.collectOmens().filter((omen) => !omen.active)
@@ -441,7 +497,7 @@ try {
       await context.close();
       continue;
     }
-    await page.evaluate(BOT, { world, formation, mortal, tactical, anatomy, plant, signals, anomaly, plans, guards, food, plays, truce, kin, duels });
+    await page.evaluate(BOT, { world, formation, mortal, tactical, anatomy, plant, signals, anomaly, plans, guards, food, plays, truce, kin, duels, hush });
     await page.waitForTimeout(120);
     if (world === "INFINITE" && Number(args.from) > 11) await page.evaluate((sector) => window.__ORBI_SIM__.jumpInfinite(sector), Number(args.from));
     let outcome = "timeout", stall = null, stallSector = 0, stallFrom = 0;
@@ -534,6 +590,7 @@ try {
         food: game.foodTallyRef?.current.open ? { ...game.foodTallyRef.current } : null,
         duo: game.duoRef?.current.given ? { given: game.duoRef.current.given, broken: game.duoRef.current.broken,
           finished: game.duoRef.current.finished, hurt: Math.round(log.planHurt ?? 0) } : null,
+        realm: game.realmRef?.current && { steps: game.realmRef.current.id === "NULA" ? `${game.realmRef.current.nula.stage}/4` : `${game.realmRef.current.night.night}/3 ${game.realmRef.current.night.outcome}`, told: log.told },
         climb: game.summitRef?.current && { beaten: game.summitRef.current.beaten, duels: log.duels, told: log.told, loans: log.loans,
           total: Math.round(game.timeElapsedRef.current / 1000), shield: Math.round(game.shieldRef.current) },
         circuit: game.circuitRef?.current.fired ?? 0,
@@ -569,6 +626,7 @@ try {
       `${summary.hunt ? ` hunt=${summary.hunt.name}:${summary.hunt.world.split("_")[0]} broken=${summary.hunt.broken} met=${summary.hunt.met.join(",") || "none"}` : ""}` +
       `${summary.food ? ` food=${summary.food.open}:cut${summary.food.cut}/fed${summary.food.fed}/thin${summary.food.thin}` : ""}` +
       `${summary.duo ? ` plans=${summary.duo.given}/${summary.duo.broken}/${summary.duo.finished} hurt=${summary.duo.hurt}` : ""}` +
+      `${summary.realm ? ` realm=${summary.realm.steps} ${JSON.stringify(summary.realm.told ?? {})}` : ""}` +
       `${summary.climb ? ` climb=${summary.climb.beaten}/6 ${summary.climb.duels ?? ""} ${JSON.stringify(summary.climb.told ?? {})} loans=${summary.climb.loans ?? "none"} shield=${summary.climb.shield}` : ""}` +
       `${summary.circuit ? ` circuit=${summary.circuit}` : ""}` +
       `${summary.memory ? ` traits=${summary.memory.traits.length}[${summary.memory.traits.join(" ")}] ${summary.memory.top.join(" ")}` : ""}` +

@@ -1,0 +1,57 @@
+/* ES-28 — worlds with rules of their own: a clock, a count of voices and one button. */
+.orbi-realm-hud {
+  position: absolute; z-index: 30; left: 50%; top: calc(var(--orbi-hud-strip, 45px) + 4px); translate: -50% 0;
+  width: min(340px, 86vw); display: grid; justify-items: center; color: #ffffff; text-align: center;
+  font-family: Inter, system-ui, sans-serif; text-shadow: 0 1px 7px #02040f, 0 0 2px #02040f;
+}
+.orbi-realm-hud::before { content: ""; position: absolute; inset: -16px -10% -14px; z-index: -1; background: radial-gradient(50% 50% at 50% 42%, rgba(3, 5, 20, 0.7), transparent); }
+.orbi-game-root:has(.orbi-wave-intro) .orbi-realm-hud { opacity: 0; }
+.orbi-realm-hud strong { font-size: 15px; font-weight: 800; line-height: 1.15; }
+.orbi-realm-clock { display: grid; justify-items: center; gap: 3px; width: 100%; }
+.orbi-realm-clock svg { width: 168px; height: 45px; overflow: visible; margin-bottom: -10px; }
+.orbi-realm-clock path.track { fill: none; stroke: rgba(190, 206, 255, 0.28); stroke-width: 3; stroke-dasharray: 2 2.6; }
+.orbi-realm-clock path.gone { fill: none; stroke: var(--realm); stroke-width: 3; stroke-linecap: round; }
+.orbi-realm-clock .halo { fill: #ffb648; opacity: 0.35; }
+.orbi-realm-clock .sun { fill: #ffe3a0; }
+.orbi-realm-clock .moon { fill: #dfe6ff; }
+.orbi-realm-clock[data-dark="true"] .halo { fill: #8fa3ff; }
+.orbi-realm-clock[data-dark="true"] path.gone { stroke: #8fa3ff; }
+.orbi-realm-power { position: relative; display: block; width: 168px; height: 8px; border-radius: 4px; overflow: hidden; background: rgba(6, 8, 28, 0.8); box-shadow: 0 0 0 1px rgba(200, 214, 255, 0.25); }
+.orbi-realm-power i, .orbi-realm-power b { position: absolute; left: 0; height: 4px; transition: width 240ms linear; }
+.orbi-realm-power i { top: 0; background: #ffcf5c; }
+.orbi-realm-power b { bottom: 0; background: #e8f1ff; }
+.orbi-realm-power b[data-low="true"] { background: #ff6b6b; }
+.orbi-realm-voices { display: grid; justify-items: center; gap: 1px; }
+.orbi-realm-voices span { display: flex; gap: 5px; }
+.orbi-realm-voices svg { width: 23px; height: 23px; fill: rgba(150, 214, 208, 0.32); }
+.orbi-realm-voices svg[data-free="true"] { fill: #ffd166; filter: drop-shadow(0 0 6px rgba(255, 200, 90, 0.9)); }
+.orbi-realm-voices em { font: 700 13px/1.2 Inter, system-ui, sans-serif; font-style: normal; color: #ffc3b5; }
+.orbi-realm-voices em[data-state="hushed"] { color: #9ff7ec; }
+.orbi-realm-voices em[data-state="heard"] { color: #ff9f8a; }
+.orbi-hush svg { width: 50px; height: 42px; overflow: visible; }
+.orbi-hush .mouth { fill: #ffffff; }
+.orbi-hush .wave { fill: none; stroke: var(--pact); stroke-width: 3.6; stroke-linecap: round; }
+.orbi-hush[data-touch="true"] svg { width: 42px; height: 35px; }
+@media (orientation: portrait) and (max-width: 620px) {
+  .orbi-realm-hud { top: calc(var(--orbi-safe-top, 0px) + 52px); left: 42%; width: min(250px, 64vw); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  /* Three challenges on a phone lying down: the rows speak for themselves. */
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode--score .orbi-ux10c-mode-body p { display: none; }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .orbi-realm-hud { top: calc(var(--orbi-safe-top, 0px) + 5px); width: min(300px, 36vw); }
+  .orbi-realm-hud strong { font-size: 13.5px; }
+  .orbi-realm-clock svg { width: 128px; height: 34px; margin-bottom: -8px; }
+  .orbi-realm-power { width: 132px; }
+  .orbi-realm-voices svg { width: 18px; height: 18px; }
+  .orbi-realm-voices em { font-size: 12.5px; }
+}
+.orbi-realm-result ol { display: flex; gap: 10px; margin: 14px 0 12px; padding: 0; list-style: none; }
+.orbi-realm-result li { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; font: 800 18px/1 Inter, system-ui, sans-serif; color: #7c8bb4; background: radial-gradient(circle at 50% 40%, rgba(120, 140, 200, 0.24), rgba(10, 12, 40, 0.5) 70%); }
+.orbi-realm-result li[data-done="true"] { color: #10131f; background: radial-gradient(circle at 42% 34%, #ffffff, var(--realm) 58%, color-mix(in srgb, var(--realm) 60%, #10131f)); box-shadow: 0 0 20px color-mix(in srgb, var(--realm) 60%, transparent); }
+/* The Codex has more homes than a phone lying down has width: they slide instead of taking a second row. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .orbi-show-homes { flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 94%, transparent); }
+  .orbi-show-homes button { flex: 0 0 auto; }
+}

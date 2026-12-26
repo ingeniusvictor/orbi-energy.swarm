@@ -1,4 +1,6 @@
 import React from "react";
+import { REALMS, realmSteps, type RealmRecord, type RealmRun } from "../game/realm";
+import { RealmHeading } from "./RealmHud";
 import { Home, RotateCcw } from "lucide-react";
 import { playClickSound } from "../game/audio";
 import type { ExpeditionState } from "../game/expedition";
@@ -67,6 +69,8 @@ interface ResultScreenProps {
   summitRecord?: SummitRecord | null;
   /** Time played, without pauses. */
   summitMs?: number;
+  realm?: RealmRun | null;
+  realmRecord?: RealmRecord | null;
 }
 
 const AFFINITIES: Readonly<Record<string, Readonly<Record<"es" | "en", string>>>> = {
@@ -95,7 +99,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
   activeRunUpgrades, strongestAffinity, formationMostUsed, bestOrbiType, bossResult, wasRerollUsed = false,
   runDuration = 0, followersRemaining = 0, bossDamageDealt = 0, shieldNodesDestroyed = 0, damageTaken = 0,
   phaseReached = 1, firstVictoryUnlocked = false,
-  shareRun = null, homecoming = [], dailyResult = null, findings = [], creatures = [], echoSector = null, expedition = null, trophies = 0, summit = null, summitRecord = null, summitMs = 0,
+  shareRun = null, homecoming = [], dailyResult = null, findings = [], creatures = [], echoSector = null, expedition = null, trophies = 0, summit = null, summitRecord = null, summitMs = 0, realm = null, realmRecord = null,
 }) => {
   const { language, t } = useGameTranslation();
   const es = language === "es";
@@ -150,7 +154,8 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
     <div className="orbi-end" data-won={victory} role="dialog" aria-modal="true" aria-labelledby="run-result-title">
       <div className="orbi-end-stage" data-run-result="true">
         <div className="orbi-end-words">
-          {summit ? <SummitHeading summit={summit} record={summitRecord} ms={summitMs} language={language} />
+          {realm ? <RealmHeading run={realm} won={victory} record={realmRecord} ms={summitMs} language={language} />
+            : summit ? <SummitHeading summit={summit} record={summitRecord} ms={summitMs} language={language} />
             : expedition ? <ExpeditionHeading expedition={expedition} trophies={trophies} day={dailyResult !== null} language={language} /> : victory ? (
             <header>
               <h2 id="run-result-title">{es ? "El universo vuelve a brillar" : "The universe shines again"}</h2>
@@ -172,7 +177,8 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
               : (es ? `Tu récord: ${formatNumber(highScore)}` : `Your record: ${formatNumber(highScore)}`)}</p>
           </div>
           <Facts items={[
-            summit ? [`${summit.beaten}/${summit.duels.length}`, es ? "jefes" : "bosses"] : [String(waveReached), "sector"],
+            realm ? [`${victory ? REALMS[realm.id].steps : realmSteps(realm)}/${REALMS[realm.id].steps}`, REALMS[realm.id].unit[language]]
+              : summit ? [`${summit.beaten}/${summit.duels.length}`, es ? "jefes" : "bosses"] : [String(waveReached), "sector"],
             [formatNumber(maxSwarmSize), es ? "ORBI a la vez" : "ORBI at once"],
             [formatNumber(enemiesDestroyed), es ? "vencidos" : "defeated"],
             [`+${formatNumber(nanoCreditsGained)}`, es ? "créditos" : "credits"],

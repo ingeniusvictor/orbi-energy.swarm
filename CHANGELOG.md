@@ -5,6 +5,23 @@ All notable changes to ORBI Energy Swarm are recorded here.
 The project uses Semantic Versioning for repository release metadata. Pre-release
 channels remain explicit until their certification gates are satisfied.
 
+## Sin publicar — ES-28
+
+### NULA, el mundo del silencio
+- Un mundo nuevo donde nadie tiene ojos: lo que vive ahí te busca por el ruido. Tu enjambre dispara solo, así que el reto es callarlo con un botón (tecla V, palanca derecha en un control) y elegir cuándo sonar.
+- Con el enjambre callado nadie te detecta. El sonido también es luz: quien dispara ve más lejos, y lo oyen. Un anillo muestra hasta dónde llegó cada ruido, y una línea punteada dice a qué sonido va cada criatura.
+- Mantén pulsado un punto y un ORBI canta allí: todos van a buscarlo. Siempre vuelve solo.
+- Tres sectores con voces que liberar y una salida que se abre; se pueden cruzar sin un solo disparo, y el juego lo celebra. En el cuarto espera El Gran Oído: corre hacia el último ruido y no ve las campanas de cristal. Tres choques y cae.
+- Tres criaturas nuevas en el Códice: Susurro, Acechador ciego y Gran Oído.
+
+### Noche en la central
+- Una estación guarda un sol pequeño, y un planeta tapa el grande tres veces. De día reúnes energía y dejas hasta seis ORBI de guardia; de noche vienen por el sol.
+- La energía reunida se gasta antes de que la central sufra. Al amanecer, la luz quema a quien quede. Tres noches completas dan la victoria.
+- El reloj de día y noche está siempre en pantalla, y el eclipse se ve en el cielo.
+
+### En los menús
+- NULA está en Travesía de mundos y Noche en la central en Desafíos. Cada uno guarda su mejor marca y tiene su final y su tarjeta para compartir. No cambian tus récords de Campaña.
+
 ## Sin publicar — ES-27
 
 ### El Reverso

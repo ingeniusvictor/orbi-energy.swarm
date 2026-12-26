@@ -91,6 +91,8 @@ export const COMPANION = {
       `It took the instruments of ${list("and")}. Without them they cannot shoot: touch them to take them back.`);
   },
   mirrorGift: (energy: string) => say(`${energy} sale del espejo y se une a ti.`, `${energy} steps out of the mirror and joins you.`),
+  realmWon: (realm: "NULA" | "NIGHT") => realm === "NULA"
+    ? say("Escucha: NULA vuelve a sonar.", "Listen: NULA sounds again.") : say("Tres noches, y el sol sigue aquí.", "Three nights, and the sun is still here."),
   firstDown: (next: string) => say(`Uno menos. Ahora entra ${boss(next)}.`, `One down. Now ${boss(next)} enters.`),
   bossDown: (name: string) => say(`${boss(name)} ha caído.`, `${boss(name)} has fallen.`),
   bossFalls: (type: EnemyType, rematch: boolean) =>

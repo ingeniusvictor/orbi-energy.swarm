@@ -3,7 +3,7 @@ import sys
 import cv2
 import numpy as np
 
-OUT = sys.argv[1]
+OUT = sys.argv[1] if len(sys.argv) > 1 else "."
 W, H = 1600, 960
 rng = np.random.default_rng(5)
 
@@ -41,13 +41,14 @@ BIOMES = {  # deep, body, glow, spark, seed. Names follow src/game/biomes.ts
     "magma_chamber": ("#080a20", "#3a2a96", "#a05af0", "#8fd6ff", 67),
     "quantum_nexus": ("#0c0818", "#5a1f78", "#f050b0", "#9fd0ff", 83),
 }
-for name, cols in BIOMES.items():
-    seed = cols[4]
-    cols = cols[:4]
+
+def sky(cols, seed, bend=None):
+    """One picture. `bend` takes a field and gives it another shape before the light is laid on it."""
+    bend = bend or (lambda field: field)
     a, b, c = fbm(seed), fbm(seed + 30), fbm(seed + 60, (4, 2))
-    clouds = warp(a, b, c, 420)
-    fil = 1 - np.abs(warp(fbm(seed + 90, (6, 4), 7, .6), c, a, 300) * 2 - 1)
-    dust = warp(fbm(seed + 120, (7, 4), 7, .62), a, b, 260)
+    clouds = bend(warp(a, b, c, 420))
+    fil = 1 - np.abs(bend(warp(fbm(seed + 90, (6, 4), 7, .6), c, a, 300)) * 2 - 1)
+    dust = bend(warp(fbm(seed + 120, (7, 4), 7, .62), a, b, 260))
     clouds = (clouds - clouds.mean()) / clouds.std() * .085 + .5
     deep, body, glow, spark = map(hexc, cols)
     m = np.clip((clouds - .44) * 4.2, 0, 1)[..., None] ** 1.3
@@ -66,4 +67,9 @@ for name, cols in BIOMES.items():
         if rad == 2:
             layer += cv2.GaussianBlur(layer, (0, 0), 7) * 5
         img = 1 - (1 - np.clip(img, 0, 1)) * (1 - np.clip(layer, 0, 1))
-    cv2.imwrite(f"{OUT}/space-{name}.png", (np.clip(img, 0, 1) * 255).astype(np.uint8))
+    return (np.clip(img, 0, 1) * 255).astype(np.uint8)
+
+
+if __name__ == "__main__":
+    for name, cols in BIOMES.items():
+        cv2.imwrite(f"{OUT}/space-{name}.png", sky(cols[:4], cols[4]))

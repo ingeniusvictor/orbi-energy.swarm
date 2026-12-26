@@ -74,13 +74,13 @@ export const isPosted = (state: PostsState, id: string): OrbiPost | null => stat
 export type PostAnswer = { kind: "PLANTED"; post: OrbiPost } | { kind: "RETURNED"; post: OrbiPost } | { kind: "FULL" } | { kind: "NOBODY" };
 
 /** Holding an installation calls it back; holding empty space leaves the nearest ORBI, a new kind first. */
-export const holdPoint = (state: PostsState, x: number, y: number, members: readonly PostMember[]): PostAnswer => {
+export const holdPoint = (state: PostsState, x: number, y: number, members: readonly PostMember[], limit = MAX_POSTS): PostAnswer => {
   const there = state.posts.find((post) => Math.hypot(post.x - x, post.y - y) < 44);
   if (there) {
     state.posts = state.posts.filter((post) => post !== there);
     return { kind: "RETURNED", post: there };
   }
-  if (state.posts.length >= MAX_POSTS) return { kind: "FULL" };
+  if (state.posts.length >= limit) return { kind: "FULL" };
   const kinds = new Set(state.posts.map(({ energy }) => energy));
   const gap = (member: PostMember) => Math.hypot(member.x - x, member.y - y);
   const [chosen] = members.filter((member) => isAnatomyEnergy(member.energyId) && !isPosted(state, member.id))

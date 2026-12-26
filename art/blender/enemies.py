@@ -694,6 +694,125 @@ def cacophony():
         tube([(x0, y0, .40), ((x0 + x1) / 2 * .8, (y0 + y1) / 2 * .8, .47), (x1, y1, .40)], .011, P["neon"] if k % 2 else P["hot"])
 
 
+NULA = ("#12303a", "#d9d2bf", "#8fb6b0", "#7ff3e6")
+
+
+def sweep(a0, a1, r0, r1, n=24):
+    return [at(a0 + (a1 - a0) * k / n, r0 + (r1 - r0) * k / n) for k in range(n + 1)]
+
+
+def bend(pts, n=9, closed=False):
+    """The same points, joined by a curve that passes through all of them."""
+    m, out = len(pts), []
+    get = (lambda i: pts[i % m]) if closed else (lambda i: pts[max(0, min(m - 1, i))])
+    for i in range(m if closed else m - 1):
+        a, b, c, d = get(i - 1), get(i), get(i + 1), get(i + 2)
+        for j in range(n):
+            t = j / n
+            out.append(tuple(.5 * (2 * q + (r - p) * t + (2 * p - 5 * q + 4 * r - w) * t * t + (3 * q - p - 3 * r + w) * t ** 3)
+                             for p, q, r, w in zip(a, b, c, d)))
+    return out if closed else out + [tuple(pts[-1])]
+
+
+def ear(cx, cy, a, k, flesh, bone, lines=4):
+    """A listening fin: thin skin between ribs, folded towards whatever makes a sound."""
+    outer = [(cx + math.cos(a + t) * k * r, cy + math.sin(a + t) * k * r) for t, r in
+             ((-.95, .42), (-.70, .86), (-.40, 1.10), (-.08, 1.20), (.24, 1.12), (.52, .90), (.78, .52))]
+    outer = bend(outer)
+    poly([(cx, cy)] + outer, -.02, .05, flesh, .02)
+    for i in range(lines):
+        t = -.82 + 1.5 * i / (lines - 1)
+        r = 1.13 - .5 * abs(t + .06) ** 1.6
+        tube(bend([(cx, cy, .08), (cx + math.cos(a + t * .7) * k * r * .55, cy + math.sin(a + t * .7) * k * r * .55, .16),
+              (cx + math.cos(a + t) * k * r, cy + math.sin(a + t) * k * r, .06)]), .026 * k ** .5, bone, taper=lambda u: 1.25 - u)
+    tube([(x, y, .055) for x, y in outer], .016, P["dim"])
+
+
+def murmur():
+    """ES-28: it has no eyes. It drifts with its two fins open and only knows what it hears."""
+    paint(*NULA, hot="#eafffb", hull_rough=.55)
+    flesh, bone = metal("flesh", "#1c4a54", .5, .25, .1, 4), metal("bone", "#efe7d2", .4, .1, .08, 7)
+    for side in (-1, 1):
+        ear(.10, side * .30, side * 1.28, 1.22, flesh, bone)
+        ear(-.30, side * .26, side * 2.15, .74, flesh, bone, 3)
+    body = [(.86, 0), (.70, .24), (.34, .40), (-.16, .38), (-.62, .20), (-1.0, .07), (-1.0, -.07), (-.62, -.20), (-.16, -.38), (.34, -.40), (.70, -.24)]
+    poly(bend(body, 5, True)[::-1], -.10, .20, P["hull"], .09)
+    for x, w, l in ((.44, .30, .30), (.10, .30, .28), (-.22, .24, .26), (-.50, .16, .22)):
+        poly([(x + l * .62, 0), (x + .02, w), (x - l * .42, w * .72), (x - l * .20, 0), (x - l * .42, -w * .72), (x + .02, -w)][::-1], .18, .30, bone, .04)
+    tube(bend([(-.95, 0, .05), (-1.30, .10, .02), (-1.62, -.08, 0), (-1.95, .05, 0)]), .05, P["hull"], taper=lambda u: 1.1 - u * .9)
+    # Where a face would be there is a smooth plate with a groove that shivers.
+    ball(.23, (.64, 0, .16), bone, (1.15, 1, .6), 40)
+    for k in range(3):
+        tube([(.60 + .07 * k, -.13 + .025 * k, .29 - .012 * k), (.66 + .07 * k, 0, .315 - .02 * k), (.60 + .07 * k, .13 - .025 * k, .29 - .012 * k)], .012, P["neon"])
+
+
+def stalker():
+    """ES-28: the one that follows a sound to its end. All its head is a horn."""
+    paint(*NULA, hot="#ffffff", hull_rough=.5)
+    flesh, bone = metal("flesh", "#163b45", .48, .3, .1, 4), metal("bone", "#e6dcc3", .38, .1, .08, 6)
+    for i, x in enumerate((.18, -.18, -.52)):
+        for side in (-1, 1):
+            r = 1.18 - .14 * i
+            tube(bend([(x, side * .26, .10), (x - .06 - .10 * i, side * .70 * r, .30), (x - .40 - .12 * i, side * 1.14 * r, .08), (x - .78 - .16 * i, side * 1.38 * r, -.10)]), .060, bone, taper=lambda u: 1.25 - u * .95)
+            poly([(x - .02, side * .30), (x - .16 - .1 * i, side * .80 * r), (x - .52 - .1 * i, side * .96 * r), (x - .34, side * .32)][::side], .0, .06, flesh, .02)
+    poly(bend([(.55, .20), (.20, .38), (-.42, .33), (-.98, .10), (-1.55, .02), (-1.55, -.02), (-.98, -.10), (-.42, -.33), (.20, -.38), (.55, -.20)], 5, True), -.10, .22, P["hull"], .09)
+    for k in range(6):
+        x, w = .18 - .24 * k, .32 - .040 * k
+        poly([(x + .16, 0), (x - .02, w), (x - .15, w * .8), (x - .05, 0), (x - .15, -w * .8), (x - .02, -w)][::-1], .20, .34 - .012 * k, bone, .035)
+    # The horn: rings that grow, and a dark mouth where the sound goes in.
+    for k in range(6):
+        torus(.17 + .064 * k, .040, (.50 + .125 * k, 0, .20 + .012 * k), (0, math.pi / 2, 0), bone if k % 2 == 0 else P["hull"], 48)
+    cyl(.20, .46, (.72, 0, .20), (0, math.pi / 2 - .22, 0), P["hull"], 48, r2=.33)
+    lean = (0, math.pi / 2 - .82, 0)
+    torus(.50, .062, (1.12, 0, .36), lean, bone, 72)
+    torus(.36, .024, (1.13, 0, .36), lean, P["neon"], 64)
+    torus(.21, .018, (1.10, 0, .34), lean, P["dim"], 48)
+    cyl(.46, .03, (1.09, 0, .33), lean, P["dark"], 48)
+    for a in (-.9, -.32, .32, .9):
+        tube(bend([(1.24, .44 * math.sin(a), .58), (1.44, .60 * math.sin(a), .62), (1.72, .80 * math.sin(a), .50)]), .018, P["neon"], taper=lambda u: 1.25 - u)
+
+
+def listener():
+    """ES-28: El Gran Oído. A shell that is an ear, and an ear that is a mouth."""
+    paint("#0f2a33", "#d9d2bf", "#87b3ab", "#6ff0e0", "#f4fffd", .5)
+    flesh, bone, old = metal("flesh", "#174550", .46, .25, .1, 4), metal("bone", "#efe6cf", .36, .12, .1, 5), metal("old", "#a99f86", .5, .1, .14, 5)
+    for i in range(16):
+        a = TAU * i / 16
+        reach = 1.62 + .24 * math.sin(i * 2.4)
+        pts = [(*at(a, .95), .02), (*at(a + .16, 1.25), .10), (*at(a + .05, 1.45), .05), (*at(a + .28, reach), -.04)]
+        tube(bend(pts), .066, flesh, taper=lambda u: 1.3 - u)
+        x, y = at(a + .28, reach)
+        ball(.050, (x, y, -.02), P["neon"], seg=16)
+    cyl(1.16, .26, (0, 0, -.02), mat=P["hull"], n=96, bevel=.08)
+    # The spiral: each turn thinner and higher, as in the inside of an ear.
+    turns, n = 2.35, 130
+    path = []
+    for k in range(n + 1):
+        t = k / n
+        a, r = -.5 + TAU * turns * t, 1.02 * (1 - t) ** .82 + .05
+        path.append((*at(a, r), .20 + .52 * t))
+    tube(path, .245, bone, taper=lambda u: 1.12 - .86 * u)
+    for k in range(4, n - 4, 5):
+        t = k / n
+        x, y, z = path[k]
+        a = -.5 + TAU * turns * t
+        w = .245 * (1.12 - .86 * t)
+        nx, ny = math.cos(a), math.sin(a)
+        tube([(x + nx * w * 1.02, y + ny * w * 1.02, z + .02), (x + nx * w * .45, y + ny * w * .45, z + w * .92), (x - nx * w * .45, y - ny * w * .45, z + w * .92), (x - nx * w * 1.02, y - ny * w * 1.02, z + .02)], .018 + .010 * (1 - t), old)
+    tube([(p[0], p[1], p[2] + .245 * (1.12 - .86 * k / n) + .012) for k, p in enumerate(path)], .014, P["neon"])
+    # The mouth where the first turn opens.
+    x, y = at(-.5, 1.04)
+    out = -.5 - math.pi / 2
+    cx, cy = x + math.cos(out) * .22, y + math.sin(out) * .22
+    lean = (0, math.pi / 2 - .95, out)
+    torus(.40, .085, (cx, cy, .34), lean, bone, 72)
+    cyl(.38, .04, (cx, cy, .30), lean, P["dark"], 56)
+    torus(.29, .026, (cx, cy, .34), lean, P["neon"], 56)
+    torus(.16, .020, (cx, cy, .32), lean, P["dim"], 48)
+    ball(.13, (0, 0, .78), P["hot"], (1, 1, .6), 32)
+    torus(.19, .035, (0, 0, .76), mat=P["trim"], n=48)
+
+
 def solfernax_ring(r, n, w):
     paint(*PYRA)
     torus(r, w, (0, 0, 0), mat=metal("dk", "#4a3630", .5, .6, .15, 5), n=128); torus(r, w * .34, (0, 0, w * .92), mat=P["neon"], n=128)
@@ -712,13 +831,14 @@ ART = {
     "ENERGY_THIEF": energy_thief, "FORMATION_CARTOGRAPHER": cartographer, "CORRUPTION_SHELL": corruption_shell,
     "BOSS_WORM": worm, "BOSS_TITAN": titan, "BOSS_ARCHON": archon, "BOSS_OMEGA": omega, "BOSS_SOLFERNAX": solfernax, "BOSS_DEVOURER": devourer,
     "BOSS_REVERSE": reverse, "BOSS_CACOPHONY": cacophony,
+    "NULA_MURMUR": murmur, "NULA_STALKER": stalker, "NULA_LISTENER": listener,
     "SOLFERNAX_RING_OUTER": lambda: solfernax_ring(1.62, 8, .075), "SOLFERNAX_RING_INNER": lambda: solfernax_ring(1.24, 8, .05),
 }
 
 for kind, build in ART.items():
     if ONLY and kind not in ONLY:
         continue
-    big = kind.startswith("BOSS") or kind.startswith("SOLF")
+    big = kind.startswith("BOSS") or kind.startswith("SOLF") or kind == "NULA_LISTENER"
     side = 720 if big else 360
     reset(SAMPLES, (side, side))
     world("#46557a", .95)

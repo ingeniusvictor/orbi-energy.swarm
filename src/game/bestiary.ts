@@ -9,7 +9,7 @@ import { DEVOURER, INTEL } from "./briefingText";
 import { EnemyType } from "./types";
 
 type Bilingual = Readonly<Record<"es" | "en", string>>;
-export type HomeId = "BLACKOUT" | "HUNTERS" | "ASTERIA" | "FERRUM" | "PYRA" | "RIFTS" | "SUMMIT";
+export type HomeId = "BLACKOUT" | "HUNTERS" | "ASTERIA" | "FERRUM" | "PYRA" | "RIFTS" | "SUMMIT" | "NULA";
 
 export interface Creature {
   type: EnemyType;
@@ -224,6 +224,24 @@ export const HOMES: readonly Home[] = [
         ["Roba hasta tres instrumentos de tu enjambre y los toca contra ti.", "It steals up to three instruments from your swarm and plays them against you."],
         ["Todo cae al compás. El círculo que se cierra sobre ella es el pulso: no hace falta oírlo.", "Everything lands on the beat. The circle closing on it is the pulse: no need to hear it."],
         ["Toca un instrumento y ese ataque se apaga. Sin ninguno, queda en silencio y expuesta.", "Touch an instrument and that attack goes out. Without any, it is silent and exposed."], true),
+    ],
+  },
+  {
+    id: "NULA", name: both("NULA", "NULA"), where: both("NULA, el mundo del silencio", "NULA, the world of silence"),
+    color: "#7ff3e6", sky: "realm-nula",
+    creatures: [
+      being(EnemyType.NULA_MURMUR, ["Susurro", "Murmur"],
+        ["Flota con las aletas abiertas. No tiene ojos: solo sabe lo que oye.", "It drifts with its fins open. It has no eyes: it only knows what it hears."],
+        ["Si algo suena cerca, tres ondas se encienden sobre él y va hacia allá.", "If something sounds near, three waves light up above it and it goes there."],
+        ["Con el enjambre callado pasas a su lado. Solo cuida no tocarlo.", "With the swarm hushed you can pass beside it. Just do not touch it."]),
+      being(EnemyType.NULA_STALKER, ["Acechador ciego", "Blind Stalker"],
+        ["Toda su cabeza es una bocina. Oye más lejos y corre más.", "All its head is a horn. It hears farther and runs faster."],
+        ["La línea punteada dice a qué sonido va, nunca a ti.", "The dotted line says which sound it is going to, never to you."],
+        ["Deja un ORBI cantando lejos y cruza mientras lo busca.", "Leave an ORBI singing far away and cross while it looks for it."]),
+      being(EnemyType.NULA_LISTENER, ["Gran Oído", "Great Ear"],
+        ["Un caracol tan grande como el silencio. Se comió todas las voces de NULA.", "A shell as large as the silence. It ate every voice of NULA."],
+        ["Tiembla y dibuja la línea por la que va a correr: la del último ruido.", "It trembles and draws the line it is going to run along: that of the last sound."],
+        ["Haz que choque con tres campanas de cristal. Cuando choca, recibe el doble.", "Make it run into three crystal bells. When it crashes it takes double."], true),
     ],
   },
 ];
