@@ -30,6 +30,8 @@ interface StartScreenProps {
   onStartSummit: () => void;
   onStartNula: () => void;
   onStartNight: () => void;
+  onStartMarea: () => void;
+  onStartSimbia: () => void;
   onOpenLab: () => void;
   onStartWorldRoute: () => void;
   onStartFerrumRoute: () => void;
@@ -54,6 +56,8 @@ export const StartScreen: React.FC<StartScreenProps> = ({
   onStartSummit,
   onStartNula,
   onStartNight,
+  onStartMarea,
+  onStartSimbia,
   onOpenLab,
   onStartWorldRoute,
   onStartFerrumRoute,
@@ -77,7 +81,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
   const flights: Record<NexusWay, () => void> = {
     CAMPAIGN: onStartGame, EXPEDITION: onStartExpedition, DAILY: onStartDaily, SUMMIT: onStartSummit, ASTERIA: onStartWorldRoute,
     FERRUM: onStartFerrumRoute, PYRA: onStartPyraRoute, INFINITE: onStartInfinite, SCORE: onStartScoreAttack,
-    NULA: onStartNula, NIGHT: onStartNight,
+    NULA: onStartNula, NIGHT: onStartNight, MAREA: onStartMarea, SIMBIA: onStartSimbia,
   };
   const fly = (way: NexusWay) => {
     playClickSound();
@@ -142,8 +146,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
         onExpedition={() => fly("EXPEDITION")}
         onDaily={() => fly("DAILY")}
         onSummit={() => fly("SUMMIT")}
-        onNula={() => fly("NULA")}
-        onNight={() => fly("NIGHT")}
+        onRealm={{ NULA: () => fly("NULA"), NIGHT: () => fly("NIGHT"), MAREA: () => fly("MAREA"), SIMBIA: () => fly("SIMBIA") }}
         onLab={() => { playClickSound(); onOpenLab(); }}
         onWorldRoute={() => fly("ASTERIA")}
         onFerrumRoute={() => fly("FERRUM")}

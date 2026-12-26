@@ -124,6 +124,17 @@ const around = (cell: number, visit: (near: number) => void) => {
     }
   }
 };
+/** ES-29: the sea of MAREA goes over everything, and no fire survives it. */
+export const quenchFire = (space: LivingSpace): number => {
+  let out = 0;
+  for (let cell = 0; cell < SPACE_CELLS; cell += 1) if (GASES[space.kind[cell]] === "FIRE") {
+    if (isActive(space, cell)) { space.count[space.kind[cell]] -= 1; space.count[NONE] += 1; }
+    clear(space, cell);
+    out += 1;
+  }
+  if (out > 0) space.version += 1;
+  return out;
+};
 /** Every cell of the same gas that touches this one. */
 const patchOf = (space: LivingSpace, start: number): number[] => {
   const kind = space.kind[start], seen = new Set([start]), patch = [start];

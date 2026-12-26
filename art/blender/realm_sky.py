@@ -79,7 +79,8 @@ def marea():
     pull = sum(np.exp(-((dist - r * k - 12 * np.sin(a * 3 + k)) / (5 + 7 * k)) ** 2) * (.30 - .05 * k) * np.clip(.55 + np.sin(a * 2 + k * 1.3), 0, 1) for k in (1.35, 1.75, 2.25, 2.85))
     img = screen(img, pull[..., None] * np.array([1.0, .80, .42], np.float32))
     img = screen(img, (np.exp(-(dist / 470) ** 2) * .46)[..., None] * np.array([1.0, .72, .42], np.float32))
-    img = globe(img, cx, cy, r, (-.62, .34, .70), ("#5f6f9c", "#b9c6e6", "#f4f7ff"), 230)
+    # Quiet enough to fight in front of it.
+    img = globe(img, cx, cy, r, (-.62, .34, .70), ("#2b3a66", "#5a70a6", "#8fa6d8"), 230)
     return img
 
 
@@ -89,8 +90,8 @@ def simbia():
     vein = 1 - np.abs(warp(fbm(271, (4, 3), 5, .5), fbm(281), fbm(291), 520) * 2 - 1)
     thin = 1 - np.abs(warp(fbm(301, (8, 5), 5, .5), fbm(281), fbm(311), 380) * 2 - 1)
     big = np.clip((vein - .90) * 10, 0, 1) ** 1.6
-    img = screen(img, (cv2.GaussianBlur(big, (0, 0), 16) * .55)[..., None] * np.array([.52, .30, .95], np.float32))
-    img = screen(img, (big * .50)[..., None] * np.array([.66, .52, 1.0], np.float32))
+    img = screen(img, (cv2.GaussianBlur(big, (0, 0), 16) * .40)[..., None] * np.array([.52, .30, .95], np.float32))
+    img = screen(img, (big * .34)[..., None] * np.array([.66, .52, 1.0], np.float32))
     img = screen(img, (np.clip((thin - .93) * 14, 0, 1) * .22)[..., None] * np.array([.62, .95, .70], np.float32))
     for x, y, r, k in ((.24, .30, 230, .30), (.80, .66, 290, .32), (.58, .16, 150, .20)):
         d = np.hypot(X - W * x, Y - H * y)

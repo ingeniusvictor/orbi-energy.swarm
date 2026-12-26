@@ -10,6 +10,7 @@ import {
 } from "../src/game/combatText";
 import { drawGlow, FORGED_ART_FILES, getForgedArt } from "../src/game/forgedArt";
 import { drawForgedEnemy, DUEL_ORDER, FORGED_BOSS_ORDER, FORGED_FOE_ORDER } from "../src/game/forgedEnemies";
+import { isWild } from "../src/game/livingArt";
 import { isBlind } from "../src/game/realmArt";
 import { FORGED_ORBI_RADIUS, getForgedOrbiStage } from "../src/game/forgedOrbis";
 import { drawForgedEnergy, FORGED_ENERGY_SIZE } from "../src/game/forgedEnergy";
@@ -34,7 +35,8 @@ const webpSize = (path: string): [number, number] => {
 
 test("no hostile the engine can spawn is invisible", () => {
   // Five Infinite types used to chase and fire with nothing drawn on screen.
-  const forged = new Set<string>([...FORGED_FOE_ORDER, ...FORGED_BOSS_ORDER, ...DUEL_ORDER, ...["NULA_MURMUR", "NULA_STALKER", "NULA_LISTENER"].filter(isBlind)]);
+  const forged = new Set<string>([...FORGED_FOE_ORDER, ...FORGED_BOSS_ORDER, ...DUEL_ORDER, ...["NULA_MURMUR", "NULA_STALKER", "NULA_LISTENER"].filter(isBlind),
+    ...Object.values(EnemyType).filter(isWild)]);
   // The three ES-14D visitors have their own painter, called before the rest.
   const raiders = new Set<string>(["ENERGY_THIEF", "CORRUPTED_ORBI", "FORMATION_CARTOGRAPHER", "RUN_ECHO"]);
   assert.match(canvas, /if \(drawRaider\(ctx, enemy, time, playerPos\)\)/);

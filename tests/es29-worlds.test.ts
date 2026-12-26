@@ -1,5 +1,14 @@
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { RealmHeading, RealmHud } from "../src/components/RealmHud";
+import { SYMBIA_CELLS, TIDE_CELLS } from "../src/game/livingArt";
+import { createLivingSpace, floodSpace, gasAt, quenchFire } from "../src/game/livingSpace";
+import { createPosts, recallNear } from "../src/game/orbiPosts";
+import { createRealm, loadRealmRecord, realmOmens, realmPosts, realmPrize, REALMS, realmSteps, realmWon, saveRealmRun, type RealmRun } from "../src/game/realm";
+import { EnemyType, type Enemy } from "../src/game/types";
 import {
   createTide, enterTideStage, FAR_SHORE, isSwimming, islandAt, nearestIsland, nextNest, seaLevel, seaPull, stepTide, tideShare, TIDE_MS, TIDE_STAGES, VENT_REACH, WRECK_REACH, type TideState,
 } from "../src/game/tide";
@@ -187,4 +196,96 @@ test("SIMBIA: it grows where nobody fights, and a heart heals faster on living g
   scorch(state, quiet, 200, 1);
   assert.ok(lifeAt(state, quiet) < LIVING);
   assert.ok(GUARD_REACH > 100 && WRECK_REACH > 30);
+});
+
+test("La Resaca takes at least three tides, and says everything before it does it", () => {
+  for (let seed = 1; seed <= 6; seed += 1) {
+    const state = createTide(seed), me = { x: 800, y: 480 }, foes = enterTideStage(state, TIDE_STAGES, me, WIDE).map(body), [boss] = foes;
+    let calls = 0, aimed = 0, aground = 0, last = "";
+    for (let ms = 0; ms < 400_000 && boss.health > 0; ms += 16) {
+      boss.health -= 60 * boss.wild!.guard;
+      if (boss.wild!.mind === "LUNGE" && last !== "LUNGE") assert.equal(last, "AIM", "the line is drawn first");
+      last = boss.wild!.mind;
+      const step = stepTide(state, { deltaMs: 16, pilot: me, foes, arena: WIDE, room: 20 });
+      if (step.called) { calls += 1; assert.ok(boss.health > 0); }
+      if (step.aimed === boss) aimed += 1;
+      if (boss.wild!.mind === "AIM") assert.ok(realmOmens({ id: "MAREA", tide: state, endMs: -1 }, foes as unknown as Enemy[]).some(({ shape }) => shape === "LANE"));
+      assert.ok(boss.x > 0 && boss.y > 0 && boss.x < WIDE.width && boss.y < WIDE.height);
+      if (step.grounded) { aground += 1; assert.ok(!islandAt(state, boss), "it runs aground on the bed, never on an island"); }
+    }
+    assert.ok(boss.health <= 0);
+    assert.equal(calls, 2);
+    assert.ok(aground >= 3 && aimed > 0, `${aground} times aground, ${aimed} passes`);
+  }
+});
+
+test("a remora never reaches whoever waits in the middle of an island", () => {
+  for (let seed = 1; seed <= 40; seed += 1) for (const arena of [WIDE, TALL]) {
+    const state = createTide(seed), start = { x: arena.width / 2, y: arena.height / 2 };
+    enterTideStage(state, 3, start, arena);
+    const me = { x: state.islands[0].x, y: state.islands[0].y };
+    let foes: WildFoe[] = [];
+    state.nests.forEach((nest) => { nest.broken = false; });
+    for (let ms = 0; ms < 5_000 + TIDE_MS.FALLING; ms += 16) {
+      const step = stepTide(state, { deltaMs: 16, pilot: me, foes, arena, room: 30 });
+      foes = [...foes, ...step.births.filter(({ kind }) => kind === "TIDE_REMORA").map(body)];
+      for (const foe of foes) if (seaLevel(state) > 0.3) assert.ok(far(foe, me) > foe.size + 16, `seed ${seed}: touched at ${ms}`);
+    }
+  }
+});
+
+test("both worlds share one framework: goals, warnings, guards, records and endings", () => {
+  const stored = new Map<string, string>();
+  (globalThis as { localStorage?: unknown }).localStorage = { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) };
+  const sea = createRealm("MAREA", 4, { x: 800, y: 480 }) as Extract<RealmRun, { id: "MAREA" }>, live = createRealm("SIMBIA", 4, { x: 480, y: 800 }) as Extract<RealmRun, { id: "SIMBIA" }>;
+  assert.equal(live.symbia.cols, 12);
+  assert.equal(live.symbia.rows, 20);
+  enterTideStage(sea.tide, 3, { x: 800, y: 480 }, WIDE);
+  assert.equal(realmSteps(sea), 2);
+  assert.equal(realmWon(sea), false);
+  assert.equal(realmPosts(sea, 4), 4);
+  const [heart] = live.symbia.hearts, foe = { id: "enemy_a", x: 480, y: 800, size: 14 };
+  assert.equal(realmPrize(live, foe, { x: 20, y: 20 }), null, "nobody wants a heart that nobody heals");
+  heart.guarded = true;
+  assert.deepEqual([realmPrize(live, foe, { x: 20, y: 20 })?.x, realmPrize(sea, foe, { x: 20, y: 20 })], [heart.x, null]);
+  live.symbia.healed = 6; live.symbia.hearts.forEach((one) => { one.state = "HEALED"; }); live.symbia.wonMs = 0;
+  assert.ok(realmWon(live));
+  saveRealmRun(live, true, 240_000);
+  assert.deepEqual(loadRealmRecord("SIMBIA"), { best: 6, wins: 1, bestMs: 240_000, silent: 6 });
+  for (const language of ["es", "en"] as const) {
+    const es = language === "es", hud = (run: RealmRun) => renderToStaticMarkup(createElement(RealmHud, { run, language }));
+    const end = (run: RealmRun, won: boolean) => renderToStaticMarkup(createElement(RealmHeading, { run, won, record: null, ms: 185_000, language }));
+    assert.match(hud(sea), es ? /Marea alta: baja en 0:09/ : /High tide: it leaves in 0:09/);
+    assert.match(hud(sea), es ? /Quedan 4 nidos/ : /4 nests left/);
+    assert.match(hud(live), es ? /6 sanados, 0 rotos/ : /6 healed, 0 broken/);
+    assert.match(end(live, true), es ? /SIMBIA florece/ : /SIMBIA blooms/);
+    assert.match(end(sea, true), es ? /La Resaca cayó en 3:05/ : /The Undertow fell in 3:05/);
+    assert.match(end(sea, false), es ? /archipiélago 3 de 4/ : /archipelago 3 of 4/);
+    for (const id of ["MAREA", "SIMBIA"] as const) assert.ok(REALMS[id].rule[language].length < 95);
+  }
+  // The sea puts out the fire of the living space too, and only the fire.
+  const space = createLivingSpace();
+  floodSpace(space, "FIRE", 300, 300, 60);
+  floodSpace(space, "FROST", 900, 300, 60);
+  assert.ok(quenchFire(space) > 0);
+  assert.equal(gasAt(space, 300, 300), null);
+  assert.equal(gasAt(space, 900, 300), "FROST");
+  // Only the ORBI that healed a heart comes back by itself.
+  const posts = createPosts();
+  posts.posts.push({ id: "a", x: 100, y: 100 } as never, { id: "b", x: 700, y: 100 } as never);
+  assert.deepEqual(recallNear(posts, { x: 120, y: 100 }, 170).map(({ id }) => id), ["a"]);
+  assert.deepEqual(posts.posts.map(({ id }) => id), ["b"]);
+});
+
+test("the engine does the fighting and the worlds only move what is theirs", () => {
+  const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8"), engine = read("src/game/EnergySwarmGame.tsx");
+  assert.match(engine, /if \(enemy\.wild\) \{ enemy\.speed = originalSpeed; return; \}/);
+  assert.match(engine, /if \(enemy\.wild\?\.harmless\) return;/, "a nest or a heart hurts nobody");
+  assert.match(engine, /if \(run\?\.id !== "MAREA"\) return;\s*const pull = seaPull\(/, "no sea anywhere else");
+  assert.match(engine, /triggerGameOver\(realmWon\(run\)\)/);
+  for (const file of ["tide", "symbia", "wild"]) assert.doesNotMatch(read(`src/game/${file}.ts`).replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, ""), /Math\.random|document|window|localStorage/);
+  const pack = read("art/blender/pack_realms.py");
+  for (const [x, y, side] of [...Object.values(TIDE_CELLS), ...Object.values(SYMBIA_CELLS)]) assert.ok(pack.includes(`(${x}, ${y}, ${side})`), `${x}, ${y}, ${side}`);
+  for (const world of ["marea", "simbia"]) assert.ok(existsSync(new URL(`../public/assets/forged/menu/world-${world}.webp`, import.meta.url)));
+  assert.equal(Object.values(EnemyType).filter((type) => /^(TIDE|SYMBIA)_/.test(type)).length, 9);
 });

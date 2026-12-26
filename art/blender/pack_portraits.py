@@ -1,7 +1,7 @@
 """ES-20B — crops each portrait to its creature, lets its light bloom and writes
 public/assets/forged/portraits/<KIND>.webp (transparent, 560 px).
 
-usage: pack_portraits.py RENDERS OUT_DIR [side]
+usage: pack_portraits.py RENDERS OUT_DIR [side] [glow]   (glow under 1 for a body that is pale all over)
 """
 import glob
 import os
@@ -12,6 +12,7 @@ from PIL import Image
 
 source, target = sys.argv[1:3]
 SIDE, MARGIN = int(sys.argv[3]) if len(sys.argv) > 3 else 560, 0.1
+GLOW = float(sys.argv[4]) if len(sys.argv) > 4 else 1.0
 os.makedirs(target, exist_ok=True)
 for path in sorted(glob.glob(f"{source}/*.png")):
     art = cv2.imread(path, cv2.IMREAD_UNCHANGED)
@@ -28,7 +29,7 @@ for path in sorted(glob.glob(f"{source}/*.png")):
     top, low = quarter.max(2), quarter.min(2)
     lit = quarter * (np.clip((top - 150) / 90, 0, 1) * np.clip((top - low) / 90, 0, 1))[..., None]
     bloom = cv2.GaussianBlur(lit, (0, 0), 5) * .8 + cv2.GaussianBlur(lit, (0, 0), 15) * .7
-    bloom = cv2.resize(bloom, (SIDE, SIDE), interpolation=cv2.INTER_LINEAR)
+    bloom = cv2.resize(bloom, (SIDE, SIDE), interpolation=cv2.INTER_LINEAR) * GLOW
     colour = np.clip(flat[..., :3] + bloom, 0, 255)
     cover = np.clip(np.maximum(flat[..., 3], bloom.max(2)), 0, 255)
     straight = np.clip(colour / np.maximum(cover, 1)[..., None] * 255, 0, 255)

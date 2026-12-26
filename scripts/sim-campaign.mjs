@@ -26,6 +26,8 @@
  *   npm run sim -- --world=SUMMIT --duels=play     steps off what El Reverso and La Cacofonía draw, and takes the instruments back (default: ignores it)
  *   npm run sim -- --world=NULA --hush=1           crosses the world of silence without a shot (default: fires at everything)
  *   npm run sim -- --world=NIGHT                   gathers by day, leaves ORBI on guard and stays by the station at night
+ *   npm run sim -- --world=MAREA                   breaks the nests at low tide and waits on an island at high tide
+ *   npm run sim -- --world=SIMBIA --way=break      breaks every heart (default: leaves an ORBI by each one and defends it)
  *   npm run sim -- --world=LAB                     plays the stored solution of the twenty puzzles (--only=rail,two)
  *   npm run sim -- --world=EXPEDITION --home=3   five-stop trip; --home goes back at that stop
  *   npm run sim -- --tactical                    bot puts enemies in each other's line
@@ -46,7 +48,7 @@ const args = Object.fromEntries(process.argv.slice(2).map((raw) => {
   return [key, value];
 }));
 const CAMPAIGNS = ["CAMPAIGN", "ASTERIA", "FERRUM", "PYRA"];
-const WORLDS = [...CAMPAIGNS, "INFINITE", "EXPEDITION", "DAILY", "SUMMIT", "NULA", "NIGHT", "LAB"];
+const WORLDS = [...CAMPAIGNS, "INFINITE", "EXPEDITION", "DAILY", "SUMMIT", "NULA", "NIGHT", "MAREA", "SIMBIA", "LAB"];
 const worlds = !args.world || args.world === "ALL"
   ? CAMPAIGNS : args.world.toUpperCase().split(",");
 const unknown = worlds.filter((world) => !WORLDS.includes(world));
@@ -64,6 +66,7 @@ const hunt = ["follow", "avoid"].includes(args.hunt) ? args.hunt : "any";
 const food = args.food === "cut" ? "cut" : "ignore";
 const plays = args.plays === "1" || args.plays === "true";
 const hush = args.hush === "1" || args.hush === "true";
+const way = args.way === "break" ? "break" : "heal";
 const duels = args.duels === "play" ? "play" : "ignore";
 const truce = ["forgive", "finish"].includes(args.truce) ? args.truce : "ignore";
 const kin = args.kin === "save" ? "save" : "leave";
@@ -103,7 +106,7 @@ const CLOCK = () => {
 };
 
 /** Plain steering: dodge, chase energy, stay in range of bosses. */
-const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant = "", signals = false, anomaly = "", plans = "ignore", guards = false, food = "ignore", plays = false, truce = "ignore", kin = "leave", duels = "ignore", hush = false }) => {
+const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant = "", signals = false, anomaly = "", plans = "ignore", guards = false, food = "ignore", plays = false, truce = "ignore", kin = "leave", duels = "ignore", hush = false, way = "heal" }) => {
   const sim = () => window.__ORBI_SIM__;
   window.__ORBI_SIM_SKIP_RENDER__ = true;
   window.__simManual();
@@ -118,6 +121,8 @@ const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant =
     SUMMIT: sim().startSummitGame,
     NULA: () => sim().startRealmGame("NULA"),
     NIGHT: () => sim().startRealmGame("NIGHT"),
+    MAREA: () => sim().startRealmGame("MAREA"),
+    SIMBIA: () => sim().startRealmGame("SIMBIA"),
   })[world]();
   const log = { sectors: [], enemies: {}, seen: new Set(), sector: 0, bossOut: false,
     minShield: {} };
@@ -356,6 +361,44 @@ const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant =
           ax = ax * 0.55 + dx / d * 2.4; ay = ay * 0.55 + dy / d * 2.4;
         }
       }
+      if (realm?.id === "MAREA" || realm?.id === "SIMBIA") {
+        const foes = game.enemiesRef.current.filter(({ isDead }) => !isDead), { width, height } = game.arena(), told = (log.told ??= { hurt: 0, low: 100, at: [] });
+        const from = (at) => Math.hypot(at.x - player.x, at.y - player.y), near = (list) => [...list].sort((a, b) => from(a) - from(b))[0];
+        if (shield < (log.realmShield ?? shield) - 1) told.hurt += 1;
+        log.realmShield = shield; told.low = Math.min(told.low, Math.round(shield));
+        const seconds = Math.round(game.timeElapsedRef.current / 1000), step = realm.id === "MAREA" ? realm.tide.stage : realm.symbia.healed + realm.symbia.broken;
+        if (step !== log.realmStep) { log.realmStep = step; told.at.push(seconds); }
+        let goal = null, stay = 0;
+        ax *= 0.8; ay *= 0.8;
+        if (realm.id === "MAREA") {
+          const { tide } = realm, wet = tide.phase === "HIGH" && tide.leftMs > 1_500 || tide.phase === "RISING" && tide.leftMs < 2_800;
+          const island = [...tide.islands].sort((a, b) => from(a) - a.r - from(b) + b.r)[0], boss = foes.find(({ type }) => type === "TIDE_UNDERTOW");
+          const nests = tide.nests.filter(({ broken }) => !broken), nest = near(nests.filter(({ up }) => up)) ?? near(nests), wreck = near(tide.wrecks.filter(({ open }) => !open));
+          if (wet) goal = island;
+          else if (boss) { goal = boss.wild.mind === "GROUND" ? boss : island; stay = goal === boss ? 235 : 0; }
+          else if (wreck && from(wreck) < 330) goal = wreck;
+          else if (nest) { goal = nest; stay = 150; }
+          for (const vent of tide.vents) if (vent.stage !== "IDLE") push(vent.x, vent.y, 110, 12);
+          for (const blast of tide.blasts) push(blast.x, blast.y, blast.r + 50, 14);
+        } else {
+          const { symbia } = realm, sick = symbia.hearts.filter(({ open, state }) => open && state === "SICK"), heart = sick.find(({ guarded }) => guarded) ?? near(sick);
+          const king = foes.find(({ type }) => type === "SYMBIA_TIZON");
+          if (heart) {
+            goal = heart; stay = way === "heal" ? 175 : 150;
+            if (way === "heal" && !heart.guarded && from(heart) < 290 && symbia.ageMs - (log.plantMs ?? -9e9) > 900) { log.plantMs = symbia.ageMs; game.holdAt(heart.x + 64, heart.y + 44); }
+            if (heart.mother && king && way === "heal" && heart.guarded) { goal = king; stay = 215; }
+          }
+          for (const blast of symbia.blasts) push(blast.x, blast.y, blast.r + 50, 14);
+        }
+        for (const foe of foes) if (foe.wild && !foe.wild.harmless) {
+          push(foe.x, foe.y, foe.size + 78, 9);
+          if (foe.wild.mind !== "AIM") continue;
+          const dx = player.x - foe.x, dy = player.y - foe.y, off = dy * Math.cos(foe.wild.angle) - dx * Math.sin(foe.wild.angle), along = dx * Math.cos(foe.wild.angle) + dy * Math.sin(foe.wild.angle);
+          if (along > 0 && along < foe.wild.length + 60 && Math.abs(off) < foe.size + 60) { const side = off >= 0 ? 1 : -1; ax -= Math.sin(foe.wild.angle) * side * 9; ay += Math.cos(foe.wild.angle) * side * 9; }
+        }
+        if (goal) { const dx = goal.x - player.x, dy = goal.y - player.y, d = Math.hypot(dx, dy) || 1; if (d > stay + 14) { ax += dx / d * 3.4; ay += dy / d * 3.4; } else if (d < stay - 30) { ax -= dx / d * 2; ay -= dy / d * 2; } }
+        if (player.x < 60) ax += 4; if (player.x > width - 60) ax -= 4; if (player.y < 60) ay += 4; if (player.y > height - 60) ay -= 4;
+      }
       if (tactical) {
         // Whoever is about to strike should have a comrade in the way.
         const aim = game.collectOmens().filter((omen) => !omen.active)
@@ -497,7 +540,7 @@ try {
       await context.close();
       continue;
     }
-    await page.evaluate(BOT, { world, formation, mortal, tactical, anatomy, plant, signals, anomaly, plans, guards, food, plays, truce, kin, duels, hush });
+    await page.evaluate(BOT, { world, formation, mortal, tactical, anatomy, plant, signals, anomaly, plans, guards, food, plays, truce, kin, duels, hush, way });
     await page.waitForTimeout(120);
     if (world === "INFINITE" && Number(args.from) > 11) await page.evaluate((sector) => window.__ORBI_SIM__.jumpInfinite(sector), Number(args.from));
     let outcome = "timeout", stall = null, stallSector = 0, stallFrom = 0;
@@ -590,7 +633,7 @@ try {
         food: game.foodTallyRef?.current.open ? { ...game.foodTallyRef.current } : null,
         duo: game.duoRef?.current.given ? { given: game.duoRef.current.given, broken: game.duoRef.current.broken,
           finished: game.duoRef.current.finished, hurt: Math.round(log.planHurt ?? 0) } : null,
-        realm: game.realmRef?.current && { steps: game.realmRef.current.id === "NULA" ? `${game.realmRef.current.nula.stage}/4` : `${game.realmRef.current.night.night}/3 ${game.realmRef.current.night.outcome}`, told: log.told },
+        realm: game.realmRef?.current && { steps: game.realmRef.current.id === "NULA" ? `${game.realmRef.current.nula.stage}/4` : game.realmRef.current.id === "MAREA" ? `${game.realmRef.current.tide.stage}/4 nests:${game.realmRef.current.tide.broken} tides:${game.realmRef.current.tide.tides} wrecks:${game.realmRef.current.tide.opened}` : game.realmRef.current.id === "SIMBIA" ? `healed:${game.realmRef.current.symbia.healed} broken:${game.realmRef.current.symbia.broken}` : `${game.realmRef.current.night.night}/3 ${game.realmRef.current.night.outcome}`, told: log.told },
         climb: game.summitRef?.current && { beaten: game.summitRef.current.beaten, duels: log.duels, told: log.told, loans: log.loans,
           total: Math.round(game.timeElapsedRef.current / 1000), shield: Math.round(game.shieldRef.current) },
         circuit: game.circuitRef?.current.fired ?? 0,

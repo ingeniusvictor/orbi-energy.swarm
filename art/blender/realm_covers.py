@@ -1,4 +1,4 @@
-"""ES-28: the strips behind the names of the realms, painted with the game's own pieces.
+"""ES-28 and ES-29: the strips behind the names of the realms, painted with the game's own pieces.
 
 usage: realm_covers.py FORGED_DIR   (from pack_realms.py and realm_sky.py)
 """
@@ -8,9 +8,11 @@ from PIL import Image, ImageFilter
 
 F = sys.argv[1]
 W, H = 620, 260
-things, foes = (Image.open(f"{F}/realm-{n}.webp").convert("RGBA") for n in ("things", "foes"))
+things, foes, tide, symbia = (Image.open(f"{F}/realm-{n}.webp").convert("RGBA") for n in ("things", "foes", "tide", "symbia"))
 CELLS = {"central": (things, 0, 0, 448), "voice_on": (things, 736, 0, 288), "gong": (things, 448, 288, 288), "umbral": (things, 736, 288, 288),
-         "listener": (foes, 0, 0, 512), "murmur": (foes, 512, 0, 320), "stalker": (foes, 512, 320, 320)}
+         "listener": (foes, 0, 0, 512), "murmur": (foes, 512, 0, 320), "stalker": (foes, 512, 320, 320),
+         "island": (tide, 400, 0, 400), "undertow": (tide, 800, 0, 512), "remora": (tide, 1312, 288, 288), "bones": (tide, 0, 400, 400),
+         "mother": (symbia, 416, 0, 416), "calm": (symbia, 960, 480, 240), "tizon": (symbia, 1248, 0, 480), "bloom": (symbia, 208, 736, 208), "frond": (symbia, 0, 736, 208), "moss": (symbia, 624, 736, 208)}
 
 
 def ground(name, cx, cy, zoom):
@@ -67,3 +69,27 @@ arr[..., :3] *= .42
 night.alpha_composite(Image.fromarray(arr.astype(np.uint8), "RGBA"), (506, 0))
 put(night, "central", 414, 146, 226)
 night.convert("RGB").save(f"{F}/menu/world-night.webp", "WEBP", quality=80, method=6)
+
+marea = ground("marea", .70, .34, 1.15)
+sea = Image.open(f"{F}/realm-sea.webp").convert("RGBA")
+flood = Image.new("RGBA", (W, H))
+for x in range(0, W, 512):
+    flood.paste(sea, (x, 120))
+fall = np.clip((np.arange(H) - 118) / 46, 0, 1)[:, None]
+arr = np.asarray(flood).astype(np.float32)
+arr[..., 3] *= fall
+marea.alpha_composite(Image.fromarray(arr.astype(np.uint8), "RGBA"))
+put(marea, "island", 584, 214, 210)
+marea = light(marea, 432, 132, 190, (90, 200, 255), .35)
+put(marea, "undertow", 428, 138, 236, 24)
+put(marea, "remora", 262, 214, 92, 30, .92)
+marea.convert("RGB").save(f"{F}/menu/world-marea.webp", "WEBP", quality=80, method=6)
+
+simbia = ground("simbia", .42, .60, 1.35)
+for x, y, side, piece, turn in ((250, 210, 104, "frond", 20), (322, 226, 92, "moss", 0), (590, 214, 112, "frond", 200), (548, 238, 80, "moss", 40), (350, 60, 70, "moss", 10), (600, 60, 90, "bloom", 0), (286, 128, 78, "bloom", 30)):
+    put(simbia, piece, x, y, side, turn, .92)
+simbia = light(simbia, 454, 128, 200, (255, 150, 170), .5)
+put(simbia, "mother", 454, 134, 262)
+put(simbia, "calm", 330, 176, 84, 200)
+put(simbia, "calm", 566, 156, 70, 330)
+simbia.convert("RGB").save(f"{F}/menu/world-simbia.webp", "WEBP", quality=80, method=6)

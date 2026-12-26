@@ -1,6 +1,7 @@
 import { figureOf } from "./closeUp";
 import { clipBrokenPlates, drawBrokenEdges } from "./bossBreakage";
 import { drawGlow, getForgedArt } from "./forgedArt";
+import { drawWild, isWild } from "./livingArt";
 import { drawBlind, isBlind } from "./realmArt";
 import { EnemyType, type Enemy } from "./types";
 
@@ -262,6 +263,7 @@ export const drawForgedEnemy = (
   const foeIndex = FOE_INDEX.get(enemy.type);
   if (DUEL_INDEX.has(enemy.type)) return drawDuelBoss(ctx, enemy, time);
   if (isBlind(enemy.type)) return drawBlind(ctx, enemy, time);
+  if (isWild(enemy.type)) return drawWild(ctx, enemy, time);
   if (bossIndex === undefined && foeIndex === undefined) return false;
   if (enemy.type === EnemyType.BOSS_DEVOURER) return false;
   const atlas = getForgedArt(bossIndex === undefined ? "foes" : "bosses");

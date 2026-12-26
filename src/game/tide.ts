@@ -41,6 +41,8 @@ export interface TideState {
   /** Rings of water that are about to fall. */
   blasts: Blast[];
   passes: number;
+  /** How many times La Resaca has called the sea back. */
+  calls: number;
   broken: number;
   opened: number;
   wonMs: number;
@@ -66,7 +68,7 @@ const LAY_MS = 5_200;
 
 export const createTide = (seed: number): TideState => ({
   seed, stage: 0, ageMs: 0, phase: "LOW", leftMs: TIDE_MS.LOW, tides: 0, islands: [], nests: [], wrecks: [], vents: [], current: 0, sendMs: 0, sent: 0,
-  blasts: [], passes: 0, broken: 0, opened: 0, wonMs: -1,
+  blasts: [], passes: 0, calls: 0, broken: 0, opened: 0, wonMs: -1,
 });
 const ease = (t: number): number => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); };
 /** 0 with the bed in the open, 1 with only the islands left. */
@@ -159,8 +161,12 @@ export interface TideStep<F> {
   strikes: { kind: "FIRE" | "WATER"; x: number; y: number; r: number }[];
   aimed: F | null;
   grounded: F | null;
+  /** La Resaca has just called the sea. */
+  called: F | null;
   cleared: boolean;
 }
+/** With this much of its life left it calls the sea. It never goes from one to the next in a single tide. */
+const CALLS: readonly number[] = [0.66, 0.33];
 const swims = (state: TideState, at: Point): boolean => seaLevel(state) > 0.3 && !islandAt(state, at, -6);
 
 const stepRemora = <F extends WildFoe>(state: TideState, foe: F, pilot: Point, deltaMs: number): boolean => {
@@ -170,6 +176,13 @@ const stepRemora = <F extends WildFoe>(state: TideState, foe: F, pilot: Point, d
     // Out of the water it can only jump about, and everything hurts it twice.
     if (mind.mind !== "GROUND") { mind.mind = "GROUND"; mind.leftMs = 0; }
     mind.guard = 2;
+    const land = seaLevel(state) > 0.3 ? islandAt(state, foe) : null;
+    if (land) {
+      // It leapt too far and the shore holds it: it drags itself back to the sea.
+      const out = gap(land, foe) || 1;
+      walk(foe, { x: land.x + (foe.x - land.x) / out * (land.r + 20), y: land.y + (foe.y - land.y) / out * (land.r + 20) }, 0.9, deltaMs);
+      return false;
+    }
     mind.lap += deltaMs * 0.006;
     walk(foe, { x: pilot.x + Math.cos(mind.lap) * 60, y: pilot.y + Math.sin(mind.lap) * 60 }, 0.55, deltaMs);
     return false;
@@ -221,8 +234,24 @@ const stepPincer = <F extends WildFoe>(state: TideState, foe: F, pilot: Point, d
 };
 /** La Resaca. With the tide in it crosses the whole archipelago; with the tide out it is only a very large fish out of the water. */
 const stepUndertow = <F extends WildFoe>(state: TideState, foe: F, pilot: Point, deltaMs: number, arena: Arena, step: TideStep<F>): void => {
-  const mind = foe.wild!, level = seaLevel(state);
+  const mind = foe.wild!, level = seaLevel(state), floor = (CALLS[state.calls] ?? (mind.mind === "GROUND" ? 0 : 0.05)) * foe.maxHealth;
   mind.leftMs -= deltaMs;
+  if (foe.health <= floor) {
+    // Hurt enough, it calls the sea: the tide comes back before its time.
+    foe.health = floor;
+    if (mind.mind === "GROUND" && state.phase === "LOW") {
+      state.calls += 1;
+      state.leftMs = Math.min(state.leftMs, 700);
+      state.blasts = [{ x: foe.x, y: foe.y, r: 260, leftMs: SPLASH_MS, wholeMs: SPLASH_MS, damage: 18 }];
+      mind.mind = "SHELL";
+      step.called = foe;
+    }
+  }
+  if (mind.mind === "SHELL") {
+    mind.guard = 0.12;
+    if (level > 0.55) { mind.mind = "ROAM"; mind.leftMs = 900; }
+    return;
+  }
   if (mind.mind === "GROUND") {
     mind.guard = 1.9;
     if (level > 0.55) { mind.mind = "ROAM"; mind.leftMs = 900; return; }
@@ -268,7 +297,7 @@ const stepUndertow = <F extends WildFoe>(state: TideState, foe: F, pilot: Point,
 };
 
 export const stepTide = <F extends WildFoe>(state: TideState, input: TideInput<F>): TideStep<F> => {
-  const { deltaMs, pilot, foes, arena } = input, step: TideStep<F> = { began: null, births: [], sunk: [], broken: null, opened: null, strikes: [], aimed: null, grounded: null, cleared: false };
+  const { deltaMs, pilot, foes, arena } = input, step: TideStep<F> = { began: null, births: [], sunk: [], broken: null, opened: null, strikes: [], aimed: null, grounded: null, called: null, cleared: false };
   state.ageMs += deltaMs;
   if (state.wonMs >= 0) { state.wonMs += deltaMs; return step; }
   state.leftMs -= deltaMs;
@@ -322,7 +351,8 @@ export const stepTide = <F extends WildFoe>(state: TideState, input: TideInput<F
   }
   for (const foe of alive) {
     if (!foe.wild) continue;
-    if (foe.type === "TIDE_REMORA") { if (stepRemora(state, foe, pilot, deltaMs)) step.aimed ??= foe; }
+    if (foe.type === "TIDE_NEST") { const nest = state.nests[foe.wild.link ?? 0]; if (nest) { foe.x = nest.x; foe.y = nest.y; } }
+    else if (foe.type === "TIDE_REMORA") { if (stepRemora(state, foe, pilot, deltaMs)) step.aimed ??= foe; }
     else if (foe.type === "TIDE_PINCER") stepPincer(state, foe, pilot, deltaMs);
     else if (foe.type === "TIDE_UNDERTOW") stepUndertow(state, foe, pilot, deltaMs, arena, step);
   }

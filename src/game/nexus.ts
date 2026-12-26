@@ -29,7 +29,7 @@ export interface NexusBook {
   /** Way of playing chosen last: one tap away. */
   way: NexusWay;
 }
-export const NEXUS_WAYS = ["CAMPAIGN", "EXPEDITION", "DAILY", "SUMMIT", "ASTERIA", "FERRUM", "PYRA", "INFINITE", "SCORE", "NULA", "NIGHT"] as const;
+export const NEXUS_WAYS = ["CAMPAIGN", "EXPEDITION", "DAILY", "SUMMIT", "ASTERIA", "FERRUM", "PYRA", "INFINITE", "SCORE", "NULA", "NIGHT", "MAREA", "SIMBIA"] as const;
 export type NexusWay = typeof NEXUS_WAYS[number];
 const KEY = "orbi_energy_swarm_nexus_v1";
 /** Voyages before the same words may be heard again. */

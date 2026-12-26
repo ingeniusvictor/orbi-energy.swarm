@@ -2,6 +2,7 @@ import { CORE_REACH, darkness, type NightState } from "./centralNight";
 import { figureOf } from "./closeUp";
 import { drawGlow, getForgedArt } from "./forgedArt";
 import type { BackdropView } from "./forgedWorlds";
+import { drawHeartRings, drawSymbiaGround, drawTideGround, symbiaGoals, tideGoals } from "./livingArt";
 import { GATE_REACH, GONG_REACH, nulaLamps, SONG_MS, VOICE_REACH, type Lamp, type NulaState, type Point } from "./nula";
 import { getCollectibleEnergyDefinition } from "./orbiEnergyCanon";
 import { realmShade, REALMS, type RealmRun } from "./realm";
@@ -91,7 +92,7 @@ const ringed = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, 
   ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TURN * Math.min(1, share)); ctx.stroke();
 };
 /** What stands in space, under everybody. */
-export const drawRealmGround = (ctx: CanvasRenderingContext2D, run: RealmRun, time: number, lite: boolean): void => {
+export const drawRealmGround = (ctx: CanvasRenderingContext2D, run: RealmRun, view: View, time: number, lite: boolean): void => {
   ctx.save();
   if (run.id === "NIGHT") {
     const { core, charge } = run.night;
@@ -101,7 +102,9 @@ export const drawRealmGround = (ctx: CanvasRenderingContext2D, run: RealmRun, ti
       ctx.beginPath(); ctx.arc(core.x, core.y, 46, 0, TURN); ctx.fill();
     }
     drawGlow(ctx, core.x, core.y - 12, 62 + 5 * Math.sin(time * 0.0031), "#ffd98a", 0.5);
-  } else {
+  } else if (run.id === "MAREA") drawTideGround(ctx, run.tide, view, time, lite);
+  else if (run.id === "SIMBIA") drawSymbiaGround(ctx, run.symbia, view, time, lite);
+  else {
     const { voices, gongs, gate } = run.nula;
     if (gate.open || run.nula.stage < 4) {
       const wake = gate.open ? Math.min(1, gate.ageMs / 900) : 0;
@@ -158,7 +161,7 @@ const softLight = (): HTMLCanvasElement | null => {
   soft = canvas;
   return canvas;
 };
-export const realmLamps = (run: RealmRun, pilot: Point, posts: readonly Point[]): Lamp[] => run.id === "NULA" ? nulaLamps(run.nula, pilot) : [
+export const realmLamps = (run: RealmRun, pilot: Point, posts: readonly Point[]): Lamp[] => run.id === "NULA" ? nulaLamps(run.nula, pilot) : run.id !== "NIGHT" ? [] : [
   { ...pilot, r: 250, a: 1 }, { x: run.night.core.x, y: run.night.core.y, r: 330 + run.night.charge * 1.5, a: 1 },
   ...posts.map(({ x, y }) => ({ x, y, r: 200, a: 0.95 })),
 ];
@@ -326,7 +329,11 @@ export const drawRealmSigns = (
   ctx.save();
   ctx.lineCap = "round";
   if (run.id === "NULA") drawNulaSigns(ctx, run.nula, foes, pilot, view, time, options);
-  else drawNightSigns(ctx, run.night, pilot, view, time, options);
+  else if (run.id === "NIGHT") drawNightSigns(ctx, run.night, pilot, view, time, options);
+  else {
+    if (run.id === "SIMBIA") drawHeartRings(ctx, run.symbia, pilot, time, (x, y, r, share, color, width) => ringed(ctx, x, y, r, share, color, width));
+    for (const goal of run.id === "MAREA" ? tideGoals(run.tide, pilot) : symbiaGoals(run.symbia, pilot)) pointer(ctx, view, pilot, goal, goal.color, time, options.thumbs);
+  }
   ctx.restore();
 };
 

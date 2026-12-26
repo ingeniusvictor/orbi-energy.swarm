@@ -1,3 +1,4 @@
+import type { RealmId } from "./realm";
 import type { OrbiDeed, OrbiTrait, SwarmMemory } from "./orbiMemory";
 import type { EnemyType, OrbiEnergyId, OrbiMember } from "./types";
 
@@ -30,7 +31,7 @@ export const createVoyageLog = (): VoyageLog => ({
 });
 export const voyageClock = (log: VoyageLog, deltaMs: number): void => { log.ms += deltaMs; };
 
-export type VoyageMode = "CAMPAIGN" | "WORLD" | "INFINITE" | "EXPEDITION" | "DAILY" | "SUMMIT" | "NULA" | "NIGHT";
+export type VoyageMode = "CAMPAIGN" | "WORLD" | "INFINITE" | "EXPEDITION" | "DAILY" | "SUMMIT" | RealmId;
 export type VoyageOutcome = "WON" | "HOME" | "LOST";
 export interface Hero { energy: OrbiEnergyId; count: number }
 export interface Voyage {

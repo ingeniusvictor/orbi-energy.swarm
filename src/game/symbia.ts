@@ -223,7 +223,7 @@ export const stepSymbia = <F extends WildFoe>(state: SymbiaState, input: SymbiaI
     heart.gnawed = guarded && (heart.mother && state.tizon !== null || bearers.some((one) => gap(one, heart) < GNAW_REACH + one.size));
     if (!guarded) return;
     heart.health = Math.min(1, heart.health + 0.05 * seconds);
-    heart.progress = Math.max(0, heart.progress + (heart.gnawed ? -0.018 * seconds : healingPace(state, heart) * (heart.mother ? 0.8 : 1) * deltaMs));
+    heart.progress = Math.max(0, heart.progress + (heart.gnawed ? -0.008 * seconds : healingPace(state, heart) * (heart.mother ? 0.8 : 1) * deltaMs));
     if (heart.progress < 1) return;
     Object.assign(heart, { state: "HEALED", progress: 1, guarded: false, gnawed: false, ageMs: 0 });
     state.healed += 1;
@@ -260,8 +260,8 @@ export const stepSymbia = <F extends WildFoe>(state: SymbiaState, input: SymbiaI
   // The Blackout comes from every side, and more often the more it is losing: nobody fights for a heart that is broken.
   state.sendMs -= deltaMs;
   if (state.sendMs <= 0) {
-    state.sendMs = Math.max(1_200, 2_700 - state.healed * 240 - state.broken * 60);
-    if (bearers.length < 7 + state.healed * 2 && input.room > step.births.length) {
+    state.sendMs = Math.max(1_250, 3_500 - state.healed * 400 - state.broken * 90);
+    if (bearers.length < 5 + state.healed * 2 && input.room > step.births.length) {
       const angle = state.seed % 7 + state.sent * 2.399, c = Math.cos(angle), s = Math.sin(angle);
       const reach = Math.min((arena.width / 2 - 30) / Math.max(1e-3, Math.abs(c)), (arena.height / 2 - 30) / Math.max(1e-3, Math.abs(s)));
       const kind = ORDER[state.sent % ORDER.length], at = { x: arena.width / 2 + c * reach, y: arena.height / 2 + s * reach };
@@ -271,7 +271,8 @@ export const stepSymbia = <F extends WildFoe>(state: SymbiaState, input: SymbiaI
   }
   for (const foe of alive) {
     if (!foe.wild) continue;
-    if (foe.type === "SYMBIA_BLIGHT") stepBlight(state, foe, pilot, deltaMs);
+    if (foe.wild.mind === "ROOT") { const heart = state.hearts[foe.wild.link ?? 0]; if (heart) { foe.x = heart.x; foe.y = heart.y; } }
+    else if (foe.type === "SYMBIA_BLIGHT") stepBlight(state, foe, pilot, deltaMs);
     else if (foe.type === "SYMBIA_TIZON") stepTizon(state, foe, pilot, deltaMs, arena, step);
     else if (foe.type === "SYMBIA_SPROUT") { foe.wild.lap += deltaMs * 0.004; walk(foe, pilot, 1.5 + Math.max(0, Math.sin(foe.wild.lap)) * 1.4, deltaMs); }
   }
