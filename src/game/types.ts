@@ -1,6 +1,7 @@
 import type { CacophonyState } from "./bossCacophony";
 import type { ReverseState } from "./bossReverse";
 import type { Ear, Hollow } from "./nula";
+import type { Wild } from "./wild";
 import type { LiveEnemyFormationAssignment } from "./liveEnemyFormationDirector";
 import type { RailcutterAttack } from "./asteriaRailcutter";
 import type { SpanWardenAttack } from "./asteriaSpanWarden";
@@ -203,6 +204,16 @@ export enum EnemyType {
   NULA_MURMUR = "NULA_MURMUR",
   NULA_STALKER = "NULA_STALKER",
   NULA_LISTENER = "NULA_LISTENER",
+  // ES-29: MAREA and SIMBIA move their own.
+  TIDE_PINCER = "TIDE_PINCER",
+  TIDE_REMORA = "TIDE_REMORA",
+  TIDE_NEST = "TIDE_NEST",
+  TIDE_UNDERTOW = "TIDE_UNDERTOW",
+  SYMBIA_HEART = "SYMBIA_HEART",
+  SYMBIA_MOTHER = "SYMBIA_MOTHER",
+  SYMBIA_SPROUT = "SYMBIA_SPROUT",
+  SYMBIA_BLIGHT = "SYMBIA_BLIGHT",
+  SYMBIA_TIZON = "SYMBIA_TIZON",
   BOSS_REVERSE = "BOSS_REVERSE",
   BOSS_CACOPHONY = "BOSS_CACOPHONY",
   BOSS_ARCHITECT = "BOSS_ARCHITECT"
@@ -354,6 +365,8 @@ export interface Enemy {
   /** ES-28: whoever has no eyes, and El Gran Oído. */
   ear?: Ear;
   hollow?: Hollow;
+  /** ES-29: a body that MAREA or SIMBIA moves. */
+  wild?: Wild;
   /** ES-27: the two that only fight in duels. */
   reverse?: ReverseState;
   cacophony?: CacophonyState;

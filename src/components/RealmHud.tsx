@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { dayShare, NIGHTS, type NightState } from "../game/centralNight";
 import { isHushed, REALMS, realmSteps, type RealmRecord, type RealmRun } from "../game/realm";
 import { NULA_STAGES, type NulaState } from "../game/nula";
+import { HEARTS, solved, symbiaEnding, type SymbiaState } from "../game/symbia";
+import { seaLevel, TIDE_MS, TIDE_ORDER, TIDE_STAGES, tideShare, tideTurnsIn, type TideState } from "../game/tide";
 
 type Language = "es" | "en";
 const clock = (ms: number) => `${Math.floor(Math.max(0, ms) / 60_000)}:${String(Math.floor(Math.max(0, ms) / 1000) % 60).padStart(2, "0")}`;
@@ -61,11 +63,66 @@ const NulaGoal: React.FC<{ nula: NulaState; language: Language }> = ({ nula, lan
     </div>
   );
 };
+/** ES-29A: the whole tide as one wave, with the moon travelling on it. The sea of the drawing is as high as the one below. */
+const WAVE: readonly (readonly [number, number])[] = (() => {
+  const total = TIDE_ORDER.reduce((sum, phase) => sum + TIDE_MS[phase], 0), points: [number, number][] = [];
+  let x = 0;
+  for (const phase of TIDE_ORDER) {
+    for (let step = 0; step < 6; step += 1) points.push([12 + (x + TIDE_MS[phase] * step / 6) / total * 176, 42 - seaLevel({ phase, leftMs: TIDE_MS[phase] * (1 - step / 6) }) * 26]);
+    x += TIDE_MS[phase];
+  }
+  return [...points, [188, 42]];
+})();
+const WAVE_LINE = WAVE.map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
+const TideClock: React.FC<{ tide: TideState; language: Language }> = ({ tide, language }) => {
+  const es = language === "es", x = 12 + Math.max(0, Math.min(1, tideShare(tide))) * 176, y = 42 - seaLevel(tide) * 26, turns = clock(tideTurnsIn(tide));
+  const low = tide.phase === "LOW" || tide.phase === "RISING", left = tide.nests.filter(({ broken }) => !broken).length, last = tide.stage === TIDE_STAGES;
+  const label = tide.phase === "LOW" ? es ? `Marea baja: el mar vuelve en ${turns}` : `Low tide: the sea is back in ${turns}`
+    : tide.phase === "RISING" ? es ? `Sube: busca una isla, ${turns}` : `Rising: find an island, ${turns}`
+    : tide.phase === "HIGH" ? es ? `Marea alta: baja en ${turns}` : `High tide: it leaves in ${turns}` : es ? `Baja la marea: ${turns}` : `The tide is leaving: ${turns}`;
+  const goal = last ? es ? "Hiérela cuando quede varada" : "Hurt it when it is aground"
+    : es ? left === 1 ? "Queda 1 nido" : `Quedan ${left} nidos` : left === 1 ? "1 nest left" : `${left} nests left`;
+  return (
+    <div className="orbi-realm-clock orbi-tide-clock" data-testid="orbi-tide-clock" data-phase={tide.phase} data-safe={!low} role="timer" aria-label={`${label}. ${goal}`}>
+      <svg viewBox="0 0 200 54" aria-hidden="true">
+        <path d={`${WAVE_LINE}L188 52L12 52Z`} className="sea" />
+        <path d={WAVE_LINE} className="shore" />
+        <g transform={`translate(${x.toFixed(1)} ${(y - 5).toFixed(1)})`}><circle r="11" className="halo" /><circle r="6.4" className="moon" /></g>
+      </svg>
+      <strong>{label}</strong>
+      <em>{goal}</em>
+    </div>
+  );
+};
+
+const HeartMark: React.FC<{ how: "SICK" | "HEALED" | "BROKEN"; mother: boolean; share: number }> = ({ how, mother, share }) => (
+  <svg viewBox="0 0 24 24" data-how={how} data-mother={mother} aria-hidden="true">
+    <path d="M12 21C5 15.5 2.6 12 3.4 8.2 4.2 4.6 9 3.8 12 7.6c3-3.8 7.8-3 8.6.6C21.4 12 19 15.5 12 21Z" />
+    {how === "SICK" && share > 0 && <circle cx="12" cy="12" r="10.6" pathLength={100} style={{ strokeDasharray: `${share * 100} 100` }} />}
+    {how === "BROKEN" && <path className="crack" d="M12.6 7.4 10 12l4 1.6-2.6 6" />}
+  </svg>
+);
+/** ES-29B: six hearts, and what each one has become. */
+const SymbiaGoal: React.FC<{ symbia: SymbiaState; language: Language }> = ({ symbia, language }) => {
+  const es = language === "es", { hearts, healed, broken, tizon } = symbia, mother = hearts[HEARTS - 1], cared = hearts.find(({ guarded, state }) => guarded && state === "SICK");
+  const goal = cared?.gnawed ? tizon && cared.mother ? es ? "Derriba a El Tizón para que sane" : "Bring down The Blight so she can heal" : es ? "Lo están royendo: defiéndelo" : "They are gnawing at it: defend it"
+    : cared ? es ? `Sanando: ${Math.round(cared.progress * 100)} %` : `Healing: ${Math.round(cared.progress * 100)}%`
+    : mother.open ? es ? "Sana o rompe el Corazón Madre" : "Heal or break the Mother Heart" : es ? `Corazones: ${solved(symbia)} de ${HEARTS - 1}` : `Hearts: ${solved(symbia)} of ${HEARTS - 1}`;
+  const told = es ? `${healed} ${healed === 1 ? "sanado" : "sanados"}, ${broken} ${broken === 1 ? "roto" : "rotos"}` : `${healed} healed, ${broken} broken`;
+  return (
+    <div className="orbi-realm-voices orbi-realm-hearts" data-testid="orbi-symbia-state" aria-label={`${goal}. ${told}`}>
+      <span aria-hidden="true">{hearts.map((heart, index) => <HeartMark key={index} how={heart.state} mother={heart.mother} share={heart.progress} />)}</span>
+      <strong>{goal}</strong>
+      <em data-state={cared?.gnawed ? "heard" : "ready"}>{told}</em>
+    </div>
+  );
+};
 export const RealmHud: React.FC<{ run: RealmRun; language: Language }> = ({ run, language }) => {
   useTicking(250);
   return (
     <div className="orbi-realm-hud pointer-events-none" data-realm={run.id} data-testid="orbi-realm-hud" style={{ "--realm": REALMS[run.id].color } as React.CSSProperties}>
-      {run.id === "NIGHT" ? <NightClock night={run.night} language={language} /> : <NulaGoal nula={run.nula} language={language} />}
+      {run.id === "NIGHT" ? <NightClock night={run.night} language={language} /> : run.id === "MAREA" ? <TideClock tide={run.tide} language={language} />
+        : run.id === "SIMBIA" ? <SymbiaGoal symbia={run.symbia} language={language} /> : <NulaGoal nula={run.nula} language={language} />}
     </div>
   );
 };
@@ -91,22 +148,41 @@ export const HushButton: React.FC<{ run: RealmRun; language: Language; touch: bo
 };
 
 /** How it ended, on the results screen. */
+const tellEnding = (run: RealmRun, won: boolean, ms: number, done: number, es: boolean): { title: string; text: string } => {
+  const time = clock(ms), { steps } = REALMS[run.id], say = (a: string, b: string) => es ? a : b;
+  if (run.id === "NULA") {
+    const { freed, stage, silent } = run.nula;
+    const quiet = silent > 0 ? es ? ` ${silent === 1 ? "Un sector" : `${silent} sectores`} sin un solo ruido.` : ` ${silent === 1 ? "One sector" : `${silent} sectors`} without a sound.` : "";
+    return won ? { title: say("NULA vuelve a sonar", "NULA sounds again"), text: say(`Liberaste ${freed} voces y El Gran Oído cayó en ${time}.`, `You freed ${freed} voices and The Great Ear fell in ${time}.`) + quiet }
+      : { title: say("El silencio se cerró", "The silence closed"), text: say(`Liberaste ${freed} ${freed === 1 ? "voz" : "voces"}. Llegaste al sector ${stage} de ${steps}.`, `You freed ${freed} ${freed === 1 ? "voice" : "voices"}. You reached sector ${stage} of ${steps}.`) + quiet };
+  }
+  if (run.id === "MAREA") {
+    const { broken, tides, stage } = run.tide;
+    return won ? { title: say("El mar respira tranquilo", "The sea breathes at ease"), text: say(`La Resaca cayó en ${time}, tras ${tides} mareas y ${broken} nidos.`, `The Undertow fell in ${time}, after ${tides} tides and ${broken} nests.`) }
+      : { title: say("La marea te llevó", "The tide took you"), text: say(`Rompiste ${broken} ${broken === 1 ? "nido" : "nidos"}. Llegaste al archipiélago ${stage} de ${steps}.`, `You broke ${broken} ${broken === 1 ? "nest" : "nests"}. You reached archipelago ${stage} of ${steps}.`) };
+  }
+  if (run.id === "SIMBIA") {
+    const { healed, broken } = run.symbia, how = symbiaEnding(run.symbia);
+    if (!won) return { title: say("SIMBIA se quedó sin ti", "SIMBIA was left without you"), text: say(`Sanaste ${healed} y rompiste ${broken} de ${steps} corazones.`, `You healed ${healed} and broke ${broken} of ${steps} hearts.`) };
+    return how === "BLOOM" ? { title: say("SIMBIA florece", "SIMBIA blooms"), text: say(`Sanaste los ${steps} corazones en ${time}. Es el mejor final que tiene este mundo.`, `You healed all ${steps} hearts in ${time}. It is the best ending this world has.`) }
+      : how === "SCAR" ? { title: say("SIMBIA vive, con cicatrices", "SIMBIA lives, with scars"), text: say(`Sanaste ${healed} y rompiste ${broken} corazones en ${time}.`, `You healed ${healed} and broke ${broken} hearts in ${time}.`) }
+      : { title: say("SIMBIA calla", "SIMBIA is silent"), text: say(`Rompiste ${broken} de ${steps} corazones en ${time}. También se puede sanar, y paga mucho más.`, `You broke ${broken} of ${steps} hearts in ${time}. It can also be healed, and that pays far more.`) };
+  }
+  return won ? { title: say("El sol sigue encendido", "The sun is still lit"), text: say(`Tres noches completas en ${time}.`, `Three whole nights in ${time}.`) }
+    : { title: run.night.core.integrity <= 0 ? say("La central se apagó", "The station went dark") : say("La noche fue más larga", "The night was longer"), text: say(`Resististe ${done} de ${steps} noches.`, `You held ${done} of ${steps} nights.`) };
+};
 export const RealmHeading: React.FC<{ run: RealmRun; won: boolean; record: RealmRecord | null; ms: number; language: Language }> = ({ run, won, record, ms, language }) => {
-  const es = language === "es", { steps, unit, color } = REALMS[run.id], done = won ? steps : realmSteps(run);
-  const nula = run.id === "NULA" ? run.nula : null;
+  const es = language === "es", { steps, unit, color } = REALMS[run.id], done = won ? steps : realmSteps(run), { title, text } = tellEnding(run, won, ms, done, es);
+  const hearts = run.id === "SIMBIA" ? run.symbia.hearts : null;
   return (
     <header className="orbi-realm-result" data-won={won} data-testid="orbi-realm-result" style={{ "--realm": color } as React.CSSProperties}>
-      <h2 id="run-result-title">{nula ? won ? es ? "NULA vuelve a sonar" : "NULA sounds again" : es ? "El silencio se cerró" : "The silence closed"
-        : won ? es ? "El sol sigue encendido" : "The sun is still lit" : run.id === "NIGHT" && run.night.core.integrity <= 0 ? es ? "La central se apagó" : "The station went dark" : es ? "La noche fue más larga" : "The night was longer"}</h2>
-      <ol aria-label={es ? `${done} de ${steps} ${unit.es}` : `${done} of ${steps} ${unit.en}`}>
+      <h2 id="run-result-title">{title}</h2>
+      {hearts ? <div className="orbi-realm-hearts orbi-realm-hearts--end" role="img" aria-label={es ? `${done} de ${steps} ${unit.es}` : `${done} of ${steps} ${unit.en}`}>
+        {hearts.map((heart, index) => <HeartMark key={index} how={heart.state} mother={heart.mother} share={0} />)}</div>
+      : <ol aria-label={es ? `${done} de ${steps} ${unit.es}` : `${done} of ${steps} ${unit.en}`}>
         {Array.from({ length: steps }, (_, index) => <li key={index} data-done={index < done} aria-hidden="true">{index + 1}</li>)}
-      </ol>
-      <p>{nula ? won ? es ? `Liberaste ${nula.freed} voces y El Gran Oído cayó en ${clock(ms)}.` : `You freed ${nula.freed} voices and The Great Ear fell in ${clock(ms)}.`
-          : es ? `Liberaste ${nula.freed} ${nula.freed === 1 ? "voz" : "voces"}. Llegaste al sector ${nula.stage} de ${steps}.` : `You freed ${nula.freed} ${nula.freed === 1 ? "voice" : "voices"}. You reached sector ${nula.stage} of ${steps}.`
-        : won ? es ? `Tres noches completas en ${clock(ms)}.` : `Three whole nights in ${clock(ms)}.`
-          : es ? `Resististe ${done} de ${steps} noches.` : `You held ${done} of ${steps} nights.`}
-        {nula && nula.silent > 0 && (es ? ` ${nula.silent === 1 ? "Un sector" : `${nula.silent} sectores`} sin un solo ruido.` : ` ${nula.silent === 1 ? "One sector" : `${nula.silent} sectors`} without a sound.`)}
-        {record && record.bestMs > 0 && (es ? ` Tu mejor tiempo: ${clock(record.bestMs)}.` : ` Your best time: ${clock(record.bestMs)}.`)}</p>
+      </ol>}
+      <p>{text}{record && record.bestMs > 0 && (es ? ` Tu mejor tiempo: ${clock(record.bestMs)}.` : ` Your best time: ${clock(record.bestMs)}.`)}</p>
     </header>
   );
 };

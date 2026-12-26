@@ -1,0 +1,33 @@
+/* ES-29 — MAREA's wave and SIMBIA's hearts, and six worlds in the same card. */
+.orbi-tide-clock .sea { fill: rgba(63, 160, 230, 0.42); }
+.orbi-tide-clock .shore { fill: none; stroke: #9fe6ff; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+.orbi-tide-clock .halo { fill: #dfe9ff; opacity: 0.3; }
+.orbi-tide-clock .moon { fill: #f6f8ff; }
+.orbi-tide-clock[data-phase="RISING"] strong { color: #ffd166; }
+.orbi-tide-clock[data-phase="RISING"] .moon { fill: #ffd166; }
+.orbi-tide-clock[data-phase="RISING"] .halo { fill: #ffd166; opacity: 0.45; }
+.orbi-tide-clock em { font: 700 13px/1.2 Inter, system-ui, sans-serif; font-style: normal; color: #ffc3b5; }
+.orbi-realm-hearts svg { overflow: visible; fill: #a45fd6; }
+.orbi-realm-hearts svg[data-mother="true"] { scale: 1.22; margin-left: 5px; }
+.orbi-realm-hearts svg[data-how="HEALED"] { fill: #ff9fb8; filter: drop-shadow(0 0 6px rgba(255, 150, 180, 0.95)); }
+.orbi-realm-hearts svg[data-how="BROKEN"] { fill: #55506c; filter: none; }
+.orbi-realm-hearts circle { fill: none; stroke: #ffe08a; stroke-width: 2.4; stroke-linecap: round; rotate: -90deg; transform-origin: 12px 12px; }
+.orbi-realm-hearts .crack { fill: none; stroke: #10131f; stroke-width: 2.2; stroke-linejoin: round; }
+.orbi-realm-hearts--end { display: flex; justify-content: center; gap: 12px; margin: 16px 0 12px; }
+.orbi-realm-hearts--end svg { width: 42px; height: 42px; }
+.orbi-realm-hearts--end svg[data-mother="true"] { margin-left: 10px; }
+@media (orientation: landscape) and (max-height: 480px) { .orbi-tide-clock em { font-size: 12.5px; } }
+/* Six rows need more night behind the title. */
+.orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode--route .orbi-ux10c-mode-art::after { background: linear-gradient(0deg, rgba(4, 5, 24, 0.97) 62%, rgba(4, 5, 24, 0.66) 80%, transparent 97%); }
+@media (orientation: portrait) {
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-modes > .orbi-ux10c-mode--route { min-height: 590px; }
+}
+/* A phone lying down has height for three rows: the six worlds take two columns, and their names say enough. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-modes { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.55fr) minmax(0, 1fr); }
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode--score .orbi-es28-realm small { display: none; }
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode--route .orbi-ux10c-mode-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode--route .orbi-ux10c-mode-body > :is(h3, p, .orbi-ux10c-overline) { grid-column: 1 / -1; }
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode--route .orbi-ux10c-mode-start.orbi-es14-world { width: 100%; min-height: 58px; padding: 4px 10px; gap: 8px; margin-top: 0; }
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-ux10c-mode--route .orbi-ux10c-mode-start > svg:first-child { display: none; }
+}

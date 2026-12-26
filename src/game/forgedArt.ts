@@ -47,6 +47,12 @@ const FILES = {
   realmCentral: "assets/forged/realm-central.webp",
   realmThings: "assets/forged/realm-things.webp",
   realmFoes: "assets/forged/realm-foes.webp",
+  // ES-29: a sea that comes and goes, and a world that is one single body.
+  realmMarea: "assets/forged/realm-marea.webp",
+  realmSea: "assets/forged/realm-sea.webp",
+  realmTide: "assets/forged/realm-tide.webp",
+  realmSimbia: "assets/forged/realm-simbia.webp",
+  realmSymbia: "assets/forged/realm-symbia.webp",
   // ES-27: the two bosses of the duels, asked for when their duel comes.
   duels: "assets/forged/duels.webp",
   // ES-25C: the Nexus, asleep and awake, and the worlds seen from it.

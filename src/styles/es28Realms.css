@@ -6,6 +6,9 @@
 }
 .orbi-realm-hud::before { content: ""; position: absolute; inset: -16px -10% -14px; z-index: -1; background: radial-gradient(50% 50% at 50% 42%, rgba(3, 5, 20, 0.7), transparent); }
 .orbi-game-root:has(.orbi-wave-intro) .orbi-realm-hud { opacity: 0; }
+/* A clock is never hidden: the announcement makes room for it. */
+.orbi-game-root:has(.orbi-wave-intro) .orbi-realm-hud:has(.orbi-realm-clock) { opacity: 1; }
+.orbi-game-root:has(.orbi-realm-clock) .orbi-wave-intro { translate: 0 46px; }
 .orbi-realm-hud strong { font-size: 15px; font-weight: 800; line-height: 1.15; }
 .orbi-realm-clock { display: grid; justify-items: center; gap: 3px; width: 100%; }
 .orbi-realm-clock svg { width: 168px; height: 45px; overflow: visible; margin-bottom: -10px; }

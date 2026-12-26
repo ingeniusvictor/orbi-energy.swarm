@@ -9,7 +9,7 @@ import { NexusScene } from "./NexusScene";
 import type { NexusWay } from "../game/nexus";
 import { PremiumMissionArtwork } from "./presentation/PremiumMissionArtwork";
 import { loadSummitRecord, SUMMIT_DUELS } from "../game/bossSummit";
-import { loadRealmRecord, REALMS, type RealmId } from "../game/realm";
+import { loadRealmRecord, REALMS, REALM_WORLDS, type RealmId } from "../game/realm";
 import { huntLine, loadHunt } from "../game/theHunt";
 import { LAB_PUZZLES, loadLab } from "../game/orbiLab";
 import { SCORE_ATTACK_DURATION_MS } from "../game/scoreAttackTimeboxProjection";
@@ -44,8 +44,8 @@ export interface LaunchNavigationProps {
   onExpedition: () => void;
   onDaily: () => void;
   onSummit: () => void;
-  onNula: () => void;
-  onNight: () => void;
+  /** ES-28 and ES-29: the worlds with rules of their own, and the station. */
+  onRealm: Readonly<Record<RealmId, () => void>>;
   onLab: () => void;
   onWorldRoute: () => void;
   onFerrumRoute: () => void;
@@ -107,12 +107,12 @@ const MODE_ART = {
   campaign: "mode-campaign", expedition: "mode-expedition", score: "mode-score", route: "mode-worlds", infinite: "mode-infinite",
 } as const;
 const keyArt = (name: string) => forgedUrl(`menu/${name}`);
-const worldArt = (world: "asteria" | "ferrum" | "pyra" | "nula" | "night") =>
+const worldArt = (world: "asteria" | "ferrum" | "pyra" | Lowercase<RealmId>) =>
   ({ "--orbi-es14-world": forgedImage(`menu/world-${world}`) }) as React.CSSProperties;
 
 export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
   layer, section, tab, language, onLanguage, onEnter, onBack, onOpen,
-  onPlay, onScoreAttack, onExpedition, onDaily, onSummit, onNula, onNight, onLab, onWorldRoute, onFerrumRoute, onPyraRoute, nanoCredits = 0, purifiedEnergy = 0, hasInfiniteRecord, onInfinite, runs = 0, bestSector = 0, devourer = false, onFly,
+  onPlay, onScoreAttack, onExpedition, onDaily, onSummit, onRealm, onLab, onWorldRoute, onFerrumRoute, onPyraRoute, nanoCredits = 0, purifiedEnergy = 0, hasInfiniteRecord, onInfinite, runs = 0, bestSector = 0, devourer = false, onFly,
 }) => {
   const es = language === "es";
   const today = createDailyUniverse(dayKey(new Date()));
@@ -239,7 +239,7 @@ export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
                       {mode.key === "campaign" ? (es ? "10 sectores" : "10 sectors") :
                         mode.key === "expedition" ? (es ? "Unos 10 min" : "About 10 min") :
                         mode.key === "score" ? (es ? "De 1 a 6 min" : "1 to 6 min") :
-                        mode.key === "route" ? (es ? "4 mundos" : "4 worlds") :
+                        mode.key === "route" ? (es ? "6 mundos" : "6 worlds") :
                         (es ? "Sin final" : "No end")}
                     </span>
                   </div>
@@ -316,20 +316,6 @@ export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
                             <ChevronRight size={16}/>
                           </button>
                         )}
-                        {/* ES-28: a world and a station with rules of their own. */}
-                        {(mode.key === "score" || mode.key === "route") && (() => {
-                          const id: RealmId = mode.key === "score" ? "NIGHT" : "NULA", { name, line, steps, unit } = REALMS[id], record = loadRealmRecord(id);
-                          return (
-                            <button type="button" data-testid={`orbi-mobile-${id.toLowerCase()}`} className="orbi-ux10c-mode-start orbi-es14-world orbi-es28-realm"
-                              style={worldArt(id === "NULA" ? "nula" : "night")} onClick={id === "NULA" ? onNula : onNight} onFocus={() => setSelectedMode(mode.key)}>
-                              <Play size={15} fill="currentColor"/>
-                              <span className="orbi-es14-world-name"><b>{name[language]}</b>
-                                <small>{record.wins > 0 ? `${es ? "Tu mejor" : "Your best"}: ${Math.floor(record.bestMs / 60_000)}:${String(Math.floor(record.bestMs / 1000) % 60).padStart(2, "0")}`
-                                  : record.best > 0 ? `${es ? "Llegaste a" : "You reached"} ${record.best} ${es ? "de" : "of"} ${steps} ${unit[language]}` : line[language]}</small></span>
-                              <ChevronRight size={16}/>
-                            </button>
-                          );
-                        })()}
                         {mode.key === "route" && (
                           <>
                             <button type="button" data-testid="orbi-mobile-ferrum-world"
@@ -342,6 +328,20 @@ export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
                             </button>
                           </>
                         )}
+                        {/* ES-28 and ES-29: worlds with rules of their own, and the station. */}
+                        {(mode.key === "score" ? ["NIGHT" as const] : mode.key === "route" ? REALM_WORLDS : []).map((id) => {
+                          const { name, line, steps, unit } = REALMS[id], record = loadRealmRecord(id);
+                          return (
+                            <button key={id} type="button" data-testid={`orbi-mobile-${id.toLowerCase()}`} className="orbi-ux10c-mode-start orbi-es14-world orbi-es28-realm"
+                              style={worldArt(id.toLowerCase() as Lowercase<RealmId>)} onClick={onRealm[id]} onFocus={() => setSelectedMode(mode.key)}>
+                              <Play size={15} fill="currentColor"/>
+                              <span className="orbi-es14-world-name"><b>{name[language]}</b>
+                                <small>{record.wins > 0 ? `${es ? "Tu mejor" : "Your best"}: ${Math.floor(record.bestMs / 60_000)}:${String(Math.floor(record.bestMs / 1000) % 60).padStart(2, "0")}`
+                                  : record.best > 0 ? `${es ? "Llegaste a" : "You reached"} ${record.best} ${es ? "de" : "of"} ${steps} ${unit[language]}` : line[language]}</small></span>
+                              <ChevronRight size={16}/>
+                            </button>
+                          );
+                        })}
                       </>
                     )}
                   </div>

@@ -335,12 +335,12 @@ import {
 } from "./foodChain";
 import { drawFoodChain, drawFoodNotice, FOOD_NOTICE_MS, type FoodNotice } from "./foodChainArt";
 import {
-  CHARGED_HIT, COOLING, createLivingSpace, dragShots, floodSpace, gasAt, knowsSpace, learnSpace, stepLivingSpace, touchSpace, visibleCells,
+  CHARGED_HIT, COOLING, createLivingSpace, dragShots, floodSpace, gasAt, knowsSpace, learnSpace, quenchFire, stepLivingSpace, touchSpace, visibleCells,
   type Gas, type SpaceMixId,
 } from "./livingSpace";
 import { drawLivingSpace, drawSpaceNotice, SPACE_NOTICE_MS } from "./livingSpaceArt";
 import {
-  createPosts, HOLD_MS, holdPoint, isPosted, MAX_POSTS, knowsPosts, learnPosts, POSTS, recallPosts, stepPosts, type OrbiPost,
+  createPosts, HOLD_MS, holdPoint, isPosted, MAX_POSTS, knowsPosts, learnPosts, POSTS, recallNear, recallPosts, stepPosts, type OrbiPost,
 } from "./orbiPosts";
 import { drawHold, drawPostNotice, drawPosts, POST_NOTICE_MS } from "./orbiPostsArt";
 import {
@@ -354,12 +354,17 @@ import { drawCargo, drawCargoNotice } from "./liveCargoArt";
 import { drawLoan, drawLoanCharge, drawLoanTag } from "./bossSummitArt";
 import { birthOf, DUEL_PHASES, duelBlows, duelDamage, isDuelBoss, stepDuelBoss, type DuelBossId } from "./duelBosses";
 import { drawBlows, drawOrchestra, drawReflections } from "./duelBossArt";
-import { createRealm, isHushed, REALMS, realmShade, realmSteps, saveRealmRun, type RealmId, type RealmRecord, type RealmRun } from "./realm";
+import {
+  createRealm, isHushed, realmOmens, realmPosts, realmPrize, REALMS, realmShade, realmSteps, realmWon, saveRealmRun, type RealmId, type RealmRecord, type RealmRun,
+} from "./realm";
+import { createSymbia, HEARTS, solved, stepSymbia, symbiaEnding, type SymbiaState } from "./symbia";
+import { enterTideStage, isSwimming, seaPull, stepTide, TIDE_STAGES, type TideState } from "./tide";
+import type { WildBirth } from "./wild";
 import { drawRealmDark, drawRealmGround, drawRealmSigns, drawRealmSky } from "./realmArt";
 import {
-  AIM_MS, CRASH_SHARE, enterNulaStage, hearShot, hollowDamage, NULA_STAGES, sing, stepNula, type NulaBirth, type NulaState,
+  CRASH_SHARE, enterNulaStage, hearShot, hollowDamage, NULA_STAGES, sing, stepNula, type NulaBirth, type NulaState,
 } from "./nula";
-import { CORE_REACH, gather, NIGHT_POSTS, NIGHTS, stepNight, wantsCore } from "./centralNight";
+import { gather, NIGHT_POSTS, NIGHTS, stepNight } from "./centralNight";
 import { HushButton, RealmHud } from "../components/RealmHud";
 import { isMute } from "./bossCacophony";
 import { blowOmens } from "./bossShapes";
@@ -615,6 +620,18 @@ const REALM_CREW: readonly OrbiEnergyId[] = ["FOTON", "HYDRO", "AERO", "TERMO", 
 const BLIND_BODIES = {
   NULA_MURMUR: { health: 74, size: 15, color: "#7ff3e6" }, NULA_STALKER: { health: 190, size: 20, color: "#a9dcd6" }, NULA_LISTENER: { health: 3_400, size: 64, color: "#7ff3e6" },
 } as const;
+/** ES-29: the bodies that MAREA and SIMBIA move by themselves. */
+const WILD_BODIES = {
+  TIDE_PINCER: { health: 96, size: 17, color: "#ff8a6d" }, TIDE_REMORA: { health: 62, size: 15, color: "#63d2ff" }, TIDE_NEST: { health: 320, size: 30, color: "#bfe4ff" },
+  TIDE_UNDERTOW: { health: 6_600, size: 62, color: "#5fd6ff" }, SYMBIA_HEART: { health: 620, size: 34, color: "#b46bff" }, SYMBIA_MOTHER: { health: 2_600, size: 58, color: "#b46bff" },
+  SYMBIA_SPROUT: { health: 70, size: 14, color: "#ff6b6b" }, SYMBIA_BLIGHT: { health: 84, size: 16, color: "#c7ff52" }, SYMBIA_TIZON: { health: 3_400, size: 50, color: "#c7ff52" },
+} as const;
+const TIDE_SEAS = [
+  { name: { es: "La primera orilla", en: "The first shore" }, text: REALMS.MAREA.rule },
+  { name: { es: "El jardín de coral", en: "The coral garden" }, text: { es: "Hay nidos más hondos: solo salen cuando el mar se va del todo.", en: "Some nests are deeper: they only show when the sea is all gone." } },
+  { name: { es: "Los huesos del mar", en: "The bones of the sea" }, text: { es: "Con cada marea llegan más. En medio de una isla ninguna rémora te alcanza.", en: "More come with every tide. In the middle of an island no remora can reach you." } },
+  { name: { es: "La Resaca", en: "The Undertow" }, text: { es: "Con la marea alta cruza de lado a lado. Espera a que el mar la deje varada.", en: "At high tide it crosses from side to side. Wait until the sea leaves it aground." } },
+] as const;
 const NULA_SECTORS = [
   { name: { es: "La orilla sin eco", en: "The shore without echo" }, text: REALMS.NULA.rule },
   { name: { es: "El coro dormido", en: "The sleeping choir" }, text: { es: "Hay quien duerme alrededor de las voces. Un ruido los despierta.", en: "Some sleep around the voices. A sound wakes them." } },
@@ -825,6 +842,9 @@ export const EnergySwarmGame: React.FC = () => {
   const [, refreshRealm] = useState(0);
   const nulaHintsRef = useRef(new Set<string>());
   const nightHintsRef = useRef(new Set<string>());
+  /** ES-29: what MAREA and SIMBIA have already explained, and where somebody fell since the last step. */
+  const realmHintsRef = useRef(new Set<string>());
+  const realmFallenRef = useRef<{ x: number; y: number }[]>([]);
   const [realmRecord, setRealmRecord] = useState<RealmRecord | null>(null);
   /** ES-21C: the climb being fought, if this run is the Summit. */
   const summitRef = useRef<SummitState | null>(null);
@@ -3904,7 +3924,13 @@ export const EnergySwarmGame: React.FC = () => {
     setWaveIntroConfig(null);
     realmGatheredRef.current = 0;
     if (run.id === "NULA") enterNula(run.nula, 1);
-    else {
+    else if (run.id === "MAREA") enterSea(run.tide, 1);
+    else if (run.id === "SIMBIA") {
+      // The body is as large as the arena, and only now is it known whether it stands or lies.
+      run.symbia = createSymbia(run.symbia.seed, realmArena());
+      Object.assign(playerPosRef.current, { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2 + 170 });
+      announceRealm("SIMBIA", say("El cuerpo dormido", "The sleeping body"), REALMS.SIMBIA.rule[language]);
+    } else {
       Object.assign(run.night.core, { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2 });
       Object.assign(playerPosRef.current, { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2 + 190 });
       announceRealm(say("Primer día", "First day"), REALMS.NIGHT.name[language], REALMS.NIGHT.rule[language]);
@@ -4085,14 +4111,193 @@ export const EnergySwarmGame: React.FC = () => {
       playEnemyExplodeSound(true);
     }
   };
+  // ES-29: whoever lives in MAREA and in SIMBIA is moved by its world; the engine does the rest.
+  const addWild = ({ kind, x, y, wild, health = 1 }: WildBirth<keyof typeof WILD_BODIES>): Enemy => {
+    const { health: whole, size, color } = WILD_BODIES[kind], life = whole * getCurrentCombatPressure().enemyHealthMultiplier;
+    const one: Enemy = {
+      id: `${kind.toLowerCase()}_${Math.random().toString(36).slice(2)}`, type: EnemyType[kind], x, y, vx: 1, vy: 0, health: life * health, maxHealth: life,
+      speed: 0, size, color, shootCooldown: 999_999, pulseCooldown: 999_999, contactDamageCooldown: 0, isDead: false, isBoss: false, flashTicks: 0, wild,
+    };
+    enemiesRef.current.push(one);
+    return one;
+  };
+  /** They leave the fight without falling: the sea covered them, or somebody is healing them. */
+  const withdraw = (gone: readonly Enemy[]) => { if (gone.length > 0) compactArrayInPlace(enemiesRef.current, (enemy) => !gone.includes(enemy)); };
+  const strikeGround = (kind: "VENT" | "SPLASH" | "SPORE", x: number, y: number, r: number, playerDamage: number) => {
+    const fire = kind === "VENT";
+    groundStrikesRef.current.push({ kind, x, y, halfWidth: r, halfHeight: r, damage: fire ? 42 : 0, healthShare: fire ? 0.12 : 0, playerDamage });
+  };
+  const enterSea = (tide: TideState, stage: number) => {
+    realmStrength(2 + stage);
+    enemiesRef.current = [];
+    projectilesRef.current = [];
+    compactArrayInPlace(resourcesRef.current, ({ type }) => type === "ORBI");
+    recallGuards();
+    for (const birth of enterTideStage(tide, stage, playerPosRef.current, realmArena())) addWild(birth);
+    quenchFire(spaceRef.current);
+    const { name, text } = TIDE_SEAS[stage - 1];
+    announceRealm(say(`MAREA · ${stage} de ${TIDE_STAGES}`, `MAREA · ${stage} of ${TIDE_STAGES}`), name[language], text[language]);
+  };
+  /** The sea slows and carries whoever crosses it. A Dash goes over the water. */
+  const swimTide = (delta: number, movedX: number, movedY: number, dashing: boolean) => {
+    const run = realmRef.current, pilot = playerPosRef.current;
+    if (run?.id !== "MAREA") return;
+    const pull = seaPull(run.tide, pilot, { x: movedX, y: movedY }, dashing, delta);
+    pilot.x = Math.max(16, Math.min(WORLD_WIDTH - 16, pilot.x + pull.x));
+    pilot.y = Math.max(16, Math.min(WORLD_HEIGHT - 16, pilot.y + pull.y));
+  };
+  const teachTide = (tide: TideState) => {
+    const told = realmHintsRef.current;
+    if (playNoticeRef.current || realmBannerMsRef.current > 0) return;
+    if (!told.has("WRECK") && tide.phase === "LOW" && tide.ageMs > 5_500 && tide.stage === 1) {
+      told.add("WRECK");
+      tellPlay(say("La marea baja descubre botín", "Low tide uncovers loot"), say("Acércate a una cápsula y se abre. Cuidado con las grietas de fuego", "Fly up to a capsule and it opens. Beware of the cracks of fire"), "#ffd98a");
+    } else if (!told.has("SWIM") && isSwimming(tide, playerPosRef.current)) {
+      told.add("SWIM");
+      tellPlay(say("El mar te frena y te arrastra", "The sea slows and drags you"), say("Sigue la flecha dorada hasta una isla. El Dash pasa por encima del agua", "Follow the golden arrow to an island. The Dash goes over the water"), "#63d2ff");
+    }
+  };
+  const updateTide = (run: Extract<RealmRun, { id: "MAREA" }>, delta: number) => {
+    const { tide } = run, pilot = playerPosRef.current;
+    const step = stepTide(tide, { deltaMs: delta, pilot, foes: enemiesRef.current, arena: realmArena(), room: MAX_ENEMIES - enemiesRef.current.length - 4 });
+    withdraw(step.sunk);
+    for (const birth of step.births) { const one = addWild(birth); if (birth.wild.link !== undefined) tide.nests[birth.wild.link].foe = one.id; }
+    for (const { kind, x, y, r } of step.strikes) strikeGround(kind === "FIRE" ? "VENT" : "SPLASH", x, y, r, kind === "FIRE" ? 14 : 18);
+    teachTide(tide);
+    if (step.began === "RISING") { playBossChargeSound(); addFloatingText(say("Sube la marea", "The tide is rising"), pilot.x, pilot.y - 62, "#63d2ff"); }
+    if (step.began === "HIGH") { quenchFire(spaceRef.current); playShieldDeflectSound(); }
+    if (step.began === "LOW") addFloatingText(say("El fondo queda al descubierto", "The bed is in the open"), pilot.x, pilot.y - 62, "#ffd98a");
+    if (step.aimed?.type === EnemyType.TIDE_UNDERTOW) playBossChargeSound();
+    if (step.grounded) {
+      playHeavyImpactSound();
+      screenShakeRef.current = Math.max(screenShakeRef.current, 12);
+      pushShockwave(shockwavesRef.current, step.grounded.x, step.grounded.y, "#bfeaff", 320, 800, 12);
+      addFloatingText(say("¡Varada! Dispárale ahora", "Aground! Fire now"), step.grounded.x, step.grounded.y - 96, "#8affc1");
+    }
+    if (step.called) {
+      playBossArrivalSound();
+      pushShockwave(shockwavesRef.current, step.called.x, step.called.y, "#63d2ff", 700, 900, 16);
+      tellPlay(say("La Resaca llama al mar", "The Undertow calls the sea"), say("Busca una isla: la marea vuelve antes de tiempo", "Find an island: the tide is back before its time"), "#63d2ff");
+    }
+    if (step.opened) {
+      const { x, y, loot } = step.opened;
+      playCrystalSound();
+      touch("GAIN");
+      scoreRef.current += 250;
+      pushShockwave(shockwavesRef.current, x, y, "#ffe08a", 150, 520, 7);
+      if (loot === "ORBI") spawnResource(x, y - 34, "ORBI");
+      else if (loot === "CRYSTALS") for (let piece = 0; piece < 6; piece += 1) spawnResource(x + Math.cos(piece) * 40, y + Math.sin(piece) * 40, "ENERGY");
+      else if (loot === "SHIELD") restoreShield(35);
+      else bankCargo(15);
+      addFloatingText(loot === "ORBI" ? say("Un ORBI dormía dentro", "An ORBI was asleep inside") : loot === "CRYSTALS" ? say("Cristales", "Crystals") : loot === "SHIELD" ? say("+35 de escudo", "+35 shield") : say("+15 Nano Créditos", "+15 Nano Credits"), x, y - 52, "#ffe08a");
+    }
+    if (step.broken) {
+      const left = tide.nests.filter(({ broken }) => !broken).length, { x, y } = step.broken;
+      scoreRef.current += 600;
+      restoreShield(10);
+      playEnergyOverloadSound();
+      pushShockwave(shockwavesRef.current, x, y, "#ff9f8a", 260, 620, 9);
+      addFloatingText(left > 0 ? say(left === 1 ? "Queda 1 nido" : `Quedan ${left} nidos`, left === 1 ? "1 nest left" : `${left} nests left`) : say("El fondo está limpio", "The bed is clear"), x, y - 58, "#ff9f8a");
+    }
+    if (tide.stage === TIDE_STAGES && !enemiesRef.current.some(({ type, isDead }) => type === EnemyType.TIDE_UNDERTOW && !isDead)) {
+      tide.wonMs = 0;
+      closeRealm(run, "#63d2ff");
+      return;
+    }
+    if (!step.cleared) return;
+    bankCargo(25);
+    restoreShield(40);
+    scoreRef.current += 1_200;
+    playVictorySound();
+    touch("TRIUMPH");
+    pushShockwave(shockwavesRef.current, pilot.x, pilot.y, "#bfeaff", 1_000, 900, 18);
+    enterSea(tide, tide.stage + 1);
+    triggerUpgradeSelection();
+  };
+  /** The last blow of MAREA or SIMBIA: everything stops, and the world has a moment to itself. */
+  const closeRealm = (run: RealmRun, color: string) => {
+    run.endMs = 0;
+    enemiesRef.current = [];
+    projectilesRef.current = [];
+    recallGuards();
+    playEnergyOverloadSound();
+    touch("TRIUMPH");
+    pushShockwave(shockwavesRef.current, playerPosRef.current.x, playerPosRef.current.y, color, 1_000, 950, 20);
+  };
+  const teachSymbia = (state: SymbiaState) => {
+    const told = realmHintsRef.current, pilot = playerPosRef.current, tap = viewportProfile.touchControlsRecommended;
+    if (playNoticeRef.current || realmBannerMsRef.current > 0) return;
+    if (!told.has("HEAL") && state.hearts.some((heart) => heart.open && heart.state === "SICK" && Math.hypot(heart.x - pilot.x, heart.y - pilot.y) < 420)) {
+      told.add("HEAL");
+      tellPlay(say("¿Sanarlo o romperlo?", "Heal it or break it?"), say(`${tap ? "Mantén pulsado" : "Mantén el clic"} dentro del círculo: un ORBI se queda y lo sana. Sanar paga más`, `Hold ${tap ? "" : "the click "}inside the circle: an ORBI stays and heals it. Healing pays more`), "#ffe08a");
+    } else if (!told.has("GNAW") && state.hearts.some(({ gnawed, mother }) => gnawed && !mother)) {
+      told.add("GNAW");
+      tellPlay(say("Lo están royendo", "They are gnawing at it"), say("Mientras haya alguien encima no sana. Llévate la pelea lejos: donde nadie pelea, todo crece", "It does not heal with somebody on it. Take the fight away: everything grows where nobody fights"), "#ff9f8a");
+    }
+  };
+  const updateSymbia = (run: Extract<RealmRun, { id: "SIMBIA" }>, delta: number) => {
+    const { symbia } = run, pilot = playerPosRef.current;
+    const step = stepSymbia(symbia, {
+      deltaMs: delta, pilot, foes: enemiesRef.current, arena: realmArena(), room: MAX_ENEMIES - enemiesRef.current.length - 4, guards: postsRef.current.posts, fallen: realmFallenRef.current,
+    });
+    realmFallenRef.current = [];
+    withdraw(step.calmed);
+    for (const birth of step.births) {
+      if (!("wild" in birth)) { placeNightFoe(EnemyType[birth.kind], birth.x, birth.y); continue; }
+      const one = addWild(birth);
+      if (birth.wild.link !== undefined) symbia.hearts[birth.wild.link].foe = one.id;
+      if (birth.kind === "SYMBIA_TIZON") symbia.tizon = one.id;
+    }
+    for (const { foe, damage } of step.bites) pushSwarmImpact("sprout", foe, damage * getCurrentCombatPressure().enemyHealthMultiplier, "#8ff0a4");
+    for (const { x, y, r } of step.strikes) strikeGround("SPORE", x, y, r, 14);
+    if (step.shield > 0) restoreShield(step.shield);
+    if (step.aimed) playBossChargeSound();
+    teachSymbia(symbia);
+    if (step.opened) {
+      playBossArrivalSound();
+      announceRealm("SIMBIA", say("El Corazón Madre despierta", "The Mother Heart wakes up"), say("El Tizón creció dentro. Derríbalo y sánala, o rómpela y se irá con ella.", "The Blight grew inside it. Bring it down and heal her, or break her and it goes with her."));
+    }
+    const solution = step.healed ?? step.broken;
+    if (solution) {
+      const { x, y, mother } = solution, well = step.healed !== null;
+      for (const post of recallNear(postsRef.current, solution, 170)) welcomeBack(post);
+      scoreRef.current += (well ? 900 : 300) * (mother ? 4 : 1);
+      bankCargo((well ? 35 : 8) * (mother ? 3 : 1));
+      if (well) restoreShield(25);
+      if (!mother) {
+        for (let piece = 0; piece < (well ? 5 : 2); piece += 1) spawnResource(x + Math.cos(piece * 1.3) * 62, y + Math.sin(piece * 1.3) * 62, "ENERGY");
+        if (well) spawnResource(x, y - 78, "ORBI");
+      }
+      if (well) { playVictorySound(); touch("TRIUMPH"); } else { playEnemyExplodeSound(true); screenShakeRef.current = Math.max(screenShakeRef.current, 12); }
+      pushShockwave(shockwavesRef.current, x, y, well ? "#8ff0a4" : "#8d5bb0", well ? 420 : 300, 800, 12);
+      addFloatingText(well ? say("Vuelve a latir", "It beats again") : say("Un corazón menos", "One heart less"), x, y - 92, well ? "#8ff0a4" : "#c9a2e8");
+    }
+    if (step.won) {
+      const ending = symbiaEnding(symbia);
+      bankCargo(ending === "BLOOM" ? 120 : ending === "SCAR" ? 45 : 10);
+      scoreRef.current += ending === "BLOOM" ? 5_000 : ending === "SCAR" ? 2_000 : 500;
+      closeRealm(run, ending === "SILENCE" ? "#8d5bb0" : "#8ff0a4");
+      return;
+    }
+    // Every second heart, healed or broken, the swarm learns something.
+    if (solution && solved(symbia) % 2 === 0 && solved(symbia) < HEARTS) {
+      realmStrength(3 + solved(symbia) / 2);
+      triggerUpgradeSelection();
+    }
+  };
   const updateRealm = (run: RealmRun, delta: number) => {
     if (realmBannerMsRef.current > 0 && (realmBannerMsRef.current -= delta) <= 0) setRealmBanner(null);
     if (run.endMs >= 0) {
-      if (run.id === "NULA") stepNula(run.nula, { deltaMs: delta, pilot: playerPosRef.current, foes: [], arena: realmArena() });
-      if ((run.endMs += delta) > 2_400) triggerGameOver(run.id === "NULA" || run.night.outcome === "WON");
+      const rest = { deltaMs: delta, pilot: playerPosRef.current, foes: [], arena: realmArena() };
+      if (run.id === "NULA") stepNula(run.nula, rest);
+      else if (run.id === "MAREA") stepTide(run.tide, { ...rest, room: 0 });
+      else if (run.id === "SIMBIA") stepSymbia(run.symbia, { ...rest, room: 0, guards: [], fallen: [] });
+      if ((run.endMs += delta) > 2_400) triggerGameOver(realmWon(run));
       return;
     }
     if (run.id === "NULA") updateNula(run, delta);
+    else if (run.id === "MAREA") updateTide(run, delta);
+    else if (run.id === "SIMBIA") updateSymbia(run, delta);
     else updateNight(run, delta);
   };
 
@@ -7794,6 +7999,7 @@ export const EnergySwarmGame: React.FC = () => {
       playerPosRef.current.y - preMotionY,
       dashStep?.activeDuringFrame === true,
     );
+    swimTide(delta, playerPosRef.current.x - preMotionX, playerPosRef.current.y - preMotionY, dashStep?.activeDuringFrame === true);
     const walkedX = playerPosRef.current.x - preMotionX, walkedY = playerPosRef.current.y - preMotionY;
     updateMission(delta, dashStep?.activeDuringFrame === true, walkedX, walkedY);
     updateCargo(delta);
@@ -8306,6 +8512,7 @@ export const EnergySwarmGame: React.FC = () => {
       if (enemy.duoRole || enemy.feeding) { enemy.speed = originalSpeed; return; }
       // ES-28A: whoever has no eyes goes where it heard something, and nowhere else.
       if (enemy.ear) { enemy.speed = originalSpeed; return; }
+      if (enemy.wild) { enemy.speed = originalSpeed; return; }
 
       // Direct tracking movement vectors
       let tx = playerPosRef.current.x;
@@ -8395,11 +8602,10 @@ export const EnergySwarmGame: React.FC = () => {
             enemy.y += (ry - enemy.y) / away * lean;
           }
         }
-        // ES-28B: by night most of them want the sun of the station.
-        const night = realmRef.current?.id === "NIGHT" ? realmRef.current.night : null;
-        if (night && wantsCore(enemy.id, enemy, playerPosRef.current)) {
-          const { x: rx, y: ry } = night.core, away = Math.hypot(enemy.x - rx, enemy.y - ry) || 1;
-          const edge = CORE_REACH * 0.72 + enemy.size * 0.5;
+        // ES-28B: by night most of them want the sun of the station. ES-29B: in SIMBIA, the heart that somebody heals.
+        const prize = realmPrize(realmRef.current, enemy, playerPosRef.current);
+        if (prize) {
+          const { x: rx, y: ry, edge } = prize, away = Math.hypot(enemy.x - rx, enemy.y - ry) || 1;
           tx = rx + (enemy.x - rx) / away * edge;
           ty = ry + (enemy.y - ry) / away * edge;
           if (enemy.type !== EnemyType.CRAWLER && away > edge) {
@@ -9745,6 +9951,7 @@ export const EnergySwarmGame: React.FC = () => {
     if (enemy.isBoss) voyageRef.current.bosses.push({
       type: enemy.type, by: swarmRef.current.find(({ id }) => id === enemy.hurtBy)?.energyId ?? null });
     if (postsRef.current.posts.length > 0) fallenRef.current.push({ x: enemy.x, y: enemy.y });
+    if (realmRef.current?.id === "SIMBIA" && !enemy.wild?.harmless) realmFallenRef.current.push({ x: enemy.x, y: enemy.y });
     labNote("DEFEAT");
     if (commandLinkBreakIntent) {
       pendingCommandLinkBreakRef.current = commandLinkBreakIntent;
@@ -9978,6 +10185,12 @@ export const EnergySwarmGame: React.FC = () => {
               damageToApply *= power;
               if (power < 1) isShieldBlock = true;
               else if (!proj.convergenceTargetId) isCrit = true;
+            } else if (enemy.wild) {
+              // ES-29: closed in its shell, under the sea, or in the open and out of breath.
+              const { guard } = enemy.wild;
+              damageToApply *= guard;
+              if (guard < 1) isShieldBlock = true;
+              else if (guard > 1.4 && !proj.convergenceTargetId) isCrit = true;
             } else if(enemy.type===EnemyType.CALDERA_SERAPH&&enemy.calderaSeraphAttack){
               const multiplier=calderaSeraphDamageMultiplier(enemy.calderaSeraphAttack);
               damageToApply*=multiplier;
@@ -10525,6 +10738,8 @@ export const EnergySwarmGame: React.FC = () => {
       ).entries;
 
     playerContactCandidates.forEach(({ item: enemy }) => {
+      // ES-29: a nest or a heart hurts nobody by being touched.
+      if (enemy.wild?.harmless) return;
       // Trigger contact damage
       const isBossChassis =
         enemy.type === EnemyType.BOSS_DEVOURER ||
@@ -10534,7 +10749,7 @@ export const EnergySwarmGame: React.FC = () => {
         enemy.type === EnemyType.BOSS_OMEGA ||
         enemy.type === EnemyType.BOSS_SOLFERNAX ||
         isDuelBoss(enemy.bossChassis);
-      const baseDamage = isBossChassis || enemy.hollow?.mind === "RUSH" ? 25 : 15;
+      const baseDamage = isBossChassis || enemy.hollow?.mind === "RUSH" || enemy.wild?.mind === "LUNGE" && enemy.size > 40 ? 25 : 15;
       blamedRef.current = enemy.type;
       // It ran into something, but it cannot tell what: it looks around, and the pilot can slip away.
       if (enemy.ear && !enemy.hollow && enemy.ear.mind !== "SEARCH" && invincibilityTimerRef.current <= 0) {
@@ -11898,7 +12113,7 @@ export const EnergySwarmGame: React.FC = () => {
   const recallGuards = () => { for (const post of recallPosts(postsRef.current)) welcomeBack(post); };
 
   /** Leaves an ORBI at a point, or calls back the one that is there. */
-  const postLimit = () => realmRef.current?.id === "NIGHT" ? NIGHT_POSTS : MAX_POSTS;
+  const postLimit = () => realmPosts(realmRef.current, MAX_POSTS);
   const holdAt = (x: number, y: number) => {
     if (!loopActiveRef.current || isPausedRef.current || firstNightRef.current || isConvergenceChanneling(convergenceRef.current) ||
         !(waveActiveRef.current || bossActiveRef.current)) return;
@@ -12187,13 +12402,8 @@ export const EnergySwarmGame: React.FC = () => {
 
   // --- PRESAGIO AND CROSSFIRE (ES-16B) ---
   /** Everything about to happen, boss included, in the shared language. */
-  /** ES-28A: where El Gran Oído is about to run, with its whole weight. */
-  const realmOmens = (): Omen[] => enemiesRef.current.flatMap(({ id, x, y, size, isDead, hollow }) => isDead || hollow?.mind !== "AIM" ? [] : [{
-    shape: "LANE" as const, x, y, angle: hollow.angle, reach: hollow.length, half: size * 0.8, progress: Math.max(0, Math.min(1, 1 - hollow.leftMs / AIM_MS)),
-    active: false, soft: false, sourceId: id,
-  }]);
   const collectOmens = (): Omen[] => {
-    const omens: Omen[] = realmRef.current?.id === "NULA" ? realmOmens() : [];
+    const omens: Omen[] = realmRef.current ? realmOmens(realmRef.current, enemiesRef.current) : [];
     for (const enemy of enemiesRef.current) {
       omens.push(...projectEnemyOmens(enemy, playerPosRef.current));
     }
@@ -12298,7 +12508,7 @@ export const EnergySwarmGame: React.FC = () => {
         strike.kind === "MISSION_PULSE" || strike.kind === "WELL_BURST";
       const color = own ? "#f0abfc" : strike.kind === "PRESS" ? "#fbbf24" : strike.kind === "MISSION_PULSE" ? "#fde68a"
         : strike.kind === "WELL_BURST" ? TAMED_GOLD
-        : strike.kind === "GAIA_BLOOM" ? "#a3e635" : "#ff7a1f";
+        : strike.kind === "GAIA_BLOOM" ? "#a3e635" : strike.kind === "SPLASH" ? "#8fe0ff" : strike.kind === "SPORE" ? "#c7ff52" : "#ff7a1f";
       pushShockwave(shockwavesRef.current, strike.x, strike.y, color,
         strike.halfWidth * (heat ? 1 : 1.5), heat ? 480 : 380, heat ? 14 : 8);
       // The swarm's own bursts are frequent: they glow, but never shake the camera.
@@ -12315,7 +12525,7 @@ export const EnergySwarmGame: React.FC = () => {
         near ? (heat ? 26 : 16) : 6, heat ? 4.2 : 3);
       let hits = 0;
       for (const enemy of enemiesRef.current) {
-        if (enemy.isDead || hits >= 16 ||
+        if (enemy.isDead || hits >= 16 || strike.damage + strike.healthShare <= 0 ||
             projectilesRef.current.length >= MAX_PROJECTILES) continue;
         if (!isInsideStrike(strike, enemy.x, enemy.y, enemy.size)) continue;
         hits += 1;
@@ -13241,7 +13451,7 @@ export const EnergySwarmGame: React.FC = () => {
     if (bossRef.current && isDuelBoss(bossRef.current.bossChassis) && !bossDefeatedSequenceActiveRef.current) {
       drawBlows(ctx, duelBlows(bossRef.current), projectFlashAccessibility(stats.flashIntensity).mode === "REDUCED", stats.qualityPreset === "LOW");
     }
-    if (realmRef.current) drawRealmGround(ctx, realmRef.current, timeElapsedRef.current, stats.qualityPreset === "LOW");
+    if (realmRef.current) drawRealmGround(ctx, realmRef.current, nightView, timeElapsedRef.current, stats.qualityPreset === "LOW");
     drawPosts(ctx, postsRef.current, playerPosRef.current, timeElapsedRef.current, stats.qualityPreset === "LOW");
     drawPactOffer(ctx, pactRef.current, swarmRef.current, timeElapsedRef.current, stats.screenShakeMode === "OFF", stats.qualityPreset === "LOW");
     drawDebt(ctx, debtRef.current, debtorRef.current, playerPosRef.current, nightView, timeElapsedRef.current,
@@ -13422,7 +13632,7 @@ export const EnergySwarmGame: React.FC = () => {
     // ES-28: the dark covers everything but the pilot, its swarm and what has to be read in it.
     if (realmRef.current && realmShade(realmRef.current) > 0) {
       drawRealmDark(ctx, realmRef.current, nightView, playerPosRef.current, postsRef.current.posts, enemiesRef.current, stats.qualityPreset === "LOW");
-      if (realmRef.current.id === "NULA") drawOmens(ctx, rankOmens(realmOmens(), playerPosRef.current), timeElapsedRef.current, stats.qualityPreset === "LOW");
+      if (realmRef.current.id === "NULA") drawOmens(ctx, rankOmens(realmOmens(realmRef.current, enemiesRef.current), playerPosRef.current), timeElapsedRef.current, stats.qualityPreset === "LOW");
     }
     if (realmRef.current && !isPhotoMode) drawRealmSigns(ctx, realmRef.current, enemiesRef.current, playerPosRef.current, nightView, timeElapsedRef.current, {
       language, compact: smallScreen, soft: flashProfile.mode === "REDUCED", lite: stats.qualityPreset === "LOW",
@@ -14210,9 +14420,9 @@ export const EnergySwarmGame: React.FC = () => {
   const sectorKey = `waves.${currentThreatDescriptor.sector}`;
   /** What to call this place when it is not a sector: a duel of the Summit, or the laboratory. */
   const realm = realmRef.current, realmSpec = realm && REALMS[realm.id];
-  const placeName = realm ? realm.id === "NULA" ? "NULA" : language === "es" ? `Noche ${realm.night.night} de ${NIGHTS}` : `Night ${realm.night.night} of ${NIGHTS}`
+  const placeName = realm ? realm.id !== "NIGHT" ? realm.id : language === "es" ? `Noche ${realm.night.night} de ${NIGHTS}` : `Night ${realm.night.night} of ${NIGHTS}`
     : summitRef.current ? duelName(summitRef.current) : labRef.current ? (language === "es" ? "Laboratorio" : "Laboratory") : undefined;
-  const placeTitle = realm ? realm.id === "NULA" ? NULA_SECTORS[Math.max(0, realm.nula.stage - 1)].name[language] : realmSpec!.name[language]
+  const placeTitle = realm ? realm.id === "NULA" ? NULA_SECTORS[Math.max(0, realm.nula.stage - 1)].name[language] : realm.id === "MAREA" ? TIDE_SEAS[Math.max(0, realm.tide.stage - 1)].name[language] : realmSpec!.line[language]
     : summitRef.current ? duelRival(summitRef.current) : labRef.current
     ? labRef.current.puzzle?.title[language] ?? (language === "es" ? "Espacio libre" : "Free space") : undefined;
   const placeGoal = labRef.current ? labRef.current.puzzle?.goal[language] ?? (language === "es"
@@ -14292,6 +14502,8 @@ export const EnergySwarmGame: React.FC = () => {
           onStartDaily={startDailyGame}
           onStartNula={() => startRealmGame("NULA")}
           onStartNight={() => startRealmGame("NIGHT")}
+          onStartMarea={() => startRealmGame("MAREA")}
+          onStartSimbia={() => startRealmGame("SIMBIA")}
           onStartSummit={startSummitGame}
           onOpenLab={() => setLabMapOpen(true)}
           onStartScoreAttack={() => {

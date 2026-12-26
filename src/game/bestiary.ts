@@ -9,7 +9,7 @@ import { DEVOURER, INTEL } from "./briefingText";
 import { EnemyType } from "./types";
 
 type Bilingual = Readonly<Record<"es" | "en", string>>;
-export type HomeId = "BLACKOUT" | "HUNTERS" | "ASTERIA" | "FERRUM" | "PYRA" | "RIFTS" | "SUMMIT" | "NULA";
+export type HomeId = "BLACKOUT" | "HUNTERS" | "ASTERIA" | "FERRUM" | "PYRA" | "RIFTS" | "SUMMIT" | "NULA" | "MAREA" | "SIMBIA";
 
 export interface Creature {
   type: EnemyType;
@@ -242,6 +242,54 @@ export const HOMES: readonly Home[] = [
         ["Un caracol tan grande como el silencio. Se comió todas las voces de NULA.", "A shell as large as the silence. It ate every voice of NULA."],
         ["Tiembla y dibuja la línea por la que va a correr: la del último ruido.", "It trembles and draws the line it is going to run along: that of the last sound."],
         ["Haz que choque con tres campanas de cristal. Cuando choca, recibe el doble.", "Make it run into three crystal bells. When it crashes it takes double."], true),
+    ],
+  },
+  {
+    id: "MAREA", name: both("MAREA", "MAREA"), where: both("MAREA, el mar que respira", "MAREA, the sea that breathes"),
+    color: "#63d2ff", sky: "realm-marea",
+    creatures: [
+      being(EnemyType.TIDE_PINCER, ["Pinza de marea", "Tide Pincer"],
+        ["Vive en el fondo y sale de los nidos. Con el mar encima se cierra y espera.", "It lives on the bed and comes out of the nests. With the sea above it, it closes and waits."],
+        ["Camina de lado hacia ti cuando el fondo está seco.", "It walks sideways towards you when the bed is dry."],
+        ["Dentro de su concha casi nada le hace daño. Dispárale con la marea baja.", "Inside its shell almost nothing hurts it. Fire at it at low tide."]),
+      being(EnemyType.TIDE_REMORA, ["Rémora", "Remora"],
+        ["Llega con el agua. Su cabeza es una ventosa.", "It comes in with the water. Its head is a sucker."],
+        ["Se detiene, tiembla y dibuja la línea por la que va a saltar.", "It stops, trembles and draws the line it is going to leap along."],
+        ["La orilla la frena: en medio de una isla no te alcanza. Fuera del agua recibe el doble.", "The shore stops it: it cannot reach you in the middle of an island. Out of the water it takes double."]),
+      being(EnemyType.TIDE_NEST, ["Nido del fondo", "Nest of the Bed"],
+        ["Huevos con una luz dentro, sujetos por una corona de coral.", "Eggs with a light inside, held by a crown of coral."],
+        ["Solo se ve cuando el mar se retira. Los más hondos, al final.", "It only shows when the sea leaves. The deepest ones, last."],
+        ["Conserva sus heridas de una marea a otra. Rómpelos todos y el mar cambia de sitio.", "It keeps its wounds from one tide to the next. Break them all and the sea moves on."]),
+      being(EnemyType.TIDE_UNDERTOW, ["Resaca", "Undertow"],
+        ["Grande como una isla. Toda su espalda es un remolino que nunca se cierra.", "As large as an island. All its back is a whirlpool that never closes."],
+        ["Con la marea alta dibuja una línea y cruza el archipiélago entero.", "At high tide it draws a line and crosses the whole archipelago."],
+        ["Cuando el mar baja queda varada y recibe casi el doble. Cuidado con los círculos de su cola.", "When the sea leaves it runs aground and takes almost double. Beware of the circles of its tail."], true),
+    ],
+  },
+  {
+    id: "SIMBIA", name: both("SIMBIA", "SIMBIA"), where: both("SIMBIA, un mundo que siente", "SIMBIA, a world that feels"),
+    color: "#8ff0a4", sky: "realm-simbia",
+    creatures: [
+      being(EnemyType.SYMBIA_HEART, ["Corazón enfermo", "Sick Heart"],
+        ["Uno de los cinco que mantienen vivo a este mundo. No ataca: sufre.", "One of the five that keep this world alive. It does not attack: it suffers."],
+        ["Una raíz lo une al Corazón Madre y dice cómo está.", "A root joins it to the Mother Heart and tells how it is."],
+        ["Tu enjambre lo rompe solo. Un ORBI de guardia a su lado lo sana.", "Your swarm breaks it by itself. An ORBI on guard beside it heals it."]),
+      being(EnemyType.SYMBIA_MOTHER, ["Corazón Madre", "Mother Heart"],
+        ["El centro de SIMBIA. Duerme cerrado hasta que los otros cinco tienen respuesta.", "The centre of SIMBIA. It sleeps closed until the other five have an answer."],
+        ["Cuando despierta, El Tizón sale de dentro.", "When it wakes up, The Blight comes out of it."],
+        ["Para sanarla, primero cae El Tizón. Si la rompes, él se va con ella.", "To heal her, The Blight has to fall first. If you break her, it goes with her."]),
+      being(EnemyType.SYMBIA_SPROUT, ["Brote herido", "Wounded Sprout"],
+        ["Era una criatura de SIMBIA. Alguien rompió el corazón del que vivía.", "It was a creature of SIMBIA. Somebody broke the heart it lived on."],
+        ["Cierra sus hojas en espinas y salta hacia ti.", "It closes its leaves into thorns and leaps at you."],
+        ["Sana un corazón y se calma. Los que se calman pelean a tu lado.", "Heal a heart and it calms down. Those that calm down fight beside you."]),
+      being(EnemyType.SYMBIA_BLIGHT, ["Larva de tizón", "Blight Grub"],
+        ["Un pedazo de Blackout que se come lo que está vivo.", "A piece of Blackout that eats whatever is alive."],
+        ["Va directo al corazón que alguien está sanando.", "It goes straight to the heart that somebody is healing."],
+        ["Mientras roe, el corazón no sana. Atráela lejos y termina la pelea allá.", "While it gnaws, the heart does not heal. Draw it away and finish the fight there."]),
+      being(EnemyType.SYMBIA_TIZON, ["Tizón", "Blight"],
+        ["Creció dentro del Corazón Madre y no piensa salir.", "It grew inside the Mother Heart and does not mean to leave."],
+        ["Lanza esporas donde estás, o tiembla y embiste en línea recta.", "It throws spores where you are, or trembles and charges in a straight line."],
+        ["Después de embestir queda sin aire y recibe más. Cuantos más corazones sanaste, más fuerte llega.", "After a charge it is out of breath and takes more. The more hearts you healed, the stronger it arrives."], true),
     ],
   },
 ];

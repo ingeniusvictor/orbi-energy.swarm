@@ -813,6 +813,219 @@ def listener():
     torus(.19, .035, (0, 0, .76), mat=P["trim"], n=48)
 
 
+# -------------------------------------------------------------------- living worlds (ES-29)
+TIDE = ("#17406f", "#dfe9fb", "#ff9a7d", "#5fd6ff")
+
+
+def fin(pts, ribs, skin, bone, z0=-.02, z1=.05, r=.03):
+    """A sheet of skin held by its bones."""
+    poly(bend(pts, 7, True), z0, z1, skin, .015)
+    for rib in ribs:
+        tube(bend([(x, y, z1 + .02) for x, y in rib]), r, bone, taper=lambda u: 1.25 - u)
+
+
+def pincer():
+    """ES-29: it walks on the bed, and when the sea comes back it closes and waits."""
+    paint(*TIDE, hot="#eafaff", hull_rough=.4)
+    pearl, coral = metal("pearl", "#e7eefb", .24, .35, .08, 5), metal("coral", "#ff8a6d", .34, .3, .08, 6)
+    for side in (-1, 1):
+        for i, a in enumerate((1.45, 1.95, 2.5)):
+            x, y = at(a, .72)
+            tube(bend([(x, side * y, .02), (x * 1.5 - .05 * i, side * y * 1.55, .24), (x * 1.75 - .22 * i, side * y * 1.98, -.12)]), .075, coral, taper=lambda u: 1.3 - u * .95)
+        # The claws: a thumb and a hand as big as its body.
+        tube(bend([(.42, side * .58, .10), (.80, side * 1.02, .20), (1.10, side * 1.02, .18)]), .12, P["hull"], taper=lambda u: 1.0 + u * .2)
+        big = 1.0 if side > 0 else .80
+        hand = [(1.00, .78), (1.32, .50), (1.78, .46), (2.08, .72), (1.72, .80), (1.52, .92), (1.80, 1.10), (1.94, 1.36), (1.46, 1.46), (1.10, 1.24)]
+        poly([(1.06 + (x - 1.06) * big, side * (1.0 + (y - 1.0) * big)) for x, y in bend(hand, 5, True)][::side], .02, .36, coral, .07)
+        for t in (1.62, 1.78, 1.92):
+            ball(.045 * big, (1.06 + (t - 1.06) * big, side * (1.0 + (.80 - 1.0) * big), .34), pearl, seg=16)
+    shell = [(.78, 0), (.66, .46), (.24, .80), (-.30, .86), (-.76, .58), (-.92, 0), (-.76, -.58), (-.30, -.86), (.24, -.80), (.66, -.46)]
+    poly(bend(shell, 6, True)[::-1], -.12, .22, P["hull"], .10)
+    poly(bend([(x * .86 - .02, y * .86) for x, y in shell], 6, True)[::-1], .18, .30, P["plate"], .06)
+    # A shell of the sea: its ribs open from the hinge like a fan.
+    for k in range(9):
+        a = (k - 4) * .30
+        long = 1.42 - .10 * abs(k - 4) ** 1.25
+        tube(bend([(-.74, .03 * (k - 4), .30), (-.74 + long * .5 * math.cos(a), long * .56 * math.sin(a), .47 - .02 * abs(k - 4)), (-.74 + long * math.cos(a), long * .92 * math.sin(a), .27)]), .072, pearl if k % 2 == 0 else P["hull"], taper=lambda u: .45 + u * .95)
+    ball(.15, (-.76, 0, .30), coral, (1, 1.5, .8), 28)
+    for side in (-1, 1):
+        tube([(.66, side * .20, .22), (.92, side * .27, .40)], .045, P["hull"])
+        ball(.10, (.95, side * .28, .44), P["hot"], seg=24)
+    edge(bend([(x * .94, y * .94) for x, y in shell], 6, True), .255, .018, P["neon"])
+
+
+def remora():
+    """ES-29: it comes in with the sea. The plate on its head holds on to whatever it catches."""
+    paint(*TIDE, hot="#eafaff", hull_rough=.36)
+    skin, pale = metal("skin", "#1d5a92", .34, .4, .08, 5), metal("pale", "#d6e6fb", .26, .35, .06, 6)
+    for side in (-1, 1):
+        wing = [(.62, side * .20), (.42, side * .80), (-.02, side * 1.42), (-.34, side * 1.66), (-.36, side * 1.10), (-.52, side * .62), (-.60, side * .18)]
+        fin(wing if side < 0 else wing, [[(.40, side * .26), (.16, side * .90), (-.28, side * 1.56)], [(.10, side * .28), (-.06, side * .78), (-.32, side * 1.22)], [(-.22, side * .24), (-.30, side * .52), (-.46, side * .78)]], skin, P["neon"], r=.024)
+        fin([(-.92, side * .06), (-1.10, side * .34), (-1.42, side * .56), (-1.24, side * .10)], [], skin, P["neon"])
+    body = [(1.02, 0), (.92, .24), (.52, .36), (-.10, .32), (-.72, .16), (-1.20, .05), (-1.20, -.05), (-.72, -.16), (-.10, -.32), (.52, -.36), (.92, -.24)]
+    poly(bend(body, 6, True)[::-1], -.10, .24, P["hull"], .10)
+    poly(bend([(.92, 0), (.82, .19), (.46, .25), (.16, .17), (.08, 0), (.16, -.17), (.46, -.25), (.82, -.19)], 6, True)[::-1], .20, .32, pale, .04)
+    for k in range(6):
+        x = .22 + .115 * k
+        w = .13 + .035 * math.sin(k / 5 * math.pi)
+        for side in (-1, 1):
+            tube([(x, side * .02, .335), (x - .05, side * w, .325)], .020, P["dark"])
+    tube(bend([(-1.15, 0, .06), (-1.50, .10, .04), (-1.84, -.06, .02), (-2.12, .06, 0)]), .055, P["hull"], taper=lambda u: 1.2 - u)
+    for side in (-1, 1):
+        ball(.07, (.80, side * .28, .20), P["hot"], seg=20)
+
+
+def undertow():
+    """ES-29: La Resaca. The size of an island, and all its back is a whirlpool that never closes."""
+    paint("#0f2c55", "#cfe0fb", "#ff9a7d", "#58d4ff", "#f2fdff", .42)
+    skin, bone, coral = metal("skin", "#164a83", .38, .35, .1, 4), metal("bone", "#e4ecfb", .26, .3, .08, 5), metal("coral", "#ff8a6d", .36, .3, .08, 6)
+    for side in (-1, 1):
+        wing = [(.98, side * .34), (.86, side * .92), (.40, side * 1.52), (-.24, side * 2.02), (-.66, side * 2.14), (-.58, side * 1.62), (-.82, side * 1.24), (-.74, side * .86), (-1.02, side * .52), (-.94, side * .18)]
+        poly(bend(wing, 7, True)[::1 if side < 0 else -1] if side < 0 else bend(wing, 7, True), -.06, .06, skin, .03)
+        for k, (a, b, c) in enumerate((((.72, .42), (.42, 1.14), (-.56, 2.02)), ((.40, .46), (.10, 1.02), (-.52, 1.56)), ((.02, .44), (-.22, .82), (-.70, 1.18)), ((-.36, .36), (-.56, .52), (-.86, .72)))):
+            tube(bend([(a[0], side * a[1], .10), (b[0], side * b[1], .12), (c[0], side * c[1], .08)]), .055 - .006 * k, bone, taper=lambda u: 1.35 - u * 1.05)
+        for t in range(7):
+            u = t / 6
+            ball(.034 + .012 * (t % 2), (.80 - 1.28 * u, side * (.98 + 1.02 * u - .1 * u * u), .10), P["neon"], seg=14)
+        # The horns that lead whatever it swallows to its mouth.
+        tube(bend([(.90, side * .36, .10), (1.28, side * .56, .16), (1.56, side * .44, .12), (1.62, side * .24, .06)]), .095, coral, taper=lambda u: 1.3 - u * .85)
+        tube(bend([(-.96, side * .22, .04), (-1.40, side * .40, .02), (-1.78, side * .20, 0), (-2.10, side * .46, -.02)]), .05, P["hull"], taper=lambda u: 1.35 - u * 1.1)
+    body = [(1.18, 0), (1.10, .32), (.66, .60), (.02, .66), (-.62, .44), (-1.12, .14), (-1.12, -.14), (-.62, -.44), (.02, -.66), (.66, -.60), (1.10, -.32)]
+    poly(bend(body, 7, True)[::-1], -.14, .30, P["hull"], .14)
+    # The whirlpool: arms of light that go down into the dark.
+    cyl(.50, .10, (.02, 0, .30), mat=P["dark"], n=72, bevel=.03)
+    for arm in range(5):
+        pts = []
+        for k in range(26):
+            t = k / 25
+            a, r = TAU * arm / 5 + t * 3.3, .54 * (1 - t) ** .8 + .05
+            pts.append((.02 + math.cos(a) * r, math.sin(a) * r, .40 - .03 * t))
+        tube(pts, .036, P["neon"] if arm % 2 else bone, taper=lambda u: 1.35 - u)
+    ball(.10, (.02, 0, .40), P["hot"], (1, 1, .5), 32)
+    torus(.56, .050, (.02, 0, .33), mat=bone, n=96)
+    # The mouth, with its row of teeth.
+    for k in range(9):
+        a = (k - 4) * .20
+        poly([(1.05 + .10 * math.cos(a), .36 * math.sin(a * 1.6) + .035), (1.32 + .05 * math.cos(a), .36 * math.sin(a * 1.6)), (1.05 + .10 * math.cos(a), .36 * math.sin(a * 1.6) - .035)][::-1], .10, .20, bone, .012)
+    for side in (-1, 1):
+        ball(.085, (.86, side * .40, .32), P["hot"], seg=24)
+        torus(.11, .024, (.86, side * .40, .32), mat=coral, n=32)
+
+
+def nest():
+    """ES-29: what the sea hides. Eggs with a light inside, held by a crown of coral."""
+    paint(*TIDE, hot="#dff6ff", hull_rough=.6)
+    rock_, coral, egg = metal("rock", "#2b4468", .75, .1, .1, 4), metal("coral", "#ff8468", .42, .15, .1, 6), metal("egg", "#bfe4ff", .16, .1, .05, 5)
+    egg.node_tree.nodes["Principled BSDF"].inputs["Emission Color"].default_value = rgb("#2aa9ff")
+    egg.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = .55
+    poly(bend([(*at(TAU * i / 11, 1.02 + .16 * math.sin(i * 2.7)),) for i in range(11)], 5, True), -.20, .06, rock_, .10)
+    for i in range(13):
+        a = TAU * i / 13
+        r = 1.36 + .22 * math.sin(i * 3.1)
+        tube(bend([(*at(a, .88), .02), (*at(a + .10, 1.14), .26), (*at(a - .04, r), .20)]), .10, coral if i % 3 else P["plate"], taper=lambda u: 1.25 - u * .8)
+        x, y = at(a - .04, r)
+        ball(.075, (x, y, .20), P["neon"] if i % 3 == 0 else coral, seg=18)
+    for i, (x, y, r) in enumerate(((0, 0, .42), (.52, .22, .30), (-.44, .38, .31), (-.38, -.42, .33), (.34, -.50, .29), (.08, .66, .24), (-.76, -.04, .23), (.76, -.18, .22))):
+        ball(r, (x, y, .20 + r * .35), egg, (1, 1, 1.1), 40)
+        ball(r * .34, (x + r * .16, y - r * .1, .20 + r * 1.22), P["hot"], (1, 1, .4), 20)
+
+
+LIVE = ("#2f6a48", "#a9ec86", "#ffd36b", "#7dffb0")
+
+
+def leaf(root, a, long, wide, skin, vein, z=.06, lift=.16):
+    c, n = math.cos(a), math.sin(a)
+    shape = [(0, 0), (.22, .30), (.55, .50), (.84, .30), (1.0, 0), (.84, -.30), (.55, -.50), (.22, -.30)]
+    put_ = lambda u, v: (root[0] + c * u * long - n * v * wide, root[1] + n * u * long + c * v * wide)
+    poly([put_(u, v) for u, v in bend(shape, 5, True)][::-1], z - .03, z + .05, skin, .025)
+    tube(bend([(*put_(0, 0), z + .05), (*put_(.5, .02), z + lift * .5), (*put_(.98, 0), z + .05)]), .028, vein, taper=lambda u: 1.3 - u)
+    for k in (.30, .52, .72):
+        for side in (-1, 1):
+            tube([(*put_(k, 0), z + .07), (*put_(k + .16, side * .30 * (1.1 - k * .5)), z + .06)], .014, vein)
+
+
+def sprout(angry):
+    paint(*LIVE, hot="#fffbe0", hull_rough=.5)
+    skin = metal("skin", "#5fcf6d" if not angry else "#a83a52", .42, .1, .08, 5)
+    vein = P["neon"] if not angry else glow("rage", "#ff7a6b", 1.3)
+    seed = metal("seed", "#f2ddb0" if not angry else "#5a2036", .38, .12, .1, 5)
+    if angry:
+        # Its leaves close into thorns.
+        for i in range(9):
+            a = 1.15 + (TAU - 2.3) * i / 8
+            poly([(*at(a - .16, .50),), (*at(a + .05, 1.26 + .24 * (i % 2)),), (*at(a + .16, .50),)][::1], .02, .22, skin, .03)
+        for side in (-1, 1):
+            tube(bend([(.42, side * .34, .18), (.92, side * .56, .26), (1.26, side * .22, .20)]), .075, skin, taper=lambda u: 1.3 - u)
+    else:
+        for a, l, w in ((1.75, 1.22, .74), (-1.75, 1.22, .74), (2.55, 1.0, .56), (-2.55, 1.0, .56)):
+            leaf((-.06, 0), a, l, w, skin, vein)
+        for side in (-1, 1):
+            tube(bend([(.44, side * .14, .34), (.82, side * .34, .56), (1.10, side * .26, .60)]), .022, vein)
+            ball(.065, (1.12, side * .25, .60), P["trim"], seg=18)
+    ball(.56, (.06, 0, .16), seed, (1.10, .96, .80), 56)
+    for i in range(5):
+        a = TAU * i / 5 + math.pi
+        tube(bend([(-.20 + .1 * math.cos(a), .1 * math.sin(a), .60), (-.20 + .40 * math.cos(a), .40 * math.sin(a), .48), (-.18 + .56 * math.cos(a), .52 * math.sin(a), .22)]), .035, skin, taper=lambda u: 1.3 - u * .8)
+    for side in (-1, 1):
+        x, y = .46, side * .22
+        ball(.115, (x, y, .46), metal("eye", "#1a1522", .15, .2), (1, 1, .8), 24)
+        ball(.050, (x + .05, y - .02, .555), P["hot"] if not angry else glow("glare", "#ffd166", 1.5), (1, 1, .5), 16)
+        if angry:
+            tube([(x - .06, side * .09, .60), (x + .10, side * .36, .58)][::1], .030, P["dark"])
+
+
+def blight():
+    """ES-29: a piece of the Blackout that eats what is alive."""
+    paint("#2a1533", "#5b3570", "#c7ff52", "#c7ff52", "#f3ffd0", .5)
+    rot, thorn = metal("rot", "#3a1d47", .5, .2, .12, 4), metal("thorn", "#8d5bb0", .35, .3, .1, 6)
+    for k in range(6):
+        x, r = .56 - .34 * k, .46 - .035 * abs(k - 1.4) * 1.5 - .02 * k
+        ball(r, (x, .07 * math.sin(k * 1.7), .06), rot if k % 2 else P["plate"], (.62, 1, .72), 36)
+        for side in (-1, 1):
+            tube(bend([(x, side * r * .8, .10), (x - .10, side * (r + .34), .20), (x - .34, side * (r + .56 - .04 * k), .02)]), .055, thorn, taper=lambda u: 1.35 - u * 1.2)
+        ball(.075, (x - .02, .07 * math.sin(k * 1.7), .06 + r * .70), P["neon"], (1.3, 1, .5), 18)
+    for side in (-1, 1):
+        tube(bend([(.74, side * .20, .10), (1.12, side * .46, .16), (1.42, side * .16, .10)]), .085, thorn, taper=lambda u: 1.3 - u)
+        ball(.085, (.82, side * .19, .30), P["hot"], seg=20)
+    torus(.15, .045, (.98, 0, .12), (0, math.pi / 2 - .5, 0), P["neon"], 32)
+
+
+def tizon():
+    """ES-29: El Tizón. It grew inside the heart of the world and does not mean to leave."""
+    paint("#241030", "#5b3570", "#c7ff52", "#c7ff52", "#f7ffdc", .5)
+    rot, thorn, flesh = metal("rot", "#33163f", .55, .2, .14, 3), metal("thorn", "#8f5cb4", .34, .3, .1, 5), metal("flesh", "#742a5c", .4, .15, .1, 4)
+    for i in range(11):
+        a = TAU * i / 11
+        long = 1.86 + .22 * math.sin(i * 2.3)
+        pts = bend([(*at(a, .70), .02), (*at(a + .20, 1.10), .22), (*at(a + .02, 1.46), .12), (*at(a + .34, long), -.02)])
+        tube(pts, .155, rot if i % 2 else flesh, taper=lambda u: 1.25 - u * 1.05)
+        for t in (5, 10, 15, 20):
+            x, y, z = pts[t]
+            for side in (-1, 1):
+                b = a + side * 1.25
+                w = .15 * (1.25 - t / len(pts) * 1.05)
+                poly([(x + math.cos(b) * w * .6 - math.sin(b) * .05, y + math.sin(b) * w * .6 + math.cos(b) * .05), (x + math.cos(b) * (w + .17), y + math.sin(b) * (w + .17)), (x + math.cos(b) * w * .6 + math.sin(b) * .05, y + math.sin(b) * w * .6 - math.cos(b) * .05)][::-1], z, z + .07, thorn, .01)
+    cyl(1.00, .30, (0, 0, .02), mat=rot, n=64, bevel=.12)
+    for ring_, (n, r0, r1, z) in enumerate(((13, .60, 1.12, .14), (10, .42, .84, .28), (7, .26, .56, .42))):
+        for i in range(n):
+            a = TAU * i / n + ring_ * .22
+            w = .20 - .02 * ring_
+            poly([(*at(a - w, r0),), (*at(a, r1),), (*at(a + w, r0),)], z, z + .12, thorn if ring_ != 1 else flesh, .025)
+    ball(.36, (0, 0, .46), glow("sick", "#b6f53a", 1.2), (1, 1, .6), 48)
+    # Three mouths, and all of them are open.
+    for i in range(3):
+        a = TAU * i / 3 + .4
+        x, y = at(a, .20)
+        ball(.115, (x, y, .66), P["dark"], (1, 1, .5), 24)
+        for k in range(6):
+            b = TAU * k / 6
+            tube([(x + math.cos(b) * .12, y + math.sin(b) * .12, .70), (x + math.cos(b) * .05, y + math.sin(b) * .05, .74)], .020, P["hot"], taper=lambda u: 1.3 - u)
+    for i in range(9):
+        a = TAU * i / 9 + .2
+        x, y = at(a, .94)
+        ball(.060, (x, y, .24), P["neon"], seg=16)
+
+
 def solfernax_ring(r, n, w):
     paint(*PYRA)
     torus(r, w, (0, 0, 0), mat=metal("dk", "#4a3630", .5, .6, .15, 5), n=128); torus(r, w * .34, (0, 0, w * .92), mat=P["neon"], n=128)
@@ -832,13 +1045,15 @@ ART = {
     "BOSS_WORM": worm, "BOSS_TITAN": titan, "BOSS_ARCHON": archon, "BOSS_OMEGA": omega, "BOSS_SOLFERNAX": solfernax, "BOSS_DEVOURER": devourer,
     "BOSS_REVERSE": reverse, "BOSS_CACOPHONY": cacophony,
     "NULA_MURMUR": murmur, "NULA_STALKER": stalker, "NULA_LISTENER": listener,
+    "TIDE_PINCER": pincer, "TIDE_REMORA": remora, "TIDE_UNDERTOW": undertow, "TIDE_NEST": nest,
+    "SYMBIA_SPROUT_CALM": lambda: sprout(False), "SYMBIA_SPROUT": lambda: sprout(True), "SYMBIA_BLIGHT": blight, "SYMBIA_TIZON": tizon,
     "SOLFERNAX_RING_OUTER": lambda: solfernax_ring(1.62, 8, .075), "SOLFERNAX_RING_INNER": lambda: solfernax_ring(1.24, 8, .05),
 }
 
 for kind, build in ART.items():
     if ONLY and kind not in ONLY:
         continue
-    big = kind.startswith("BOSS") or kind.startswith("SOLF") or kind == "NULA_LISTENER"
+    big = kind.startswith("BOSS") or kind.startswith("SOLF") or kind in ("NULA_LISTENER", "TIDE_UNDERTOW", "SYMBIA_TIZON")
     side = 720 if big else 360
     reset(SAMPLES, (side, side))
     world("#46557a", .95)

@@ -4,6 +4,7 @@
  */
 import { getActiveLanguage } from "../i18n";
 import { localizeBossText } from "./combatText";
+import type { RealmId } from "./realm";
 import { EnemyType, type BossChassisId } from "./types";
 
 const say = (es: string, en: string): string => (getActiveLanguage() === "es" ? es : en);
@@ -91,8 +92,10 @@ export const COMPANION = {
       `It took the instruments of ${list("and")}. Without them they cannot shoot: touch them to take them back.`);
   },
   mirrorGift: (energy: string) => say(`${energy} sale del espejo y se une a ti.`, `${energy} steps out of the mirror and joins you.`),
-  realmWon: (realm: "NULA" | "NIGHT") => realm === "NULA"
-    ? say("Escucha: NULA vuelve a sonar.", "Listen: NULA sounds again.") : say("Tres noches, y el sol sigue aquí.", "Three nights, and the sun is still here."),
+  realmWon: (realm: RealmId) => realm === "NULA"
+    ? say("Escucha: NULA vuelve a sonar.", "Listen: NULA sounds again.")
+    : realm === "MAREA" ? say("La Resaca cayó. El mar vuelve a ser solo mar.", "The Undertow has fallen. The sea is only the sea again.")
+    : realm === "SIMBIA" ? say("Escucha cómo late.", "Listen to how it beats.") : say("Tres noches, y el sol sigue aquí.", "Three nights, and the sun is still here."),
   firstDown: (next: string) => say(`Uno menos. Ahora entra ${boss(next)}.`, `One down. Now ${boss(next)} enters.`),
   bossDown: (name: string) => say(`${boss(name)} ha caído.`, `${boss(name)} has fallen.`),
   bossFalls: (type: EnemyType, rematch: boolean) =>

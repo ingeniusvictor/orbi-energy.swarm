@@ -5,6 +5,25 @@ All notable changes to ORBI Energy Swarm are recorded here.
 The project uses Semantic Versioning for repository release metadata. Pre-release
 channels remain explicit until their certification gates are satisfied.
 
+## Sin publicar — ES-29
+
+### MAREA, el mar que respira
+- Un mundo nuevo donde una luna enorme sube el mar y lo baja. El reloj de la marea está siempre en pantalla y dice cuánto falta.
+- Con la marea baja el fondo queda al descubierto: nidos que romper, cápsulas con botín y grietas de fuego. Con la alta solo quedan las islas, el fuego se apaga y llegan las rémoras.
+- El mar te frena y te arrastra, pero nunca te deja atrapado: siempre hay otra isla a tu alcance, una flecha dorada te lleva a la más cercana y el Dash pasa por encima del agua. En medio de una isla ninguna rémora llega.
+- Tres archipiélagos y, al final, La Resaca: con la marea alta cruza de lado a lado; cuando el mar baja queda varada y recibe casi el doble. Herida, llama al mar antes de tiempo.
+
+### SIMBIA, un mundo que siente
+- Un mundo que es un solo cuerpo, con seis corazones enfermos. Tu enjambre los rompe solo; si dejas un ORBI de guardia junto a uno, lo sana. Las dos maneras ganan, y sanar paga mucho mejor.
+- Crece donde nadie pelea. Un corazón sana más rápido en suelo vivo y se detiene mientras alguien lo roe, así que conviene llevarse la pelea lejos. El suelo vivo también repone tu escudo.
+- Lo que sanas pelea a tu lado; lo que rompes se vuelve contra ti hasta que sanes otro corazón. Mientras cuidas uno, el enjambre respeta a los demás.
+- Al final despierta el Corazón Madre con El Tizón dentro. Tres finales distintos, según cuánto sanaste.
+
+### En los menús
+- Travesía de mundos tiene ahora seis mundos. En el teléfono acostado van en dos columnas.
+- El Códice gana nueve páginas: cuatro de MAREA y cinco de SIMBIA, con sus retratos.
+- Los relojes de MAREA y de Noche en la central ya no se esconden durante los anuncios.
+
 ## Sin publicar — ES-28
 
 ### NULA, el mundo del silencio

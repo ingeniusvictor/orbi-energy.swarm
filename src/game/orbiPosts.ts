@@ -95,6 +95,12 @@ export const holdPoint = (state: PostsState, x: number, y: number, members: read
   state.planted += 1;
   return { kind: "PLANTED", post };
 };
+/** Those near a point come back to the swarm: what they were left for is done. */
+export const recallNear = (state: PostsState, at: { x: number; y: number }, reach: number): OrbiPost[] => {
+  const back = state.posts.filter((post) => Math.hypot(post.x - at.x, post.y - at.y) < reach);
+  if (back.length > 0) state.posts = state.posts.filter((post) => !back.includes(post));
+  return back;
+};
 export const recallPosts = (state: PostsState): OrbiPost[] => {
   const back = state.posts;
   state.posts = [];
