@@ -30,16 +30,20 @@ export const gradeUniverse = (ctx: CanvasRenderingContext2D, universe: Universe,
   ctx.fillRect(0, 0, width, height);
   ctx.restore();
 };
-/** False until its picture has come in. */
+/** Until its picture comes in there is only its night: never the sky of another world. */
 export const drawUniverseSky = (ctx: CanvasRenderingContext2D, universe: Universe, width: number, height: number, view: BackdropView, lite: boolean): boolean => {
   const sky = getForgedArt(universe.sky);
-  if (!sky) return false;
   const panX = share(view.panX), panY = share(view.panY), flip = universe.seed % 4 > 1;
-  ctx.save();
-  const scale = Math.max(width / sky.naturalWidth, height / sky.naturalHeight) * 1.18, w = sky.naturalWidth * scale, h = sky.naturalHeight * scale;
-  if (flip) { ctx.translate(width, 0); ctx.scale(-1, 1); }
-  ctx.drawImage(sky, -(w - width) * (flip ? 1 - panX : panX), -(h - height) * panY, w, h);
-  ctx.restore();
+  if (!sky) {
+    ctx.fillStyle = universe.shade;
+    ctx.fillRect(0, 0, width, height);
+  } else {
+    ctx.save();
+    const scale = Math.max(width / sky.naturalWidth, height / sky.naturalHeight) * 1.18, w = sky.naturalWidth * scale, h = sky.naturalHeight * scale;
+    if (flip) { ctx.translate(width, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(sky, -(w - width) * (flip ? 1 - panX : panX), -(h - height) * panY, w, h);
+    ctx.restore();
+  }
   const planets = lite ? null : getForgedArt("planets");
   if (planets) for (const [index, { cell, x, y, size, depth }] of universe.bodies.entries()) {
     const px = x * width - (panX - 0.5) * 900 * depth, py = y * height - (panY - 0.5) * 620 * depth, side = size * Math.min(1.25, Math.max(0.7, height / 720));

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Copy, Play, Shuffle } from "lucide-react";
-import { FORGED_ART_FILES } from "../game/forgedArt";
+import { FORGED_ART_FILES, prewarmForgedArt } from "../game/forgedArt";
 import { linkTo } from "../game/shareCard";
 import { CODE_LETTERS, createUniverse, FAMILY_TEXT, loadLandfalls, tidyCode, universeFromCode, UNIVERSE_SPAN, type Universe } from "../game/universe";
 import { publicImage } from "./command/forgedUrl";
@@ -51,6 +51,8 @@ export const UniversePanel: React.FC<{ language: Language; invited: string | nul
   const shown = useRef<Universe | null>(universe);
   if (universe) shown.current = universe;
   const sky = shown.current ?? createUniverse(1);
+  // While one reads what it is like, its sky is being brought.
+  useEffect(() => prewarmForgedArt([sky.sky, "planets"]), [sky.sky]);
   useEffect(() => {
     const leave = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onClose(); } };
     window.addEventListener("keydown", leave, true);
