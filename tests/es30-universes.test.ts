@@ -59,6 +59,7 @@ test("every universe is complete, and its rules can live together", () => {
     assert.ok(universe.name.length >= 4 && universe.name.length <= 14, universe.name);
     assert.doesNotMatch(universe.name, /PUT|MIERD|CACA|CULO|PENE|TETA|NAZI|COJON|PEDO|VERGA|PIJA|FUCK|SHIT|CUNT|ANAL|RAPE/i, universe.name);
     assert.equal(universe.song.scale.length, 7);
+    for (const { cell, x, y } of universe.bodies) assert.ok(cell >= 0 && cell < 6 && x > 0 && x < 1 && y > 0 && y < 1, "a world that the sheet has");
     assert.ok(universe.song.bpm >= 90 && universe.song.bpm <= 135);
     assert.ok(existsSync(new URL(`../public/${FORGED_ART_FILES[universe.sky]}`, import.meta.url)));
   }

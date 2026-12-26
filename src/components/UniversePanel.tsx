@@ -59,7 +59,7 @@ export const UniversePanel: React.FC<{ language: Language; invited: string | nul
   return (
     <div className="orbi-universe" role="dialog" aria-modal="true" aria-labelledby="orbi-universe-title" data-testid="orbi-universe-panel"
       style={{ "--sky": publicImage(FORGED_ART_FILES[sky.sky]), "--light": sky.color, "--night": sky.shade } as React.CSSProperties}>
-      <i className="orbi-universe-globe" aria-hidden="true" style={{ "--globes": publicImage(FORGED_ART_FILES.planets), "--at": `${sky.bodies[0].cell % 3 * 50}% ${Math.floor(sky.bodies[0].cell / 3) * 50}%` } as React.CSSProperties} />
+      <i className="orbi-universe-globe" aria-hidden="true" style={{ "--globes": publicImage(FORGED_ART_FILES.planets), "--at": `${sky.bodies[0].cell % 3 * 50}% ${Math.floor(sky.bodies[0].cell / 3) * 100}%` } as React.CSSProperties} />
       <header>
         <h2 id="orbi-universe-title">{es ? "Coordenadas de universo" : "Universe coordinates"}</h2>
         <button type="button" className="orbi-ux10c-back" aria-label={es ? "Volver a los modos" : "Back to the modes"} onClick={onClose}><ArrowLeft size={21} /></button>

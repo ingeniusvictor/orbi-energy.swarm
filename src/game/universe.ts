@@ -86,6 +86,8 @@ export const COSMIC_LAWS: readonly CosmicLaw[] = [
 
 // --- THE UNIVERSE ---
 export const UNIVERSE_SPAN = 10;
+/** Worlds in the forged sheet: three across and two down. */
+export const PLANETS = 6;
 export type Family = Exclude<InfiniteWorldId, "RIFT">;
 export interface SkyBody { cell: number; x: number; y: number; size: number; depth: number }
 export interface Universe {
@@ -131,13 +133,15 @@ export const createUniverse = (seed: number): Universe => {
   const pick = <T,>(items: readonly T[], channel: string): T => items[roll(channel, items.length)];
   const family = pick(FAMILIES, "family"), guest = pick(FAMILIES.filter((one) => one !== family), "guest"), [color, shade] = pick(LIGHTS, "light");
   // The visiting rule never fights the ground it lands on.
+  const star = roll("star", PLANETS);
   const anomaly = pick(ANOMALIES.filter(({ avoids }) => !avoids.includes(LAW_OF[family]) && !avoids.includes(LAW_OF[guest])), "anomaly");
   return {
     code, seed: whole, family, guest, color, shade, anomaly, law: pick(COSMIC_LAWS, "law"), sky: pick(SKIES, "sky"), ascent: pick(CLIMBS, "ascent"),
     name: (pick(HEADS, "head") + pick(HEARTS_, "heart") + pick(TAILS, "tail")).toUpperCase(),
     bodies: [
-      { cell: roll("star", 9), x: 0.16 + roll("starX", 68) / 100, y: 0.2 + roll("starY", 40) / 100, size: 250 + roll("starSize", 170), depth: 0.2 },
-      { cell: roll("moon", 9), x: 0.06 + roll("moonX", 88) / 100, y: 0.12 + roll("moonY", 70) / 100, size: 70 + roll("moonSize", 60), depth: 0.38 },
+      // Those with rings are drawn smaller in the sheet: here they get their size back.
+      { cell: star, x: 0.16 + roll("starX", 68) / 100, y: 0.2 + roll("starY", 40) / 100, size: (250 + roll("starSize", 170)) * (star % 3 === 1 ? 1.5 : 1), depth: 0.2 },
+      { cell: roll("moon", PLANETS), x: 0.06 + roll("moonX", 88) / 100, y: 0.12 + roll("moonY", 70) / 100, size: 70 + roll("moonSize", 60), depth: 0.38 },
     ],
     song: { bpm: 92 + roll("bpm", 41), root: 38 + roll("root", 12), scale: pick(SCALES, "scale"), chords: pick(TURNS, "chords") },
   };

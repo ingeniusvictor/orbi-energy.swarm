@@ -10,14 +10,14 @@
   radial-gradient(90% 90% at 10% 100%, var(--night), transparent 72%), var(--sky) center / cover no-repeat; animation: orbi-universe-in 520ms ease-out both; }
 @keyframes orbi-universe-in { from { opacity: 0; scale: 1.05; } }
 /* The largest world of its sky, lit by the light of the universe. */
-.orbi-universe-globe { position: absolute; z-index: -1; top: 4vh; right: -7vh; width: min(66vh, 44vw); aspect-ratio: 1; background: var(--globes) var(--at) / 300% 300% no-repeat; filter: drop-shadow(0 0 60px color-mix(in srgb, var(--light) 60%, transparent)); mask: linear-gradient(60deg, transparent 18%, #000 66%); }
+.orbi-universe-globe { position: absolute; z-index: -1; top: 4vh; right: -7vh; width: min(66vh, 44vw); aspect-ratio: 1; background: var(--globes) var(--at) / 300% 200% no-repeat; mask: radial-gradient(circle at 60% 44%, #000 34%, transparent 62%); }
 .orbi-universe > header { grid-area: head; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .orbi-universe h2 { margin: 0; font-size: clamp(22px, 4.4vh, 38px); font-weight: 900; letter-spacing: -0.02em; line-height: 1.05; }
 .orbi-universe form { grid-area: form; align-self: center; display: grid; gap: clamp(6px, 1.4vh, 14px); }
 .orbi-universe label { font-size: 15px; font-weight: 600; color: #dbe4f6; }
 .orbi-universe input {
   width: 100%; border: 0; outline: 0; padding: 2px 0 6px; background: none; color: #ffffff; caret-color: var(--light);
-  font: 900 clamp(34px, 5.9vw, 82px)/1.02 Inter, system-ui, sans-serif; letter-spacing: 0.03em; text-transform: uppercase; font-variant-numeric: tabular-nums;
+  font: 900 clamp(34px, 5.3vw, 80px)/1.02 Inter, system-ui, sans-serif; letter-spacing: 0.03em; text-transform: uppercase; font-variant-numeric: tabular-nums;
   box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--light) 80%, transparent);
 }
 .orbi-universe input:focus-visible { box-shadow: inset 0 -5px 0 var(--light); }
@@ -67,6 +67,7 @@
   .orbi-universe-note { min-height: 0; font-size: 13px; }
   .orbi-universe-fly { min-height: 46px; min-width: 130px; }
   .orbi-universe nav button { min-height: 44px; }
+  .orbi-ux10c[data-layer="DETAIL"] .orbi-es30-coordinates > svg:first-child { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .orbi-universe::before { animation: none; } }
 /* A realm or a universe has no mission panel to tell its rule: on a phone, the announcement does. */

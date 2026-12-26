@@ -5,6 +5,19 @@ All notable changes to ORBI Energy Swarm are recorded here.
 The project uses Semantic Versioning for repository release metadata. Pre-release
 channels remain explicit until their certification gates are satisfied.
 
+## Sin publicar — ES-30
+
+### Coordenadas de universo
+- En el Infinito, después de los mundos conocidos nace un universo cada diez sectores. Tiene nombre, una ley que cambia cómo se pelea, una anomalía que lo visita, sus habitantes, su luz, su cielo y su propia melodía.
+- Hay ocho leyes, y cada una da algo y pide algo: Materia densa, Tiempo veloz, Universo de vidrio, Espacio sediento, Luz joven, Espacio fértil, Vacío sereno e Impulso eterno.
+- Todo sale de un código de ocho letras. El mismo código lleva siempre al mismo universo, en cualquier dispositivo y sin internet de por medio. Un código mal copiado solo muestra un aviso.
+- En Modos de juego, dentro de Infinito, el botón Coordenadas deja escribir un código, ver cómo es ese universo antes de ir, probar otro al azar, copiar un enlace y volver a los últimos donde estuviste. Quien recibe el enlace entra directo, aunque todavía no haya vencido la Campaña.
+- Al terminar, la partida dice en qué universo estuviste y tu tarjeta para compartir lleva sus coordenadas. Cruzar uno entero paga 100 Nano Créditos.
+- Los sectores 11 a 20 del Infinito siguen siendo los de siempre.
+
+### En el teléfono
+- El anuncio de un mundo con reglas propias ahora también dice su regla en el teléfono.
+
 ## Sin publicar — ES-29
 
 ### MAREA, el mar que respira
