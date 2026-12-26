@@ -155,6 +155,14 @@ test("an invited newcomer flies at once, under the right sky and with one voice 
   assert.match(read("src/components/UniversePanel.tsx"), /prewarmForgedArt\(\[sky\.sky, "planets"\]\)/);
 });
 
+test("the keys act on what is true now: the powers on the screen, the searches left and the sound", () => {
+  const engine = read("src/game/EnergySwarmGame.tsx"), from = engine.indexOf("// --- KEY LISTENER LISTENERS ---");
+  const listens = engine.slice(from, engine.indexOf("]);", from));
+  assert.match(listens, /selectUpgradeByIndex\(0\)/);
+  const watched = listens.slice(listens.lastIndexOf("}, ["));
+  for (const name of ["upgradeChoices", "rerollsRemaining", "audioMuted", "stats.qualityPreset"]) assert.ok(watched.includes(name), `the listener goes stale without ${name}`);
+});
+
 test("the engine bends each thing in one place, and nothing outside the Infinite", () => {
   const engine = read("src/game/EnergySwarmGame.tsx");
   assert.match(engine, /const universeNow = \(\): Universe \| null => runtimeProgressionRef\.current\.mode === "INFINITE" \? journeyRef\.current\?\.universe \?\? null : null;/);
