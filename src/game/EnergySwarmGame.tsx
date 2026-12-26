@@ -3689,6 +3689,7 @@ export const EnergySwarmGame: React.FC = () => {
     if (scoreAttackActivationRef.current) return;
     const universe = reachUniverse(sector), ahead = journeyRef.current && universeAt(journeyRef.current, sector + 2);
     const world = universe ? worldIn(universe, sector) : getInfiniteWorld(sector);
+    if (ahead) prewarmForgedArt([ahead.sky, "planets"]);
     // Two sectors per world: the next one loads while this one is played.
     for (const next of [world, ahead ? worldIn(ahead, sector + 2) : getInfiniteWorld(sector + 2)]) {
       prewarmWorldArt(next !== "RIFT", next, tallView);
@@ -3932,6 +3933,8 @@ export const EnergySwarmGame: React.FC = () => {
   const beginDirectInfiniteRun = () => {
     const coordinates = coordinatesRef.current;
     journeyRef.current = createJourney(`orbi-run-${runStartTimeRef.current}`, coordinates);
+    // Whoever comes with a link may never have played: the first night waits for their first Campaign.
+    firstNightRef.current = null;
     // The same coordinates bring the same waves, too.
     const runtime = createInfiniteRuntimeState(createInfiniteSession(coordinates ? `orbi-universe-${coordinates}` :
       `orbi-run-${runStartTimeRef.current}`, NEUTRAL_INFINITE_RUN_CONTEXT));
@@ -13830,7 +13833,8 @@ export const EnergySwarmGame: React.FC = () => {
     drawWorldLawOverlay(ctx, worldLawRef.current, timeElapsedRef.current);
     if (relicFallRef.current && !drawRelicFall(ctx, relicFallRef.current,
       playerPosRef.current, timeElapsedRef.current)) relicFallRef.current = null;
-    if (lawsTamedRef.current === 0 && waveActiveRef.current && !bossActiveRef.current && !isPhotoMode) {
+    // One thing is said at a time: the hint waits for the name of the place.
+    if (lawsTamedRef.current === 0 && waveActiveRef.current && !bossActiveRef.current && !isPhotoMode && realmBannerMsRef.current <= 0) {
       drawLawTamingHint(ctx, worldLawRef.current, playerPosRef.current, wordView, language,
         smallScreen, radar);
     }

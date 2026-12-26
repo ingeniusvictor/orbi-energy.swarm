@@ -146,6 +146,15 @@ test("the panel speaks both languages, and says no with words and not only with 
   }
 });
 
+test("an invited newcomer flies at once, under the right sky and with one voice at a time", () => {
+  const engine = read("src/game/EnergySwarmGame.tsx"), start = engine.slice(engine.indexOf("const beginDirectInfiniteRun"), engine.indexOf("// --- WORLDS WITH RULES OF THEIR OWN"));
+  // The opening of the Campaign would hold the first sector of a universe; it is not marked as seen.
+  assert.match(start, /firstNightRef\.current = null;/);
+  assert.doesNotMatch(start, /rememberFirstNight/);
+  assert.match(engine, /!isPhotoMode && realmBannerMsRef\.current <= 0\) \{\s*drawLawTamingHint\(/);
+  assert.match(read("src/components/UniversePanel.tsx"), /prewarmForgedArt\(\[sky\.sky, "planets"\]\)/);
+});
+
 test("the engine bends each thing in one place, and nothing outside the Infinite", () => {
   const engine = read("src/game/EnergySwarmGame.tsx");
   assert.match(engine, /const universeNow = \(\): Universe \| null => runtimeProgressionRef\.current\.mode === "INFINITE" \? journeyRef\.current\?\.universe \?\? null : null;/);

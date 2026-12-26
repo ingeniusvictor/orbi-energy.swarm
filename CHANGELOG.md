@@ -5,6 +5,12 @@ All notable changes to ORBI Energy Swarm are recorded here.
 The project uses Semantic Versioning for repository release metadata. Pre-release
 channels remain explicit until their certification gates are satisfied.
 
+## Sin publicar — ES-30.1
+
+- Quien llega por un enlace sin haber jugado nunca vuela de inmediato en ese universo. Antes comenzaba ahí la introducción de la Campaña y detenía el primer sector. La introducción lo espera en su primera Campaña.
+- Al entrar con unas coordenadas, el cielo del universo ya está ahí mientras eliges tus primeras mejoras. Antes se veía por un momento el de otro mundo.
+- Las pistas del escenario esperan a que termine el anuncio del universo y ya no se escriben encima de su nombre.
+
 ## Sin publicar — ES-30
 
 ### Coordenadas de universo
