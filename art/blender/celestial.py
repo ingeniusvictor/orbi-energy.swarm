@@ -1,6 +1,6 @@
 """Celestial bodies: what the pilot lights, guards and frees in space, and the relics of every upgrade.
 
-usage: celestial.py OUT PIECE|ALL|MISSIONS|LAWS|RELICS|WORLDS|FOOD|REALMS [SAMPLES]
+usage: celestial.py OUT PIECE|ALL|MISSIONS|LAWS|RELICS|WORLDS|FOOD|REALMS|LIVING [SAMPLES]
 Nothing here stands on a floor: every piece floats and reads from its own silhouette.
 """
 import math
@@ -905,6 +905,196 @@ def central():
         if i % 2 == 0:
             tube(curved([(c * 1.00, n * 1.00, .10), (c * .98, n * .98, .62), (c * .62, n * .62, 1.0), (c * .30, n * .30, .98)]), .06, h["gold"], taper=lambda u: 1.2 - u * .6)
 
+# -------------------------------------------------------------------- living worlds (ES-29)
+def coral(at_, h, mat, rng, spread=.5, arms=5, r=.05):
+    """A bush of coral that branches once."""
+    x, y, z = at_
+    for i in range(arms):
+        a = TAU * i / arms + rng.uniform(-.3, .3)
+        c, n = math.cos(a), math.sin(a)
+        k = h * rng.uniform(.7, 1.1)
+        top = (x + c * spread * .75, y + n * spread * .75, z + k)
+        tube(curved([(x, y, z), (x + c * spread * .4, y + n * spread * .4, z + k * .45), top]), r, mat, taper=lambda u: 1.25 - u * .6)
+        for s in (-.5, .5):
+            tube(curved([(x + c * spread * .45, y + n * spread * .45, z + k * .5), (x + math.cos(a + s) * spread * .8, y + math.sin(a + s) * spread * .8, z + k * .8)]), r * .7, mat, taper=lambda u: 1.2 - u * .6)
+        ball(r * 1.2, top, mat, seg=14)
+
+
+def island(look):
+    """A rock that the sea never covers: dust of stars on top, and something that shines from afar."""
+    scene(width=4.4, tilt=20, sun=(36, -44), power=3.1, fill="#4fb4ff", ambient=.24)
+    rng = random.Random(40 + look)
+    stone = ramped("stone", [(.30, "#1c2a4c"), (.48, "#33507f"), (.66, "#5b7fb0")], 2.6, distortion=1.4, bump=.55)
+    wet = ramped("wet", [(.35, "#142446"), (.6, "#234a7c")], 3.2, distortion=1.2, bump=.4, rough=.3)
+    sand = ramped("sand", [(.30, "#8f9cc4"), (.50, "#c9d2ee"), (.70, "#f3f0fb")], 3.6, distortion=.8, bump=.22)
+    n = 40
+    blob = lambda r, k: [(math.cos(TAU * i / n) * r * (1 + k * math.sin(TAU * i / n * 3 + look) + k * .7 * math.sin(TAU * i / n * 5 + look * 2.1)), math.sin(TAU * i / n) * r * (1 + k * math.sin(TAU * i / n * 3 + look) + k * .7 * math.sin(TAU * i / n * 5 + look * 2.1))) for i in range(n)]
+    prism(blob(2.00, .035), -.55, -.12, wet, .14)
+    prism(blob(1.78, .045), -.20, .10, stone, .12)
+    prism(blob(1.56, .055), .04, .22, sand, .08)
+    for i in range(15):
+        a = TAU * i / 15 + rng.uniform(-.1, .1)
+        r = rng.uniform(1.62, 1.92)
+        rock(rng.uniform(.10, .24), (math.cos(a) * r, math.sin(a) * r, rng.uniform(-.05, .12)), stone, rng, (1, .9, .8), 2)
+    warm, ice = metal("coral", "#ff8468", .42, .15, .1, 6), gem("ice", "#a9e4ff", "#3fb8ff", .4, .08, .25)
+    pale = metal("pale", "#dfe9fb", .3, .2, .1, 6)
+    if look == 0:
+        # The first one keeps an old ring of stones: somebody waited for the tide here before.
+        for i in range(8):
+            a = TAU * i / 8 + .2
+            box((.17, .24, .34 if i % 3 else .20), (math.cos(a) * 1.10, math.sin(a) * 1.10, .34), (0, 0, a), pale, .035)
+        band(1.10, .05, glow("line", "#ffe08a", 1.3), thick=.012).location.z = .235
+        coral((-1.16, 1.10, .1), .42, warm, rng, .34, 5, .045)
+        coral((1.34, -.76, .1), .34, warm, rng, .28, 4, .04)
+    elif look == 1:
+        for i, (x, y, l) in enumerate(((-.86, .74, 1.2), (-.56, .98, .8), (-1.08, .42, .7), (1.06, -.62, .9), (.84, -.90, .6))):
+            shard((x, y, .30), (x * .3, y * .3, 1), .17 + .03 * (i % 2), l, ice)
+        coral((.96, .92, .1), .40, warm, rng, .34, 5, .045)
+    elif look == 2:
+        # What is left of something that swam here before there were islands.
+        for k in range(6):
+            x, w = -.98 + .33 * k, .34 + .20 * math.sin(math.pi * (k + .6) / 6.2)
+            for side in (-1, 1):
+                tube(curved([(x, .55 + side * .03, .26), (x + .05, .55 + side * w * .8, .50), (x + .02, .55 + side * w * 1.25, .24)]), .046, pale, taper=lambda u: 1.35 - u * .9)
+            ball(.075, (x, .55, .27), pale, (1.3, .9, .8), 18)
+        ball(.20, (1.08, .55, .30), pale, (1.35, .95, .7), 28)
+        coral((1.04, -.78, .1), .46, warm, rng, .38, 6, .05)
+        shard((-1.05, -.80, .28), (-.3, -.2, 1), .15, .8, ice)
+    else:
+        pool = ramped("pool", [(.3, "#0c4f8a"), (.55, "#2fb4f0"), (.75, "#d6f7ff")], 3.0, distortion=2.4, bump=0, emit=(0, .01, None, .75), rough=.1)
+        cyl(.42, .02, (-.66, .58, .235), mat=pool, n=48)
+        torus(.44, .05, (-.66, .58, .23), mat=pale, n=48)
+        coral((1.02, .82, .1), .44, warm, rng, .36, 5, .05)
+        coral((-1.12, -.70, .1), .36, warm, rng, .30, 5, .042)
+        for i, (x, y) in enumerate(((.98, -.82), (1.20, -.56))):
+            shard((x, y, .28), (x * .3, y * .3, 1), .13, .8 - .2 * i, ice)
+
+
+def wreck(opened):
+    """A capsule that the sea keeps, and lets go when it leaves."""
+    scene(width=3.6, tilt=34, sun=(36, -44), power=3.0, fill="#4fb4ff", ambient=.22)
+    h = hull()
+    rng = random.Random(9)
+    rust = metal("rust", "#b8744f", .5, .6, .15, 6)
+    warm = metal("coral", "#ff8468", .42, .15, .1, 6)
+    cyl(.98, .34, (0, 0, -.20), mat=h["navy"], n=64, bevel=.08)
+    torus(1.00, .09, (0, 0, -.04), mat=rust, n=72)
+    for i in range(8):
+        a = TAU * i / 8
+        box((.24, .12, .22), (math.cos(a) * 1.0, math.sin(a) * 1.0, -.06), (0, 0, a), h["white"], .025)
+    if opened:
+        cyl(.80, .06, (0, 0, -.02), mat=h["dark"], n=64)
+        torus(.80, .04, (0, 0, .02), mat=glow("lip", "#ffe08a", 1.4), n=72)
+        for i in range(7):
+            a, r = TAU * i / 7, .28 + .22 * (i % 2)
+            shard((math.cos(a) * r, math.sin(a) * r, .08), (math.cos(a) * .4, math.sin(a) * .4, 1), .09, .42, gem("loot", "#ffe6a0", "#ffc24d", .55, .1, .2))
+        dome = ball(.74, (-.22, .72, .22), h["white"], (1, 1, .42), 56)
+        dome.rotation_euler = (1.0, 0, .2)
+    else:
+        ball(.86, (0, 0, -.02), h["white"], (1, 1, .62), 64)
+        for i in range(4):
+            a = TAU * i / 4 + .4
+            tube(curved([(math.cos(a) * .88, math.sin(a) * .88, 0), (math.cos(a) * .62, math.sin(a) * .62, .36), (0, 0, .53)]), .045, rust)
+        cyl(.18, .10, (0, 0, .53), mat=h["gold"], n=32, bevel=.02)
+        ball(.09, (0, 0, .60), glow("lamp", "#ffe08a", 1.4), seg=20)
+    coral((-1.02, -.44, -.2), .42, warm, rng, .32, 5, .045)
+    coral((1.04, .50, -.2), .34, warm, rng, .28, 4, .04)
+
+
+def heart(state, mother=False):
+    """One heart of SIMBIA: sick, well, or broken for good. The Mother is all of them at once."""
+    scene(width=5.0 if mother else 4.2, tilt=30, sun=(36, -44), power=2.9, fill="#7dffb0" if state == "well" else "#a884ff", ambient=.24)
+    rng = random.Random(5)
+    bark = ramped("bark", [(.3, "#17322c"), (.55, "#2d5f48"), (.75, "#5c9a68")], 3.2, distortion=1.6, bump=.5) if state == "well" else ramped("bark", [(.3, "#1a1526"), (.55, "#3a2b4c"), (.75, "#5e4a70")], 3.2, distortion=1.6, bump=.6)
+    ash = metal("ash", "#4c4660", .8, .05, .1, 5)
+    n = 14 if mother else 9
+    for i in range(n):
+        a = TAU * i / n + rng.uniform(-.08, .08)
+        c, m = math.cos(a), math.sin(a)
+        long = (2.05 if mother else 1.72) + rng.uniform(-.14, .14)
+        tube(curved([(c * .70, m * .70, .02), (c * 1.10, m * 1.10, .20), (math.cos(a + .18) * 1.46, math.sin(a + .18) * 1.46, .02), (math.cos(a + .30) * long, math.sin(a + .30) * long, -.24)]), .13, bark, taper=lambda u: 1.35 - u * 1.1)
+    if state == "broken":
+        cyl(.86, .20, (0, 0, -.06), mat=ash, n=48, bevel=.06)
+        for i in range(11):
+            a = TAU * i / 11 + rng.uniform(-.15, .15)
+            r = .60 + .12 * (i % 2)
+            shard((math.cos(a) * r, math.sin(a) * r, .22), (math.cos(a) * .9, math.sin(a) * .9, 1), .17, .74 + .3 * (i % 3) * .5, ash, 4)
+        cyl(.44, .03, (0, 0, .06), mat=metal("hole", "#0b0912", .9, 0), n=40)
+        ball(.10, (.06, 0, .10), glow("ember", "#7a5cff", .8), seg=20)
+        return
+    well = state == "well"
+    red = ramped("core", [(.32, "#ff5f8a"), (.48, "#ff94a8"), (.62, "#ffd9b8"), (.74, "#fffbe6")], 2.2, distortion=1.6, bump=.12, emit=(0, .01, None, .62), rough=.3) if well else ramped("core", [(.32, "#2a1238"), (.50, "#64286e"), (.66, "#9a4a8c")], 2.6, distortion=2.0, bump=.4, rough=.35)
+    size = .98 if mother else .74
+    for side in (-1, 1):
+        ball(size * .74, (side * size * .36, size * .16, .30), red, (1, 1.05, .82), 56)
+    ball(size * .78, (0, -size * .22, .30), red, (1, 1.12, .80), 56)
+    # What carries life around it.
+    vein = glow("vein", "#ffe08a", 1.35) if well else glow("vein", "#c7ff52", 1.1)
+    for i in range(7 if mother else 5):
+        a = TAU * i / (7 if mother else 5) + .3
+        c, m = math.cos(a), math.sin(a)
+        tube(curved([(c * size * .20, m * size * .20, .30 + size * .74), (c * size * .62, m * size * .62, .30 + size * .52), (c * size * 1.02, m * size * 1.02, .20), (c * size * 1.40, m * size * 1.40, .08)]), .030, vein, taper=lambda u: 1.3 - u * .8)
+    if well:
+        green, gold = metal("leafy", "#6ddc78", .4, .1, .08, 5), glow("pollen", "#ffd166", 1.4)
+        for i in range(12 if mother else 8):
+            a = TAU * i / (12 if mother else 8) + .15
+            petal(a, .62 if mother else .46, green if i % 2 else metal("bloom", "#ffb3cf", .4, .08, .08, 5), vein, .44)
+        for i in range(12):
+            a, r = TAU * i / 12, size * 1.5 + .1 * (i % 3)
+            ball(.040, (math.cos(a) * r, math.sin(a) * r, .55 + .1 * (i % 2)), gold, seg=14)
+    else:
+        thorn = metal("thorn", "#8d5bb0", .35, .3, .1, 6)
+        for i in range(16 if mother else 11):
+            a = TAU * i / (16 if mother else 11) + rng.uniform(-.1, .1)
+            shard((math.cos(a) * size * 1.02, math.sin(a) * size * 1.02, .22), (math.cos(a), math.sin(a), .8), .085, .62 + .2 * (i % 2), thorn, 5)
+        for i in range(7):
+            a, r = TAU * i / 7 + .5, size * rng.uniform(.3, .8)
+            ball(rng.uniform(.06, .11), (math.cos(a) * r, math.sin(a) * r, .30 + size * .60), glow("sore", "#c7ff52", 1.2), (1, 1, .5), 18)
+
+
+def flora(look):
+    """What grows where nobody fights. Seen from above, without a stem: it lives on light."""
+    scene(width=3.4, tilt=24, sun=(36, -44), power=2.8, fill="#7dffb0", ambient=.3)
+    rng = random.Random(70 + look)
+    green, teal = metal("green", "#58cf72", .45, .08, .1, 5), metal("teal", "#2fae9a", .45, .08, .1, 5)
+    gold, mint = glow("gold", "#ffe08a", 1.4), glow("mint", "#9dffca", 1.2)
+    if look == 0:
+        for i in range(26):
+            a, r = i * 2.4, .16 + .046 * i
+            c, m = math.cos(a), math.sin(a)
+            petal_ = shard((c * r, m * r, .05), (c, m, .55), .15, .62 + .008 * i, green if i % 3 else teal, 4)
+            petal_.scale = (1, .45, 1)
+        for i in range(6):
+            a = i * 1.05
+            ball(.055, (math.cos(a) * .55, math.sin(a) * .55, .42), gold, seg=14)
+    elif look == 1:
+        for k, (x, y, s) in enumerate(((0, 0, 1.0), (-.86, .52, .58), (.82, .60, .50), (.40, -.90, .54))):
+            tone = gem(f"tone{k}", *(("#c79cff", "#a46bff") if k % 2 == 0 else ("#6fd8e8", "#2fb8d8")), .35, .2, .1)
+            for i in range(8):
+                a = TAU * i / 8 + k
+                star_ = shard((x + math.cos(a) * .36 * s, y + math.sin(a) * .36 * s, .14), (math.cos(a), math.sin(a), .22), .15 * s, .86 * s, tone, 4)
+                star_.scale = (1, .55, 1)
+            ball(.17 * s, (x, y, .24), gold, (1, 1, .7), 24)
+    elif look == 2:
+        for i in range(9):
+            a = TAU * i / 9 + rng.uniform(-.2, .2)
+            c, m = math.cos(a), math.sin(a)
+            l = rng.uniform(1.0, 1.45)
+            tube(curved([(c * .10, m * .10, 0), (c * l * .45, m * l * .45, .50), (math.cos(a + .3) * l * .85, math.sin(a + .3) * l * .85, .42), (math.cos(a + .75) * l, math.sin(a + .75) * l, .16)]), .070, green if i % 2 else teal, taper=lambda u: 1.35 - u * .9)
+            ball(.085, (math.cos(a + .75) * l, math.sin(a + .75) * l, .17), mint if i % 2 else gold, seg=18)
+    else:
+        for i in range(17):
+            a, r = i * 2.4, .17 * math.sqrt(i) * 1.75
+            s = .26 - .006 * i
+            cyl(s, .07, (math.cos(a) * r, math.sin(a) * r, .10 + .02 * (i % 3)), (.2 * math.sin(a), -.2 * math.cos(a), 0), teal if i % 2 else green, 28, .02)
+            torus(s * .62, .018, (math.cos(a) * r, math.sin(a) * r, .155 + .02 * (i % 3)), (.2 * math.sin(a), -.2 * math.cos(a), 0), mint, 28)
+
+
+def named(name, build, *args):
+    make = lambda: build(*args)
+    make.__name__ = name
+    return make
+
 
 MISSIONS = [star_off, star_on, sun, ark, prison, fragment, magma]
 LAWS = [meteor, gate, rift]
@@ -913,8 +1103,10 @@ RELICS = [solar_overcharge, hydro_regenesis, wind_acceleration, thermal_expansio
 WORLDS = [world_asteria, world_ferrum, world_pyra]
 FOOD = [feast_light, feast_plasma, feast_ember]
 REALMS = [voice_off, voice_on, gong, umbral, central]
-GROUPS = {"REALMS": REALMS, "FOOD": FOOD, "WORLDS": WORLDS, "MISSIONS": MISSIONS, "LAWS": LAWS, "RELICS": RELICS, "ALL": MISSIONS + LAWS + RELICS}
+LIVING = [named(f"island_{k}", island, k) for k in range(4)] + [named("wreck", wreck, False), named("wreck_open", wreck, True)] + \
+    [named(f"heart_{k}", heart, k) for k in ("sick", "well", "broken")] + [named(f"mother_{k}", heart, k, True) for k in ("sick", "well", "broken")] + [named(f"flora_{k}", flora, k) for k in range(4)]
+GROUPS = {"LIVING": LIVING, "REALMS": REALMS, "FOOD": FOOD, "WORLDS": WORLDS, "MISSIONS": MISSIONS, "LAWS": LAWS, "RELICS": RELICS, "ALL": MISSIONS + LAWS + RELICS}
 os.makedirs(OUT, exist_ok=True)
-for build in GROUPS.get(PIECE) or [f for f in GROUPS["ALL"] + FOOD + REALMS if f.__name__ == PIECE]:
+for build in GROUPS.get(PIECE) or [f for f in GROUPS["ALL"] + FOOD + REALMS + LIVING if f.__name__ == PIECE]:
     build()
     render(f"{OUT}/{build.__name__}.png")
