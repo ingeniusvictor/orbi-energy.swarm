@@ -1,3 +1,4 @@
+import { codeInAddress } from "../game/universe";
 import { GAME_EDITION } from "../edition";
 import React, { useEffect, useState } from "react";
 import { Play, Globe } from "lucide-react";
@@ -32,6 +33,8 @@ interface StartScreenProps {
   onStartNight: () => void;
   onStartMarea: () => void;
   onStartSimbia: () => void;
+  /** ES-30: straight to the universe of a code. */
+  onStartUniverse: (code: string) => void;
   onOpenLab: () => void;
   onStartWorldRoute: () => void;
   onStartFerrumRoute: () => void;
@@ -58,6 +61,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
   onStartNight,
   onStartMarea,
   onStartSimbia,
+  onStartUniverse,
   onOpenLab,
   onStartWorldRoute,
   onStartFerrumRoute,
@@ -76,6 +80,13 @@ export const StartScreen: React.FC<StartScreenProps> = ({
   const hasInfiniteRecord = stats.bestInfiniteSector >= 11;
   const scoreAttackProfile = getAdditionalGameModeProfile("SCORE_ATTACK");
   const scoreAttackDurationSeconds = SCORE_ATTACK_DURATION_MS / 1000;
+
+  /** ES-30: somebody sent a link. It is read once, and the address is left clean. */
+  const [invited, setInvited] = useState(() => typeof window === "undefined" ? null : codeInAddress(window.location.search));
+  useEffect(() => {
+    if (!invited) return;
+    try { window.history.replaceState(null, "", window.location.pathname); } catch { /* the link stays as it was */ }
+  }, []);
 
   /** Leaves by one of the ways, and the Nexus remembers which one. */
   const flights: Record<NexusWay, () => void> = {
@@ -137,7 +148,8 @@ export const StartScreen: React.FC<StartScreenProps> = ({
       <PremiumBackdrop />
       <MobileLaunchNavigation layer={mobileLayer} section={mobileSection} tab={activeTab}
         language={language} onLanguage={setLanguage}
-        onEnter={() => { playClickSound(); entered = true; setMobileLayer("HUB"); }}
+        onEnter={() => { playClickSound(); entered = true; if (invited) openMobileMenu("MAIN", "PLAY"); else setMobileLayer("HUB"); }}
+        invited={invited} onUniverse={(code) => { playClickSound(); setInvited(null); onStartUniverse(code); }}
         onBack={backMobileMenu} onOpen={openMobileMenu}
         onPlay={() => fly("CAMPAIGN")}
         onFly={fly} runs={stats.totalRuns} bestSector={stats.bestWave} devourer={stats.bossDefeated || stats.totalVictories > 0}

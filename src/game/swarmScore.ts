@@ -71,6 +71,13 @@ export const WORLD_SCORES: Readonly<Record<ScoreWorld, WorldScore>> = {
   },
 };
 
+/** ES-30: what a universe changes in the song of its world. The instruments and the drums stay. */
+export type ScoreTune = Pick<WorldScore, "bpm" | "root" | "scale" | "chords">;
+let tune: ScoreTune | null = null;
+let tuned: Partial<Record<ScoreWorld, WorldScore>> = {};
+export const tuneScore = (next: ScoreTune | null): void => { tune = next; tuned = {}; };
+export const scoreOf = (world: ScoreWorld): WorldScore => tune ? tuned[world] ??= { ...WORLD_SCORES[world], ...tune, leadingTone: false } : WORLD_SCORES[world];
+
 /** The ORBI theme, eight bars of eighth notes in scale degrees. */
 export const ORBI_THEME: readonly (number | null)[] = [
   0, null, 2, null, 4, null, null, 3,
@@ -106,7 +113,7 @@ const chance = (step: number, salt: number): number => {
 export const composeStep = (
   world: ScoreWorld, intensity: ScoreIntensity, ensemble: Ensemble, absoluteStep: number,
 ): NoteEvent[] => {
-  const score = WORLD_SCORES[world];
+  const score = scoreOf(world);
   const step = ((absoluteStep % SCORE_STEPS) + SCORE_STEPS) % SCORE_STEPS;
   const loop = Math.floor(Math.max(0, absoluteStep) / SCORE_STEPS);
   const bar = Math.floor(step / STEPS_PER_BAR);
@@ -197,7 +204,7 @@ export const composeStep = (
 };
 
 export const stepSeconds = (world: ScoreWorld, intensity: ScoreIntensity): number =>
-  60 / (WORLD_SCORES[world].bpm * (intensity === "BOSS" ? 1.06 : 1)) / 4;
+  60 / (scoreOf(world).bpm * (intensity === "BOSS" ? 1.06 : 1)) / 4;
 
 /** What each voice of the swarm sounds like, for menus and the Codex. */
 export const ENERGY_INSTRUMENTS: Readonly<Record<OrbiEnergyId, { es: string; en: string }>> = {

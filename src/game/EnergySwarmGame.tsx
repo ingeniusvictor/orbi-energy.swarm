@@ -360,6 +360,12 @@ import {
 import { createSymbia, HEARTS, solved, stepSymbia, symbiaEnding, type SymbiaState } from "./symbia";
 import { enterTideStage, isSwimming, seaPull, stepTide, TIDE_STAGES, type TideState } from "./tide";
 import type { WildBirth } from "./wild";
+import {
+  bossIn, createJourney, CROSSING_CREDITS, depthIn, nativeIn, readCode, saveLandfall, universeAt, UNIVERSE_SPAN, visitAt, worldIn, type Journey, type Universe,
+} from "./universe";
+import { drawUniverseSky, gradeUniverse } from "./universeArt";
+import { tuneScore } from "./swarmScore";
+const COMMON_LAW = { foeHealth: 1, foeSpeed: 1, foeSize: 1 };
 import { drawRealmDark, drawRealmGround, drawRealmSigns, drawRealmSky } from "./realmArt";
 import {
   CRASH_SHARE, enterNulaStage, hearShot, hollowDamage, NULA_STAGES, sing, stepNula, type NulaBirth, type NulaState,
@@ -844,6 +850,10 @@ export const EnergySwarmGame: React.FC = () => {
   const nightHintsRef = useRef(new Set<string>());
   /** ES-29: what MAREA and SIMBIA have already explained, and where somebody fell since the last step. */
   const realmHintsRef = useRef(new Set<string>());
+  /** ES-30: which universe this part of the Infinite is, and whose coordinates brought the run here. */
+  const journeyRef = useRef<Journey | null>(null);
+  const coordinatesRef = useRef<string | null>(null);
+  const universeNow = (): Universe | null => runtimeProgressionRef.current.mode === "INFINITE" ? journeyRef.current?.universe ?? null : null;
   const realmFallenRef = useRef<{ x: number; y: number }[]>([]);
   const [realmRecord, setRealmRecord] = useState<RealmRecord | null>(null);
   /** ES-21C: the climb being fought, if this run is the Summit. */
@@ -2801,6 +2811,8 @@ export const EnergySwarmGame: React.FC = () => {
     if (mode !== "CAMPAIGN") directInfiniteStartRef.current = false;
     runOriginRef.current = {
       route: worldRouteRunActiveRef.current, theme: worldRouteThemeRef.current, expedition, daily, summit, realm };
+    journeyRef.current = null;
+    tuneScore(null);
     dailyRef.current = daily ? createDailyUniverse(dayKey(new Date())) : null;
     dailyDrawRef.current = { draw: 0, reroll: 0 };
     setDailyResult(null);
@@ -2811,7 +2823,7 @@ export const EnergySwarmGame: React.FC = () => {
     labRef.current = lab;
     realmRef.current = realm ? createRealm(realm, Math.floor(Math.random() * 4_294_967_296), { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2 }) : null;
     setRealmBanner(null);
-    if (realm) prewarmForgedArt([REALMS[realm].sky, "realmThings", realm === "NULA" ? "realmFoes" : "planets"]);
+    if (realm) prewarmForgedArt([REALMS[realm].sky, ...(realm === "MAREA" ? ["realmSea", "realmTide"] as const : realm === "SIMBIA" ? ["realmSymbia"] as const : ["realmThings", realm === "NULA" ? "realmFoes" : "planets"] as const)]);
     summitRef.current = summit ? createSummit(Math.floor(Math.random() * 4_294_967_296)) : null;
     if (summitRef.current) prewarmForgedArt(["duels"]);
     if (summitRef.current) worldRouteThemeRef.current = summitRef.current.duels[0].world ?? worldRouteThemeRef.current;
@@ -2858,6 +2870,14 @@ export const EnergySwarmGame: React.FC = () => {
 
   const startInfiniteGame = () => {
     if ((statsRef.current ?? stats).bestInfiniteSector < 11) return;
+    coordinatesRef.current = null;
+    directInfiniteStartRef.current = true;
+    void startGameWithMode("CAMPAIGN", false);
+  };
+  /** ES-30: straight to the universe of a code. Whoever is invited does not need to have beaten the Campaign. */
+  const startUniverseGame = (code: string) => {
+    if (readCode(code) === null) return;
+    coordinatesRef.current = code;
     directInfiniteStartRef.current = true;
     void startGameWithMode("CAMPAIGN", false);
   };
@@ -3667,12 +3687,40 @@ export const EnergySwarmGame: React.FC = () => {
   const enterInfiniteWorld = (sector: number) => {
     if (sector >= 59) prewarmForgedArt(["duels"]);
     if (scoreAttackActivationRef.current) return;
-    const world = getInfiniteWorld(sector);
+    const universe = reachUniverse(sector), ahead = journeyRef.current && universeAt(journeyRef.current, sector + 2);
+    const world = universe ? worldIn(universe, sector) : getInfiniteWorld(sector);
     // Two sectors per world: the next one loads while this one is played.
-    for (const next of [world, getInfiniteWorld(sector + 2)]) {
+    for (const next of [world, ahead ? worldIn(ahead, sector + 2) : getInfiniteWorld(sector + 2)]) {
       prewarmWorldArt(next !== "RIFT", next, tallView);
     }
     arriveInWorld(world, `infinite-${sector}-${world.toLowerCase()}`);
+  };
+
+  /** ES-30: every ten sectors past the known worlds, somebody is the first to arrive somewhere. */
+  const reachUniverse = (sector: number): Universe | null => {
+    const journey = journeyRef.current;
+    if (!journey) return null;
+    const before = journey.universe, next = universeAt(journey, sector);
+    if (before && before.code !== next?.code) {
+      saveLandfall(before.code, UNIVERSE_SPAN);
+      bankCargo(CROSSING_CREDITS);
+      tellPlay(say(`Cruzaste ${before.name}`, `You crossed ${before.name}`), say(`+${CROSSING_CREDITS} Nano Créditos. Sus coordenadas quedan en el Infinito`, `+${CROSSING_CREDITS} Nano Credits. Its coordinates stay in the Infinite`), before.color);
+    }
+    if (next) saveLandfall(next.code, depthIn(sector));
+    if (next?.code === before?.code) return next;
+    journey.universe = next;
+    tuneScore(next?.song ?? null);
+    if (!next) return null;
+    journey.seen.push(next.code);
+    prewarmForgedArt([next.sky, "planets"]);
+    realmBannerMsRef.current = 5_200;
+    setRealmBanner({
+      over: journey.origin === next.code ? say(`Coordenadas ${next.code}`, `Coordinates ${next.code}`) : say(`Nace un universo · ${next.code}`, `A universe is born · ${next.code}`),
+      title: next.name, text: `${next.law.name[language]}: ${next.law.rule[language].charAt(0).toLowerCase()}${next.law.rule[language].slice(1)}`, color: next.color,
+    });
+    playEnergyOverloadSound();
+    syncSwarmMusic(true);
+    return next;
   };
 
   /** The run goes on in another world: scenery, natives, law and boss. */
@@ -3740,7 +3788,7 @@ export const EnergySwarmGame: React.FC = () => {
     camera.cameraX += dx;
     camera.cameraY += dy;
   };
-  const ascentPlace = (): AscentPlace => !worldRouteRunActiveRef.current ? activeBiome
+  const ascentPlace = (): AscentPlace => universeNow() ? universeNow()!.ascent : !worldRouteRunActiveRef.current ? activeBiome
     : isFerrum(true, worldRouteThemeRef.current) ? "FERRUM" : isPyra(true, worldRouteThemeRef.current) ? "PYRA" : "ASTERIA";
   const updateAscent = (delta: number) => {
     if (!isTallWorld()) return;
@@ -3882,7 +3930,10 @@ export const EnergySwarmGame: React.FC = () => {
 
   /** Direct Infinite: a veteran swarm and two upgrades, no campaign replay. */
   const beginDirectInfiniteRun = () => {
-    const runtime = createInfiniteRuntimeState(createInfiniteSession(
+    const coordinates = coordinatesRef.current;
+    journeyRef.current = createJourney(`orbi-run-${runStartTimeRef.current}`, coordinates);
+    // The same coordinates bring the same waves, too.
+    const runtime = createInfiniteRuntimeState(createInfiniteSession(coordinates ? `orbi-universe-${coordinates}` :
       `orbi-run-${runStartTimeRef.current}`, NEUTRAL_INFINITE_RUN_CONTEXT));
     runtimeProgressionRef.current = runtime;
     currentWaveRef.current = getRuntimeSector(runtime);
@@ -4414,6 +4465,7 @@ export const EnergySwarmGame: React.FC = () => {
       createInfiniteRuntimeState(handoff.session);
     runtimeProgressionRef.current = infiniteRuntime;
 
+    journeyRef.current = createJourney(`orbi-run-${runStartTimeRef.current}`);
     const infiniteSector = getRuntimeSector(infiniteRuntime);
     const infiniteWave = getRuntimeWaveNumber(infiniteRuntime);
 
@@ -4741,6 +4793,7 @@ export const EnergySwarmGame: React.FC = () => {
   const handleWaveTransitions = (delta: number) => {
     if (labRef.current) { updateLab(delta); return; }
     if (realmRef.current) { updateRealm(realmRef.current, delta); return; }
+    if (realmBannerMsRef.current > 0 && (realmBannerMsRef.current -= delta) <= 0) setRealmBanner(null);
     if (bossActiveRef.current) return;
 
     if (waveActiveRef.current) {
@@ -4805,7 +4858,7 @@ export const EnergySwarmGame: React.FC = () => {
           rematchRequest.state;
 
         if (rematchRequest.telegraphStarted) {
-          const inboundWorldBoss = selectInfiniteWorldBoss(bossRematchProfile.sector);
+          const inboundWorldBoss = rematchBoss(bossRematchProfile.sector);
           const familyProfile = inboundWorldBoss
             ? getBossChassisProfile(inboundWorldBoss)
             : getInfiniteBossFamilyProfile(bossRematchProfile.bossIdentity);
@@ -5213,7 +5266,7 @@ export const EnergySwarmGame: React.FC = () => {
       !scoreAttackActivationRef.current;
     const nativeRoute = infiniteNatives || worldRouteRunActiveRef.current;
     const nativeTheme = infiniteNatives
-      ? getInfiniteNativeWorld(descriptor.sector, waveBudgetSpawnedRef.current)
+      ? universeNow() ? nativeIn(universeNow()!, descriptor.sector, waveBudgetSpawnedRef.current) : getInfiniteNativeWorld(descriptor.sector, waveBudgetSpawnedRef.current)
       : worldRouteThemeRef.current;
     const nativeMode = infiniteNatives ? "CAMPAIGN" : descriptor.sourceMode;
     // World runs introduce their natives in the very first sector.
@@ -5344,13 +5397,15 @@ export const EnergySwarmGame: React.FC = () => {
             activeEvolvedEnemies,
           });
 
+    // ES-30: the law of a universe bends whoever is born in it.
+    const cosmos = universeNow()?.law ?? COMMON_LAW;
     const healthMultiplier =
       combatPressure.enemyHealthMultiplier *
-      (routeRef.current?.kind === "ARMOR" ? ARMOR_HEALTH : 1);
+      (routeRef.current?.kind === "ARMOR" ? ARMOR_HEALTH : 1) * cosmos.foeHealth;
     const movementSpeedMultiplier =
       combatPressure.enemyMovementSpeedMultiplier *
       mutatorEffects.enemySpeedMultiplier *
-      (routeRef.current?.kind === "SWIFT" ? SWIFT_SPEED : 1);
+      (routeRef.current?.kind === "SWIFT" ? SWIFT_SPEED : 1) * cosmos.foeSpeed;
 
     // Pick spawn boundaries (coherently outside the camera viewport but within 1600x960 world)
     const cam = routeCamera;
@@ -5672,7 +5727,7 @@ export const EnergySwarmGame: React.FC = () => {
       health,
       maxHealth: health,
       speed,
-      size,
+      size: size * cosmos.foeSize,
       color,
       shootCooldown: (type === EnemyType.DRONE && descriptor.modifiers.includes("DRONE_TARGETING_DENSITY")) 
         ? (80 + Math.random() * 80) * 0.6 
@@ -5784,12 +5839,13 @@ export const EnergySwarmGame: React.FC = () => {
     setContractOffer(null);
   };
 
+  const rematchBoss = (sector: number) => { const universe = universeNow(); return universe ? bossIn(universe, sector) : selectInfiniteWorldBoss(sector); };
   /** The fight waits, with the same pause as an upgrade, until the pilot answers. */
   const offerBossContract = (rematchProfile: InfiniteBossRematchProfile | null = null): boolean => {
     bossContractRef.current = null;
     if (scoreAttackActivationRef.current) return false;
     const world = worldRouteRunActiveRef.current ? worldRouteThemeRef.current : null;
-    const chassis = rematchProfile ? selectInfiniteWorldBoss(rematchProfile.sector) ?? "DEVOURER"
+    const chassis = rematchProfile ? rematchBoss(rematchProfile.sector) ?? "DEVOURER"
       : isAsteria(Boolean(world), worldRouteThemeRef.current) ? "ASTERIA_ARCHON"
       : isFerrum(Boolean(world), worldRouteThemeRef.current) ? "FERRUM_OMEGA"
       : isPyra(Boolean(world), worldRouteThemeRef.current) ? "PYRA_SOLFERNAX" : "DEVOURER";
@@ -5873,7 +5929,7 @@ export const EnergySwarmGame: React.FC = () => {
         getCurrentRuntimeDescriptor()):null;
     // ES-14C: Infinite rematches meet the boss of the world being crossed.
     const infiniteWorldBoss = rematchProfile && stage === "PRIMARY"
-      ? selectInfiniteWorldBoss(rematchProfile.sector) : null;
+      ? rematchBoss(rematchProfile.sector) : null;
     // ES-23C: the boss of the trip is the same one wherever it is met, with whatever it is still missing.
     const trip = expeditionRef.current, quarry = !isRematch && stage === "PRIMARY" && trip ? trip.quarry : null, meeting = huntRef.current;
     // ES-27: two of the climb belong to no world.
@@ -7912,7 +7968,7 @@ export const EnergySwarmGame: React.FC = () => {
       restoreShield(commandEffects.shieldRegenPerSecond * (delta / 1000));
     }
     const pSpeed = pSpeedBase * commandEffects.moveSpeedMultiplier * disruptRecoveryRef.current *
-      (isConvergenceChanneling(convergenceRef.current) ? .70 : 1) * cargoPace(cargoAboard());
+      (isConvergenceChanneling(convergenceRef.current) ? .70 : 1) * cargoPace(cargoAboard()) * (universeNow()?.law.pilotSpeed ?? 1);
 
     if (hasKeyboardMovement) {
       lastInputTypeRef.current = "KEYBOARD";
@@ -8423,6 +8479,8 @@ export const EnergySwarmGame: React.FC = () => {
 
     updateRaiderVisits(delta);
     lookForCreatures(creaturesRef.current, delta, enemiesRef.current, playerPosRef.current);
+    const quicker = (universeNow()?.law.dash ?? 1) - 1;
+    if (quicker > 0 && waveActiveRef.current) recoverDash(delta * quicker);
     if (routeRef.current?.kind === "SWIFT" && waveActiveRef.current) {
       const dash = propulsionDashRef.current;
       if (dash.cooldownUntilMs > timeElapsedRef.current) {
@@ -9627,7 +9685,7 @@ export const EnergySwarmGame: React.FC = () => {
     const criticalDamage = Math.max(1.6, profile.criticalDamageMultiplier);
     const baseDamage = 4 * formationEffects.damageMultiplier *
       upgradeEffects.damageMultiplier * evo8Scale.damageMultiplier *
-      biomeEffects.damageMultiplier * projectHeatDamage(worldLawRef.current) * cargoPower(cargoAboard());
+      biomeEffects.damageMultiplier * projectHeatDamage(worldLawRef.current) * cargoPower(cargoAboard()) * (universeNow()?.law.damage ?? 1);
     const primaryDamage =
       baseDamage *
       profile.damageMultiplier *
@@ -10679,6 +10737,9 @@ export const EnergySwarmGame: React.FC = () => {
                 // Only spawn resource or splits if NOT a minion (Section 2.4)
                 if (!enemy.isMinion) {
                   spawnResource(enemy.x, enemy.y);
+                  const cosmic = universeNow()?.law;
+                  if (cosmic && Math.random() < cosmic.bounty) spawnResource(enemy.x + 14, enemy.y - 12);
+                  if (cosmic && cosmic.sip > 0) restoreShield(cosmic.sip);
                   const currentWaveDescriptor =
                     getCurrentRuntimeDescriptor();
                   if (currentWaveDescriptor.modifiers.includes("CORE_DROP_BOOST")) {
@@ -10911,17 +10972,18 @@ export const EnergySwarmGame: React.FC = () => {
       newRecord: scoreRef.current > (statsRef.current?.highScore ?? 0),
       score: scoreRef.current,
       sector: lastSectorFought(),
+      ...(journeyRef.current?.universe ? { universe: { name: journeyRef.current.universe.name, code: journeyRef.current.universe.code } } : {}),
       ...(dailyRef.current ? { daily: { key: dailyRef.current.key, name: dailyRef.current.name } } : {}),
       ...(summitRef.current ? { summit: summitRef.current.beaten } : {}),
       ...(realmRef.current ? { realm: { id: realmRef.current.id, steps: won ? REALMS[realmRef.current.id].steps : realmSteps(realmRef.current) } } : {}),
       worldName: realmRef.current ? REALMS[realmRef.current.id].name[language] : summitRef.current ? (language === "es" ? "Cumbre de jefes" : "Boss Summit")
         : expeditionRef.current ? (language === "es" ? "Expedición" : "Expedition")
-        : scene === "RIFT" ? (language === "es" ? "Enjambre infinito" : "Infinite Swarm")
+        : universeNow() ? universeNow()!.name : scene === "RIFT" ? (language === "es" ? "Enjambre infinito" : "Infinite Swarm")
         : scene === "CAMPAIGN" ? (language === "es" ? "Campaña" : "Campaign") : scene,
       formation,
       formationName: getFormationBrief(formation, language).name,
       missions: missionTallyRef.current,
-      backdrop: realmRef.current ? [REALMS[realmRef.current.id].sky] : scene === "FERRUM" ? ["ferrumFar", "ferrumMid"]
+      backdrop: realmRef.current ? [REALMS[realmRef.current.id].sky] : universeNow() ? [universeNow()!.sky] : scene === "FERRUM" ? ["ferrumFar", "ferrumMid"]
         : scene === "PYRA" ? ["pyraFar", "pyraMid"] : [forgedSkyId(activeBiome)],
       swarm: [...swarmRef.current]
         .sort((a, b) => b.level - a.level)
@@ -11286,6 +11348,7 @@ export const EnergySwarmGame: React.FC = () => {
     }
     const mission = missionRef.current;
     if (!mission || mission.outcome !== "ACTIVE") return;
+    if (realmBannerMsRef.current > 0) mission.ageMs = 0;
     const events = stepMission(mission, {
       deltaMs: delta, x: player.x, y: player.y, dashing, movedX, movedY, wasHit, enemies: enemiesRef.current,
       helpers: signalHelpersRef.current, helperShare: HELPER_SHARE,
@@ -11530,7 +11593,7 @@ export const EnergySwarmGame: React.FC = () => {
 
   const updateAnomaly = (delta: number, moved: number) => {
     if (labRef.current || realmRef.current) return;
-    const today = dailyRuleAt(dailyRef.current, currentWaveRef.current);
+    const today = dailyRuleAt(dailyRef.current, currentWaveRef.current) ?? visitAt(universeNow(), currentWaveRef.current);
     if (today && waveActiveRef.current && !bossActiveRef.current && anomalyRef.current.sector !== currentWaveRef.current) {
       surviveAnomaly();
       anomalyRef.current = createAnomaly(today, currentWaveRef.current);
@@ -12788,7 +12851,7 @@ export const EnergySwarmGame: React.FC = () => {
       : 1;
     if (starTakesBlow()) return;
     const halo = absorbHaloBlow(anatomyRef.current,
-      dmg * multiplier * gaiaDefenseMultiplier * newcomerMercy(),
+      dmg * multiplier * gaiaDefenseMultiplier * newcomerMercy() * (universeNow()?.law.hurt ?? 1),
       playerPosRef.current.x, playerPosRef.current.y);
     if (halo.nova) groundStrikesRef.current.push(halo.nova);
     if (halo.dashRecoveryMs > 0) recoverDash(halo.dashRecoveryMs);
@@ -13155,12 +13218,14 @@ export const EnergySwarmGame: React.FC = () => {
       time: timeElapsedRef.current,
     };
     // ES-24B: held upright there is one sky that never ends, whatever the world.
+    const cosmos = realmRef.current ? null : universeNow();
     const climbedSky = tallView && isTallWorld() && !realmRef.current && drawAscentSky(ctx, ascentPlace(), {
       width: panoramicViewport.width, height: panoramicViewport.height, panX: Math.max(0, Math.min(1, backdropView.panX)),
       climbed: ascentRef.current.climbed, pace: ascentRef.current.pace, time: timeElapsedRef.current,
       danger: bossActiveRef.current, lite: stats.qualityPreset === "LOW", planets: true,
       thumbs: viewportProfile.touchControlsRecommended ? TALL_THUMBS : 0,
-    });
+    }) || (cosmos !== null && drawUniverseSky(ctx, cosmos, panoramicViewport.width, panoramicViewport.height, backdropView, stats.qualityPreset === "LOW"));
+    if (cosmos && climbedSky) gradeUniverse(ctx, cosmos, panoramicViewport.width, panoramicViewport.height);
     if (asteriaCombatVisualActive) {
       const backdropFrame = projectBackdropFrame(panoramicViewport.width, panoramicViewport.height);
       ctx.save();
@@ -14109,6 +14174,7 @@ export const EnergySwarmGame: React.FC = () => {
       ctx.restore();
     }
 
+    // ES-30: one thing is announced at a time. The mission waits for the name of the universe.
     if (missionRef.current && waveActiveRef.current && !bossActiveRef.current && !isPhotoMode) {
       drawMissionWords(ctx, missionRef.current, {
         left: 0, top: hudTop, right: cameraStateRef.current.viewportWidth,
@@ -14338,7 +14404,7 @@ export const EnergySwarmGame: React.FC = () => {
       runtimeProgressionRef, timeElapsedRef, invincibilityTimerRef,
       loopActiveRef, combatResonanceRef, fusionEnergyRef,
       triggerUpgradeSelection, relicFallRef, logbookRef, runFindingsRef, trailPointsRef, expeditionRef, startExpeditionGame, startDailyGame, dailyRef, dailyDrawRef, upgradeChoices, travelTo, defendFromMap, returnFromExpedition, readsExpeditionMap,
-      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, cargoHoldRef, duoRef, duoNoticeMsRef, postsRef, holdAt, pactRef, handlePact, danceRef, handlePlay, debtRef, debtorRef, collectorRef, asksTruce, postNoticeMsRef, spaceRef, spaceNamedRef, touchSpace, floodSpace, foodRef, foodTallyRef, huntRef, memoryRef, voyageRef, prowlsAt, ascentRef, arena: () => ({ width: WORLD_WIDTH, height: WORLD_HEIGHT }), summitRef, startSummitGame, takeLoan, realmRef, startRealmGame, labRef, startLab, labPuzzles: LAB_PUZZLES, propulsionDashRef, handleConvergenceActivation, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
+      worldLawRef, lawsTamedRef, crossfireTallyRef, collectOmens, anatomyRef, seatEnergy, anomalyRef, startAnomaly: (id: AnomalyId, sector: number) => { anomalyRef.current = createAnomaly(id, sector); }, signalRef, sendSignal, thirdRef, thirdFoundRef, circuitRef, circuitNoticeRef, cargoHoldRef, duoRef, duoNoticeMsRef, postsRef, holdAt, pactRef, handlePact, danceRef, handlePlay, debtRef, debtorRef, collectorRef, asksTruce, postNoticeMsRef, spaceRef, spaceNamedRef, touchSpace, floodSpace, foodRef, foodTallyRef, huntRef, memoryRef, voyageRef, prowlsAt, ascentRef, arena: () => ({ width: WORLD_WIDTH, height: WORLD_HEIGHT }), summitRef, startSummitGame, takeLoan, realmRef, startRealmGame, journeyRef, startUniverseGame, labRef, startLab, labPuzzles: LAB_PUZZLES, propulsionDashRef, handleConvergenceActivation, plantRef, lightPlant, breathRef, handleBreath, bossContractRef, contractOfferRef, signBossContract, bossCurrentAttackRef, damagePlayer, lastFormationChangeMsRef, powerPlants: POWER_PLANTS, projectTamingGoal, handleDashActivation, gaiaMomentMsRef, spawnRaider, stolenOrbiRef, raiderTallyRef,
       portalsRef, routeRef, echoRecordRef, spawnEcho, settleSectorRoute, waveBreakTimerRef, triggerGameOver, bossDefeatedSequenceActiveRef, bossDefeatedSequenceTimerRef, missionRef, missionTallyRef, projectMissionGoal, feelingsRef, feelTogether, cameraStateRef,
       isGameOver, victory, activeThreatIntel, activeBiome,
       addSwarmMember, shootFromSwarm, selectUpgradeByIndex, setPausedState,
@@ -14432,6 +14498,8 @@ export const EnergySwarmGame: React.FC = () => {
     ? { title: `${duelName(summitRef.current)} · ${duelRival(summitRef.current)}`, advice: language === "es"
         ? "Mira dónde avisa cada ataque y castiga el núcleo cuando quede expuesto. El ataque prestado se lanza solo."
         : "Watch where each attack warns and punish the core when it is exposed. The attack on loan fires by itself." }
+    : universeNow()
+    ? { title: `${universeNow()!.name} · ${depthIn(currentWaveRef.current)} ${language === "es" ? "de" : "of"} ${UNIVERSE_SPAN}`, advice: universeNow()!.law.rule[language] }
     : currentThreatDescriptor.sourceMode === "INFINITE"
     ? { title: `Sector ${currentThreatDescriptor.sector}`, advice: language === "es"
         ? "Más allá del Devorador cada mundo vuelve con otras reglas. Mira la ley y la anomalía bajo la misión."
@@ -14504,6 +14572,7 @@ export const EnergySwarmGame: React.FC = () => {
           onStartNight={() => startRealmGame("NIGHT")}
           onStartMarea={() => startRealmGame("MAREA")}
           onStartSimbia={() => startRealmGame("SIMBIA")}
+          onStartUniverse={startUniverseGame}
           onStartSummit={startSummitGame}
           onOpenLab={() => setLabMapOpen(true)}
           onStartScoreAttack={() => {
@@ -14672,7 +14741,7 @@ export const EnergySwarmGame: React.FC = () => {
       )}
 
       {/* CINEMATIC WAVE INTRODUCTION BANNER OVERLAY */}
-      {waveIntroConfig && waveIntroText && !isGameOver && !isPhotoMode && !isPaused && !readsExpeditionMap() && !isUpgradeSelectionOpen && (
+      {waveIntroConfig && waveIntroText && !realmBanner && !isGameOver && !isPhotoMode && !isPaused && !readsExpeditionMap() && !isUpgradeSelectionOpen && (
         <div className="orbi-wave-intro fixed inset-0 z-40 pointer-events-none select-none" aria-live="polite">
           {/* ES-20B: the name of the place written over space, never a card over the fight. */}
           <div className="orbi-wave-intro-card" style={{ "--tone": waveIntroConfig.introColor } as React.CSSProperties}>
@@ -14702,7 +14771,7 @@ export const EnergySwarmGame: React.FC = () => {
 
       {/* ES-28: the name of the place, or of the hour, written over space in the same way. */}
       {realmBanner && isPlaying && !isGameOver && !isPhotoMode && !isPaused && !isUpgradeSelectionOpen && (
-        <div className="orbi-wave-intro fixed inset-0 z-40 pointer-events-none select-none" aria-live="polite" data-testid="orbi-realm-banner">
+        <div data-told="true" className="orbi-wave-intro fixed inset-0 z-40 pointer-events-none select-none" aria-live="polite" data-testid="orbi-realm-banner">
           <div className="orbi-wave-intro-card" style={{ "--tone": realmBanner.color } as React.CSSProperties}>
             <span>{realmBanner.over}</span>
             <h2>{realmBanner.title}</h2>

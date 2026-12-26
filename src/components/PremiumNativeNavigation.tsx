@@ -10,6 +10,7 @@ import type { NexusWay } from "../game/nexus";
 import { PremiumMissionArtwork } from "./presentation/PremiumMissionArtwork";
 import { loadSummitRecord, SUMMIT_DUELS } from "../game/bossSummit";
 import { loadRealmRecord, REALMS, REALM_WORLDS, type RealmId } from "../game/realm";
+import { UniversePanel } from "./UniversePanel";
 import { huntLine, loadHunt } from "../game/theHunt";
 import { LAB_PUZZLES, loadLab } from "../game/orbiLab";
 import { SCORE_ATTACK_DURATION_MS } from "../game/scoreAttackTimeboxProjection";
@@ -44,6 +45,9 @@ export interface LaunchNavigationProps {
   onExpedition: () => void;
   onDaily: () => void;
   onSummit: () => void;
+  /** ES-30: to the universe of a code, and the one that a friend sent. */
+  onUniverse: (code: string) => void;
+  invited?: string | null;
   /** ES-28 and ES-29: the worlds with rules of their own, and the station. */
   onRealm: Readonly<Record<RealmId, () => void>>;
   onLab: () => void;
@@ -112,7 +116,7 @@ const worldArt = (world: "asteria" | "ferrum" | "pyra" | Lowercase<RealmId>) =>
 
 export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
   layer, section, tab, language, onLanguage, onEnter, onBack, onOpen,
-  onPlay, onScoreAttack, onExpedition, onDaily, onSummit, onRealm, onLab, onWorldRoute, onFerrumRoute, onPyraRoute, nanoCredits = 0, purifiedEnergy = 0, hasInfiniteRecord, onInfinite, runs = 0, bestSector = 0, devourer = false, onFly,
+  onPlay, onScoreAttack, onExpedition, onDaily, onSummit, onRealm, onUniverse, invited = null, onLab, onWorldRoute, onFerrumRoute, onPyraRoute, nanoCredits = 0, purifiedEnergy = 0, hasInfiniteRecord, onInfinite, runs = 0, bestSector = 0, devourer = false, onFly,
 }) => {
   const es = language === "es";
   const today = createDailyUniverse(dayKey(new Date()));
@@ -124,6 +128,8 @@ export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
   const [codexPage, setCodexPage] = useState<"ENERGIES" | "CREATURES" | "SKY">("ENERGIES");
   const [selectedMode, setSelectedMode] = useState("campaign");
   const [selectedFormation, setSelectedFormation] = useState<FormationType>(FormationType.LINE);
+  const [charting, setCharting] = useState(false);
+  useEffect(() => { if (invited && isModes) setCharting(true); }, [invited, layer]);
   const cleanArt = publicImage("ux09/orbi-command-world.svg");
   // Crop ONLY the text-free left illustrated region of the approved cinematic WebP.
   // All interactive copy and controls stay native and identical in ES/EN.
@@ -259,6 +265,14 @@ export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
                       : mode.key === "expedition" && hunted
                         ? <><span className="orbi-hunt-usual">{es ? mode.descEs : mode.descEn} </span><b className="orbi-hunt-line" data-testid="orbi-hunt-line">{hunted}</b></>
                         : es ? mode.descEs : mode.descEn}</p>
+                    {mode.key === "infinite" && (
+                      <button type="button" data-testid="orbi-mobile-universe" className="orbi-ux10c-mode-start orbi-es14-world orbi-es30-coordinates"
+                        style={{ "--orbi-es14-world": forgedImage("space-magma-chamber") } as React.CSSProperties} onClick={() => setCharting(true)} onFocus={() => setSelectedMode("infinite")}>
+                        <Compass size={16} aria-hidden="true"/>
+                        <span className="orbi-es14-world-name"><b>{es ? "Coordenadas" : "Coordinates"}</b><small>{es ? "Un universo por código" : "A universe by code"}</small></span>
+                        <ChevronRight size={16}/>
+                      </button>
+                    )}
                     {mode.key === "infinite" && hasInfiniteRecord ? (
                       <button type="button" data-testid="orbi-infinite-start" className="orbi-ux10c-mode-start"
                         onClick={onInfinite} onFocus={() => setSelectedMode("infinite")}>
@@ -349,6 +363,7 @@ export const PremiumNativeNavigation: React.FC<LaunchNavigationProps> = ({
               ))}
             </div>
           )}
+          {isModes && charting && <UniversePanel language={language} invited={invited} onFly={onUniverse} onClose={() => setCharting(false)} />}
           {isTactics && (
             <div className="orbi-ux10c-tactics">
               <div className="orbi-ux10c-formation-grid" role="group"
