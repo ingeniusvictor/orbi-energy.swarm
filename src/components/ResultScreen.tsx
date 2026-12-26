@@ -1,6 +1,7 @@
 import React from "react";
 import { REALMS, realmSteps, type RealmRecord, type RealmRun } from "../game/realm";
 import { RealmHeading } from "./RealmHud";
+import { UniverseMark } from "./UniversePanel";
 import { Home, RotateCcw } from "lucide-react";
 import { playClickSound } from "../game/audio";
 import type { ExpeditionState } from "../game/expedition";
@@ -183,6 +184,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
             [formatNumber(enemiesDestroyed), es ? "vencidos" : "defeated"],
             [`+${formatNumber(nanoCreditsGained)}`, es ? "créditos" : "credits"],
           ]} />
+          {shareRun?.universe && <UniverseMark name={shareRun.universe.name} code={shareRun.universe.code} language={language} />}
           {choices}
         </div>
         {shareRun && (

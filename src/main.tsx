@@ -28,6 +28,7 @@ import './styles/es25Nexus.css';
 import './styles/es26Plays.css';
 import './styles/es28Realms.css';
 import './styles/es29Living.css';
+import './styles/es30Universe.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -28,6 +28,7 @@
  *   npm run sim -- --world=NIGHT                   gathers by day, leaves ORBI on guard and stays by the station at night
  *   npm run sim -- --world=MAREA                   breaks the nests at low tide and waits on an island at high tide
  *   npm run sim -- --world=SIMBIA --way=break      breaks every heart (default: leaves an ORBI by each one and defends it)
+ *   npm run sim -- --world=UNIVERSE --code=7S50-WH9H --until=22   follows the coordinates of a universe and out of it
  *   npm run sim -- --world=LAB                     plays the stored solution of the twenty puzzles (--only=rail,two)
  *   npm run sim -- --world=EXPEDITION --home=3   five-stop trip; --home goes back at that stop
  *   npm run sim -- --tactical                    bot puts enemies in each other's line
@@ -48,14 +49,14 @@ const args = Object.fromEntries(process.argv.slice(2).map((raw) => {
   return [key, value];
 }));
 const CAMPAIGNS = ["CAMPAIGN", "ASTERIA", "FERRUM", "PYRA"];
-const WORLDS = [...CAMPAIGNS, "INFINITE", "EXPEDITION", "DAILY", "SUMMIT", "NULA", "NIGHT", "MAREA", "SIMBIA", "LAB"];
+const WORLDS = [...CAMPAIGNS, "INFINITE", "EXPEDITION", "DAILY", "SUMMIT", "NULA", "NIGHT", "MAREA", "SIMBIA", "UNIVERSE", "LAB"];
 const worlds = !args.world || args.world === "ALL"
   ? CAMPAIGNS : args.world.toUpperCase().split(",");
 const unknown = worlds.filter((world) => !WORLDS.includes(world));
 if (unknown.length) throw new Error(`Unknown world: ${unknown.join(", ")}`);
 const runs = Math.max(1, Number(args.runs ?? 3));
 const mortal = args.mode === "mortal";
-const until = Math.max(worlds.includes("INFINITE") ? 12 : 10, Number(args.until ?? 10));
+const until = Math.max(worlds.includes("INFINITE") || worlds.includes("UNIVERSE") ? 12 : 10, Number(args.until ?? 10));
 const anatomy = (args.anatomy ?? "").split(",").filter(Boolean).map((item) => item.split(":"));
 const plant = args.plant ?? "";
 const anomaly = (args.anomaly ?? "").toUpperCase();
@@ -66,6 +67,7 @@ const hunt = ["follow", "avoid"].includes(args.hunt) ? args.hunt : "any";
 const food = args.food === "cut" ? "cut" : "ignore";
 const plays = args.plays === "1" || args.plays === "true";
 const hush = args.hush === "1" || args.hush === "true";
+const code = args.code ?? "7S50-WH9H";
 const way = args.way === "break" ? "break" : "heal";
 const duels = args.duels === "play" ? "play" : "ignore";
 const truce = ["forgive", "finish"].includes(args.truce) ? args.truce : "ignore";
@@ -106,7 +108,7 @@ const CLOCK = () => {
 };
 
 /** Plain steering: dodge, chase energy, stay in range of bosses. */
-const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant = "", signals = false, anomaly = "", plans = "ignore", guards = false, food = "ignore", plays = false, truce = "ignore", kin = "leave", duels = "ignore", hush = false, way = "heal" }) => {
+const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant = "", signals = false, anomaly = "", plans = "ignore", guards = false, food = "ignore", plays = false, truce = "ignore", kin = "leave", duels = "ignore", hush = false, way = "heal", code = "7S50-WH9H" }) => {
   const sim = () => window.__ORBI_SIM__;
   window.__ORBI_SIM_SKIP_RENDER__ = true;
   window.__simManual();
@@ -123,6 +125,7 @@ const BOT = ({ world, formation, mortal, tactical = false, anatomy = [], plant =
     NIGHT: () => sim().startRealmGame("NIGHT"),
     MAREA: () => sim().startRealmGame("MAREA"),
     SIMBIA: () => sim().startRealmGame("SIMBIA"),
+    UNIVERSE: () => sim().startUniverseGame(code),
   })[world]();
   const log = { sectors: [], enemies: {}, seen: new Set(), sector: 0, bossOut: false,
     minShield: {} };
@@ -540,9 +543,9 @@ try {
       await context.close();
       continue;
     }
-    await page.evaluate(BOT, { world, formation, mortal, tactical, anatomy, plant, signals, anomaly, plans, guards, food, plays, truce, kin, duels, hush, way });
+    await page.evaluate(BOT, { world, formation, mortal, tactical, anatomy, plant, signals, anomaly, plans, guards, food, plays, truce, kin, duels, hush, way, code });
     await page.waitForTimeout(120);
-    if (world === "INFINITE" && Number(args.from) > 11) await page.evaluate((sector) => window.__ORBI_SIM__.jumpInfinite(sector), Number(args.from));
+    if ((world === "INFINITE" || world === "UNIVERSE") && Number(args.from) > 11) await page.evaluate((sector) => window.__ORBI_SIM__.jumpInfinite(sector), Number(args.from));
     let outcome = "timeout", stall = null, stallSector = 0, stallFrom = 0;
     for (;;) {
       await page.evaluate((paint) => {

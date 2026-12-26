@@ -23,6 +23,8 @@ export interface ShareRun {
   summit?: number;
   /** ES-28: sectors of NULA or nights at the station. */
   realm?: { id: RealmId; steps: number };
+  /** ES-30: the last universe of the run, for whoever wants to follow. */
+  universe?: { name: string; code: string };
   /** ES-19E: which day this universe belongs to. */
   daily?: { key: string; name: Readonly<Record<"es" | "en", string>> };
   formation: FormationType;
@@ -35,6 +37,8 @@ export interface ShareRun {
 export const SHARE_WIDTH = 1200;
 export const SHARE_HEIGHT = 630;
 export const SHARE_URL = "https://orbi-energy-swarm-three.vercel.app/";
+/** ES-30: opens the game on a universe. */
+export const linkTo = (code: string): string => `${SHARE_URL}?u=${code}`;
 export const SHARE_MAX_ORBS = 20;
 const CENTRE_X = 850;
 const CENTRE_Y = 330;
@@ -74,6 +78,12 @@ export const composeShareText = (run: ShareRun, language: "es" | "en"): string =
     return language === "es"
       ? `${name.es}: ${run.realm.steps} de ${steps} ${unit.es} en ORBI Energy Swarm con ${score} puntos. ¿Hasta dónde llegas tú?`
       : `${name.en}: ${run.realm.steps} of ${steps} ${unit.en} in ORBI Energy Swarm with ${score} points. How far can you go?`;
+  }
+  if (run.universe) {
+    const { name, code } = run.universe;
+    return language === "es"
+      ? `Encontré ${name} en ORBI Energy Swarm: sector ${run.sector}, ${score} puntos. Estas son sus coordenadas: ${code}`
+      : `I found ${name} in ORBI Energy Swarm: sector ${run.sector}, ${score} points. These are its coordinates: ${code}`;
   }
   return language === "es"
     ? `Mi enjambre llegó al sector ${run.sector} de ORBI Energy Swarm con ${score} puntos. ¿Hasta dónde llega el tuyo?`
